@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add domain tests for OffPlanProject aggregate in Company module (validation, price range, publish guards)
 - Add domain tests for Contractor aggregate in Company module (validation, lifecycle, update)
 - Add domain tests for Review aggregate in Company module (rating, comment validation, guard clauses)
 - Add tests for status and moderation label completeness (listingStatusLabels, closureReasonLabels, reportReasonLabels)
