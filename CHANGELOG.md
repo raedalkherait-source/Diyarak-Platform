@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for LanguageCode domain primitive (BCP 47 validation, subtags, whitespace trimming)
+- Add tests for CountryCode domain primitive (ISO 3166-1 alpha-2, uppercase normalization, Syria constant)
 - Add tests for PublicMarketListingEntityTag.MatchesIfNoneMatch (If-None-Match header parsing, weak prefix, wildcard, case sensitivity)
 - Add tests for OidcAuthenticationOptions.Load (issuer/audience validation, HTTPS requirement, wildcard rejection)
 - Add tests for ModeratorOptions.Load (E.164 phone validation, deduplication, rejection of invalid formats)
