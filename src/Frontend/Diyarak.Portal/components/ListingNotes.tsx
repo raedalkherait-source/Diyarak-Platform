@@ -81,7 +81,7 @@ export function ListingNotes({ listingId }: { listingId: string }) {
           <div className="notes-actions">
             <button type="button" className="button small" onClick={save}>حفظ</button>
             {note ? <button type="button" className="button secondary small" onClick={remove}>حذف</button> : null}
-            {saved ? <span className="success">تم الحفظ</span> : null}
+            {saved ? <span className="success" role="status">تم الحفظ</span> : null}
           </div>
         </div>
       ) : null}
