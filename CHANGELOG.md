@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add architecture test ensuring all projects are included in the solution file
 - Add backend tests for UseCaseRegistration assembly scanning
 - Add tests for listing edit form validation (parseListingEditForm)
 - Add tests for property form value extraction and merge replacement logic (propertyFormValues, mergePropertyReplacement)
