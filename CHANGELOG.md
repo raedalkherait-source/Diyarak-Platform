@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add missing className="field" to project form labels for consistent styling
 - Add aria-label to my-projects publish/unpublish and delete buttons for screen reader disambiguation
 - Add role="status" to settings page save confirmation for screen reader announcement
 - Add accessible text and title to verified badge on projects page for screen readers
