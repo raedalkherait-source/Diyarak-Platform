@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add role="alert" to quota exhaustion warning on publisher dashboard
 - Add ARIA roles to login page expired-session and signed-out status messages
 - Add breadcrumb structured data (JSON-LD) to project detail page
 - Add breadcrumb structured data (JSON-LD) to estimator and mortgage calculator pages
