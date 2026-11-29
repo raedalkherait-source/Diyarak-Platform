@@ -709,6 +709,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 address { font-style: normal; }
 
+/* High contrast preference */
+@media (prefers-contrast: more) {
+  :root { --border: #000; --muted: #444; }
+  :root[data-theme="dark"], :root:not([data-theme="light"]) { --border: #fff; --muted: #bbb; }
+  .panel, .listing-card, .search-card { border: 1px solid var(--border); }
+  .notice, .form-error, .form-success, .success, .warning { border-inline-start-width: 3px; }
+  .button, button[type="submit"] { border: 2px solid var(--border); font-weight: 700; }
+}
+
 /* Forced colors (Windows High Contrast) */
 @media (forced-colors: active) {
   .button, button { border: 1px solid ButtonText; }
