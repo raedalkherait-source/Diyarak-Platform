@@ -709,6 +709,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 address { font-style: normal; }
 
+/* Forced colors (Windows High Contrast) */
+@media (forced-colors: active) {
+  .button, button { border: 1px solid ButtonText; }
+  .skeleton { border: 1px solid GrayText; }
+  .badge, .status, .verification { border: 1px solid LinkText; }
+  .star.filled { color: LinkText; }
+  .notice, .form-error, .form-success, .success, .warning { border-inline-start: 3px solid LinkText; }
+  .search-card, .panel, .listing-card { border: 1px solid CanvasText; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
