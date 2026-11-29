@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add visually hidden heading to home page quick-links section for screen reader navigation
 - Use semantic `<ul>`/`<li>` with `role="list"` for reviews list
 - Fix Web Share API hydration mismatch in ShareButtons (move detection to useEffect)
 - Wrap search history in `<nav>` landmark with semantic `<ul>`/`<li>`
