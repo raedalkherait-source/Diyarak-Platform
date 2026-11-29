@@ -163,7 +163,7 @@ export default async function SearchPage({ searchParams }: Props) {
       </form>
       </FiltersDisclosure>
 
-      <section aria-live="polite">
+      <section>
         <div className="results-header">
           <h1>{describe(params)}</h1>
           <CurrencyToggle />
