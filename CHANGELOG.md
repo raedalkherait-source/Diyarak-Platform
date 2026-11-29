@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add breadcrumb structured data (JSON-LD) to estimator and mortgage calculator pages
 - Add missing className="field" to project form labels for consistent styling
 - Add aria-label to my-projects publish/unpublish and delete buttons for screen reader disambiguation
 - Add role="status" to settings page save confirmation for screen reader announcement
