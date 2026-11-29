@@ -1,31 +1,50 @@
-import { describe, expect, it } from "vitest";
-import { jsonForScript } from "@/lib/site";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
+import { siteUrl, jsonForScript } from "@/lib/site";
+
+describe("siteUrl", () => {
+  const original = process.env.PORTAL_PUBLIC_URL;
+
+  afterEach(() => {
+    if (original !== undefined) process.env.PORTAL_PUBLIC_URL = original;
+    else delete process.env.PORTAL_PUBLIC_URL;
+  });
+
+  it("returns PORTAL_PUBLIC_URL without trailing slash", () => {
+    process.env.PORTAL_PUBLIC_URL = "https://diyarak.app/";
+    expect(siteUrl()).toBe("https://diyarak.app");
+  });
+
+  it("returns PORTAL_PUBLIC_URL as-is when no trailing slash", () => {
+    process.env.PORTAL_PUBLIC_URL = "https://diyarak.app";
+    expect(siteUrl()).toBe("https://diyarak.app");
+  });
+
+  it("falls back to localhost when unset", () => {
+    delete process.env.PORTAL_PUBLIC_URL;
+    expect(siteUrl()).toBe("http://localhost:3000");
+  });
+});
 
 describe("jsonForScript", () => {
-  it("escapes angle brackets so embedded JSON cannot break out of a script tag", () => {
-    const result = jsonForScript({ text: "</script><img onerror=alert(1)>" });
-    expect(result).not.toContain("<");
-    expect(result).not.toContain(">");
-    expect(result).toContain("\\u003c");
-    expect(result).toContain("\\u003e");
-    expect(JSON.parse(result).text).toBe("</script><img onerror=alert(1)>");
+  it("escapes < and >", () => {
+    expect(jsonForScript("<script>")).toContain("\\u003c");
+    expect(jsonForScript("<script>")).toContain("\\u003e");
+    expect(jsonForScript("<script>")).not.toContain("<");
   });
 
-  it("escapes ampersands", () => {
-    const result = jsonForScript({ q: "a&b" });
-    expect(result).not.toContain("&");
-    expect(JSON.parse(result).q).toBe("a&b");
+  it("escapes &", () => {
+    expect(jsonForScript("a&b")).toContain("\\u0026");
+    expect(jsonForScript("a&b")).not.toContain("&");
   });
 
-  it("escapes line and paragraph separators", () => {
-    const result = jsonForScript({ t: "a b c" });
-    expect(result).not.toContain(" ");
-    expect(result).not.toContain(" ");
-    expect(JSON.parse(result).t).toBe("a b c");
+  it("escapes line separators", () => {
+    expect(jsonForScript("a b")).toContain("\\u2028");
+    expect(jsonForScript("a b")).toContain("\\u2029");
   });
 
-  it("round-trips nested objects", () => {
-    const original = { a: [1, 2], b: { c: "d<e>" } };
-    expect(JSON.parse(jsonForScript(original))).toEqual(original);
+  it("produces valid JSON when parsed back", () => {
+    const input = { name: "<script>alert('xss')</script>", url: "https://example.com?a=1&b=2" };
+    const escaped = jsonForScript(input);
+    expect(JSON.parse(escaped)).toEqual(input);
   });
 });
