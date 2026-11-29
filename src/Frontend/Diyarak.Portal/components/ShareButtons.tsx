@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ShareButtonsProps {
   url: string;
@@ -11,6 +11,11 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   const encoded = encodeURIComponent(url);
   const encodedTitle = encodeURIComponent(title);
   const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+
+  useEffect(() => {
+    setCanShare(typeof navigator.share === "function");
+  }, []);
 
   async function handleNativeShare() {
     try {
@@ -57,7 +62,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
         {copied ? "تم النسخ ✓" : "نسخ الرابط"}
       </button>
       <span role="status" aria-live="polite" className="sr-only">{copied ? "تم نسخ الرابط" : ""}</span>
-      {"share" in globalThis.navigator && (
+      {canShare && (
         <button type="button" className="button secondary share-btn" onClick={handleNativeShare} title="مشاركة">
           مشاركة
         </button>
