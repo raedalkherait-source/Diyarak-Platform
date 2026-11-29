@@ -77,10 +77,10 @@ export default async function ContractorsPage({
               <h2 className="contractor-name">{c.name}</h2>
               {ratingMap[c.id] != null && ratingMap[c.id]!.count > 0 && (
                 <p className="agency-rating">
-                  <span className="stars">
+                  <span className="stars" aria-hidden="true">
                     {Array.from({ length: 5 }, (_, i) => <span key={i} className={i < Math.round(ratingMap[c.id]!.average) ? "star filled" : "star"}>★</span>)}
                   </span>
-                  <span className="rating-text">{ratingMap[c.id]!.average.toFixed(1)} ({ratingMap[c.id]!.count})</span>
+                  <span className="rating-text">{ratingMap[c.id]!.average.toFixed(1)} من 5 ({ratingMap[c.id]!.count} تقييم)</span>
                 </p>
               )}
               <p className="contractor-meta">
