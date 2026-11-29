@@ -91,6 +91,7 @@ export default function MyProjectsPage() {
               <div className="card-actions">
                 <button
                   className={`button small ${project.isPublished ? "secondary" : ""}`}
+                  aria-label={`${project.isPublished ? "إلغاء نشر" : "نشر"} ${project.name}`}
                   onClick={() => toggleOffPlanPublish(project.id, project.version, !project.isPublished)}
                 >
                   {project.isPublished ? "إلغاء النشر" : "نشر"}
@@ -98,6 +99,7 @@ export default function MyProjectsPage() {
                 {!project.isPublished && (
                   <button
                     className="button small danger"
+                    aria-label={`حذف ${project.name}`}
                     onClick={() => {
                       if (confirm("هل أنت متأكد من حذف هذا المشروع؟")) {
                         deleteOffPlanProject(project.id);
