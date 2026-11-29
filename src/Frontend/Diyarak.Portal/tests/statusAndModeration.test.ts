@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { listingStatusLabels, closureReasonLabels } from "@/lib/status";
+import { reportReasonLabels } from "@/lib/moderation";
+import { label } from "@/lib/labels";
+
+describe("listingStatusLabels", () => {
+  it("covers all expected statuses", () => {
+    const expected = ["Draft", "Published", "Paused", "Closed", "Suspended"];
+    for (const status of expected) {
+      expect(listingStatusLabels).toHaveProperty(status);
+    }
+  });
+
+  it("has non-empty Arabic labels", () => {
+    for (const value of Object.values(listingStatusLabels)) {
+      expect(value.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("works with the label helper", () => {
+    expect(label(listingStatusLabels, "Draft")).toBe("مسودة");
+    expect(label(listingStatusLabels, "Unknown")).toBe("Unknown");
+  });
+});
+
+describe("closureReasonLabels", () => {
+  it("covers all closure reasons", () => {
+    const expected = ["Sold", "Rented", "Withdrawn"];
+    for (const reason of expected) {
+      expect(closureReasonLabels).toHaveProperty(reason);
+    }
+  });
+
+  it("has non-empty Arabic labels", () => {
+    for (const value of Object.values(closureReasonLabels)) {
+      expect(value.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("reportReasonLabels", () => {
+  it("covers all report reasons", () => {
+    const expected = ["FraudOrScam", "IncorrectInformation", "AlreadySoldOrRented", "Duplicate", "InappropriateContent", "Other"];
+    for (const reason of expected) {
+      expect(reportReasonLabels).toHaveProperty(reason);
+    }
+  });
+
+  it("has non-empty Arabic labels", () => {
+    for (const value of Object.values(reportReasonLabels)) {
+      expect(value.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("works with the label helper", () => {
+    expect(label(reportReasonLabels, "FraudOrScam")).toBe("احتيال أو نصب");
+  });
+});
