@@ -1,74 +1,64 @@
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Diyarak.Api.Tests;
 
 public sealed class UseCaseRegistrationTests
 {
-    private sealed class SampleUseCase;
-    private abstract class AbstractUseCase;
-    private sealed class NotAUseCaseHelper;
-    private sealed class AnotherUseCase;
-
     [Fact]
-    public void Registers_concrete_UseCase_classes_as_scoped()
+    public void Registers_concrete_classes_ending_in_UseCase()
     {
         var services = new ServiceCollection();
 
-        services.AddUseCasesFromAssemblies(
-            typeof(UseCaseRegistrationTests).Assembly);
+        services.AddUseCasesFromAssemblies(typeof(FakeUseCase).Assembly);
 
-        ServiceProvider provider = services.BuildServiceProvider();
-
-        using var scope = provider.CreateScope();
-        var sample = scope.ServiceProvider.GetService<SampleUseCase>();
-        var another = scope.ServiceProvider.GetService<AnotherUseCase>();
-
-        Assert.NotNull(sample);
-        Assert.NotNull(another);
+        ServiceDescriptor? descriptor = services.FirstOrDefault(
+            sd => sd.ServiceType == typeof(FakeUseCase));
+        Assert.NotNull(descriptor);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Fact]
-    public void Skips_abstract_classes_and_non_UseCase_types()
+    public void Ignores_abstract_use_case_classes()
     {
         var services = new ServiceCollection();
 
-        services.AddUseCasesFromAssemblies(
-            typeof(UseCaseRegistrationTests).Assembly);
+        services.AddUseCasesFromAssemblies(typeof(AbstractBaseUseCase).Assembly);
 
-        ServiceProvider provider = services.BuildServiceProvider();
-
-        using var scope = provider.CreateScope();
-        var helper = scope.ServiceProvider.GetService<NotAUseCaseHelper>();
-        var abstractUc = scope.ServiceProvider.GetService<AbstractUseCase>();
-
-        Assert.Null(helper);
-        Assert.Null(abstractUc);
+        Assert.DoesNotContain(services, sd => sd.ServiceType == typeof(AbstractBaseUseCase));
     }
 
     [Fact]
-    public void Scans_multiple_assemblies()
+    public void Ignores_classes_not_ending_in_UseCase()
     {
         var services = new ServiceCollection();
-        var thisAssembly = typeof(UseCaseRegistrationTests).Assembly;
 
-        services.AddUseCasesFromAssemblies(thisAssembly, thisAssembly);
+        services.AddUseCasesFromAssemblies(typeof(NotAHandler).Assembly);
 
-        ServiceProvider provider = services.BuildServiceProvider();
-
-        using var scope = provider.CreateScope();
-        var sample = scope.ServiceProvider.GetService<SampleUseCase>();
-        Assert.NotNull(sample);
+        Assert.DoesNotContain(services, sd => sd.ServiceType == typeof(NotAHandler));
     }
 
     [Fact]
-    public void Returns_the_service_collection_for_chaining()
+    public void Returns_same_service_collection()
     {
         var services = new ServiceCollection();
 
-        IServiceCollection result = services.AddUseCasesFromAssemblies(
-            typeof(UseCaseRegistrationTests).Assembly);
+        IServiceCollection result = services.AddUseCasesFromAssemblies(typeof(FakeUseCase).Assembly);
 
         Assert.Same(services, result);
     }
+
+    [Fact]
+    public void Handles_empty_assembly_array()
+    {
+        var services = new ServiceCollection();
+
+        services.AddUseCasesFromAssemblies();
+
+        Assert.Empty(services);
+    }
 }
+
+public sealed class FakeUseCase;
+public abstract class AbstractBaseUseCase;
+public sealed class NotAHandler;
