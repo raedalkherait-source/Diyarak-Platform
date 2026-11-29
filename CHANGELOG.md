@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add `aria-invalid` and `aria-describedby` to login form inputs for screen reader error association
 - Split manifest SVG icon into separate `any` and `maskable` entries to fix Chrome DevTools warning
 - Consolidate scattered print CSS rules into single `@media print` block; add missing selectors for back-to-top, lightbox, compare toggle, and listing notes
 - Add favicon metadata to root layout (SVG + PNG + Apple touch icon); remove redundant manual link
