@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for listing form parsing and validation (parseListingForm)
 - Add tests for session cookie helpers and SEO indexability (tokenExpiryMs, needsRenewal, isIndexableSearch)
 - Add tests for search utility functions (toApiQuery, parseBbox, formatBbox, pageHref, savedSearchQuery)
 - Add tests for phone, currency, errors, and redirects utilities (normalizePhone, convertPrice, errorMessage, safeNextPath)
