@@ -16,7 +16,7 @@ export function ListingCard({ listing, priority = false }: { listing: PublicList
 
   return (
     <article className={listing.featured ? "card featured" : "card"}>
-      <Link href={`/listings/${listing.listingId}`} aria-label={listing.headline}>
+      <Link href={`/listings/${listing.listingId}`} aria-hidden="true" tabIndex={-1}>
         <div className="card-media">
           {cover ? (
             <Image
