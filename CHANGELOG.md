@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for SyrianGovernorate enum completeness (14 governorates, contiguous values)
 - Add domain tests for AgencyPackage aggregate (quota, expiry, revoke, note sanitization)
 - Add domain tests for Agency verification workflow (request, verify, reject, rename reset)
 - Add domain tests for OffPlanProject aggregate in Company module (validation, price range, publish guards)
