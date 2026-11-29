@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add prefers-contrast: more CSS for strengthened borders on panels, cards, and buttons
 - Add forced-colors (Windows High Contrast) CSS support for buttons, panels, badges, and focus indicators
 - Add tests for statistics and geo utility functions (isLikelyBot, niceMax, insideSyria, parseCoordinates)
 - Add tests for format and contact utility functions (formatPrice, formatFloor, isListingId, whatsAppLink, displayPhone)
