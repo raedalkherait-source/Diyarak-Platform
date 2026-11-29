@@ -177,7 +177,7 @@ export default async function ListingPage({ params }: Props) {
           <RecentlyViewedList excludeId={listing.listingId} />
         </div>
 
-        <aside className="desktop-only">
+        <aside className="desktop-only" aria-label="معلومات التواصل">
           <ContactPanel listing={listing} />
         </aside>
       </div>
