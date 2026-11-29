@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add role="status" to featured listing confirmation and listing notes save feedback
 - Add role="alert" to agency rejection, listing suspension, and payment rejection messages
 - Add role="alert" to quota exhaustion warning on publisher dashboard
 - Add ARIA roles to login page expired-session and signed-out status messages
