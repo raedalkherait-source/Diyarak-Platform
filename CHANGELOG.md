@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add domain tests for ListingReport aggregate (construction validation, resolve lifecycle, Restore roundtrip)
 - Add tests for PublishedMapArea validation (coordinate bounds, span limits, non-finite values)
 - Add tests for StatisticsCalendar (Damascus UTC+3 date rollover and local hour)
 - Add tests for PhoneVerificationCode (generate format, IsWellFormed validation, challenge-bound hashing, constant-time Matches)
