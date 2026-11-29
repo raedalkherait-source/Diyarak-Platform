@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for search utility functions (toApiQuery, parseBbox, formatBbox, pageHref, savedSearchQuery)
 - Add tests for phone, currency, errors, and redirects utilities (normalizePhone, convertPrice, errorMessage, safeNextPath)
 - Add prefers-contrast: more CSS for strengthened borders on panels, cards, and buttons
 - Add forced-colors (Windows High Contrast) CSS support for buttons, panels, badges, and focus indicators
