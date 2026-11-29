@@ -67,7 +67,7 @@ export function FeatureListingPanel({
         </p>
       ) : (
         <form action={action} className="listing-form" noValidate>
-          {lastRejected?.decisionNote ? <p className="form-error">رُفض الطلب السابق: {lastRejected.decisionNote}</p> : null}
+          {lastRejected?.decisionNote ? <p className="form-error" role="alert">رُفض الطلب السابق: {lastRejected.decisionNote}</p> : null}
           {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
           <div className="intent-tabs" role="radiogroup" aria-label="مدة التمييز">
             {catalog.products.map((product, index) => (
