@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Consolidate scattered print CSS rules into single `@media print` block; add missing selectors for back-to-top, lightbox, compare toggle, and listing notes
 - Add favicon metadata to root layout (SVG + PNG + Apple touch icon); remove redundant manual link
 - Wrap contact page email and WhatsApp links in semantic `<address>` elements
 - Fix `ar-SY` → `ar-SY-u-nu-latn` locale for package expiry date (consistent Western numerals)
