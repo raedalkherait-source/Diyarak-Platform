@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { breadcrumbStructuredData } from "@/lib/seo";
+import { jsonForScript } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "تقدير قيمة العقار",
@@ -11,5 +13,14 @@ export const metadata: Metadata = {
 };
 
 export default function EstimatorLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(breadcrumbStructuredData([
+        { name: "الرئيسية", href: "/" },
+        { name: "أدوات عقارية", href: "/tools" },
+        { name: "تقدير قيمة العقار" },
+      ])) }} />
+      {children}
+    </>
+  );
 }
