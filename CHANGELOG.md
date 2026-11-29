@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for PhoneNumber, EmailAddress, and GeoCoordinate domain primitives (Create/TryCreate, validation, equality)
 - Add tests for SavedSearchAlertOptions (validation, SMS message formatting, defaults)
 - Add tests for PhoneAccount identity entity (construction, record equality)
 - Add domain tests for ListingReport aggregate (construction validation, resolve lifecycle, Restore roundtrip)
