@@ -125,7 +125,7 @@ export default function SettingsPage() {
 
       <div className="settings-actions">
         <button type="button" className="button" onClick={save}>حفظ الإعدادات</button>
-        {saved ? <span className="success">تم الحفظ</span> : null}
+        {saved ? <span className="success" role="status">تم الحفظ</span> : null}
       </div>
     </div>
   );
