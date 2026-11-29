@@ -114,6 +114,7 @@ export default async function HomePage() {
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">ديارك بالأرقام</h2>
           <div className="stats-bar">
             <div className="stat-item">
               <span className="stat-number">14</span>
