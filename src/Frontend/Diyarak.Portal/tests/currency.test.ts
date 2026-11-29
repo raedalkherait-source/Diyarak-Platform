@@ -2,40 +2,33 @@ import { describe, expect, it } from "vitest";
 import { convertPrice } from "@/lib/currency";
 
 describe("convertPrice", () => {
-  const rate = 14500;
+  const rate = 15000;
 
   it("converts USD to SYP", () => {
-    const result = convertPrice(100, "USD", "SYP", rate);
-    expect(result).toEqual({ amount: 1450000, currency: "SYP" });
+    expect(convertPrice(100, "USD", "SYP", rate)).toEqual({ amount: 1_500_000, currency: "SYP" });
   });
 
-  it("converts SYP to USD with two decimal places", () => {
-    const result = convertPrice(1450000, "SYP", "USD", rate);
-    expect(result).toEqual({ amount: 100, currency: "USD" });
+  it("converts SYP to USD", () => {
+    expect(convertPrice(1_500_000, "SYP", "USD", rate)).toEqual({ amount: 100, currency: "USD" });
   });
 
-  it("rounds SYP to USD correctly", () => {
-    const result = convertPrice(100000, "SYP", "USD", rate);
-    expect(result).toEqual({ amount: 6.9, currency: "USD" });
+  it("returns same currency when already matching", () => {
+    expect(convertPrice(5000, "USD", "USD", rate)).toEqual({ amount: 5000, currency: "USD" });
   });
 
-  it("returns same amount when currencies match", () => {
-    const result = convertPrice(500, "USD", "USD", rate);
-    expect(result).toEqual({ amount: 500, currency: "USD" });
+  it("returns null amount when amount is null", () => {
+    expect(convertPrice(null, "USD", "SYP", rate)).toEqual({ amount: null, currency: "SYP" });
   });
 
-  it("returns same amount when fromCurrency is null", () => {
-    const result = convertPrice(500, null, "USD", rate);
-    expect(result).toEqual({ amount: 500, currency: "USD" });
+  it("returns original when fromCurrency is null", () => {
+    expect(convertPrice(500, null, "USD", rate)).toEqual({ amount: 500, currency: "USD" });
   });
 
-  it("handles null amount", () => {
-    const result = convertPrice(null, "USD", "SYP", rate);
-    expect(result).toEqual({ amount: null, currency: "SYP" });
+  it("returns original for unknown currency pair", () => {
+    expect(convertPrice(1000, "TRY", "USD", rate)).toEqual({ amount: 1000, currency: "TRY" });
   });
 
-  it("passes through unknown currency pairs unchanged", () => {
-    const result = convertPrice(100, "EUR", "USD", rate);
-    expect(result).toEqual({ amount: 100, currency: "EUR" });
+  it("rounds SYP to USD to two decimal places", () => {
+    expect(convertPrice(10_000, "SYP", "USD", rate)).toEqual({ amount: 0.67, currency: "USD" });
   });
 });

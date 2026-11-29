@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeNextPath } from "@/lib/redirects";
 
 describe("safeNextPath", () => {
-  it("accepts a relative path", () => {
+  it("accepts valid relative path", () => {
     expect(safeNextPath("/my/listings")).toBe("/my/listings");
   });
 
@@ -18,19 +18,27 @@ describe("safeNextPath", () => {
     expect(safeNextPath("")).toBe("/my");
   });
 
-  it("rejects protocol-relative URLs (open redirect)", () => {
+  it("rejects protocol-relative URL (open redirect)", () => {
     expect(safeNextPath("//evil.com")).toBe("/my");
   });
 
-  it("rejects paths with backslashes", () => {
-    expect(safeNextPath("/foo\\bar")).toBe("/my");
+  it("rejects path with backslash", () => {
+    expect(safeNextPath("/my\\evil")).toBe("/my");
   });
 
-  it("rejects absolute URLs", () => {
+  it("rejects absolute URL", () => {
     expect(safeNextPath("https://evil.com")).toBe("/my");
   });
 
   it("uses custom fallback", () => {
     expect(safeNextPath(null, "/")).toBe("/");
+  });
+
+  it("accepts root path", () => {
+    expect(safeNextPath("/")).toBe("/");
+  });
+
+  it("accepts path with query string", () => {
+    expect(safeNextPath("/search?q=test")).toBe("/search?q=test");
   });
 });
