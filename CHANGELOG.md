@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add domain tests for PaymentOrder aggregate (create validation, lifecycle, double-decide guards)
 - Add tests for PublicApproximateLocation and UseCaseRegistration (grid snapping, convention scanning)
 - Add tests for TrustedProxy and ClientRateLimiting service collection extensions (proxy validation, rate limit guards)
 - Add tests for MarketListingUpdateRequestParser (JSON patch parsing and validation)
