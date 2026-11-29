@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add aria-label to my-projects publish/unpublish and delete buttons for screen reader disambiguation
 - Add role="status" to settings page save confirmation for screen reader announcement
 - Add accessible text and title to verified badge on projects page for screen readers
 - Add role="alert" to offline page for screen reader announcement
