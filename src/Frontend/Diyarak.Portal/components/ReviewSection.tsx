@@ -78,18 +78,21 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
         <p className="form-success review-success" role="status">تم إرسال تقييمك بنجاح!</p>
       )}
 
-      <div className="reviews-list">
-        {reviews.map((review) => (
-          <div key={review.id} className="review-card">
-            <StarRating value={review.rating} />
-            {review.comment && <p className="review-comment">{review.comment}</p>}
-            <time className="review-time" dateTime={review.createdAt}>
-              {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
-            </time>
-          </div>
-        ))}
-        {reviews.length === 0 && <p className="notice">لا توجد تقييمات بعد.</p>}
-      </div>
+      {reviews.length > 0 ? (
+        <ul className="reviews-list" role="list">
+          {reviews.map((review) => (
+            <li key={review.id} className="review-card">
+              <StarRating value={review.rating} />
+              {review.comment && <p className="review-comment">{review.comment}</p>}
+              <time className="review-time" dateTime={review.createdAt}>
+                {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
+              </time>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="notice">لا توجد تقييمات بعد.</p>
+      )}
     </section>
   );
 }
