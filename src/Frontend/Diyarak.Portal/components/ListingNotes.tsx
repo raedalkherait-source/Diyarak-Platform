@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "diyarak_notes";
 
@@ -27,6 +27,9 @@ export function ListingNotes({ listingId }: { listingId: string }) {
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   useEffect(() => {
     const all = loadAll();
@@ -34,6 +37,12 @@ export function ListingNotes({ listingId }: { listingId: string }) {
     setNote(existing);
     if (existing) setOpen(true);
   }, [listingId]);
+
+  const flashSaved = useCallback(() => {
+    clearTimeout(timerRef.current);
+    setSaved(true);
+    timerRef.current = setTimeout(() => setSaved(false), 2000);
+  }, []);
 
   function save() {
     const all = loadAll();
@@ -43,8 +52,7 @@ export function ListingNotes({ listingId }: { listingId: string }) {
       delete all[listingId];
     }
     saveAll(all);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    flashSaved();
   }
 
   function remove() {
@@ -52,8 +60,7 @@ export function ListingNotes({ listingId }: { listingId: string }) {
     delete all[listingId];
     saveAll(all);
     setNote("");
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    flashSaved();
   }
 
   return (

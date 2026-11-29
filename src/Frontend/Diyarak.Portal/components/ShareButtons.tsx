@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface ShareButtonsProps {
   url: string;
@@ -12,9 +12,11 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   const encodedTitle = encodeURIComponent(title);
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     setCanShare(typeof navigator.share === "function");
+    return () => clearTimeout(timerRef.current);
   }, []);
 
   async function handleNativeShare() {
@@ -25,15 +27,16 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
     }
   }
 
-  async function handleCopyLink() {
+  const handleCopyLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(url);
+      clearTimeout(timerRef.current);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      timerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Fallback: ignored
     }
-  }
+  }, [url]);
 
   return (
     <div className="share-buttons">
