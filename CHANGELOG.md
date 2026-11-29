@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for agency ID validation and label utility completeness (isAgencyId, label, verificationStatusLabels)
 - Replace 56 manual use case registrations with convention-based assembly scanning
 - Add tests for site helpers and SEO structured data (siteUrl, jsonForScript, breadcrumbStructuredData, faqStructuredData)
 - Add tests for listing form parsing and validation (parseListingForm)
