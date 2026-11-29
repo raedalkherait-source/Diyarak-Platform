@@ -658,7 +658,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Recently viewed */
 .recently-viewed { margin-block-start: 1.5rem; }
-.recently-viewed-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.recently-viewed-list { display: flex; flex-direction: column; gap: 0.5rem; list-style: none; padding: 0; margin: 0; }
 .recently-viewed-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: inherit; }
 .recently-viewed-title { font-size: 0.875rem; }
 .recently-viewed-price { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
