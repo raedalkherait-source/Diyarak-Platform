@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add backend tests for UseCaseRegistration assembly scanning
 - Add tests for listing edit form validation (parseListingEditForm)
 - Add tests for property form value extraction and merge replacement logic (propertyFormValues, mergePropertyReplacement)
 - Add tests for agency ID validation and label utility completeness (isAgencyId, label, verificationStatusLabels)
