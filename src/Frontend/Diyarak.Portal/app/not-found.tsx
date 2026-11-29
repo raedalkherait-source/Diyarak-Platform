@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="container section">
-      <div className="error-page">
+      <div className="error-page" role="alert">
         <div className="error-code">404</div>
         <h1>الصفحة غير موجودة</h1>
         <p>ربما حُذف الإعلان أو لم يُنشر بعد، أو أن الرابط غير صحيح.</p>
