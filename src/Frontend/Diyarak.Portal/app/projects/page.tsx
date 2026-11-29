@@ -78,7 +78,7 @@ export default async function ProjectsPage({
                 <p className="project-price">{formatPrice(project.minPriceUsd, project.maxPriceUsd)}</p>
                 <p className="project-agency">
                   {project.agency.name}
-                  {project.agency.isVerified && <span className="verified-badge"> ✓</span>}
+                  {project.agency.isVerified && <span className="verified-badge" title="مكتب موثّق من ديارك"> ✓ <span className="sr-only">موثّق</span></span>}
                 </p>
                 {project.expectedCompletion ? (
                   <p className="project-completion">التسليم المتوقع: {project.expectedCompletion}</p>
