@@ -43,7 +43,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
         <section className="panel">
           <h2>التوثيق</h2>
           {agency.verificationStatus === "Rejected" && agency.verificationNote ? (
-            <p className="form-error">سبب الرفض: {agency.verificationNote}</p>
+            <p className="form-error" role="alert">سبب الرفض: {agency.verificationNote}</p>
           ) : null}
           <p className="notice">المكاتب الموثّقة تظهر بعلامة ✓ على صفحتها وعلى كل إعلاناتها، ما يزيد ثقة الزوار.</p>
           <VerificationRequestForm agency={agency} />

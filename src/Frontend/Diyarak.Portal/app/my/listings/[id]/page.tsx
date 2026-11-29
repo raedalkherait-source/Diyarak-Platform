@@ -103,7 +103,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {value.status === "Suspended" ? (
         <section className="panel">
           <h2>أوقفت الإدارة هذا الإعلان</h2>
-          <p className="form-error">{value.moderationNote}</p>
+          <p className="form-error" role="alert">{value.moderationNote}</p>
           <p className="notice">يمكنك تعديل الإعلان لتصحيح المشكلة ثم التواصل مع فريق ديارك، أو سحبه.</p>
           <form action={status} className="toolbar">
             <input type="hidden" name="action" value="close" />
