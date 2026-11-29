@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Use semantic `<ul>`/`<li>` with `role="list"` for recently viewed list
 - Add `<head>` (charset, viewport, title) and `role="alert"` to global error page
 - Add `aria-invalid` and `aria-describedby` to login form inputs for screen reader error association
 - Split manifest SVG icon into separate `any` and `maskable` entries to fix Chrome DevTools warning
