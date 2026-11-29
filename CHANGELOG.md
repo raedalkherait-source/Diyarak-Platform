@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add ARIA roles to login page expired-session and signed-out status messages
 - Add breadcrumb structured data (JSON-LD) to project detail page
 - Add breadcrumb structured data (JSON-LD) to estimator and mortgage calculator pages
 - Add missing className="field" to project form labels for consistent styling
