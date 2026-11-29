@@ -52,14 +52,16 @@ export function RecentlyViewedList({ excludeId }: { excludeId?: string }) {
   return (
     <section className="panel recently-viewed">
       <h2>شاهدت مؤخراً</h2>
-      <div className="recently-viewed-list">
+      <ul className="recently-viewed-list" role="list">
         {items.map((item) => (
-          <Link key={item.id} href={`/listings/${item.id}`} className="recently-viewed-item">
-            <span className="recently-viewed-title">{item.headline}</span>
-            <span className="recently-viewed-price">{item.price}</span>
-          </Link>
+          <li key={item.id}>
+            <Link href={`/listings/${item.id}`} className="recently-viewed-item">
+              <span className="recently-viewed-title">{item.headline}</span>
+              <span className="recently-viewed-price">{item.price}</span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
