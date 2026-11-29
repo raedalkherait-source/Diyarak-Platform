@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for PhoneVerificationCode (generate format, IsWellFormed validation, challenge-bound hashing, constant-time Matches)
+- Add tests for RefreshTokens (create/parse roundtrip, format validation, SHA-256 hashing, constant-time HashEquals)
 - Add domain tests for PaymentOrder aggregate (create validation, lifecycle, double-decide guards)
 - Add tests for PublicApproximateLocation and UseCaseRegistration (grid snapping, convention scanning)
 - Add tests for TrustedProxy and ClientRateLimiting service collection extensions (proxy validation, rate limit guards)
