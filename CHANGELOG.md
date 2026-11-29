@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for PublishedMapArea validation (coordinate bounds, span limits, non-finite values)
+- Add tests for StatisticsCalendar (Damascus UTC+3 date rollover and local hour)
 - Add tests for PhoneVerificationCode (generate format, IsWellFormed validation, challenge-bound hashing, constant-time Matches)
 - Add tests for RefreshTokens (create/parse roundtrip, format validation, SHA-256 hashing, constant-time HashEquals)
 - Add domain tests for PaymentOrder aggregate (create validation, lifecycle, double-decide guards)
