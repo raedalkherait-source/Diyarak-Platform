@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for PublicMarketListingEntityTag.MatchesIfNoneMatch (If-None-Match header parsing, weak prefix, wildcard, case sensitivity)
+- Add tests for OidcAuthenticationOptions.Load (issuer/audience validation, HTTPS requirement, wildcard rejection)
 - Add tests for ModeratorOptions.Load (E.164 phone validation, deduplication, rejection of invalid formats)
 - Add tests for MarketPaginationLinkHeader (Link header generation, prev/next logic, query preservation)
 - Add tests for JwtAccessTokenIssuer (JWT creation, claim validation, signing key, custom lifetime)
