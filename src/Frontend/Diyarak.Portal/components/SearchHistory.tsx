@@ -46,13 +46,17 @@ export function SearchHistory() {
   if (items.length === 0) return null;
 
   return (
-    <div className="search-history">
+    <nav className="search-history" aria-label="عمليات البحث الأخيرة">
       <span className="search-history-label">بحثت مؤخراً:</span>
-      {items.map((item) => (
-        <Link key={item.query} href={`/search?${item.query}`} className="search-history-chip">
-          {item.label}
-        </Link>
-      ))}
-    </div>
+      <ul role="list">
+        {items.map((item) => (
+          <li key={item.query}>
+            <Link href={`/search?${item.query}`} className="search-history-chip">
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

@@ -373,7 +373,9 @@ img { max-width: 100%; display: block; }
 .quick-link-card span { font-size: 0.85rem; color: var(--muted); }
 
 /* Search history */
-.search-history { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block-start: 0.75rem; }
+.search-history { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block-start: 0.75rem; }
+.search-history ul { display: contents; list-style: none; padding: 0; margin: 0; }
+.search-history li { display: contents; }
 .search-history-chip { font-size: 0.8rem; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: inherit; background: var(--bg); }
 .search-history-chip:hover { border-color: var(--brand); }
 
