@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Remove duplicate tab stop from ListingCard image link for keyboard navigation
 - Add distinct aria-label to ambiguous "view all" links on home page for screen reader disambiguation
 - Add visually hidden heading to home page stats-bar section for screen reader navigation
 - Clear setTimeout timers on unmount in ShareButtons and ListingNotes to prevent stale state updates
