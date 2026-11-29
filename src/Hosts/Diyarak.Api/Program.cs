@@ -5,6 +5,7 @@ using Diyarak.Api.Moderation;
 using Diyarak.Api.Payments;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Api.SavedSearchAlerts;
+using Diyarak.Api;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Platform.BuildingBlocks;
@@ -108,57 +109,9 @@ builder.Services.AddRequestTimeouts(options =>
 builder.Services.AddPostgreSqlPersistence(
     postgresConnectionString);
 
-builder.Services.AddScoped<CreatePropertyUseCase>();
-builder.Services.AddScoped<ListOwnedPropertiesUseCase>();
-builder.Services.AddScoped<GetPropertyUseCase>();
-builder.Services.AddScoped<UpdatePropertyUseCase>();
-builder.Services.AddScoped<CreateListingUseCase>();
-builder.Services.AddScoped<ListOwnedListingsUseCase>();
-builder.Services.AddScoped<GetListingUseCase>();
-builder.Services.AddScoped<GetPublishedListingUseCase>();
-builder.Services.AddScoped<ListPublishedListingsUseCase>();
-builder.Services.AddScoped<UpdateListingUseCase>();
-builder.Services.AddScoped<PublishListingUseCase>();
-builder.Services.AddScoped<ChangeListingStatusUseCase>();
-builder.Services.AddScoped<DeleteDraftListingUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Favorites.AddListingFavoriteUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Favorites.RemoveListingFavoriteUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Favorites.GetListingFavoriteStatusUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Favorites.ListListingFavoritesUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.SavedSearches.CreateSavedSearchUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.SavedSearches.ListSavedSearchesUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.SavedSearches.MarkSavedSearchSeenUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.SavedSearches.DeleteSavedSearchUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.SavedSearches.SetSavedSearchAlertsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Statistics.RecordListingViewUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Statistics.GetListingStatisticsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Statistics.ListOwnedListingStatisticsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.SaveMyAgencyUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.GetMyAgencyUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.RequestAgencyVerificationUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.DecideAgencyVerificationUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.GetPublicAgencyUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.AssignAgencyPackageUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.RevokeAgencyPackageUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Agencies.GetListingQuotaUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.BulkImport.BulkImportListingsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.CreateOffPlanProjectUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.UpdateOffPlanProjectUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.PublishOffPlanProjectUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.DeleteOffPlanProjectUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.ListMyOffPlanProjectsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.ListPublicOffPlanProjectsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.OffPlanProjects.GetPublicOffPlanProjectUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.CreateContractorUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.UpdateContractorUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.ToggleContractorPublishUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.DeleteContractorUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.GetMyContractorUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Contractors.ListPublicContractorsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Reviews.CreateReviewUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Reviews.DeleteReviewUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Reviews.ListSubjectReviewsUseCase>();
-builder.Services.AddScoped<Diyarak.Market.Application.Reviews.GetSubjectRatingUseCase>();
+builder.Services.AddUseCasesFromAssemblies(
+    typeof(CreatePropertyUseCase).Assembly,
+    typeof(Diyarak.Platform.Identity.Application.RequestPhoneVerificationUseCase).Assembly);
 builder.Services.AddModeration(builder.Configuration);
 builder.Services.AddPayments();
 // After phone authentication, which registers the SMS gateway the alerts reuse.
@@ -169,11 +122,6 @@ builder.Services.AddSingleton<IListingPhotoStorage>(
     _ => new FileSystemListingPhotoStorage(
         builder.Configuration["Media:FileSystem:RootPath"]
         ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media")));
-builder.Services.AddScoped<UploadListingPhotoUseCase>();
-builder.Services.AddScoped<ListListingPhotosUseCase>();
-builder.Services.AddScoped<DeleteListingPhotoUseCase>();
-builder.Services.AddScoped<GetListingPhotoContentUseCase>();
-builder.Services.AddScoped<GetListingContactUseCase>();
 
 var app = builder.Build();
 
