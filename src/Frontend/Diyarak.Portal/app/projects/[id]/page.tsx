@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOffPlanProject } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
+import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -51,6 +52,11 @@ export default async function ProjectDetailPage({ params }: Props) {
   return (
     <div className="container section">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(structured) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(breadcrumbStructuredData([
+        { name: "الرئيسية", href: "/" },
+        { name: "مشاريع على المخطط", href: "/projects" },
+        { name: project.name },
+      ])) }} />
       <nav className="breadcrumbs" aria-label="مسار التنقل">
         <Link href="/">الرئيسية</Link>
         <span>›</span>
