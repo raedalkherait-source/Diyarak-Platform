@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for ModeratorOptions.Load (E.164 phone validation, deduplication, rejection of invalid formats)
+- Add tests for MarketPaginationLinkHeader (Link header generation, prev/next logic, query preservation)
 - Add tests for JwtAccessTokenIssuer (JWT creation, claim validation, signing key, custom lifetime)
 - Add tests for PhoneAuthenticationOptions.Load (config validation, issuer/audience/key/lifetime/sender rules)
 - Add expanded tests for PhoneNumber, EmailAddress, and GeoCoordinate domain primitives (Create/TryCreate, validation, equality)
