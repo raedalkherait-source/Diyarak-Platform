@@ -121,15 +121,15 @@ export default function MyProjectsPage() {
 function ProjectFormFields() {
   return (
     <>
-      <label>
+      <label className="field">
         اسم المشروع
         <input type="text" name="name" required minLength={3} maxLength={120} />
       </label>
-      <label>
+      <label className="field">
         الوصف
         <textarea name="description" rows={4} maxLength={4000} />
       </label>
-      <label>
+      <label className="field">
         المحافظة
         <select name="governorate" required>
           <option value="">اختر المحافظة</option>
@@ -138,11 +138,11 @@ function ProjectFormFields() {
           ))}
         </select>
       </label>
-      <label>
+      <label className="field">
         المنطقة / الحي
         <input type="text" name="district" required maxLength={100} />
       </label>
-      <label>
+      <label className="field">
         حالة البناء
         <select name="constructionStatus" required>
           {Object.entries(constructionStatusLabels).map(([key, label]) => (
@@ -150,19 +150,19 @@ function ProjectFormFields() {
           ))}
         </select>
       </label>
-      <label>
+      <label className="field">
         عدد الوحدات
         <input name="totalUnits" inputMode="numeric" maxLength={6} required />
       </label>
-      <label>
+      <label className="field">
         الحد الأدنى للسعر (USD)
         <input name="minPriceUsd" inputMode="decimal" maxLength={20} />
       </label>
-      <label>
+      <label className="field">
         الحد الأعلى للسعر (USD)
         <input name="maxPriceUsd" inputMode="decimal" maxLength={20} />
       </label>
-      <label>
+      <label className="field">
         تاريخ التسليم المتوقع
         <input type="date" name="expectedCompletion" />
       </label>
