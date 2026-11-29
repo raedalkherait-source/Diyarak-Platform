@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add domain tests for Review aggregate in Company module (rating, comment validation, guard clauses)
 - Add tests for status and moderation label completeness (listingStatusLabels, closureReasonLabels, reportReasonLabels)
 - Add architecture test ensuring all projects are included in the solution file
 - Add backend tests for UseCaseRegistration assembly scanning
