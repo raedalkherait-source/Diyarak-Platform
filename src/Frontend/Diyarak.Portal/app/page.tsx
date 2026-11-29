@@ -78,6 +78,7 @@ export default async function HomePage() {
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">خدمات ديارك</h2>
           <div className="quick-links">
             <Link href="/contractors" className="quick-link-card">
               <strong>دليل المقاولين</strong>
