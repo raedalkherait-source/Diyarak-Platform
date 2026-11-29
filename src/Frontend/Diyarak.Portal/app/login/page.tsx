@@ -10,8 +10,8 @@ export default async function LoginPage({ searchParams }: Props) {
   const params = await searchParams;
   return (
     <div className="container section">
-      {params.expired ? <p className="notice center">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}
-      {params.signedOut === "all" ? <p className="success center">تم تسجيل خروجك من جميع الأجهزة.</p> : null}
+      {params.expired ? <p className="notice center" role="alert">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}
+      {params.signedOut === "all" ? <p className="success center" role="status">تم تسجيل خروجك من جميع الأجهزة.</p> : null}
       <LoginForm next={safeNextPath(params.next)} />
     </div>
   );
