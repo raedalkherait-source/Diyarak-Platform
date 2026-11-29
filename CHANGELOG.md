@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add rel="noopener noreferrer" to admin page target=_blank links
 - Remove duplicate tab stop from ListingCard image link for keyboard navigation
 - Add distinct aria-label to ambiguous "view all" links on home page for screen reader disambiguation
 - Add visually hidden heading to home page stats-bar section for screen reader navigation
