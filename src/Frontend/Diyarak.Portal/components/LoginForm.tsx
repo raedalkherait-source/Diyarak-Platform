@@ -32,6 +32,8 @@ export function LoginForm({ next }: { next: string }) {
               placeholder="09xx xxx xxx"
               defaultValue={state.phone}
               required
+              aria-invalid={state.step === "phone" && !!state.error}
+              aria-describedby={state.step === "phone" && state.error ? "login-error" : undefined}
             />
           </label>
           <button className="button" type="submit" name="intent" value="request">إرسال الرمز</button>
@@ -55,6 +57,8 @@ export function LoginForm({ next }: { next: string }) {
               dir="ltr"
               required
               autoFocus
+              aria-invalid={state.step === "code" && !!state.error}
+              aria-describedby={state.step === "code" && state.error ? "login-error" : undefined}
             />
           </label>
           <button className="button" type="submit" name="intent" value="verify">دخول</button>
@@ -64,7 +68,7 @@ export function LoginForm({ next }: { next: string }) {
           <input type="hidden" name="phone" value={state.phone} />
         </>
       )}
-      {state.error ? <p className="form-error" role="alert">{state.error}</p> : null}
+      {state.error ? <p id="login-error" className="form-error" role="alert">{state.error}</p> : null}
     </form>
   );
 }
