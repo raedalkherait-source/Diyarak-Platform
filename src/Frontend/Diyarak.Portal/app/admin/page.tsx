@@ -58,7 +58,7 @@ export default async function AdminPage() {
           {pendingPayments.map((order) => (
             <li key={order.orderId} className="panel moderation-item">
               <div>
-                <h3><Link href={`/listings/${order.listingId}`} target="_blank">تمييز {order.days} يوماً</Link></h3>
+                <h3><Link href={`/listings/${order.listingId}`} target="_blank" rel="noopener noreferrer">تمييز {order.days} يوماً</Link></h3>
                 <p className="notice">
                   {order.amount.toLocaleString("en-US")} {order.currency} · {order.method} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
                   <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
@@ -81,7 +81,7 @@ export default async function AdminPage() {
           {pendingAgencies.map((agency) => (
             <li key={agency.agencyId} className="panel moderation-item">
               <div>
-                <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank">{agency.name}</Link></h3>
+                <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
                 <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong></p>
               </div>
               <form action={decideAgency.bind(null, agency.agencyId)} className="toolbar">
@@ -104,7 +104,7 @@ export default async function AdminPage() {
                 <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
                 <h3>
                   {listing.status === "Published" ? (
-                    <Link href={`/listings/${listing.listingId}`} target="_blank">{listing.headline ?? "بدون عنوان"}</Link>
+                    <Link href={`/listings/${listing.listingId}`} target="_blank" rel="noopener noreferrer">{listing.headline ?? "بدون عنوان"}</Link>
                   ) : (
                     listing.headline ?? "بدون عنوان"
                   )}
