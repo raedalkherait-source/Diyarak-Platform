@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Area (unit conversions, Dunum↔Hectare, equality, boundaries)
+- Add expanded tests for API Contracts (ApiResponse, PagedResponse, FilterContract, ProblemContract, SortContract)
 - Add expanded tests for Error record (factory methods, equality), PageRequest (Skip calculation, boundaries), and BusinessRule (check/exception lifecycle)
 - Add tests for LanguageCode domain primitive (BCP 47 validation, subtags, whitespace trimming)
 - Add tests for CountryCode domain primitive (ISO 3166-1 alpha-2, uppercase normalization, Syria constant)
