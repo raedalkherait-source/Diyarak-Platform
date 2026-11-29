@@ -12,7 +12,7 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <div className="container section offline-page">
+    <div className="container section offline-page" role="alert">
       <h1>غير متصل بالإنترنت</h1>
       <p>تحقق من اتصالك بالإنترنت وحاول مجدداً. ستُعاد المحاولة تلقائياً عند عودة الاتصال.</p>
       <button type="button" className="button" onClick={() => window.location.reload()}>
