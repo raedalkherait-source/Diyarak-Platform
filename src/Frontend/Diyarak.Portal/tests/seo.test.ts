@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isIndexableSearch } from "@/lib/seo";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
+import { isIndexableSearch, breadcrumbStructuredData, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
 
 describe("isIndexableSearch", () => {
   it("allows simple governorate filter", () => {
@@ -36,5 +36,54 @@ describe("isIndexableSearch", () => {
 
   it("ignores empty string values", () => {
     expect(isIndexableSearch({ governorate: "Damascus", district: "" })).toBe(true);
+  });
+});
+
+describe("structured data", () => {
+  const original = process.env.PORTAL_PUBLIC_URL;
+
+  beforeEach(() => { process.env.PORTAL_PUBLIC_URL = "https://diyarak.app"; });
+  afterEach(() => {
+    if (original !== undefined) process.env.PORTAL_PUBLIC_URL = original;
+    else delete process.env.PORTAL_PUBLIC_URL;
+  });
+
+  it("breadcrumbStructuredData builds BreadcrumbList", () => {
+    const result = breadcrumbStructuredData([
+      { name: "الرئيسية", href: "/" },
+      { name: "بحث" },
+    ]);
+    expect(result["@type"]).toBe("BreadcrumbList");
+    const items = result.itemListElement as Array<Record<string, unknown>>;
+    expect(items).toHaveLength(2);
+    expect(items[0]!.position).toBe(1);
+    expect(items[0]!.item).toBe("https://diyarak.app/");
+    expect(items[1]!.position).toBe(2);
+    expect(items[1]!).not.toHaveProperty("item");
+  });
+
+  it("websiteStructuredData includes SearchAction", () => {
+    const result = websiteStructuredData();
+    expect(result["@type"]).toBe("WebSite");
+    expect(result.name).toBe("ديارك");
+    expect(result.url).toBe("https://diyarak.app");
+    const action = result.potentialAction as Record<string, unknown>;
+    expect(action["@type"]).toBe("SearchAction");
+  });
+
+  it("organizationStructuredData includes logo and area", () => {
+    const result = organizationStructuredData();
+    expect(result["@type"]).toBe("Organization");
+    expect(result.logo).toBe("https://diyarak.app/icon-192.png");
+    const area = result.areaServed as Record<string, unknown>;
+    expect(area.name).toBe("سوريا");
+  });
+
+  it("faqStructuredData builds FAQPage", () => {
+    const result = faqStructuredData([{ question: "ما هو ديارك؟", answer: "منصة عقارات." }]);
+    expect(result["@type"]).toBe("FAQPage");
+    const entities = result.mainEntity as Array<Record<string, unknown>>;
+    expect(entities).toHaveLength(1);
+    expect(entities[0]!["@type"]).toBe("Question");
   });
 });
