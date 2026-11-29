@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for TrustedProxy and ClientRateLimiting service collection extensions (proxy validation, rate limit guards)
 - Add tests for MarketListingUpdateRequestParser (JSON patch parsing and validation)
 - Add tests for SyrianGovernorate enum completeness (14 governorates, contiguous values)
 - Add domain tests for AgencyPackage aggregate (quota, expiry, revoke, note sanitization)
