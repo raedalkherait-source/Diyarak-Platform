@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add /.well-known/security.txt endpoint (RFC 9116) for vulnerability disclosure
 - Add loading skeletons to remaining dashboard pages (/my/projects, /my/new, /my/contractor, /my/import)
 - Add loading skeleton states to publisher dashboard pages (/my, listings, agency, settings, favorites, searches)
 - Add role="status" to featured listing confirmation and listing notes save feedback
