@@ -171,6 +171,24 @@ public sealed class ArchitectureTests
             }
     }
 
+    [Fact]
+    public void All_csproj_files_are_included_in_the_solution()
+    {
+        string solutionPath = Path.Combine(Root, "Diyarak.Platform.All.sln");
+        string solutionContent = File.ReadAllText(solutionPath);
+
+        string[] allProjects = Directory
+            .EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories)
+            .Where(f => !f.Contains("/obj/") && !f.Contains("/bin/"))
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(n => n is not null)
+            .Cast<string>()
+            .ToArray();
+
+        foreach (string project in allProjects)
+            Assert.Contains(project, solutionContent);
+    }
+
     private static string[] ReadPackageReferences(string project)
     {
         XDocument document = XDocument.Load(project);
