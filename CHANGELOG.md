@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for statistics and geo utility functions (isLikelyBot, niceMax, insideSyria, parseCoordinates)
 - Add tests for format and contact utility functions (formatPrice, formatFloor, isListingId, whatsAppLink, displayPhone)
 - Add /.well-known/security.txt endpoint (RFC 9116) for vulnerability disclosure
 - Add loading skeletons to remaining dashboard pages (/my/projects, /my/new, /my/contractor, /my/import)
