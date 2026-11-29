@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for SavedSearchAlertOptions (validation, SMS message formatting, defaults)
+- Add tests for PhoneAccount identity entity (construction, record equality)
 - Add domain tests for ListingReport aggregate (construction validation, resolve lifecycle, Restore roundtrip)
 - Add tests for PublishedMapArea validation (coordinate bounds, span limits, non-finite values)
 - Add tests for StatisticsCalendar (Damascus UTC+3 date rollover and local hour)
