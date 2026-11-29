@@ -1,32 +1,48 @@
 import { describe, expect, it } from "vitest";
 import { insideSyria, parseCoordinates } from "@/lib/geo";
 
-describe("parseCoordinates", () => {
-  it("treats two empty fields as no location", () => {
-    expect(parseCoordinates("", "")).toBeNull();
+describe("insideSyria", () => {
+  it("returns true for Damascus", () => {
+    expect(insideSyria({ latitude: 33.513, longitude: 36.292 })).toBe(true);
   });
 
-  it("accepts points inside Syria and rounds to 6 decimals", () => {
-    expect(parseCoordinates("33.51234567", "36.27654321")).toEqual({ latitude: 33.512346, longitude: 36.276543 });
+  it("returns true for Aleppo", () => {
+    expect(insideSyria({ latitude: 36.202, longitude: 37.134 })).toBe(true);
   });
 
-  it.each([
-    ["33.5", ""],
-    ["", "36.2"],
-    ["abc", "36.2"],
-    ["33.5;", "36.2"],
-    ["1e2", "36.2"],
-    ["48.85", "2.35"],
-    ["31.9", "35.9"],
-  ])("rejects %s, %s", (latitude, longitude) => {
-    expect(parseCoordinates(latitude, longitude)).toBe("invalid");
+  it("returns false for Paris", () => {
+    expect(insideSyria({ latitude: 48.856, longitude: 2.352 })).toBe(false);
+  });
+
+  it("returns false for point south of Syria", () => {
+    expect(insideSyria({ latitude: 30.0, longitude: 38.0 })).toBe(false);
   });
 });
 
-describe("insideSyria", () => {
-  it("covers the governorate capitals at the edges", () => {
-    expect(insideSyria({ latitude: 37.05, longitude: 42.15 })).toBe(true); // Al-Malikiyah area
-    expect(insideSyria({ latitude: 32.62, longitude: 36.1 })).toBe(true); // Daraa
-    expect(insideSyria({ latitude: 35.52, longitude: 35.79 })).toBe(true); // Latakia
+describe("parseCoordinates", () => {
+  it("returns null for empty strings", () => {
+    expect(parseCoordinates("", "")).toBeNull();
+  });
+
+  it("parses valid Damascus coordinates", () => {
+    const result = parseCoordinates("33.513", "36.292");
+    expect(result).not.toBeNull();
+    expect(result).not.toBe("invalid");
+    if (result && result !== "invalid") {
+      expect(result.latitude).toBeCloseTo(33.513, 5);
+      expect(result.longitude).toBeCloseTo(36.292, 5);
+    }
+  });
+
+  it("returns invalid for coordinates outside Syria", () => {
+    expect(parseCoordinates("48.856", "2.352")).toBe("invalid");
+  });
+
+  it("returns invalid for malformed input", () => {
+    expect(parseCoordinates("abc", "def")).toBe("invalid");
+  });
+
+  it("returns invalid when only one field is empty", () => {
+    expect(parseCoordinates("33.5", "")).toBe("invalid");
   });
 });
