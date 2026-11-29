@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add role="alert" to 404 not-found page for screen reader announcement
 - Add aria-label to listing detail aside landmark for screen reader navigation
 - Remove redundant aria-live from search results section to reduce screen reader noise
 - Add rel="noopener noreferrer" to admin page target=_blank links
