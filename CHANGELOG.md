@@ -3,6 +3,10 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Money (multiply, divide, comparison operators, Zero, ToString, CompareTo mismatch)
+- Add expanded tests for Currency (TryCreate, static constants, ToString, null/whitespace guards)
+- Add expanded tests for Entity (equality/inequality operators, null equality, GetHashCode, Equals overloads)
+- Add tests for ValueObject (component equality, different types, null, Equals object overload)
 - Add expanded tests for Result/Result<T> (invariant violations, IsFailure, generic error preservation)
 - Add expanded tests for Guard (NotNull, NotNullOrWhiteSpace, NotNegative, InRange — all paths)
 - Add expanded tests for PagedResult<T> (page navigation, null/zero/negative guards, rounding)
