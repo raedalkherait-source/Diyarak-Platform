@@ -3,6 +3,10 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Result/Result<T> (invariant violations, IsFailure, generic error preservation)
+- Add expanded tests for Guard (NotNull, NotNullOrWhiteSpace, NotNegative, InRange — all paths)
+- Add expanded tests for PagedResult<T> (page navigation, null/zero/negative guards, rounding)
+- Add expanded tests for Specification<T> (parameterized specs, triple chaining, Not-of-And)
 - Add expanded tests for Area (unit conversions, Dunum↔Hectare, equality, boundaries)
 - Add expanded tests for API Contracts (ApiResponse, PagedResponse, FilterContract, ProblemContract, SortContract)
 - Add expanded tests for Error record (factory methods, equality), PageRequest (Skip calculation, boundaries), and BusinessRule (check/exception lifecycle)
