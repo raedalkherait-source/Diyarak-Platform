@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests for ClaimsPrincipalExternalIdentityExtensions (identity extraction, missing/empty/duplicate claims, null guard)
+- Add expanded tests for AggregateRoot/DomainEvent (event ordering, clear, null event, unique ID, custom time, entity equality)
 - Add expanded tests for Money (multiply, divide, comparison operators, Zero, ToString, CompareTo mismatch)
 - Add expanded tests for Currency (TryCreate, static constants, ToString, null/whitespace guards)
 - Add expanded tests for Entity (equality/inequality operators, null equality, GetHashCode, Equals overloads)
