@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Property aggregate (constants, all categories/legal titles/finishing levels, floor boundaries, room/parking zeros, ReplaceDetails clears optionals, commercial subtype validation)
 - Add expanded tests for UserSession (constants, revoke idempotency, IsActive boundary, grace period boundary, Restore roundtrip, stale does not rotate)
 - Add expanded tests for PhoneVerificationChallenge (IsOpen boundary, correct code after failures, null/negative guards, Restore roundtrip, phone preservation)
 - Add expanded tests for Listing aggregate (publish timestamp, status properties, suspend from paused, null guards, editing in all editable states, moderation note lifecycle, restore validation)
