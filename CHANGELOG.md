@@ -3,6 +3,9 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Agency (constants, control chars, description normalization, city/registration/note limits, boundary names, verification lifecycle edges)
+- Add expanded tests for Contractor (constants, boundary names, idempotent publish/unpublish, all 10 specialties, update validation)
+- Add expanded tests for Review (constants, boundary comment length, empty/CR normalization, mid-range ratings)
 - Add expanded tests for ListingPhoto (boundary sizes/positions, StorageKey format, undefined format throws)
 - Add expanded tests for PropertyAddress (minimal/full Syrian address, location/governorate equality)
 - Add expanded tests for ExternalIdentity (null guards, record equality, case sensitivity)
