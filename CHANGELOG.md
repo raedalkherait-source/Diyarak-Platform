@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for UserSession (constants, revoke idempotency, IsActive boundary, grace period boundary, Restore roundtrip, stale does not rotate)
+- Add expanded tests for PhoneVerificationChallenge (IsOpen boundary, correct code after failures, null/negative guards, Restore roundtrip, phone preservation)
 - Add expanded tests for Listing aggregate (publish timestamp, status properties, suspend from paused, null guards, editing in all editable states, moderation note lifecycle, restore validation)
 - Add expanded tests for Agency (constants, control chars, description normalization, city/registration/note limits, boundary names, verification lifecycle edges)
 - Add expanded tests for Contractor (constants, boundary names, idempotent publish/unpublish, all 10 specialties, update validation)
