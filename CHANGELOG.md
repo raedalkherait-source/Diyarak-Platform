@@ -3,6 +3,11 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for Percentage (ToString, AsFraction, struct equality, boundary values, default struct)
+- Add expanded tests for ListingPrice (zero price, OnRequest equality, currency comparisons, SYP currency)
+- Add expanded tests for ListingHeadline (null rejection, ToString, Arabic text, inequality)
+- Add expanded tests for ListingAvailableFromDate (ISO date formatting, inequality, MinValue, padding)
+- Add expanded tests for ListingContext value object (role/intent inequality, all valid combinations, invalid enums)
 - Add tests for ClaimsPrincipalExternalIdentityExtensions (identity extraction, missing/empty/duplicate claims, null guard)
 - Add expanded tests for AggregateRoot/DomainEvent (event ordering, clear, null event, unique ID, custom time, entity equality)
 - Add expanded tests for Money (multiply, divide, comparison operators, Zero, ToString, CompareTo mismatch)
