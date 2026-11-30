@@ -3,6 +3,9 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for ListingPhoto (boundary sizes/positions, StorageKey format, undefined format throws)
+- Add expanded tests for PropertyAddress (minimal/full Syrian address, location/governorate equality)
+- Add expanded tests for ExternalIdentity (null guards, record equality, case sensitivity)
 - Add expanded tests for Percentage (ToString, AsFraction, struct equality, boundary values, default struct)
 - Add expanded tests for ListingPrice (zero price, OnRequest equality, currency comparisons, SYP currency)
 - Add expanded tests for ListingHeadline (null rejection, ToString, Arabic text, inequality)
