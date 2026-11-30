@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for AgencyPackage (constants, note boundary/trimming/newlines, IsActive expiry edge cases, Restore roundtrip, quota boundaries)
+- Add expanded tests for OffPlanProject (constants, name boundaries, all ConstructionStatus values, price validation, description max/normalization, district boundary, Restore roundtrip, control chars)
 - Add expanded tests for Property aggregate (constants, all categories/legal titles/finishing levels, floor boundaries, room/parking zeros, ReplaceDetails clears optionals, commercial subtype validation)
 - Add expanded tests for UserSession (constants, revoke idempotency, IsActive boundary, grace period boundary, Restore roundtrip, stale does not rotate)
 - Add expanded tests for PhoneVerificationChallenge (IsOpen boundary, correct code after failures, null/negative guards, Restore roundtrip, phone preservation)
