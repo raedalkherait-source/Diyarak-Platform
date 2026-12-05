@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for ListingPhotoSanitizer (EXIF orientation parsing, format detection, malformed input, idempotency)
 - Add expanded tests for MarketPaginationLinkHeader (null/whitespace guards, overflow, link format, URL encoding, case-insensitive query exclusion)
 - Add expanded tests for MarketListingUpdateRequestParser (version validation, full patch, headline/context/price/date/contact edge cases, case-insensitive enums)
 - Add expanded tests for PublicMarketListingEntityTag (determinism, agency fingerprint, collection tag variations, null guards, weak prefix, featured flag)
