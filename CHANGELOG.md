@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for PaymentOrder (Restore roundtrip, note trimming/boundary, all methods/products, error code uniqueness, PaymentPrice equality)
 - Add expanded tests for UpdateListingPatch and application records (HasChanges logic, field preservation, contact details, pagination pages)
 - Add expanded tests for PublicApproximateLocation (grid snapping, zero/negative/polar coordinates, midpoint rounding, idempotency, same-cell convergence)
 - Add expanded tests for PublishedListingSearchCriteria and PublishedMapArea (IsValid validation, coordinate bounds, NaN/Infinity, maximum span, search criteria records)
