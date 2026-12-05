@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for PublicApproximateLocation (grid snapping, zero/negative/polar coordinates, midpoint rounding, idempotency, same-cell convergence)
 - Add expanded tests for PublishedListingSearchCriteria and PublishedMapArea (IsValid validation, coordinate bounds, NaN/Infinity, maximum span, search criteria records)
 - Add expanded tests for ListingPhotoSanitizer (EXIF orientation parsing, format detection, malformed input, idempotency)
 - Add expanded tests for MarketPaginationLinkHeader (null/whitespace guards, overflow, link format, URL encoding, case-insensitive query exclusion)
