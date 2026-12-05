@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for MarketPropertyCreateRequestParser (minimal/full requests, invalid roots, missing fields, negative values, features validation, location parsing, case-insensitive enums)
 - Add expanded tests for MarketPropertyRecordMapper (minimal property roundtrip, negative floor, dunum area, Syrian fields, version, partial location/area rejection, features)
 - Add expanded tests for MarketListingRecordMapper (lifecycle roundtrips, contact options, SYP currency, published-at, invariant violation guards)
 - Add expanded tests for SavedSearch (constants, AlertSince boundary logic, default state, summary/alert-run records, error code uniqueness)
