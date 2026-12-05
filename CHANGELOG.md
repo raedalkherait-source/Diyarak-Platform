@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for GeoCoordinate, EmailAddress, and PhoneNumber (boundary values, validation, TryCreate, normalization, equality)
 - Add expanded tests for PaymentOrder (Restore roundtrip, note trimming/boundary, all methods/products, error code uniqueness, PaymentPrice equality)
 - Add expanded tests for UpdateListingPatch and application records (HasChanges logic, field preservation, contact details, pagination pages)
 - Add expanded tests for PublicApproximateLocation (grid snapping, zero/negative/polar coordinates, midpoint rounding, idempotency, same-cell convergence)
