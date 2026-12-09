@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for RefreshTokens and PhoneVerificationCode (token structure, parsing, hashing, challenge-bound matching)
 - Add expanded tests for HttpSmsGatewayOptions validation (endpoint, method, encoding, placeholders, auth, headers, timeout)
 - Add expanded tests for DomainEvent, SystemClock, ErrorType, and Result (id generation, singleton, enum values, success/failure lifecycle)
 - Add expanded tests for property module enums and AreaUnit (PropertyCategory, FinishingLevel, FurnishingQuality, CommercialPropertySubtype, LegalTitleType, PropertyFeature, SyrianGovernorate)
