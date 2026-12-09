@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for application error definitions (reflection-based code uniqueness, type validation, dot-notation format across 15 error classes)
 - Add expanded tests for RefreshTokens and PhoneVerificationCode (token structure, parsing, hashing, challenge-bound matching)
 - Add expanded tests for HttpSmsGatewayOptions validation (endpoint, method, encoding, placeholders, auth, headers, timeout)
 - Add expanded tests for DomainEvent, SystemClock, ErrorType, and Result (id generation, singleton, enum values, success/failure lifecycle)
