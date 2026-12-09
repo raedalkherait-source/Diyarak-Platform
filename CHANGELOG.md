@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for remaining application types (ModerationErrors, ModerationAction, moderation constants, ReviewErrors, CreateReviewCommand, SubjectRating, ContractorErrors, SaveContractorCommand, AgencyPackageErrors)
 - Add expanded tests for app records and errors (AgencyErrors, SaveAgencyCommand, ListingFavoriteErrors, GetListingContactErrors, ListingContactDetails, CreatePropertyCommand, UpdatePropertyCommand, FavoriteListingPage)
 - Add expanded tests for PhoneAuthenticationErrors, PhoneVerificationOutcome, AgencyVerificationStatus, BulkImport types, and page records
 - Add expanded tests for application error definitions (reflection-based code uniqueness, type validation, dot-notation format across 15 error classes)
