@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add integration tests for favorite endpoints (add, remove, get status, list, auth, cache headers)
 - Add expanded tests for final application types (OffPlanProjectErrors, ConstructionStatus, AreaPriceReportEntry, ListingStatistic, ListingStatisticsErrors, PublishedListingProjection)
 - Add expanded tests for remaining application types (ModerationErrors, ModerationAction, moderation constants, ReviewErrors, CreateReviewCommand, SubjectRating, ContractorErrors, SaveContractorCommand, AgencyPackageErrors)
 - Add expanded tests for app records and errors (AgencyErrors, SaveAgencyCommand, ListingFavoriteErrors, GetListingContactErrors, ListingContactDetails, CreatePropertyCommand, UpdatePropertyCommand, FavoriteListingPage)
