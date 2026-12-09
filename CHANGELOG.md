@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add expanded tests for ListingContext and listing module enums (validation, equality, all enum values, photo format extensions)
 - Add expanded tests for StatisticsCalendar and PhoneAccount (Damascus timezone conversions, date boundaries, constructor validation, equality)
 - Add expanded tests for ListingReport and ListingContactOptions (report lifecycle, all reasons, Restore roundtrip, contact channel validation)
 - Add expanded tests for CountryCode, LanguageCode, and User (normalization, validation, ChangeEmail domain events)
