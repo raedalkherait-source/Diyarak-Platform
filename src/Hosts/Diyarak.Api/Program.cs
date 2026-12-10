@@ -19,6 +19,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
 using System.IO.Compression;
+using Asp.Versioning;
 
 const string CorsPolicy = "frontend";
 const string CorrelationHeader = "X-Correlation-ID";
@@ -55,6 +56,16 @@ builder.Services.AddOutputCache(options =>
 {
     options.AddPolicy("Public", policy =>
         policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*"));
+});
+
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = ApiVersionReader.Combine(
+        new HeaderApiVersionReader("api-version"),
+        new QueryStringApiVersionReader("api-version"));
 });
 
 builder.Services.AddDiyarakAuthentication(
