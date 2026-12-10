@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 60-second output caching for public read-only endpoints (contractors, off-plan projects, price reports, agencies, reviews)
 - Add Brotli and gzip response compression for HTTPS responses (CompressionLevel.Fastest)
 - Migrate remaining 8 test factories to use RegisterDefaultStubs, eliminating ~400 more lines of duplicated DI stubs
 - Bump EF Core and ASP.NET Core packages from 10.0.11 to 10.0.15 (resolve NuGet version conflict)
