@@ -10,7 +10,6 @@ using Diyarak.Platform.Listing;
 using Diyarak.Platform.Storage.FileSystem;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,13 +19,6 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
-using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Application.Contractors;
-using Diyarak.Market.Application.Favorites;
-using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Application.Statistics;
-using Diyarak.Platform.Identity.Application;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;
 
@@ -192,11 +184,11 @@ public sealed class ListingPhotoEndpointTests : IDisposable
         Assert.Equal(expectedCode, document.RootElement.GetProperty("code").GetString());
     }
 
-    private sealed class TestApiFactory(string storageRoot) : WebApplicationFactory<Program>
+    private sealed class TestApiFactory(string storageRoot) : TestApiFactoryBase
     {
         public InMemoryListingRepository Listings { get; } = new();
 
-        public EmptyListingPhotoRepository Photos { get; } = new();
+        public InMemoryListingPhotoRepository Photos { get; } = new();
 
         public MarketListing AddListing(bool published)
         {
@@ -254,6 +246,7 @@ public sealed class ListingPhotoEndpointTests : IDisposable
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            base.ConfigureWebHost(builder);
             builder.ConfigureServices(
                 services =>
                 {
@@ -268,35 +261,9 @@ public sealed class ListingPhotoEndpointTests : IDisposable
 
                     services.RemoveAll<IListingPhotoRepository>();
                     services.AddSingleton<IListingPhotoRepository>(Photos);
-                    services.RemoveAll<Diyarak.Market.Application.Agencies.IAgencyRepository>();
-                    services.AddSingleton<Diyarak.Market.Application.Agencies.IAgencyRepository>(new EmptyAgencyRepository());
 
                     services.RemoveAll<IListingPhotoStorage>();
                     services.AddSingleton<IListingPhotoStorage>(new FileSystemListingPhotoStorage(storageRoot));
-                    services.RemoveAll<IAgencyRepository>();
-                    services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
-                    services.RemoveAll<IAgencyPackageRepository>();
-                    services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
-                    services.RemoveAll<IActiveListingCounter>();
-                    services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
-                    services.RemoveAll<IContractorRepository>();
-                    services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
-                    services.RemoveAll<IReviewRepository>();
-                    services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
-                    services.RemoveAll<IListingFavoriteStore>();
-                    services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
-                    services.RemoveAll<IMarketTransactionRunner>();
-                    services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-                    services.RemoveAll<IListingStatisticsStore>();
-                    services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
-                    services.RemoveAll<ISavedSearchAlertNotifier>();
-                    services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                    services.RemoveAll<IOtpSender>();
-                    services.AddSingleton<IOtpSender>(new NullOtpSender());
-                    services.RemoveAll<IAccessTokenIssuer>();
-                    services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
-                    services.RemoveAll<IPublisherPhoneLookup>();
-                    services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
 
                     services.PostConfigure<JwtBearerOptions>(
                         JwtBearerDefaults.AuthenticationScheme,
@@ -333,6 +300,32 @@ public sealed class ListingPhotoEndpointTests : IDisposable
 
         public Task<bool> TrySaveAsync(MarketListing listing, long expectedVersion, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
+    }
+
+    private sealed class InMemoryListingPhotoRepository : IListingPhotoRepository
+    {
+        public List<ListingPhoto> Photos { get; } = [];
+
+        public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Photos.Where(p => p.ListingId == listingId)]);
+
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>> ListByListingsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(new Dictionary<Guid, IReadOnlyList<ListingPhoto>>());
+
+        public Task<ListingPhoto?> FindAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Photos.FirstOrDefault(p => p.ListingId == listingId && p.Id == photoId));
+
+        public Task<bool> TryAddAsync(ListingPhoto photo, CancellationToken cancellationToken = default)
+        {
+            Photos.Add(photo);
+            return Task.FromResult(true);
+        }
+
+        public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default)
+        {
+            Photos.Remove(photo);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class AnyPropertyRepository : IMarketPropertyRepository

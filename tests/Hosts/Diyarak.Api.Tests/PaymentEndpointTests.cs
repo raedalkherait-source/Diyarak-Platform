@@ -1,26 +1,15 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
-using Diyarak.Platform.Identity;
-using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Listing;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.IdentityModel.Tokens;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -28,9 +17,6 @@ namespace Diyarak.Api.Tests;
 
 public sealed class PaymentEndpointTests
 {
-    private const string Issuer = "https://issuer.example.test";
-    private const string Audience = "diyarak-api";
-    private static readonly SymmetricSecurityKey SigningKey = new(Enumerable.Range(7, 32).Select(static v => (byte)v).ToArray());
     private static readonly Guid UserId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid ModeratorId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
     private const string ModeratorPhone = "+963911222333";
@@ -196,7 +182,7 @@ public sealed class PaymentEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 
-    private sealed class TestApiFactory : WebApplicationFactory<Program>
+    private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
         private readonly InMemoryPaymentOrderStore _orders = new();
@@ -213,25 +199,6 @@ public sealed class PaymentEndpointTests
             listing.Publish();
             _listings.Items[listing.Id] = listing;
             return listing;
-        }
-
-        public HttpClient ClientFor(Guid userId)
-        {
-            HttpClient client = CreateClient();
-            DateTime now = DateTime.UtcNow;
-            string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-            {
-                Issuer = Issuer,
-                Audience = Audience,
-                IssuedAt = now,
-                NotBefore = now,
-                Expires = now.AddMinutes(5),
-                TokenType = "at+jwt",
-                Subject = new ClaimsIdentity([new Claim("sub", userId.ToString("D"))]),
-                SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256),
-            });
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            return client;
         }
 
         protected override IHost CreateHost(IHostBuilder builder)
@@ -254,46 +221,18 @@ public sealed class PaymentEndpointTests
             return base.CreateHost(builder);
         }
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        protected override void ConfigureTestServices(IServiceCollection services)
         {
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IExternalIdentityResolver>();
-                services.AddSingleton<IExternalIdentityResolver>(new DirectResolver());
                 services.RemoveAll<IMarketListingRepository>();
                 services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IMarketPropertyRepository>();
-                services.AddSingleton<IMarketPropertyRepository>(new AnyProperty());
-                services.RemoveAll<Diyarak.Market.Application.Photos.IListingPhotoRepository>();
-                services.AddSingleton<Diyarak.Market.Application.Photos.IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                services.RemoveAll<Diyarak.Market.Application.Agencies.IAgencyRepository>();
-                services.AddSingleton<Diyarak.Market.Application.Agencies.IAgencyRepository>(new EmptyAgencyRepository());
                 services.RemoveAll<IPaymentOrderStore>();
                 services.AddSingleton<IPaymentOrderStore>(_orders);
                 services.RemoveAll<IListingPromotionStore>();
                 services.AddSingleton<IListingPromotionStore>(_promotions);
-                services.RemoveAll<IMarketTransactionRunner>();
-                services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
                 services.RemoveAll<Diyarak.Market.Application.Favorites.IListingFavoriteStore>();
                 services.AddSingleton<Diyarak.Market.Application.Favorites.IListingFavoriteStore>(new NullFavoriteStore());
-                services.RemoveAll<Diyarak.Market.Application.Statistics.IListingStatisticsStore>();
-                services.AddSingleton<Diyarak.Market.Application.Statistics.IListingStatisticsStore>(new NullStatisticsStore());
-                services.RemoveAll<Diyarak.Market.Application.SavedSearches.ISavedSearchAlertNotifier>();
-                services.AddSingleton<Diyarak.Market.Application.SavedSearches.ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                services.RemoveAll<IOtpSender>();
-                services.AddSingleton<IOtpSender>(new NullOtpSender());
-                services.RemoveAll<IAccessTokenIssuer>();
-                services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
                 services.RemoveAll<IPublisherPhoneLookup>();
                 services.AddSingleton<IPublisherPhoneLookup>(new Phones());
-                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-                {
-                    var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
-                    configuration.SigningKeys.Add(SigningKey);
-                    options.Configuration = configuration;
-                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
-                });
-            });
         }
     }
 
