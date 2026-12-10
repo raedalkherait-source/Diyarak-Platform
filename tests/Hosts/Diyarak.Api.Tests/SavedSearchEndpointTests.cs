@@ -7,9 +7,6 @@ using Diyarak.Market.Application;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Listing;
-using Diyarak.Platform.BuildingBlocks;
-using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -288,112 +285,6 @@ public sealed class SavedSearchEndpointTests
         }
     }
 
-    private sealed class DirectResolver : IExternalIdentityResolver
-    {
-        public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Guid.TryParse(identity.Subject, out Guid id) ? id : (Guid?)null);
-    }
-
-    private sealed class PassThroughTransactionRunner : IMarketTransactionRunner
-    {
-        public Task<Result> ExecuteAsync(Func<CancellationToken, Task<Result>> operation, CancellationToken cancellationToken = default) =>
-            operation(cancellationToken);
-
-        public Task<Result<T>> ExecuteAsync<T>(Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) =>
-            operation(cancellationToken);
-    }
-
-    private sealed class EmptyListingRepository : IMarketListingRepository
-    {
-        public Task<Diyarak.Market.Listing.Listing?> FindByIdAsync(Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Diyarak.Market.Listing.Listing?>(null);
-
-        public Task<IReadOnlyList<Diyarak.Market.Listing.Listing>> FindByPublisherUserIdAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Listing.Listing>>([]);
-
-        public Task AddAsync(Diyarak.Market.Listing.Listing listing, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<bool> TrySaveAsync(Diyarak.Market.Listing.Listing listing, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-    }
-
-    private sealed class AnyProperty : IMarketPropertyRepository
-    {
-        public Task<Diyarak.Market.Property.Property?> FindByIdAsync(Guid propertyId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Diyarak.Market.Property.Property?>(
-                new Diyarak.Market.Property.Property(propertyId, Diyarak.Market.Property.PropertyCategory.Apartment,
-                    new Diyarak.Market.Property.PropertyAddress(null, null, null, "Damascus")));
-
-        public Task<IReadOnlyList<Diyarak.Market.Property.Property>> FindByOwnerUserIdAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Property.Property>>([]);
-
-        public Task AddAsync(Diyarak.Market.Property.Property property, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<bool> TrySaveAsync(Diyarak.Market.Property.Property property, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-    }
-
-    private sealed class NullStatisticsStore : Diyarak.Market.Application.Statistics.IListingStatisticsStore
-    {
-        public Task IncrementAsync(Guid listingId, DateOnly day, Diyarak.Market.Application.Statistics.ListingStatistic statistic, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingDailyStatistics>> ListDailyAsync(Guid listingId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingDailyStatistics>>([]);
-
-        public Task<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingStatisticsTotals>> SumAsync(IReadOnlyCollection<Guid> listingIds, DateOnly from, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingStatisticsTotals>>([]);
-    }
-
-    private sealed class NullAlertNotifier : ISavedSearchAlertNotifier
-    {
-        public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-    }
-
-    private sealed class NullOtpSender : IOtpSender
-    {
-        public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-    }
-
-    private sealed class NullAccessTokenIssuer : IAccessTokenIssuer
-    {
-        public string Issuer => "test";
-
-        public IssuedAccessToken Issue(Guid userId) =>
-            new("test-token", DateTimeOffset.UtcNow.AddMinutes(5));
-    }
-
-    private sealed class NullPhoneLookup : IPublisherPhoneLookup
-    {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(null);
-    }
-
-    private sealed class NullFavoriteStore : IListingFavoriteStore
-    {
-        public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-
-        public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(0);
-
-        public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(false);
-
-        public Task<int> CountForListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(0);
-
-        public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
-    }
-
     private sealed class InMemorySavedSearchStore : ISavedSearchStore
     {
         private readonly List<SavedSearch> _searches = [];
@@ -443,47 +334,5 @@ public sealed class SavedSearchEndpointTests
     {
         public Task<IReadOnlyList<PublishedListingProjection>> ListPageAsync(int skip, int take, PublishedListingSearchCriteria? criteria = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
-    }
-
-    private sealed class EmptyListingPhotoRepository : IListingPhotoRepository
-    {
-        public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ListingPhoto>>([]);
-
-        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>> ListByListingsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(new Dictionary<Guid, IReadOnlyList<ListingPhoto>>());
-
-        public Task<ListingPhoto?> FindAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ListingPhoto?>(null);
-
-        public Task<bool> TryAddAsync(ListingPhoto photo, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-
-        public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-    }
-
-    private sealed class EmptyAgencyRepository : Diyarak.Market.Application.Agencies.IAgencyRepository
-    {
-        public Task<Diyarak.Market.Company.Agency?> FindByIdAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Diyarak.Market.Company.Agency?>(null);
-
-        public Task<Diyarak.Market.Company.Agency?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Diyarak.Market.Company.Agency?>(null);
-
-        public Task<IReadOnlyDictionary<Guid, Diyarak.Market.Company.Agency>> FindByOwnersAsync(IReadOnlyCollection<Guid> ownerUserIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, Diyarak.Market.Company.Agency>>(new Dictionary<Guid, Diyarak.Market.Company.Agency>());
-
-        public Task<IReadOnlyDictionary<Guid, Diyarak.Market.Company.Agency>> FindByIdsAsync(IReadOnlyCollection<Guid> agencyIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, Diyarak.Market.Company.Agency>>(new Dictionary<Guid, Diyarak.Market.Company.Agency>());
-
-        public Task<IReadOnlyList<Diyarak.Market.Company.Agency>> ListByStatusAsync(Diyarak.Market.Company.AgencyVerificationStatus status, int take, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Company.Agency>>([]);
-
-        public Task<bool> TryAddAsync(Diyarak.Market.Company.Agency agency, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-
-        public Task<bool> TrySaveAsync(Diyarak.Market.Company.Agency agency, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
     }
 }

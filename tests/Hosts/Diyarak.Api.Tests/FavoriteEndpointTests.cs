@@ -6,8 +6,6 @@ using Diyarak.Market.Application;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
-using Diyarak.Platform.BuildingBlocks;
-using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Listing;
@@ -24,7 +22,6 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
-using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Api.Tests;
 
@@ -248,21 +245,6 @@ public sealed class FavoriteEndpointTests
         }
     }
 
-    private sealed class DirectResolver : IExternalIdentityResolver
-    {
-        public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Guid.TryParse(identity.Subject, out Guid id) ? id : (Guid?)null);
-    }
-
-    private sealed class PassThroughTransactionRunner : IMarketTransactionRunner
-    {
-        public Task<Result> ExecuteAsync(Func<CancellationToken, Task<Result>> operation, CancellationToken cancellationToken = default) =>
-            operation(cancellationToken);
-
-        public Task<Result<T>> ExecuteAsync<T>(Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) =>
-            operation(cancellationToken);
-    }
-
     private sealed class InMemoryListings : IMarketListingRepository
     {
         public Dictionary<Guid, MarketListing> Items { get; } = [];
@@ -278,61 +260,6 @@ public sealed class FavoriteEndpointTests
 
         public Task<bool> TrySaveAsync(MarketListing listing, long expectedVersion, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
-    }
-
-    private sealed class AnyProperty : IMarketPropertyRepository
-    {
-        public Task<MarketProperty?> FindByIdAsync(Guid propertyId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<MarketProperty?>(
-                new MarketProperty(propertyId, Diyarak.Market.Property.PropertyCategory.Apartment,
-                    new Diyarak.Market.Property.PropertyAddress(null, null, null, "Damascus")));
-
-        public Task<IReadOnlyList<MarketProperty>> FindByOwnerUserIdAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<MarketProperty>>([]);
-
-        public Task AddAsync(MarketProperty property, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<bool> TrySaveAsync(MarketProperty property, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-    }
-
-    private sealed class NullStatisticsStore : Diyarak.Market.Application.Statistics.IListingStatisticsStore
-    {
-        public Task IncrementAsync(Guid listingId, DateOnly day, Diyarak.Market.Application.Statistics.ListingStatistic statistic, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingDailyStatistics>> ListDailyAsync(Guid listingId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingDailyStatistics>>([]);
-
-        public Task<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingStatisticsTotals>> SumAsync(IReadOnlyCollection<Guid> listingIds, DateOnly from, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Statistics.ListingStatisticsTotals>>([]);
-    }
-
-    private sealed class NullAlertNotifier : Diyarak.Market.Application.SavedSearches.ISavedSearchAlertNotifier
-    {
-        public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
-    }
-
-    private sealed class NullOtpSender : IOtpSender
-    {
-        public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-    }
-
-    private sealed class NullAccessTokenIssuer : IAccessTokenIssuer
-    {
-        public string Issuer => "test";
-
-        public IssuedAccessToken Issue(Guid userId) =>
-            new("test-token", DateTimeOffset.UtcNow.AddMinutes(5));
-    }
-
-    private sealed class NullPhoneLookup : IPublisherPhoneLookup
-    {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(null);
     }
 
     internal sealed class InMemoryFavoriteStore : IListingFavoriteStore
