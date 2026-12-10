@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add integration tests for bulk import endpoint (auth, agency, valid/invalid CSV) and price report endpoints (governorate/district reports)
 - Add integration tests for off-plan project endpoints (public list/get, create, publish, delete, agency requirement)
 - Add integration tests for contractor endpoints (list public, create, duplicate, publish, delete, auth)
 - Add integration tests for review endpoints (list, rating, create, delete, duplicate, self-review)
