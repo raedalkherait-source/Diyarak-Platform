@@ -226,6 +226,8 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 app.UseRouting();
 
 app.Use(async (context, next) =>
