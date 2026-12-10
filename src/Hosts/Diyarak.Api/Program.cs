@@ -25,6 +25,8 @@ const string CorrelationHeader = "X-Correlation-ID";
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 var postgresConnectionString =
     builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException(
@@ -147,6 +149,11 @@ var app = builder.Build();
 if (trustedProxiesConfigured)
 {
     app.UseForwardedHeaders();
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
 }
 
 app.UseExceptionHandler();
