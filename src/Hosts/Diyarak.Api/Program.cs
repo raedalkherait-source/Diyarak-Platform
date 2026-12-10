@@ -16,7 +16,9 @@ using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
+using System.IO.Compression;
 
 const string CorsPolicy = "frontend";
 const string CorrelationHeader = "X-Correlation-ID";
@@ -35,6 +37,17 @@ var allowedOrigins =
     ?? [];
 
 builder.Services.AddOpenApi();
+
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+    options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+    options.Level = CompressionLevel.Fastest);
 
 builder.Services.AddDiyarakAuthentication(
     builder.Configuration);
@@ -132,6 +145,7 @@ if (trustedProxiesConfigured)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseResponseCompression();
 
 app.UseHttpLogging();
 
