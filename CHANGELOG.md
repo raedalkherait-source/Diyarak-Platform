@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Extract TestApiFactoryBase with shared JWT/config/factory setup, reducing ~850 lines of duplicate code across 15 test files
 - Extract 17 shared test doubles into TestDoubles.cs, removing ~4,200 lines of duplicate code across 22 test files
 - Fix 12 older integration test files with missing DI stubs; all 597 tests now pass
 - Add integration tests for bulk import endpoint (auth, agency, valid/invalid CSV) and price report endpoints (governorate/district reports)
