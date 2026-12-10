@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add structured request logging middleware with severity by status code (Info/Warning/Error)
 - Add HSTS for non-development environments and suppress Kestrel Server header
 - Add 60-second output caching for public read-only endpoints (contractors, off-plan projects, price reports, agencies, reviews)
 - Add Brotli and gzip response compression for HTTPS responses (CompressionLevel.Fastest)
