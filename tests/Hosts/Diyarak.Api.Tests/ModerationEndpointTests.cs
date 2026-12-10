@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Moderation;
@@ -9,26 +7,12 @@ using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Listing;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
-using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Application.Contractors;
-using Diyarak.Market.Application.Favorites;
-using Diyarak.Market.Application.Photos;
-using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Application.Statistics;
-using Diyarak.Platform.Identity.Application;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Tests;
@@ -134,7 +118,7 @@ public sealed class ModerationEndpointTests
         Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
     }
 
-    private sealed class TestApiFactory(string[] moderatorPhones) : WebApplicationFactory<Program>
+    private sealed class TestApiFactory(string[] moderatorPhones) : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
         private readonly InMemoryReports _reports = new();
@@ -154,25 +138,6 @@ public sealed class ModerationEndpointTests
             return listing;
         }
 
-        public HttpClient ClientFor(Guid userId)
-        {
-            HttpClient client = CreateClient();
-            DateTime now = DateTime.UtcNow;
-            string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-            {
-                Issuer = Issuer,
-                Audience = Audience,
-                IssuedAt = now,
-                NotBefore = now,
-                Expires = now.AddMinutes(5),
-                TokenType = "at+jwt",
-                Subject = new ClaimsIdentity([new Claim("sub", userId.ToString("D"))]),
-                SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256),
-            });
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            return client;
-        }
-
         protected override IHost CreateHost(IHostBuilder builder)
         {
             var settings = new Dictionary<string, string?>
@@ -189,58 +154,18 @@ public sealed class ModerationEndpointTests
             return base.CreateHost(builder);
         }
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        protected override void ConfigureTestServices(IServiceCollection services)
         {
-            builder.ConfigureServices(services =>
-            {
                 services.RemoveAll<IExternalIdentityResolver>();
                 services.AddSingleton<IExternalIdentityResolver>(new SubjectResolver());
                 services.RemoveAll<IPublisherPhoneLookup>();
                 services.AddSingleton<IPublisherPhoneLookup>(new Phones());
                 services.RemoveAll<IMarketListingRepository>();
                 services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IMarketPropertyRepository>();
-                services.AddSingleton<IMarketPropertyRepository>(new AnyProperty());
-                services.RemoveAll<Diyarak.Market.Application.Photos.IListingPhotoRepository>();
-                services.AddSingleton<Diyarak.Market.Application.Photos.IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                services.RemoveAll<Diyarak.Market.Application.Agencies.IAgencyRepository>();
-                services.AddSingleton<Diyarak.Market.Application.Agencies.IAgencyRepository>(new EmptyAgencyRepository());
                 services.RemoveAll<IListingReportRepository>();
                 services.AddSingleton<IListingReportRepository>(_reports);
                 services.RemoveAll<IListingModerationQuery>();
                 services.AddSingleton<IListingModerationQuery>(_listings);
-                services.RemoveAll<IMarketTransactionRunner>();
-                services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-                services.RemoveAll<IListingPhotoRepository>();
-                services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                services.RemoveAll<IAgencyRepository>();
-                services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
-                services.RemoveAll<IAgencyPackageRepository>();
-                services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
-                services.RemoveAll<IActiveListingCounter>();
-                services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
-                services.RemoveAll<IContractorRepository>();
-                services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
-                services.RemoveAll<IReviewRepository>();
-                services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
-                services.RemoveAll<IListingFavoriteStore>();
-                services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
-                services.RemoveAll<IListingStatisticsStore>();
-                services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
-                services.RemoveAll<ISavedSearchAlertNotifier>();
-                services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                services.RemoveAll<IOtpSender>();
-                services.AddSingleton<IOtpSender>(new NullOtpSender());
-                services.RemoveAll<IAccessTokenIssuer>();
-                services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
-                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-                {
-                    var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
-                    configuration.SigningKeys.Add(SigningKey);
-                    options.Configuration = configuration;
-                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
-                });
-            });
         }
     }
 

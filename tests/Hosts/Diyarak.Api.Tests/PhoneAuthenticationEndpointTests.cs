@@ -4,12 +4,18 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Diyarak.Market.Application;
+using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Favorites;
+using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Reviews;
+using Diyarak.Market.Application.SavedSearches;
+using Diyarak.Market.Application.Statistics;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -19,13 +25,6 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
-using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Application.Contractors;
-using Diyarak.Market.Application.Favorites;
-using Diyarak.Market.Application.Photos;
-using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Application.Statistics;
 using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Api.Tests;
@@ -412,7 +411,7 @@ public sealed class PhoneAuthenticationEndpointTests
         int otpPermitLimit = 100,
         Dictionary<string, string?>? extraSettings = null,
         bool replaceSender = true)
-        : WebApplicationFactory<Program>
+        : TestApiFactoryBase
     {
         public CapturingOtpSender Sender { get; } = new();
 
@@ -476,32 +475,32 @@ public sealed class PhoneAuthenticationEndpointTests
 
                     services.RemoveAll<IMarketPropertyRepository>();
                     services.AddSingleton<IMarketPropertyRepository>(Properties);
-                        services.RemoveAll<IMarketListingRepository>();
-                        services.AddSingleton<IMarketListingRepository>(new EmptyListingRepository());
-                        services.RemoveAll<IListingPhotoRepository>();
-                        services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                        services.RemoveAll<IAgencyRepository>();
-                        services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
-                        services.RemoveAll<IAgencyPackageRepository>();
-                        services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
-                        services.RemoveAll<IActiveListingCounter>();
-                        services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
-                        services.RemoveAll<IContractorRepository>();
-                        services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
-                        services.RemoveAll<IReviewRepository>();
-                        services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
-                        services.RemoveAll<IListingFavoriteStore>();
-                        services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
-                        services.RemoveAll<IMarketTransactionRunner>();
-                        services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-                        services.RemoveAll<IListingStatisticsStore>();
-                        services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
-                        services.RemoveAll<ISavedSearchAlertNotifier>();
-                        services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                        services.RemoveAll<IAccessTokenIssuer>();
-                        services.AddSingleton<IAccessTokenIssuer>(new TestAccessTokenIssuer());
-                        services.RemoveAll<IPublisherPhoneLookup>();
-                        services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
+                    services.RemoveAll<IMarketListingRepository>();
+                    services.AddSingleton<IMarketListingRepository>(new EmptyListingRepository());
+                    services.RemoveAll<IListingPhotoRepository>();
+                    services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
+                    services.RemoveAll<IAgencyRepository>();
+                    services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
+                    services.RemoveAll<IAgencyPackageRepository>();
+                    services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
+                    services.RemoveAll<IActiveListingCounter>();
+                    services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
+                    services.RemoveAll<IContractorRepository>();
+                    services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
+                    services.RemoveAll<IReviewRepository>();
+                    services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
+                    services.RemoveAll<IListingFavoriteStore>();
+                    services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
+                    services.RemoveAll<IMarketTransactionRunner>();
+                    services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
+                    services.RemoveAll<IListingStatisticsStore>();
+                    services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
+                    services.RemoveAll<ISavedSearchAlertNotifier>();
+                    services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
+                    services.RemoveAll<IAccessTokenIssuer>();
+                    services.AddSingleton<IAccessTokenIssuer>(new TestAccessTokenIssuer());
+                    services.RemoveAll<IPublisherPhoneLookup>();
+                    services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
 
                     services.PostConfigure<JwtBearerOptions>(
                         JwtBearerDefaults.AuthenticationScheme,

@@ -1,7 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Xunit;
@@ -65,7 +63,7 @@ public sealed class RateLimitingTests
         Assert.False(document.RootElement.TryGetProperty("environment", out _));
     }
 
-    private sealed class TestApiFactory(int permitLimit) : WebApplicationFactory<Program>
+    private sealed class TestApiFactory(int permitLimit) : TestApiFactoryBase
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
