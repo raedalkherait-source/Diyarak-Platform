@@ -6,6 +6,8 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Diyarak.Market.Application;
+using Diyarak.Market.Application.Favorites;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Identity;
@@ -21,13 +23,6 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
-using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Application.Contractors;
-using Diyarak.Market.Application.Photos;
-using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Application.Statistics;
-using Diyarak.Platform.Identity.Application;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Tests;
@@ -1591,62 +1586,31 @@ public sealed class PublishListingEndpointTests
             builder.ConfigureServices(
                 services =>
                 {
+                    TestApiFactoryBase.RegisterDefaultStubs(services);
+
                     services.RemoveAll<IExternalIdentityResolver>();
                     services.AddSingleton<IExternalIdentityResolver>(
                         new StubExternalIdentityResolver(_userId));
-
-                    services.RemoveAll<Diyarak.Market.Application.Photos.IListingPhotoRepository>();
-                    services.AddSingleton<Diyarak.Market.Application.Photos.IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                    services.RemoveAll<Diyarak.Market.Application.Agencies.IAgencyRepository>();
-                    services.AddSingleton<Diyarak.Market.Application.Agencies.IAgencyRepository>(new EmptyAgencyRepository());
                     services.RemoveAll<IMarketListingRepository>();
                     services.AddSingleton<IMarketListingRepository>(
                         ListingRepository);
-
                     services.RemoveAll<IPropertyExistenceChecker>();
                     services.AddSingleton<IPropertyExistenceChecker>(
                         PropertyChecker);
-
                     services.RemoveAll<
                         IPropertyListingAuthorizationChecker>();
                     services.AddSingleton<
                         IPropertyListingAuthorizationChecker>(
                         PropertyListingAuthorizationChecker);
-
                     services.RemoveAll<IMarketTransactionRunner>();
                     services.AddSingleton<IMarketTransactionRunner>(
                         new StubMarketTransactionRunner());
-
-                    services.RemoveAll<Diyarak.Market.Application.Favorites.IListingFavoriteStore>();
-                    services.AddSingleton<Diyarak.Market.Application.Favorites.IListingFavoriteStore>(FavoriteStore);
+                    services.RemoveAll<IListingFavoriteStore>();
+                    services.AddSingleton<IListingFavoriteStore>(FavoriteStore);
                     services.RemoveAll<IDraftListingDeletionStore>();
                     services.AddSingleton<IDraftListingDeletionStore>(DeletionStore);
-                    services.RemoveAll<Diyarak.Market.Application.Photos.IListingPhotoStorage>();
-                    services.AddSingleton<Diyarak.Market.Application.Photos.IListingPhotoStorage>(new NoOpPhotoStorage());
-                    services.RemoveAll<IMarketPropertyRepository>();
-                    services.AddSingleton<IMarketPropertyRepository>(new AnyProperty());
-                    services.RemoveAll<IListingPhotoRepository>();
-                    services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                    services.RemoveAll<IAgencyRepository>();
-                    services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
-                    services.RemoveAll<IAgencyPackageRepository>();
-                    services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
-                    services.RemoveAll<IActiveListingCounter>();
-                    services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
-                    services.RemoveAll<IContractorRepository>();
-                    services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
-                    services.RemoveAll<IReviewRepository>();
-                    services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
-                    services.RemoveAll<IListingStatisticsStore>();
-                    services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
-                    services.RemoveAll<ISavedSearchAlertNotifier>();
-                    services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                    services.RemoveAll<IOtpSender>();
-                    services.AddSingleton<IOtpSender>(new NullOtpSender());
-                    services.RemoveAll<IAccessTokenIssuer>();
-                    services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
-                    services.RemoveAll<IPublisherPhoneLookup>();
-                    services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
+                    services.RemoveAll<IListingPhotoStorage>();
+                    services.AddSingleton<IListingPhotoStorage>(new NoOpPhotoStorage());
 
                     services.PostConfigure<JwtBearerOptions>(
                         JwtBearerDefaults.AuthenticationScheme,
