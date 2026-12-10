@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add integration tests for contractor endpoints (list public, create, duplicate, publish, delete, auth)
 - Add integration tests for review endpoints (list, rating, create, delete, duplicate, self-review)
 - Add integration tests for agency endpoints (get/save agency, public page, quota, verification, auth)
 - Add integration tests for statistics endpoints (view beacons, get/list statistics, ownership, cache headers)
