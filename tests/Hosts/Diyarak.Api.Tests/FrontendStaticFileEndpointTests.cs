@@ -1,19 +1,7 @@
 using System.Net;
-using Diyarak.Market.Application;
-using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Application.Contractors;
-using Diyarak.Market.Application.Favorites;
-using Diyarak.Market.Application.Photos;
-using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Market.Application.Statistics;
-using Diyarak.Platform.Identity;
-using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Xunit;
 
@@ -154,41 +142,7 @@ public sealed class FrontendStaticFileEndpointTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IExternalIdentityResolver>();
-                services.AddSingleton<IExternalIdentityResolver>(new DirectResolver());
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(new EmptyListingRepository());
-                services.RemoveAll<IMarketPropertyRepository>();
-                services.AddSingleton<IMarketPropertyRepository>(new AnyProperty());
-                services.RemoveAll<IListingPhotoRepository>();
-                services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
-                services.RemoveAll<IAgencyRepository>();
-                services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
-                services.RemoveAll<IAgencyPackageRepository>();
-                services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
-                services.RemoveAll<IActiveListingCounter>();
-                services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
-                services.RemoveAll<IContractorRepository>();
-                services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
-                services.RemoveAll<IReviewRepository>();
-                services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
-                services.RemoveAll<IListingFavoriteStore>();
-                services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
-                services.RemoveAll<IMarketTransactionRunner>();
-                services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-                services.RemoveAll<IListingStatisticsStore>();
-                services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
-                services.RemoveAll<ISavedSearchAlertNotifier>();
-                services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
-                services.RemoveAll<IOtpSender>();
-                services.AddSingleton<IOtpSender>(new NullOtpSender());
-                services.RemoveAll<IAccessTokenIssuer>();
-                services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
-                services.RemoveAll<IPublisherPhoneLookup>();
-                services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
-            });
+            builder.ConfigureServices(TestApiFactoryBase.RegisterDefaultStubs);
         }
     }
 }
