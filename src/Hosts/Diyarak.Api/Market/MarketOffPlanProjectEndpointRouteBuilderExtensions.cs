@@ -12,8 +12,8 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous();
-        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous();
+        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().CacheOutput("Public");
+        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public");
 
         endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement();
         endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement();

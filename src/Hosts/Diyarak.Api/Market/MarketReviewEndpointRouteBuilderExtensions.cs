@@ -11,8 +11,8 @@ public static class MarketReviewEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous();
-        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous();
+        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous().CacheOutput("Public");
+        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput("Public");
 
         endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement();
         endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement();

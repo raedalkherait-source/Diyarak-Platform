@@ -49,6 +49,12 @@ builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
 builder.Services.Configure<GzipCompressionProviderOptions>(options =>
     options.Level = CompressionLevel.Fastest);
 
+builder.Services.AddOutputCache(options =>
+{
+    options.AddPolicy("Public", policy =>
+        policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*"));
+});
+
 builder.Services.AddDiyarakAuthentication(
     builder.Configuration);
 
@@ -238,6 +244,7 @@ app.UseCors(CorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.UseOutputCache();
 app.UseRequestTimeouts();
 app.UseRateLimiter();
 

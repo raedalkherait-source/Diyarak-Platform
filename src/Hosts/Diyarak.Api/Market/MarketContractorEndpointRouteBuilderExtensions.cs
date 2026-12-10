@@ -11,7 +11,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous();
+        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().CacheOutput("Public");
 
         endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement();
         endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement();
