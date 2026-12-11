@@ -273,6 +273,7 @@ app.UseCors(CorsPolicy);
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<LogEnrichmentMiddleware>();
 
 app.UseOutputCache();
 app.UseRequestTimeouts();
