@@ -79,6 +79,7 @@ PhoneAuthenticationOptions phoneAuthentication =
         builder.Configuration,
         builder.Environment);
 
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
