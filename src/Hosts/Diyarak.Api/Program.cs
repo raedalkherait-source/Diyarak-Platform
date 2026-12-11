@@ -26,6 +26,7 @@ const string CorrelationHeader = "X-Correlation-ID";
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Host.ConfigureHostOptions(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 var postgresConnectionString =
