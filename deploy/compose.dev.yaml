@@ -1,0 +1,25 @@
+# Local development: PostgreSQL only. Run from the repository root:
+#   docker compose -f deploy/compose.dev.yaml up -d
+# Then start the API with:
+#   dotnet run --project src/Hosts/Diyarak.Api
+# Connection string (appsettings.Development.json or env var):
+#   Host=localhost;Port=5432;Database=diyarak;Username=diyarak;Password=diyarak_dev
+name: diyarak-dev
+
+volumes:
+  postgres-data:
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_DB: diyarak
+      POSTGRES_USER: diyarak
+      POSTGRES_PASSWORD: diyarak_dev
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diyarak -d diyarak"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
