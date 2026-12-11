@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Configure 30-second graceful shutdown timeout for safe deployments
 - Add OpenAPI document info (title, version, description) via document transformer
 - Add OpenAPI tags and summaries to all 17 endpoint groups for better API documentation
 - Add API versioning via header and query string (Asp.Versioning.Http), defaulting to v1.0
