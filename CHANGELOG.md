@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add integration tests for system endpoints (version, health, liveness, readiness)
 - Refactor Program.cs: extract CorrelationIdMiddleware, SecurityHeadersMiddleware, and InfrastructureServiceCollectionExtensions (389 → 273 lines)
 - Add /api/version endpoint for deployment verification (version, environment, .NET runtime)
 - Add log enrichment middleware with UserId, RequestPath, and RequestId for production debugging
