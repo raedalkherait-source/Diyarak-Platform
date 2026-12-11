@@ -14,17 +14,10 @@ using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Persistence.PostgreSql;
 using Diyarak.Platform.Storage.FileSystem;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.Http.Timeouts;
-using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
-using System.IO.Compression;
-using Asp.Versioning;
 
 const string CorsPolicy = "frontend";
-const string CorrelationHeader = "X-Correlation-ID";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,32 +46,13 @@ builder.Services.AddOpenApi(options =>
     });
 });
 
-builder.Services.AddResponseCompression(options =>
-{
-    options.EnableForHttps = true;
-    options.Providers.Add<BrotliCompressionProvider>();
-    options.Providers.Add<GzipCompressionProvider>();
-});
-builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
-    options.Level = CompressionLevel.Fastest);
-builder.Services.Configure<GzipCompressionProviderOptions>(options =>
-    options.Level = CompressionLevel.Fastest);
-
+builder.Services.AddResponseCompressionDefaults();
 builder.Services.AddOutputCache(options =>
 {
     options.AddPolicy("Public", policy =>
         policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*"));
 });
-
-builder.Services.AddApiVersioning(options =>
-{
-    options.DefaultApiVersion = new ApiVersion(1, 0);
-    options.AssumeDefaultVersionWhenUnspecified = true;
-    options.ReportApiVersions = true;
-    options.ApiVersionReader = ApiVersionReader.Combine(
-        new HeaderApiVersionReader("api-version"),
-        new QueryStringApiVersionReader("api-version"));
-});
+builder.Services.AddApiVersioningDefaults();
 
 builder.Services.AddDiyarakAuthentication(
     builder.Configuration);
@@ -97,18 +71,7 @@ builder.Services.AddProblemDetails(options =>
     };
 });
 
-builder.Services.AddHttpLogging(options =>
-{
-    options.LoggingFields =
-        HttpLoggingFields.RequestPropertiesAndHeaders |
-        HttpLoggingFields.ResponsePropertiesAndHeaders |
-        HttpLoggingFields.Duration;
-
-    options.RequestHeaders.Add(CorrelationHeader);
-    options.ResponseHeaders.Add(CorrelationHeader);
-
-    options.CombineLogs = true;
-});
+builder.Services.AddHttpLoggingDefaults();
 
 builder.Services.AddCors(options =>
 {
@@ -123,16 +86,7 @@ builder.Services.AddCors(options =>
         });
 });
 
-builder.Services
-   .AddHealthChecks()
-   .AddCheck(
-       "self",
-       () => HealthCheckResult.Healthy(),
-       tags: ["ready"])
-   .AddDbContextCheck<PlatformDbContext>(
-       name: "postgresql",
-       failureStatus: HealthStatus.Unhealthy,
-       tags: ["ready"]);
+builder.Services.AddHealthCheckDefaults();
 
 builder.Services.AddClientRateLimiting(
     builder.Configuration);
@@ -140,15 +94,7 @@ builder.Services.AddClientRateLimiting(
 bool trustedProxiesConfigured =
     builder.Services.AddTrustedProxies(builder.Configuration);
 
-builder.Services.AddRequestTimeouts(options =>
-{
-    options.DefaultPolicy = new RequestTimeoutPolicy
-    {
-        Timeout = TimeSpan.FromSeconds(30),
-        TimeoutStatusCode =
-            StatusCodes.Status504GatewayTimeout
-    };
-});
+builder.Services.AddRequestTimeoutDefaults();
 
 builder.Services.AddPostgreSqlPersistence(
     postgresConnectionString);
@@ -184,71 +130,8 @@ app.UseStatusCodePages();
 app.UseResponseCompression();
 
 app.UseHttpLogging();
-
-app.Use(async (context, next) =>
-{
-    string correlationId;
-
-    if (context.Request.Headers.TryGetValue(
-            CorrelationHeader,
-            out var suppliedCorrelationId) &&
-        suppliedCorrelationId.Count == 1 &&
-        !string.IsNullOrWhiteSpace(suppliedCorrelationId[0]) &&
-        suppliedCorrelationId[0]!.Length <= 64)
-    {
-        correlationId = suppliedCorrelationId[0]!;
-    }
-    else
-    {
-        correlationId = context.TraceIdentifier;
-    }
-
-    context.TraceIdentifier = correlationId;
-
-    context.Response.Headers[CorrelationHeader] =
-        correlationId;
-
-    await next(context);
-});
-
-app.Use(async (context, next) =>
-{
-    context.Response.Headers["X-Content-Type-Options"] =
-        "nosniff";
-
-    context.Response.Headers["X-Frame-Options"] =
-        "DENY";
-
-    context.Response.Headers["Referrer-Policy"] =
-        "no-referrer";
-
-    context.Response.Headers["Permissions-Policy"] =
-        "camera=(), microphone=(), geolocation=()";
-
-    bool isDevelopmentFrontend =
-        app.Environment.IsDevelopment() &&
-        context.Request.Path.StartsWithSegments("/app");
-
-    if (isDevelopmentFrontend)
-    {
-        context.Response.OnStarting(
-            () =>
-            {
-                context.Response.Headers["Cache-Control"] =
-                    "no-store";
-
-                return Task.CompletedTask;
-            });
-    }
-
-    context.Response.Headers["Content-Security-Policy"] =
-        isDevelopmentFrontend
-            ? "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
-            : "default-src 'none'; frame-ancestors 'none'";
-
-    await next(context);
-});
-
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseRouting();
