@@ -189,6 +189,82 @@ public sealed class ArchitectureTests
             Assert.Contains(project, solutionContent);
     }
 
+    [Fact]
+    public void No_circular_project_references()
+    {
+        Dictionary<string, string[]> graph = new(StringComparer.Ordinal);
+        foreach (string project in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            string name = Path.GetFileNameWithoutExtension(project);
+            string directory = Path.GetDirectoryName(project)!;
+            string[] deps = ReadProjectReferences(project)
+                .Select(r => Path.GetFileNameWithoutExtension(Path.GetFullPath(Path.Combine(directory, r))))
+                .ToArray();
+            graph[name] = deps;
+        }
+
+        foreach (string project in graph.Keys)
+        {
+            HashSet<string> visited = [];
+            Queue<string> queue = new([project]);
+            while (queue.Count > 0)
+            {
+                string current = queue.Dequeue();
+                if (!graph.TryGetValue(current, out string[]? deps)) continue;
+                foreach (string dep in deps)
+                {
+                    Assert.False(dep == project, $"Circular reference detected: {project} -> ... -> {current} -> {project}");
+                    if (visited.Add(dep)) queue.Enqueue(dep);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Domain_module_classes_are_sealed_or_abstract()
+    {
+        string[] moduleDirectories =
+        [
+            Path.Combine(Root, "src", "Modules"),
+            Path.Combine(Root, "src", "Core"),
+        ];
+
+        List<string> violations = [];
+        foreach (string moduleDir in moduleDirectories)
+            foreach (string csFile in Directory.EnumerateFiles(moduleDir, "*.cs", SearchOption.AllDirectories))
+            {
+                if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+                string content = File.ReadAllText(csFile);
+                if (content.Contains("public class ", StringComparison.Ordinal) &&
+                    !content.Contains("public sealed class ", StringComparison.Ordinal) &&
+                    !content.Contains("public abstract class ", StringComparison.Ordinal) &&
+                    !content.Contains("public static class ", StringComparison.Ordinal))
+                {
+                    string relative = Path.GetRelativePath(Root, csFile);
+                    violations.Add(relative);
+                }
+            }
+
+        Assert.True(violations.Count == 0, $"Non-sealed public classes found in domain/core:\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void Modules_do_not_reference_other_modules()
+    {
+        foreach (string project in Directory.EnumerateFiles(Path.Combine(Root, "src", "Modules"), "*.csproj", SearchOption.AllDirectories))
+        {
+            string projectName = Path.GetFileNameWithoutExtension(project);
+            foreach (string reference in ReadProjectReferences(project))
+            {
+                string refName = Path.GetFileNameWithoutExtension(reference);
+                string normalized = reference.Replace('\\', '/');
+                Assert.False(
+                    normalized.Contains("/Modules/", StringComparison.OrdinalIgnoreCase) && refName != projectName,
+                    $"{projectName} references another module: {refName}");
+            }
+        }
+    }
+
     private static string[] ReadPackageReferences(string project)
     {
         XDocument document = XDocument.Load(project);
