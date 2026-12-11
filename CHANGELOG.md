@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix NU1903 high-severity vulnerability by pinning Microsoft.Bcl.Cryptography to 10.0.16 (GHSA-jhxf-6qff-p2jg)
+- Update Microsoft.AspNetCore and EF Core packages from 10.0.15 to 10.0.16
 - Add GlobalUsings.cs to centralize 6 common using directives, removing 58 lines of per-file boilerplate
 - Add integration tests for system endpoints (version, health, liveness, readiness)
 - Refactor Program.cs: extract CorrelationIdMiddleware, SecurityHeadersMiddleware, and InfrastructureServiceCollectionExtensions (389 → 273 lines)
