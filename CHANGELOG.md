@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add OpenAPI document info (title, version, description) via document transformer
 - Add OpenAPI tags and summaries to all 17 endpoint groups for better API documentation
 - Add API versioning via header and query string (Asp.Versioning.Http), defaulting to v1.0
 - Add structured request logging middleware with severity by status code (Info/Warning/Error)
