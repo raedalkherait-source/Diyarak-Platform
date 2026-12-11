@@ -28,6 +28,20 @@ dotnet_diagnostic.CA1716.severity = suggestion
 dotnet_diagnostic.CA1724.severity = none
 dotnet_diagnostic.CA1815.severity = warning
 dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0002.severity = suggestion
+dotnet_diagnostic.MA0004.severity = none
+dotnet_diagnostic.MA0006.severity = suggestion
+dotnet_diagnostic.MA0008.severity = suggestion
+dotnet_diagnostic.MA0009.severity = suggestion
+dotnet_diagnostic.MA0011.severity = suggestion
+dotnet_diagnostic.MA0015.severity = suggestion
+dotnet_diagnostic.MA0016.severity = suggestion
+dotnet_diagnostic.MA0023.severity = suggestion
+dotnet_diagnostic.MA0048.severity = suggestion
+dotnet_diagnostic.MA0049.severity = none
+dotnet_diagnostic.MA0051.severity = suggestion
+dotnet_diagnostic.MA0061.severity = suggestion
+dotnet_diagnostic.MA0074.severity = suggestion
 
 [*.{json,yml,yaml,md}]
 indent_size = 2
