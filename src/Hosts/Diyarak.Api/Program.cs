@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Diyarak.Api.Authentication;
 using Diyarak.Api.Authentication.Phone;
 using Diyarak.Api.Market;
@@ -334,6 +336,21 @@ app.MapGet(
                 service = "Diyarak.Api",
                 status = "Running",
             }));
+
+app.MapGet(
+        "/api/version",
+        (IHostEnvironment env) =>
+            Results.Ok(new
+            {
+                version = typeof(Program).Assembly
+                    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                    ?.InformationalVersion ?? "unknown",
+                environment = env.EnvironmentName,
+                dotnetVersion = RuntimeInformation.FrameworkDescription,
+            }))
+    .WithTags("System")
+    .WithSummary("Get application version and build info")
+    .CacheOutput("Public");
 
 app.MapPublicMarketListingEndpoints();
 app.MapPublicMarketListingPhotoEndpoints();
