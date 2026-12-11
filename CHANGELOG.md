@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Extract shared GetRequiredUserId extension method on IAuthenticatedActorAccessor, removing 8 duplicated private methods (~70 lines)
 - Extract shared ErrorResultMapper to replace 6 duplicated ToProblemDetails methods across endpoint files (~120 lines removed)
 - Fix NU1903 high-severity vulnerability by pinning Microsoft.Bcl.Cryptography to 10.0.16 (GHSA-jhxf-6qff-p2jg)
 - Update Microsoft.AspNetCore and EF Core packages from 10.0.15 to 10.0.16
