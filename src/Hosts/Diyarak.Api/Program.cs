@@ -39,7 +39,16 @@ var allowedOrigins =
         .Get<string[]>()
     ?? [];
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Diyarak API";
+        document.Info.Version = "v1";
+        document.Info.Description = "Syrian real estate platform API";
+        return Task.CompletedTask;
+    });
+});
 
 builder.Services.AddResponseCompression(options =>
 {
