@@ -899,39 +899,20 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         Error error,
         HttpContext httpContext)
     {
-        ArgumentNullException.ThrowIfNull(error);
-        ArgumentNullException.ThrowIfNull(httpContext);
-
         SetErrorCachePolicy(httpContext.Response);
 
-        int statusCode = error.Type switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            _ => throw new InvalidOperationException(
-                $"Unsupported expected public Market Listing error type '{error.Type}'."),
-        };
-
         if (HttpMethods.IsHead(httpContext.Request.Method))
-            return Results.StatusCode(statusCode);
-
-        string title = statusCode switch
         {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status404NotFound => "Not Found",
-            _ => throw new InvalidOperationException(
-                "Unsupported public Market Listing HTTP status code."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
+            int statusCode = error.Type switch
             {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
+                ErrorType.Validation => StatusCodes.Status400BadRequest,
+                ErrorType.NotFound => StatusCodes.Status404NotFound,
+                _ => StatusCodes.Status500InternalServerError,
+            };
+            return Results.StatusCode(statusCode);
+        }
+
+        return ErrorResultMapper.ToProblemResult(error, httpContext);
     }
 
 

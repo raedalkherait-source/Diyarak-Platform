@@ -52,7 +52,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 request,
                 out CreatePropertyCommand command))
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 CreatePropertyErrors.InvalidRequest,
                 httpContext);
         }
@@ -75,7 +75,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                     MarketProperty.InitialVersion));
         }
 
-        return ToProblemDetails(result.Error, httpContext);
+        return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ListOwnedPropertiesAsync(
@@ -89,7 +89,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 out int page,
                 out int pageSize))
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 ListOwnedPropertiesErrors.InvalidPagination,
                 httpContext);
         }
@@ -104,7 +104,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         MarketPaginationLinkHeader.Set(
             httpContext.Response,
@@ -135,7 +135,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
         if (!Guid.TryParse(propertyId, out Guid parsedPropertyId) ||
             parsedPropertyId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 GetPropertyErrors.InvalidIdentifier,
                 httpContext);
         }
@@ -149,7 +149,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
 
         return result.IsSuccess
             ? Results.Ok(ToResponse(result.Value))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> UpdatePropertyAsync(
@@ -163,7 +163,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
         if (!Guid.TryParse(propertyId, out Guid parsedPropertyId) ||
             parsedPropertyId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 UpdatePropertyErrors.InvalidIdentifier,
                 httpContext);
         }
@@ -172,7 +172,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 request,
                 out UpdatePropertyCommand command))
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 UpdatePropertyErrors.InvalidRequest,
                 httpContext);
         }
@@ -190,7 +190,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 new UpdateMarketPropertyResponse(
                     parsedPropertyId,
                     result.Value))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     private static bool TryParsePagination(
@@ -290,41 +290,6 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
             : null;
     }
 
-    private static IResult ToProblemDetails(
-        Error error,
-        HttpContext httpContext)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        ArgumentNullException.ThrowIfNull(httpContext);
-
-        int statusCode = error.Type switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            _ => throw new InvalidOperationException(
-                $"Unsupported expected Market Property error type '{error.Type}'."),
-        };
-
-        string title = statusCode switch
-        {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status404NotFound => "Not Found",
-            StatusCodes.Status409Conflict => "Conflict",
-            _ => throw new InvalidOperationException(
-                "Unsupported Market Property HTTP status code."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
-    }
 
     internal sealed record CreateMarketPropertyResponse(
         Guid PropertyId,

@@ -69,7 +69,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 (string listingId, CloseMarketListingRequest? request, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
                     Enum.TryParse(request?.Reason, ignoreCase: false, out ListingClosureReason reason) && Enum.IsDefined(reason)
                         ? ChangeStatusAsync(listingId, ListingStatusChange.Close, reason, actorAccessor, useCase, httpContext, cancellationToken)
-                        : Task.FromResult(ToProblemDetails(ChangeListingStatusErrors.InvalidRequest, httpContext)))
+                        : Task.FromResult(ErrorResultMapper.ToProblemResult(ChangeListingStatusErrors.InvalidRequest, httpContext)))
             .RequireMappedUserManagement()
             .WithTags("Listings").WithSummary("Close a listing");
 
@@ -97,7 +97,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
             !long.TryParse(version, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long expectedVersion) ||
             expectedVersion <= 0)
         {
-            return ToProblemDetails(DeleteDraftListingErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(DeleteDraftListingErrors.InvalidRequest, httpContext);
         }
 
         Result result = await useCase.ExecuteAsync(
@@ -108,7 +108,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         return result.IsSuccess
             ? Results.NoContent()
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ChangeStatusAsync(
@@ -121,7 +121,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(listingId, out Guid parsedListingId) || parsedListingId == Guid.Empty)
-            return ToProblemDetails(ChangeListingStatusErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ChangeListingStatusErrors.InvalidRequest, httpContext);
 
         Result<long> result = await useCase.ExecuteAsync(
             parsedListingId,
@@ -132,7 +132,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         return result.IsSuccess
             ? Results.Ok(new UpdateMarketListingResponse(parsedListingId, result.Value))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> CreateListingAsync(
@@ -146,7 +146,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
             !Guid.TryParse(request.PropertyId, out Guid propertyId) ||
             propertyId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 CreateListingErrors.InvalidPropertyIdentifier,
                 httpContext);
         }
@@ -169,7 +169,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     MarketListing.InitialVersion));
         }
 
-        return ToProblemDetails(result.Error, httpContext);
+        return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ListOwnedListingsAsync(
@@ -183,7 +183,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 out int page,
                 out int pageSize))
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 ListOwnedListingsErrors.InvalidPagination,
                 httpContext);
         }
@@ -198,7 +198,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         MarketPaginationLinkHeader.Set(
             httpContext.Response,
@@ -229,7 +229,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsedListingId) ||
             parsedListingId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 GetListingErrors.InvalidIdentifier,
                 httpContext);
         }
@@ -243,7 +243,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         return result.IsSuccess
             ? Results.Ok(ToResponse(result.Value))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> UpdateListingAsync(
@@ -257,7 +257,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsedListingId) ||
             parsedListingId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 UpdateListingErrors.InvalidIdentifier,
                 httpContext);
         }
@@ -266,7 +266,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 request,
                 out UpdateListingPatch patch))
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 UpdateListingErrors.InvalidPatch,
                 httpContext);
         }
@@ -287,7 +287,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     result.Value));
         }
 
-        return ToProblemDetails(result.Error, httpContext);
+        return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> PublishListingAsync(
@@ -300,7 +300,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsedListingId) ||
             parsedListingId == Guid.Empty)
         {
-            return ToProblemDetails(
+            return ErrorResultMapper.ToProblemResult(
                 PublishListingErrors.InvalidIdentifier,
                 httpContext);
         }
@@ -315,7 +315,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         if (result.IsSuccess)
             return Results.NoContent();
 
-        return ToProblemDetails(result.Error, httpContext);
+        return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     private static bool TryParsePagination(
@@ -395,41 +395,6 @@ public static class MarketListingEndpointRouteBuilderExtensions
         return actorUserId.Value;
     }
 
-    private static IResult ToProblemDetails(
-        Error error,
-        HttpContext httpContext)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        ArgumentNullException.ThrowIfNull(httpContext);
-
-        int statusCode = error.Type switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            _ => throw new InvalidOperationException(
-                $"Unsupported expected Market Listing error type '{error.Type}'."),
-        };
-
-        string title = statusCode switch
-        {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status404NotFound => "Not Found",
-            StatusCodes.Status409Conflict => "Conflict",
-            _ => throw new InvalidOperationException(
-                "Unsupported Market Listing HTTP status code."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
-    }
 
     internal sealed record CreateMarketListingRequest(
         string? PropertyId);
