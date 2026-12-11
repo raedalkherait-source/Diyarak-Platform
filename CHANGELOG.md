@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add GlobalExceptionHandler (IExceptionHandler) for structured ProblemDetails error responses with LoggerMessage logging
 - Add OpenAPI operation transformer for automatic error response metadata (401/403 for auth endpoints, 400/422 for mutating endpoints)
 - Extract shared GetRequiredUserId extension method on IAuthenticatedActorAccessor, removing 8 duplicated private methods (~70 lines)
 - Extract shared ErrorResultMapper to replace 6 duplicated ToProblemDetails methods across endpoint files (~120 lines removed)
