@@ -1,6 +1,4 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Market.Application.Reviews;
-using Diyarak.Market.Company;
 
 namespace Diyarak.Api.Market;
 

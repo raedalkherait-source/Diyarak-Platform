@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
-using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Identity.Application;
 
 namespace Diyarak.Api.Authentication.Phone;

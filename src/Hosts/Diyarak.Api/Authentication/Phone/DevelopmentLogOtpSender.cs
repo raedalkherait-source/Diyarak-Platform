@@ -1,4 +1,3 @@
-using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity.Application;
 
 namespace Diyarak.Api.Authentication.Phone;

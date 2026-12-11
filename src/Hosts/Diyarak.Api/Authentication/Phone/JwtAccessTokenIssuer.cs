@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;

@@ -1,7 +1,4 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Market.Application.OffPlanProjects;
-using Diyarak.Market.Company;
-using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Api.Market;
 

@@ -1,8 +1,5 @@
 using Diyarak.Api.Market;
-using Diyarak.Market.Application;
 using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Platform.BuildingBlocks;
-using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Messaging.Http;
 
 namespace Diyarak.Api.SavedSearchAlerts;

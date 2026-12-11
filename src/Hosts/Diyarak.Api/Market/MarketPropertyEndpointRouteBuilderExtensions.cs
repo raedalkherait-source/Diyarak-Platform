@@ -1,8 +1,4 @@
 using System.Text.Json;
-using Diyarak.Api.Authentication;
-using Diyarak.Market.Application;
-using Diyarak.Platform.BuildingBlocks;
-using Diyarak.Platform.Domain.Primitives;
 using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Api.Market;

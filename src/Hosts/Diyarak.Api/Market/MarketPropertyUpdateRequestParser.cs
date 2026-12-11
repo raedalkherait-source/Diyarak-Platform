@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Diyarak.Market.Application;
 
 namespace Diyarak.Api.Market;
 

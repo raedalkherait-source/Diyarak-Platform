@@ -1,8 +1,5 @@
 using System.Text;
-using Diyarak.Api.Authentication;
-using Diyarak.Market.Application;
 using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Platform.BuildingBlocks;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 

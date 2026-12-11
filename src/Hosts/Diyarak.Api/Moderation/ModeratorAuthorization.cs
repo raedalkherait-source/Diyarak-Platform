@@ -1,8 +1,4 @@
-using Diyarak.Api.Authentication;
-using Diyarak.Market.Application;
-using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Diyarak.Api.Moderation;
 

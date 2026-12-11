@@ -1,5 +1,4 @@
 using Diyarak.Platform.Identity;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Diyarak.Api.Authentication;
 

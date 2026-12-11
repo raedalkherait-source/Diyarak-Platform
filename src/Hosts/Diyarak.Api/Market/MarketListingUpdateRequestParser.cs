@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Diyarak.Market.Application;
 using Diyarak.Market.Listing;
-using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Api.Market;
 

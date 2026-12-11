@@ -1,7 +1,5 @@
 using System.Globalization;
-using Diyarak.Api.Authentication;
 using Diyarak.Market.Application.Favorites;
-using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Api.Market;
 

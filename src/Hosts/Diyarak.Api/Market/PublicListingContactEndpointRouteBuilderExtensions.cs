@@ -1,6 +1,4 @@
 using Diyarak.Api.RateLimiting;
-using Diyarak.Market.Application;
-using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Api.Market;
 

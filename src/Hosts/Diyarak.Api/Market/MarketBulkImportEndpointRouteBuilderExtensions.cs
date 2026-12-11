@@ -1,6 +1,4 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Market.Application.BulkImport;
-using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Api.Market;
 

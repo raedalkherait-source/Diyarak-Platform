@@ -1,9 +1,6 @@
 using System.Globalization;
-using Diyarak.Api.Authentication;
 using Diyarak.Api.Moderation;
 using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Company;
-using Diyarak.Platform.BuildingBlocks;
 using AgencyPackage = Diyarak.Market.Company.AgencyPackage;
 
 namespace Diyarak.Api.Market;
