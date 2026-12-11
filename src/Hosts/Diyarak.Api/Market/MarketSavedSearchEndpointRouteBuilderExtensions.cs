@@ -31,11 +31,11 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet(SavedSearchesPath, ListAsync).RequireMappedUserManagement();
-        endpoints.MapPost(SavedSearchesPath, CreateAsync).RequireMappedUserManagement();
-        endpoints.MapPost($"{SavedSearchesPath}/{{searchId}}/seen", MarkSeenAsync).RequireMappedUserManagement();
-        endpoints.MapDelete($"{SavedSearchesPath}/{{searchId}}", DeleteAsync).RequireMappedUserManagement();
-        endpoints.MapPut($"{SavedSearchesPath}/{{searchId}}/alerts", SetAlertsAsync).RequireMappedUserManagement();
+        endpoints.MapGet(SavedSearchesPath, ListAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("List saved searches");
+        endpoints.MapPost(SavedSearchesPath, CreateAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Save a search");
+        endpoints.MapPost($"{SavedSearchesPath}/{{searchId}}/seen", MarkSeenAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Mark new results as seen");
+        endpoints.MapDelete($"{SavedSearchesPath}/{{searchId}}", DeleteAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Delete a saved search");
+        endpoints.MapPut($"{SavedSearchesPath}/{{searchId}}/alerts", SetAlertsAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Configure alert preferences");
 
         return endpoints;
     }

@@ -10,8 +10,8 @@ public static class MarketPriceReportEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/price-reports", GetGovernorateReportAsync).AllowAnonymous().CacheOutput("Public");
-        endpoints.MapGet("/api/market/public/price-reports/{governorate}", GetDistrictReportAsync).AllowAnonymous().CacheOutput("Public");
+        endpoints.MapGet("/api/market/public/price-reports", GetGovernorateReportAsync).AllowAnonymous().CacheOutput("Public").WithTags("Price Reports").WithSummary("Get governorate-level price report");
+        endpoints.MapGet("/api/market/public/price-reports/{governorate}", GetDistrictReportAsync).AllowAnonymous().CacheOutput("Public").WithTags("Price Reports").WithSummary("Get district-level price report");
 
         return endpoints;
     }

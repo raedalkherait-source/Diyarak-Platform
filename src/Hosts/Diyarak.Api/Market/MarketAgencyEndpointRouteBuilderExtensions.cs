@@ -15,7 +15,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     public static IEndpointRouteBuilder MapPublicAgencyEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        endpoints.MapGet("/api/market/public/agencies/{agencyId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public");
+        endpoints.MapGet("/api/market/public/agencies/{agencyId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Agencies").WithSummary("Get a public agency profile");
         return endpoints;
     }
 
@@ -23,24 +23,24 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/agency", GetMineAsync).RequireMappedUserManagement();
-        endpoints.MapPut("/api/market/agency", SaveMineAsync).RequireMappedUserManagement();
-        endpoints.MapPost("/api/market/agency/verification", RequestVerificationAsync).RequireMappedUserManagement();
+        endpoints.MapGet("/api/market/agency", GetMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Get my agency");
+        endpoints.MapPut("/api/market/agency", SaveMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Create or update my agency");
+        endpoints.MapPost("/api/market/agency/verification", RequestVerificationAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Request agency verification");
 
         RouteGroupBuilder moderation = endpoints.MapGroup("/api/moderation/agencies");
         moderation.RequireAuthorization(ModerationEndpointRouteBuilderExtensions.ModeratorPolicy);
         moderation.WithMetadata(MarketManagementEndpointMetadata.Instance);
-        moderation.MapGet(string.Empty, ListPendingAsync);
+        moderation.MapGet(string.Empty, ListPendingAsync).WithTags("Agency Moderation").WithSummary("List pending agency verifications");
         moderation.MapPost("/{agencyId}/verify", (string agencyId, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(agencyId, AgencyVerificationDecision.Verify, null, useCase, http, token));
+            DecideAsync(agencyId, AgencyVerificationDecision.Verify, null, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Verify an agency");
         moderation.MapPost("/{agencyId}/reject", (string agencyId, RejectAgencyRequest? request, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(agencyId, AgencyVerificationDecision.Reject, request?.Note, useCase, http, token));
+            DecideAsync(agencyId, AgencyVerificationDecision.Reject, request?.Note, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Reject an agency");
 
-        moderation.MapPost("/{agencyId}/packages", AssignPackageAsync);
-        moderation.MapDelete("/{agencyId}/packages/{packageId}", RevokePackageAsync);
-        moderation.MapGet("/{agencyId}/packages", ListPackagesAsync);
+        moderation.MapPost("/{agencyId}/packages", AssignPackageAsync).WithTags("Agency Moderation").WithSummary("Assign a package to an agency");
+        moderation.MapDelete("/{agencyId}/packages/{packageId}", RevokePackageAsync).WithTags("Agency Moderation").WithSummary("Revoke an agency package");
+        moderation.MapGet("/{agencyId}/packages", ListPackagesAsync).WithTags("Agency Moderation").WithSummary("List agency packages");
 
-        endpoints.MapGet("/api/market/quota", GetQuotaAsync).RequireMappedUserManagement();
+        endpoints.MapGet("/api/market/quota", GetQuotaAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Get my listing quota");
 
         return endpoints;
     }

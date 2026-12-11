@@ -36,7 +36,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         endpoints
             .MapPost("/api/market/public/listings/{listingId}/reports", ReportAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy);
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy)
+            .WithTags("Moderation").WithSummary("Report a listing");
 
         return endpoints;
     }
@@ -47,15 +48,15 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.RequireAuthorization(ModeratorPolicy);
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
-        group.MapGet("/queue", QueueAsync);
-        group.MapGet("/suspended", SuspendedAsync);
-        group.MapGet("/listings/{listingId}", GetAsync);
+        group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue");
+        group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings");
+        group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
-            ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token));
+            ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Suspend a listing");
         group.MapPost("/listings/{listingId}/reinstate", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
-            ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token));
+            ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing");
         group.MapPost("/listings/{listingId}/dismiss-reports", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
-            ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token));
+            ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing");
 
         return endpoints;
     }

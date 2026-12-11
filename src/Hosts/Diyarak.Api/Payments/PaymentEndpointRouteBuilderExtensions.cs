@@ -60,19 +60,19 @@ internal static class PaymentEndpointRouteBuilderExtensions
 
     internal static IEndpointRouteBuilder MapPaymentEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/market/payments/catalog", Catalog).RequireMappedUserManagement();
-        endpoints.MapGet("/api/market/payments/orders", MyOrdersAsync).RequireMappedUserManagement();
-        endpoints.MapPost("/api/market/payments/orders", CreateAsync).RequireMappedUserManagement();
-        endpoints.MapGet("/api/market/listings/{listingId}/promotion", PromotionAsync).RequireMappedUserManagement();
+        endpoints.MapGet("/api/market/payments/catalog", Catalog).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get payment catalog");
+        endpoints.MapGet("/api/market/payments/orders", MyOrdersAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("List my payment orders");
+        endpoints.MapPost("/api/market/payments/orders", CreateAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Create a payment order");
+        endpoints.MapGet("/api/market/listings/{listingId}/promotion", PromotionAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get listing promotion status");
 
         RouteGroupBuilder moderation = endpoints.MapGroup("/api/moderation/payments");
         moderation.RequireAuthorization(ModerationEndpointRouteBuilderExtensions.ModeratorPolicy);
         moderation.WithMetadata(MarketManagementEndpointMetadata.Instance);
-        moderation.MapGet(string.Empty, PendingAsync);
+        moderation.MapGet(string.Empty, PendingAsync).WithTags("Payment Moderation").WithSummary("List pending payment orders");
         moderation.MapPost("/{orderId}/confirm", (string orderId, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(orderId, PaymentDecision.Confirm, null, actor, useCase, http, token));
+            DecideAsync(orderId, PaymentDecision.Confirm, null, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Confirm a payment order");
         moderation.MapPost("/{orderId}/reject", (string orderId, RejectRequest? request, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(orderId, PaymentDecision.Reject, request?.Note, actor, useCase, http, token));
+            DecideAsync(orderId, PaymentDecision.Reject, request?.Note, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Reject a payment order");
 
         return endpoints;
     }

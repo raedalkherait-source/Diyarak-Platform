@@ -20,24 +20,29 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         endpoints
             .MapPost(RequestPath, RequestCodeAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy);
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
+            .WithTags("Authentication").WithSummary("Request a phone OTP code");
 
         endpoints
             .MapPost(VerifyPath, VerifyCodeAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy);
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
+            .WithTags("Authentication").WithSummary("Verify a phone OTP code");
 
         endpoints
             .MapPost("/api/auth/session/refresh", RefreshAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithTags("Authentication").WithSummary("Refresh an access token");
 
         endpoints
             .MapPost("/api/auth/session/logout", LogoutAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithTags("Authentication").WithSummary("Logout current session");
 
         endpoints
             .MapPost("/api/auth/session/logout-all", LogoutAllAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Authentication").WithSummary("Logout all sessions");
 
         return endpoints;
     }

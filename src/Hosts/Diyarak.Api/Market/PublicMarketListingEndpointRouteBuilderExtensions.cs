@@ -27,14 +27,16 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 PublicListingsPath,
                 PublicReadMethods,
                 ListPublishedListingsAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithTags("Public Listings").WithSummary("Search published listings");
 
         endpoints
             .MapMethods(
                 $"{PublicListingsPath}/{{listingId}}",
                 PublicReadMethods,
                 GetPublishedListingAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithTags("Public Listings").WithSummary("Get a published listing");
 
         return endpoints;
     }
