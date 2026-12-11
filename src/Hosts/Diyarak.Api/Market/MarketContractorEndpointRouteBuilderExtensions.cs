@@ -51,7 +51,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         GetMyContractorUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
         if (!result.IsSuccess) return ToProblem(result.Error);
         return Results.Ok(ToManagementResponse(result.Value));
@@ -66,7 +66,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
             return Results.BadRequest(new { error = "Invalid specialty." });
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var command = new SaveContractorCommand(
             request.Name, request.Description,
             request.Governorate, request.District,
@@ -87,7 +87,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
             return Results.BadRequest(new { error = "Invalid specialty." });
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var command = new SaveContractorCommand(
             request.Name, request.Description,
             request.Governorate, request.District,
@@ -105,7 +105,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         ToggleContractorPublishUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, request.Publish, cancellationToken);
         if (!result.IsSuccess) return ToProblem(result.Error);
         return Results.Ok(ToManagementResponse(result.Value));
@@ -117,7 +117,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         DeleteContractorUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, cancellationToken);
         if (!result.IsSuccess) return ToProblem(result.Error);
         return Results.NoContent();
@@ -147,14 +147,6 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         version = c.Version,
     };
 
-    private static Guid GetRequiredActorUserId(IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-        Guid? actorUserId = actorAccessor.UserId;
-        if (actorUserId is null || actorUserId == Guid.Empty)
-            throw new InvalidOperationException("Authenticated actor user identifier is required.");
-        return actorUserId.Value;
-    }
 
     private static IResult ToProblem(Diyarak.Platform.BuildingBlocks.Error error) => error.Type switch
     {

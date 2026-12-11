@@ -58,7 +58,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         ListMyOffPlanProjectsUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         Result<IReadOnlyList<OffPlanProject>> result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
 
         if (!result.IsSuccess)
@@ -73,7 +73,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         CreateOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         Result<OffPlanProject> result = await useCase.ExecuteAsync(
             actorUserId,
             new SaveOffPlanProjectCommand(
@@ -101,7 +101,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         UpdateOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         Result<OffPlanProject> result = await useCase.ExecuteAsync(
             actorUserId,
             projectId,
@@ -131,7 +131,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         PublishOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         Result<OffPlanProject> result = await useCase.ExecuteAsync(
             actorUserId, projectId, request.ExpectedVersion, request.Publish, cancellationToken);
 
@@ -147,7 +147,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         DeleteOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         Result deleteResult = await useCase.ExecuteAsync(actorUserId, projectId, cancellationToken);
 
         if (!deleteResult.IsSuccess)
@@ -193,14 +193,6 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         createdAt = project.CreatedAt,
     };
 
-    private static Guid GetRequiredActorUserId(IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-        Guid? actorUserId = actorAccessor.UserId;
-        if (actorUserId is null || actorUserId == Guid.Empty)
-            throw new InvalidOperationException("Authenticated actor user identifier is required.");
-        return actorUserId.Value;
-    }
 
     private static IResult ToProblem(Error error) => error.Type switch
     {

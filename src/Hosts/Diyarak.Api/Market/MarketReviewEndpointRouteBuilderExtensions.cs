@@ -60,7 +60,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         if (!Enum.TryParse<ReviewSubjectType>(request.SubjectType, ignoreCase: true, out var subjectType))
             return Results.BadRequest(new { error = "Invalid subject type." });
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var command = new CreateReviewCommand(request.SubjectId, subjectType, request.Rating, request.Comment);
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
@@ -81,7 +81,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         DeleteReviewUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, reviewId, cancellationToken);
         if (!result.IsSuccess) return ToProblem(result.Error);
         return Results.NoContent();
@@ -96,14 +96,6 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         createdAt = r.CreatedAt,
     };
 
-    private static Guid GetRequiredActorUserId(IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-        Guid? actorUserId = actorAccessor.UserId;
-        if (actorUserId is null || actorUserId == Guid.Empty)
-            throw new InvalidOperationException("Authenticated actor user identifier is required.");
-        return actorUserId.Value;
-    }
 
     private static IResult ToProblem(Diyarak.Platform.BuildingBlocks.Error error) => error.Type switch
     {

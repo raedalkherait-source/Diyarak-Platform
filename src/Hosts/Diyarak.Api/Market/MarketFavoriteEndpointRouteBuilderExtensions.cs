@@ -34,7 +34,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         }
 
         Result<FavoriteListingPage> result = await useCase.ExecuteAsync(
-            GetRequiredActorUserId(actorAccessor),
+            actorAccessor.GetRequiredUserId(),
             page,
             pageSize,
             cancellationToken);
@@ -62,7 +62,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         if (!TryParseListingId(listingId, out Guid parsed))
             return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
-        Result<bool> result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
+        Result<bool> result = await useCase.ExecuteAsync(parsed, actorAccessor.GetRequiredUserId(), cancellationToken);
 
         httpContext.Response.Headers.CacheControl = "no-store";
 
@@ -81,7 +81,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         if (!TryParseListingId(listingId, out Guid parsed))
             return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
-        Result result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
+        Result result = await useCase.ExecuteAsync(parsed, actorAccessor.GetRequiredUserId(), cancellationToken);
 
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
@@ -96,7 +96,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         if (!TryParseListingId(listingId, out Guid parsed))
             return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
-        Result result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
+        Result result = await useCase.ExecuteAsync(parsed, actorAccessor.GetRequiredUserId(), cancellationToken);
 
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
@@ -115,15 +115,6 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) && parsed > 0;
     }
 
-    private static Guid GetRequiredActorUserId(IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-
-        return actorAccessor.UserId is { } userId && userId != Guid.Empty
-            ? userId
-            : throw new InvalidOperationException(
-                "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
-    }
 
 
     internal sealed record FavoriteStatusResponse(Guid ListingId, bool IsFavorite);

@@ -24,7 +24,7 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
         BulkImportListingsUseCase useCase,
         CancellationToken cancellationToken)
     {
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         if (file is null || file.Length == 0)
             return Results.BadRequest(new { error = "A CSV file is required." });
@@ -59,13 +59,4 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
         });
     }
 
-    private static Guid GetRequiredActorUserId(
-        IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-        Guid? actorUserId = actorAccessor.UserId;
-        if (actorUserId is null || actorUserId == Guid.Empty)
-            throw new InvalidOperationException("Authenticated actor user identifier is required.");
-        return actorUserId.Value;
-    }
 }
