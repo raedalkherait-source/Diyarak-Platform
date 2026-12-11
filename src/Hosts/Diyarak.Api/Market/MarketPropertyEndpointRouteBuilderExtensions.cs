@@ -57,7 +57,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<Guid> result = await useCase.ExecuteAsync(
             command,
@@ -94,7 +94,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<OwnedPropertyPage> result =
             await useCase.ExecuteAsync(
@@ -140,7 +140,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<MarketProperty> result = await useCase.ExecuteAsync(
             parsedPropertyId,
@@ -177,7 +177,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<long> result = await useCase.ExecuteAsync(
             parsedPropertyId,
@@ -222,21 +222,6 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
             pageSize <= ListOwnedPropertiesUseCase.MaximumPageSize;
     }
 
-    private static Guid GetRequiredActorUserId(
-        IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-
-        Guid? actorUserId = actorAccessor.UserId;
-
-        if (actorUserId is null || actorUserId == Guid.Empty)
-        {
-            throw new InvalidOperationException(
-                "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
-        }
-
-        return actorUserId.Value;
-    }
 
     private static MarketPropertyResponse ToResponse(
         MarketProperty property)

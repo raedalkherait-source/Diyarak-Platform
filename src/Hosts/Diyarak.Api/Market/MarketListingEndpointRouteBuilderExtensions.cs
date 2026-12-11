@@ -102,7 +102,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         Result result = await useCase.ExecuteAsync(
             parsedListingId,
-            GetRequiredActorUserId(actorAccessor),
+            actorAccessor.GetRequiredUserId(),
             expectedVersion,
             cancellationToken);
 
@@ -125,7 +125,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         Result<long> result = await useCase.ExecuteAsync(
             parsedListingId,
-            GetRequiredActorUserId(actorAccessor),
+            actorAccessor.GetRequiredUserId(),
             change,
             reason,
             cancellationToken);
@@ -151,7 +151,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<Guid> result = await useCase.ExecuteAsync(
             propertyId,
@@ -188,7 +188,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<OwnedListingPage> result =
             await useCase.ExecuteAsync(
@@ -234,7 +234,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<MarketListing> result = await useCase.ExecuteAsync(
             parsedListingId,
@@ -271,7 +271,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<long> result = await useCase.ExecuteAsync(
             parsedListingId,
@@ -305,7 +305,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
-        Guid actorUserId = GetRequiredActorUserId(actorAccessor);
+        Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result result = await useCase.ExecuteAsync(
             parsedListingId,
@@ -379,21 +379,6 @@ public static class MarketListingEndpointRouteBuilderExtensions
             listing.ModerationNote);
     }
 
-    private static Guid GetRequiredActorUserId(
-        IAuthenticatedActorAccessor actorAccessor)
-    {
-        ArgumentNullException.ThrowIfNull(actorAccessor);
-
-        Guid? actorUserId = actorAccessor.UserId;
-
-        if (actorUserId is null || actorUserId == Guid.Empty)
-        {
-            throw new InvalidOperationException(
-                "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
-        }
-
-        return actorUserId.Value;
-    }
 
 
     internal sealed record CreateMarketListingRequest(
