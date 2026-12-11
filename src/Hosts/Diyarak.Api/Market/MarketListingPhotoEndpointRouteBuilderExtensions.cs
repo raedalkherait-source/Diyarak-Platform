@@ -19,19 +19,23 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         endpoints
             .MapPost("/api/market/listings/{listingId}/photos", UploadAsync)
             .RequireMappedUserManagement()
-            .WithMetadata(new RequestSizeLimitAttribute(ListingPhoto.MaximumSizeBytes + (64 * 1024)));
+            .WithMetadata(new RequestSizeLimitAttribute(ListingPhoto.MaximumSizeBytes + (64 * 1024)))
+            .WithTags("Photos").WithSummary("Upload a listing photo");
 
         endpoints
             .MapGet("/api/market/listings/{listingId}/photos", ListAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Photos").WithSummary("List photos of a listing");
 
         endpoints
             .MapGet("/api/market/listings/{listingId}/photos/{photoId}/content", GetOwnerContentAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Photos").WithSummary("Get photo content (owner)");
 
         endpoints
             .MapDelete("/api/market/listings/{listingId}/photos/{photoId}", DeleteAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Photos").WithSummary("Delete a listing photo");
 
         return endpoints;
     }
@@ -46,7 +50,8 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
                 "/api/market/public/listings/{listingId}/photos/{photoId}",
                 [HttpMethods.Get, HttpMethods.Head],
                 GetPublicContentAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithTags("Photos").WithSummary("Get public listing photo");
 
         return endpoints;
     }

@@ -18,46 +18,53 @@ public static class MarketListingEndpointRouteBuilderExtensions
             .MapPost(
                 "/api/market/listings",
                 CreateListingAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Create a draft listing");
 
         endpoints
             .MapGet(
                 "/api/market/listings",
                 ListOwnedListingsAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("List owned listings");
 
         endpoints
             .MapGet(
                 "/api/market/listings/{listingId}",
                 GetListingAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Get an owned listing");
 
         endpoints
             .MapMethods(
                 "/api/market/listings/{listingId}",
                 new[] { HttpMethods.Patch },
                 UpdateListingAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Update a draft listing");
 
         endpoints
             .MapPost(
                 "/api/market/listings/{listingId}/publish",
                 PublishListingAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Publish a listing");
 
         endpoints
             .MapPost(
                 "/api/market/listings/{listingId}/pause",
                 (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
                     ChangeStatusAsync(listingId, ListingStatusChange.Pause, null, actorAccessor, useCase, httpContext, cancellationToken))
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Pause a published listing");
 
         endpoints
             .MapPost(
                 "/api/market/listings/{listingId}/resume",
                 (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
                     ChangeStatusAsync(listingId, ListingStatusChange.Resume, null, actorAccessor, useCase, httpContext, cancellationToken))
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Resume a paused listing");
 
         endpoints
             .MapPost(
@@ -66,13 +73,15 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     Enum.TryParse(request?.Reason, ignoreCase: false, out ListingClosureReason reason) && Enum.IsDefined(reason)
                         ? ChangeStatusAsync(listingId, ListingStatusChange.Close, reason, actorAccessor, useCase, httpContext, cancellationToken)
                         : Task.FromResult(ToProblemDetails(ChangeListingStatusErrors.InvalidRequest, httpContext)))
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Close a listing");
 
         endpoints
             .MapDelete(
                 "/api/market/listings/{listingId}",
                 DeleteDraftListingAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Delete a draft listing");
 
         return endpoints;
     }

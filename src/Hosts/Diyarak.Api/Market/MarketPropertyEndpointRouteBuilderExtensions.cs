@@ -18,25 +18,29 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
             .MapPost(
                 "/api/market/properties",
                 CreatePropertyAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Properties").WithSummary("Create a property");
 
         endpoints
             .MapGet(
                 "/api/market/properties",
                 ListOwnedPropertiesAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Properties").WithSummary("List owned properties");
 
         endpoints
             .MapGet(
                 "/api/market/properties/{propertyId}",
                 GetPropertyAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Properties").WithSummary("Get a property");
 
         endpoints
             .MapPut(
                 "/api/market/properties/{propertyId}",
                 UpdatePropertyAsync)
-            .RequireMappedUserManagement();
+            .RequireMappedUserManagement()
+            .WithTags("Properties").WithSummary("Update a property");
 
         return endpoints;
     }

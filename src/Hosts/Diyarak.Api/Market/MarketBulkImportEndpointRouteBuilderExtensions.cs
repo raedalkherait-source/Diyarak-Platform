@@ -14,7 +14,8 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
         endpoints
             .MapPost("/api/market/import/csv", ImportCsvAsync)
             .RequireMappedUserManagement()
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithTags("Bulk Import").WithSummary("Import listings from CSV");
 
         return endpoints;
     }
