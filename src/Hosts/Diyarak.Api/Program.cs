@@ -41,6 +41,26 @@ builder.Services.AddOpenApi(options =>
         document.Info.Description = "Syrian real estate platform API";
         return Task.CompletedTask;
     });
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        bool requiresAuth = metadata.OfType<Microsoft.AspNetCore.Authorization.IAuthorizeData>().Any();
+
+        if (requiresAuth)
+        {
+            operation.Responses?.TryAdd("401", new Microsoft.OpenApi.OpenApiResponse { Description = "Unauthorized" });
+            operation.Responses?.TryAdd("403", new Microsoft.OpenApi.OpenApiResponse { Description = "Forbidden" });
+        }
+
+        string method = context.Description.HttpMethod ?? "GET";
+        if (method is "POST" or "PUT" or "PATCH")
+        {
+            operation.Responses?.TryAdd("400", new Microsoft.OpenApi.OpenApiResponse { Description = "Bad request" });
+            operation.Responses?.TryAdd("422", new Microsoft.OpenApi.OpenApiResponse { Description = "Validation error" });
+        }
+
+        return Task.CompletedTask;
+    });
 });
 
 builder.Services.AddResponseCompressionDefaults();
