@@ -30,7 +30,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         if (!TryParsePositive(httpContext.Request.Query["page"], 1, out int page) ||
             !TryParsePositive(httpContext.Request.Query["pageSize"], 20, out int pageSize))
         {
-            return ToProblemDetails(ListingFavoriteErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
         }
 
         Result<FavoriteListingPage> result = await useCase.ExecuteAsync(
@@ -40,7 +40,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
             cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         httpContext.Response.Headers.CacheControl = "no-store";
 
@@ -60,7 +60,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!TryParseListingId(listingId, out Guid parsed))
-            return ToProblemDetails(ListingFavoriteErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
         Result<bool> result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
 
@@ -68,7 +68,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
 
         return result.IsSuccess
             ? Results.Ok(new FavoriteStatusResponse(parsed, result.Value))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> AddAsync(
@@ -79,11 +79,11 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!TryParseListingId(listingId, out Guid parsed))
-            return ToProblemDetails(ListingFavoriteErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
 
-        return result.IsSuccess ? Results.NoContent() : ToProblemDetails(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> RemoveAsync(
@@ -94,11 +94,11 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!TryParseListingId(listingId, out Guid parsed))
-            return ToProblemDetails(ListingFavoriteErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingFavoriteErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(parsed, GetRequiredActorUserId(actorAccessor), cancellationToken);
 
-        return result.IsSuccess ? Results.NoContent() : ToProblemDetails(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     private static bool TryParseListingId(string value, out Guid listingId) =>
@@ -125,29 +125,6 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
                 "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
     }
 
-    private static IResult ToProblemDetails(Error error, HttpContext httpContext)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        ArgumentNullException.ThrowIfNull(httpContext);
-
-        (int statusCode, string title) = error.Type switch
-        {
-            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
-            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
-            _ => throw new InvalidOperationException($"Unsupported expected favorite error type '{error.Type}'."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
-    }
 
     internal sealed record FavoriteStatusResponse(Guid ListingId, bool IsFavorite);
 }

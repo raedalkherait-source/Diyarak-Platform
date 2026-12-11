@@ -88,7 +88,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
             await useCase.ExecuteAsync(GetRequiredActorUserId(actorAccessor), Parse, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         httpContext.Response.Headers.CacheControl = "no-store";
 
@@ -114,7 +114,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         string? query = Canonicalize(request?.Query);
 
         if (request is null || query is null)
-            return ToProblemDetails(SavedSearchErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(SavedSearchErrors.InvalidRequest, httpContext);
 
         Result<SavedSearch> result = await useCase.ExecuteAsync(
             GetRequiredActorUserId(actorAccessor),
@@ -126,7 +126,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
             ? Results.Created(
                 $"{SavedSearchesPath}/{result.Value.Id}",
                 new SavedSearchResponse(result.Value.Id, result.Value.Name, result.Value.Query, result.Value.CreatedAt, result.Value.LastSeenAt, 0, false, false))
-            : ToProblemDetails(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> MarkSeenAsync(
@@ -137,10 +137,10 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(searchId, out Guid parsed) || parsed == Guid.Empty)
-            return ToProblemDetails(SavedSearchErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(SavedSearchErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(GetRequiredActorUserId(actorAccessor), parsed, cancellationToken);
-        return result.IsSuccess ? Results.NoContent() : ToProblemDetails(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> DeleteAsync(
@@ -151,10 +151,10 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(searchId, out Guid parsed) || parsed == Guid.Empty)
-            return ToProblemDetails(SavedSearchErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(SavedSearchErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(GetRequiredActorUserId(actorAccessor), parsed, cancellationToken);
-        return result.IsSuccess ? Results.NoContent() : ToProblemDetails(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> SetAlertsAsync(
@@ -166,10 +166,10 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(searchId, out Guid parsed) || request?.Enabled is not { } enabled)
-            return ToProblemDetails(SavedSearchErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(SavedSearchErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(GetRequiredActorUserId(actorAccessor), parsed, enabled, cancellationToken);
-        return result.IsSuccess ? Results.NoContent() : ToProblemDetails(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal sealed record SetAlertsRequest(bool? Enabled);
@@ -184,29 +184,6 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
                 "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
     }
 
-    private static IResult ToProblemDetails(Error error, HttpContext httpContext)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        ArgumentNullException.ThrowIfNull(httpContext);
-
-        (int statusCode, string title) = error.Type switch
-        {
-            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
-            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
-            _ => throw new InvalidOperationException($"Unsupported expected saved search error type '{error.Type}'."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
-    }
 
     internal sealed record CreateSavedSearchRequest(string? Name, string? Query);
 

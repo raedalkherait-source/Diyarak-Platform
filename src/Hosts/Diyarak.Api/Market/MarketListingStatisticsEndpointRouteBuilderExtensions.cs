@@ -63,11 +63,11 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(listingId, out Guid parsed) || !TryParseDays(httpContext.Request.Query["days"], out int days))
-            return ToProblemDetails(ListingStatisticsErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingStatisticsErrors.InvalidRequest, httpContext);
 
         Result<ListingStatisticsReport> result = await useCase.ExecuteAsync(parsed, RequireActor(actor), days, cancellationToken);
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         httpContext.Response.Headers.CacheControl = "no-store";
         ListingStatisticsReport report = result.Value;
@@ -89,11 +89,11 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!TryParseDays(httpContext.Request.Query["days"], out int days))
-            return ToProblemDetails(ListingStatisticsErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ListingStatisticsErrors.InvalidRequest, httpContext);
 
         Result<IReadOnlyList<ListingStatisticsTotals>> result = await useCase.ExecuteAsync(RequireActor(actor), days, cancellationToken);
         if (!result.IsSuccess)
-            return ToProblemDetails(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         httpContext.Response.Headers.CacheControl = "no-store";
 
@@ -119,25 +119,6 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
             : throw new InvalidOperationException(
                 "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
 
-    private static IResult ToProblemDetails(Error error, HttpContext httpContext)
-    {
-        (int statusCode, string title) = error.Type switch
-        {
-            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
-            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-            _ => throw new InvalidOperationException($"Unsupported expected statistics error type '{error.Type}'."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
-    }
 
     internal sealed record DailyStatisticsResponse(DateOnly Day, int Views, int ContactReveals);
 
