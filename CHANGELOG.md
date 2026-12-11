@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add architecture tests for circular references, sealed domain classes, and module isolation
 - Update README with comprehensive project documentation covering all features
 - Add Meziantou.Analyzer for enhanced code quality checks with appropriate suppressions
 - Add local development docker-compose (PostgreSQL 17) for quick onboarding
