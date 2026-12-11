@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add GlobalUsings.cs to centralize 6 common using directives, removing 58 lines of per-file boilerplate
 - Add integration tests for system endpoints (version, health, liveness, readiness)
 - Refactor Program.cs: extract CorrelationIdMiddleware, SecurityHeadersMiddleware, and InfrastructureServiceCollectionExtensions (389 → 273 lines)
 - Add /api/version endpoint for deployment verification (version, environment, .NET runtime)
