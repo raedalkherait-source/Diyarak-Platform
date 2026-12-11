@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Diyarak.Market.Application;
-using Diyarak.Market.Company;
 
 namespace Diyarak.Api.Market;
 

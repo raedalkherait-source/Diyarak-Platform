@@ -1,4 +1,3 @@
-using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Messaging.Http;
 using Microsoft.AspNetCore.Authentication;

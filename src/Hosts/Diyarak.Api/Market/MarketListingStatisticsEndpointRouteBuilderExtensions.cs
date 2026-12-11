@@ -1,8 +1,6 @@
 using System.Globalization;
-using Diyarak.Api.Authentication;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Statistics;
-using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Api.Market;
 

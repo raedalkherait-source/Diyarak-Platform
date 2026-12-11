@@ -1,9 +1,6 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Api.Market;
 using Diyarak.Api.Moderation;
-using Diyarak.Market.Application;
 using Diyarak.Market.Application.Payments;
-using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Payments;

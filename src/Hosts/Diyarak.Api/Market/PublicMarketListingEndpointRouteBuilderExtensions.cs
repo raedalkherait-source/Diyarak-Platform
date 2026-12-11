@@ -1,7 +1,4 @@
-using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
-using Diyarak.Market.Company;
-using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;
 

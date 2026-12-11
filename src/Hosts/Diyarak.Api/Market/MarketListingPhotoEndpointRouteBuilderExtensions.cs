@@ -1,7 +1,5 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
-using Diyarak.Platform.BuildingBlocks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 

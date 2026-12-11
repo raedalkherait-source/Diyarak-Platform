@@ -1,10 +1,7 @@
-using Diyarak.Api.Authentication;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
-using Diyarak.Platform.BuildingBlocks;
-using Microsoft.AspNetCore.Authorization;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Moderation;

@@ -1,7 +1,5 @@
 using System.Text.Json;
-using Diyarak.Market.Application;
 using Diyarak.Market.Property;
-using Diyarak.Platform.Domain.Primitives;
 using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Api.Market;

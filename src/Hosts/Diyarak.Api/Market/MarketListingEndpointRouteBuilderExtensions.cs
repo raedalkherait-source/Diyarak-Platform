@@ -1,8 +1,5 @@
 using System.Text.Json;
-using Diyarak.Api.Authentication;
-using Diyarak.Market.Application;
 using Diyarak.Market.Listing;
-using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Market;
