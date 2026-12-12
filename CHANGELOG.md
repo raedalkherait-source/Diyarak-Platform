@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Extract shared PaginationParser from 3 endpoint files, removing ~60 lines of duplicated query-string parsing
 - Add HTTP resilience handler (retries, circuit breaker, timeout) for SMS gateway HttpClient via Microsoft.Extensions.Http.Resilience
 - Replace custom IClock/SystemClock with .NET TimeProvider across 46 files; use FakeTimeProvider in tests
 - Add GlobalExceptionHandler (IExceptionHandler) for structured ProblemDetails error responses with LoggerMessage logging
