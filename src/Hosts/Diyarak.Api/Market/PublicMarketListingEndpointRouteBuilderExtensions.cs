@@ -883,18 +883,6 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         HttpContext httpContext)
     {
         SetErrorCachePolicy(httpContext.Response);
-
-        if (HttpMethods.IsHead(httpContext.Request.Method))
-        {
-            int statusCode = error.Type switch
-            {
-                ErrorType.Validation => StatusCodes.Status400BadRequest,
-                ErrorType.NotFound => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status500InternalServerError,
-            };
-            return Results.StatusCode(statusCode);
-        }
-
         return ErrorResultMapper.ToProblemResult(error, httpContext);
     }
 

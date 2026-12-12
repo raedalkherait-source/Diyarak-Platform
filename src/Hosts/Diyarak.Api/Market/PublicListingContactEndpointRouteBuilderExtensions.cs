@@ -50,14 +50,7 @@ internal static class PublicListingContactEndpointRouteBuilderExtensions
     }
 
     private static IResult ToProblem(Error error, HttpContext httpContext) =>
-        Results.Problem(
-            statusCode: StatusCodes.Status404NotFound,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
+        ErrorResultMapper.ToProblemResult(error, httpContext);
 
     internal sealed record PublicListingContactResponse(
         string PhoneNumber,

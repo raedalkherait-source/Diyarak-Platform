@@ -42,17 +42,19 @@ public static class MarketReviewEndpointRouteBuilderExtensions
 
     internal static async Task<IResult> GetRatingAsync(
         Guid subjectId,
+        HttpContext httpContext,
         GetSubjectRatingUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(subjectId, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(new { average = result.Value.Average, count = result.Value.Count });
     }
 
     internal static async Task<IResult> CreateAsync(
         CreateReviewRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         CreateReviewUseCase useCase,
         CancellationToken cancellationToken)
@@ -64,7 +66,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         var command = new CreateReviewCommand(request.SubjectId, subjectType, request.Rating, request.Comment);
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Created($"/api/market/public/reviews?subjectId={result.Value.SubjectId}", new
         {
@@ -77,13 +79,14 @@ public static class MarketReviewEndpointRouteBuilderExtensions
 
     internal static async Task<IResult> DeleteAsync(
         Guid reviewId,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         DeleteReviewUseCase useCase,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, reviewId, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.NoContent();
     }
 
@@ -96,14 +99,6 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         createdAt = r.CreatedAt,
     };
 
-
-    private static IResult ToProblem(Diyarak.Platform.BuildingBlocks.Error error) => error.Type switch
-    {
-        Diyarak.Platform.BuildingBlocks.ErrorType.Validation => Results.BadRequest(new { error = error.Description }),
-        Diyarak.Platform.BuildingBlocks.ErrorType.NotFound => Results.NotFound(new { error = error.Description }),
-        Diyarak.Platform.BuildingBlocks.ErrorType.Conflict => Results.Conflict(new { error = error.Description }),
-        _ => Results.Problem(error.Description, statusCode: 500),
-    };
 
     internal sealed record CreateReviewRequest(Guid SubjectId, string SubjectType, int Rating, string? Comment);
 }

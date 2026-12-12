@@ -60,16 +60,10 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
 
         if (!result.IsSuccess)
         {
-            return Results.Problem(
-                statusCode: result.Error == SessionErrors.Stale
-                    ? StatusCodes.Status409Conflict
-                    : StatusCodes.Status401Unauthorized,
-                detail: result.Error.Description,
-                extensions: new Dictionary<string, object?>
-                {
-                    ["code"] = result.Error.Code,
-                    ["traceId"] = httpContext.TraceIdentifier,
-                });
+            int? statusOverride = result.Error == SessionErrors.Stale
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status401Unauthorized;
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext, statusOverride);
         }
 
         RefreshedSession session = result.Value;
@@ -161,26 +155,12 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
 
     private static IResult ToProblem(Error error, HttpContext httpContext)
     {
-        int statusCode =
-            error == PhoneAuthenticationErrors.TooManyRequests
-                ? StatusCodes.Status429TooManyRequests
-                : error.Type switch
-                {
-                    ErrorType.Validation => StatusCodes.Status400BadRequest,
-                    ErrorType.Conflict => StatusCodes.Status409Conflict,
-                    ErrorType.Failure => StatusCodes.Status503ServiceUnavailable,
-                    _ => throw new InvalidOperationException(
-                        $"Unsupported phone authentication error type '{error.Type}'."),
-                };
+        int? statusCodeOverride =
+            error == PhoneAuthenticationErrors.TooManyRequests ? StatusCodes.Status429TooManyRequests
+            : error.Type == ErrorType.Failure ? StatusCodes.Status503ServiceUnavailable
+            : null;
 
-        return Results.Problem(
-            statusCode: statusCode,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
+        return ErrorResultMapper.ToProblemResult(error, httpContext, statusCodeOverride);
     }
 
     internal sealed record PhoneCodeRequestedResponse(

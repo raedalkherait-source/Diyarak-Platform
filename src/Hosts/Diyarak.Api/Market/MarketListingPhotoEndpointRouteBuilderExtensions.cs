@@ -232,29 +232,12 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
 
     private static IResult ToProblem(Error error, HttpContext httpContext)
     {
-        int statusCode =
+        int? statusCodeOverride =
             error == ListingPhotoErrors.TooLarge ? StatusCodes.Status413PayloadTooLarge
             : error == ListingPhotoErrors.UnsupportedFormat ? StatusCodes.Status415UnsupportedMediaType
-            : error.Type switch
-            {
-                ErrorType.Validation => StatusCodes.Status400BadRequest,
-                ErrorType.NotFound => StatusCodes.Status404NotFound,
-                ErrorType.Conflict => StatusCodes.Status409Conflict,
-                _ => throw new InvalidOperationException(
-                    $"Unsupported Listing photo error type '{error.Type}'."),
-            };
+            : null;
 
-        if (HttpMethods.IsHead(httpContext.Request.Method))
-            return Results.StatusCode(statusCode);
-
-        return Results.Problem(
-            statusCode: statusCode,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = error.Code,
-                ["traceId"] = httpContext.TraceIdentifier,
-            });
+        return ErrorResultMapper.ToProblemResult(error, httpContext, statusCodeOverride);
     }
 
     internal sealed record ListingPhotoResponse(

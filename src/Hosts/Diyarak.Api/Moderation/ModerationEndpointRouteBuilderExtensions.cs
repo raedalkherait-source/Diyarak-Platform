@@ -139,22 +139,11 @@ internal static class ModerationEndpointRouteBuilderExtensions
             listing.ModerationNote,
             listing.ClosureReason?.ToString());
 
-    private static IResult ToProblem(Error error, HttpContext httpContext)
-    {
-        int statusCode = error.Type switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            ErrorType.Conflict when error == ModerationErrors.TooManyReports => StatusCodes.Status429TooManyRequests,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            _ => throw new InvalidOperationException($"Unsupported moderation error type '{error.Type}'."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["traceId"] = httpContext.TraceIdentifier });
-    }
+    private static IResult ToProblem(Error error, HttpContext httpContext) =>
+        ErrorResultMapper.ToProblemResult(
+            error,
+            httpContext,
+            error == ModerationErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 
