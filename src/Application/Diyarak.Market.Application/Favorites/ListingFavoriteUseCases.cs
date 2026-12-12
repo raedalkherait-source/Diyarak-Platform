@@ -76,7 +76,7 @@ public sealed class AddListingFavoriteUseCase(
     IMarketListingRepository listings,
     IListingFavoriteStore favorites,
     IMarketTransactionRunner transactionRunner,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -99,7 +99,7 @@ public sealed class AddListingFavoriteUseCase(
                 if (await favorites.CountAsync(actorUserId, token) >= ListingFavoriteErrors.MaximumFavorites)
                     return Result.Failure(ListingFavoriteErrors.LimitReached);
 
-                await favorites.AddAsync(actorUserId, listingId, clock.UtcNow, token);
+                await favorites.AddAsync(actorUserId, listingId, timeProvider.GetUtcNow(), token);
                 return Result.Success();
             },
             cancellationToken);

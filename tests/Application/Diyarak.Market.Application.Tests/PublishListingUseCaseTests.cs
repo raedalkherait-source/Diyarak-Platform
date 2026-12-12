@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
@@ -210,7 +211,7 @@ public sealed class PublishListingUseCaseTests
             new StubPropertyExistenceChecker(exists: true);
 
         var useCase =
-            new PublishListingUseCase(repository, checker, new StubMarketTransactionRunner(), new PermissiveCounter(), new EmptyAgencyRepository(), new EmptyPackageRepository(), new FixedClock());
+            new PublishListingUseCase(repository, checker, new StubMarketTransactionRunner(), new PermissiveCounter(), new EmptyAgencyRepository(), new EmptyPackageRepository(), new FakeTimeProvider(PublishNow));
 
         Result result =
             await useCase.ExecuteAsync(
@@ -219,7 +220,7 @@ public sealed class PublishListingUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(ListingStatus.Published, listing.Status);
-        Assert.Equal(FixedClock.Now, listing.PublishedAt);
+        Assert.Equal(PublishNow, listing.PublishedAt);
         Assert.Equal(
             listing.SubjectReference.SubjectId,
             checker.LastPropertyId);
@@ -355,12 +356,7 @@ public sealed class PublishListingUseCaseTests
         }
     }
 
-    private sealed class FixedClock : Diyarak.Platform.BuildingBlocks.IClock
-    {
-        public static readonly DateTimeOffset Now = new(2026, 11, 21, 9, 15, 0, TimeSpan.Zero);
-
-        public DateTimeOffset UtcNow => Now;
-    }
+    private static readonly DateTimeOffset PublishNow = new(2026, 11, 21, 9, 15, 0, TimeSpan.Zero);
 
     private sealed class PermissiveCounter : IActiveListingCounter
     {

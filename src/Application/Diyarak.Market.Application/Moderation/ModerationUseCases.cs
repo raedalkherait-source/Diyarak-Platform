@@ -26,7 +26,7 @@ public static class ModerationErrors
 public sealed class ReportListingUseCase(
     IMarketListingRepository listings,
     IListingReportRepository reports,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     /// <summary>Caps stored reports per listing per hour so a single listing cannot flood the queue.</summary>
     public const int MaximumReportsPerListingPerHour = 20;
@@ -45,7 +45,7 @@ public sealed class ReportListingUseCase(
         if (listing is not { IsPubliclyVisible: true })
             return Result.Failure<Guid>(ModerationErrors.ListingNotFound);
 
-        DateTimeOffset now = clock.UtcNow;
+        DateTimeOffset now = timeProvider.GetUtcNow();
 
         if (await reports.CountRecentAsync(listingId, now.AddHours(-1), cancellationToken) >= MaximumReportsPerListingPerHour)
             return Result.Failure<Guid>(ModerationErrors.TooManyReports);
@@ -113,7 +113,7 @@ public sealed class ModerateListingUseCase(
     IMarketListingRepository listings,
     IListingReportRepository reports,
     IMarketTransactionRunner transactionRunner,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -139,7 +139,7 @@ public sealed class ModerateListingUseCase(
                     return Result.Failure(ModerationErrors.ListingNotFound);
 
                 IReadOnlyList<ListingReport> open = await reports.ListOpenByListingAsync(listingId, token);
-                DateTimeOffset now = clock.UtcNow;
+                DateTimeOffset now = timeProvider.GetUtcNow();
 
                 if (action == ModerationAction.DismissReports)
                 {

@@ -53,7 +53,7 @@ public sealed class RefreshSessionUseCase(
     IUserSessionRepository sessions,
     IIdentityUnitOfWork unitOfWork,
     IAccessTokenIssuer tokenIssuer,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<RefreshedSession>> ExecuteAsync(string? refreshToken, CancellationToken cancellationToken = default)
     {
@@ -66,7 +66,7 @@ public sealed class RefreshSessionUseCase(
 
         string presentedHash = RefreshTokens.Hash(secret);
         (string newToken, string newHash) = RefreshTokens.Create(sessionId);
-        DateTimeOffset now = clock.UtcNow;
+        DateTimeOffset now = timeProvider.GetUtcNow();
 
         UserSessionRefreshOutcome outcome = session.Refresh(
             RefreshTokens.HashEquals(session.CurrentTokenHash, presentedHash),
@@ -105,7 +105,7 @@ public sealed class RefreshSessionUseCase(
 public sealed class RevokeSessionUseCase(
     IUserSessionRepository sessions,
     IIdentityUnitOfWork unitOfWork,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task ExecuteAsync(string? refreshToken, CancellationToken cancellationToken = default)
     {
@@ -120,20 +120,20 @@ public sealed class RevokeSessionUseCase(
         if (!RefreshTokens.HashEquals(session.CurrentTokenHash, hash) && !RefreshTokens.HashEquals(session.PreviousTokenHash, hash))
             return;
 
-        session.Revoke(clock.UtcNow);
+        session.Revoke(timeProvider.GetUtcNow());
         await sessions.UpdateAsync(session, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
 
 /// <summary>Signs a user out of every device.</summary>
-public sealed class RevokeAllSessionsUseCase(IUserSessionRepository sessions, IClock clock)
+public sealed class RevokeAllSessionsUseCase(IUserSessionRepository sessions, TimeProvider timeProvider)
 {
     public Task ExecuteAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty)
             throw new ArgumentException("User identifier cannot be empty.", nameof(userId));
 
-        return sessions.RevokeAllAsync(userId, clock.UtcNow, cancellationToken);
+        return sessions.RevokeAllAsync(userId, timeProvider.GetUtcNow(), cancellationToken);
     }
 }

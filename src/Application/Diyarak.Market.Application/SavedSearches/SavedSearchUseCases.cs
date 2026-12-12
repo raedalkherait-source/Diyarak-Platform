@@ -87,7 +87,7 @@ public static class SavedSearchErrors
 public sealed class CreateSavedSearchUseCase(
     ISavedSearchStore store,
     IMarketTransactionRunner transactionRunner,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     /// <summary>Saves a search. The caller has already validated and canonicalised the query.</summary>
     public async Task<Result<SavedSearch>> ExecuteAsync(
@@ -116,7 +116,7 @@ public sealed class CreateSavedSearchUseCase(
                 if (await store.CountAsync(actorUserId, token) >= SavedSearchErrors.MaximumSearches)
                     return Result.Failure<SavedSearch>(SavedSearchErrors.LimitReached);
 
-                DateTimeOffset now = clock.UtcNow;
+                DateTimeOffset now = timeProvider.GetUtcNow();
                 var search = new SavedSearch(Guid.NewGuid(), actorUserId, trimmedName, query, now, now);
                 await store.AddAsync(search, token);
                 return Result.Success(search);
@@ -169,14 +169,14 @@ public sealed class ListSavedSearchesUseCase(
 }
 
 /// <summary>Records that the user opened the search, resetting its "new" count.</summary>
-public sealed class MarkSavedSearchSeenUseCase(ISavedSearchStore store, IClock clock)
+public sealed class MarkSavedSearchSeenUseCase(ISavedSearchStore store, TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(Guid actorUserId, Guid searchId, CancellationToken cancellationToken = default)
     {
         if (actorUserId == Guid.Empty || searchId == Guid.Empty)
             return Result.Failure(SavedSearchErrors.InvalidRequest);
 
-        return await store.MarkSeenAsync(actorUserId, searchId, clock.UtcNow, cancellationToken)
+        return await store.MarkSeenAsync(actorUserId, searchId, timeProvider.GetUtcNow(), cancellationToken)
             ? Result.Success()
             : Result.Failure(SavedSearchErrors.NotFound);
     }
@@ -225,7 +225,7 @@ public sealed class SendSavedSearchAlertsUseCase(
     ISavedSearchStore store,
     IPublishedListingQuery listings,
     ISavedSearchAlertNotifier notifier,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     /// <summary>A user gets at most one alert per this interval.</summary>
     public static readonly TimeSpan MinimumInterval = TimeSpan.FromHours(20);
@@ -237,7 +237,7 @@ public sealed class SendSavedSearchAlertsUseCase(
     {
         ArgumentNullException.ThrowIfNull(parse);
 
-        DateTimeOffset now = clock.UtcNow;
+        DateTimeOffset now = timeProvider.GetUtcNow();
         IReadOnlyList<Guid> users = await store.ListUsersDueForAlertsAsync(now - MinimumInterval, maximumUsers, cancellationToken);
         int sent = 0;
 

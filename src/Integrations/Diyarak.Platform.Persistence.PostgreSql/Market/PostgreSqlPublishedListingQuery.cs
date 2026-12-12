@@ -9,15 +9,15 @@ internal sealed class PostgreSqlPublishedListingQuery
     : IPublishedListingQuery
 {
     private readonly PlatformDbContext _context;
-    private readonly Diyarak.Platform.BuildingBlocks.IClock _clock;
+    private readonly TimeProvider _timeProvider;
 
     public PostgreSqlPublishedListingQuery(
         PlatformDbContext context,
-        Diyarak.Platform.BuildingBlocks.IClock? clock = null)
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
-        _clock = clock ?? Diyarak.Platform.BuildingBlocks.SystemClock.Instance;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<IReadOnlyList<PublishedListingProjection>> ListPageAsync(
@@ -31,7 +31,7 @@ internal sealed class PostgreSqlPublishedListingQuery
 
         IQueryable<MarketListingRecord> query =
             BuildQuery(criteria);
-        DateTimeOffset now = _clock.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
         var records =
             await query
                 .Where(

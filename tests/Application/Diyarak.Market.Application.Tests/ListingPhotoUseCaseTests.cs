@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -15,7 +16,7 @@ public sealed class ListingPhotoUseCaseTests
     private readonly FakeListingRepository _listings = new();
     private readonly FakePhotoRepository _photos = new();
     private readonly FakePhotoStorage _storage = new();
-    private readonly FixedClock _clock = new();
+    private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Upload_sanitizes_stores_and_records_photo_at_next_position()
@@ -30,7 +31,7 @@ public sealed class ListingPhotoUseCaseTests
         Assert.Equal(0, first.Value.Position);
         Assert.Equal(1, second.Value.Position);
         Assert.Equal(ListingPhotoFormat.Jpeg, first.Value.Format);
-        Assert.Equal(_clock.UtcNow, first.Value.UploadedAt);
+        Assert.Equal(_timeProvider.GetUtcNow(), first.Value.UploadedAt);
         Assert.Equal(
             $"listings/{listing.Id:N}/{first.Value.Id:N}.jpg",
             first.Value.StorageKey);
@@ -199,7 +200,7 @@ public sealed class ListingPhotoUseCaseTests
     }
 
     private Task<Result<ListingPhoto>> UploadAsync(Guid listingId, Guid actor, byte[] content) =>
-        new UploadListingPhotoUseCase(_listings, _photos, _storage, _clock)
+        new UploadListingPhotoUseCase(_listings, _photos, _storage, _timeProvider)
             .ExecuteAsync(listingId, actor, new MemoryStream(content));
 
     private MarketListing AddListing(bool published)
@@ -225,10 +226,7 @@ public sealed class ListingPhotoUseCaseTests
     private static byte[] Fixture(string name) =>
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
 
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
-    }
+
 
     private sealed class FakeListingRepository : IMarketListingRepository
     {

@@ -48,7 +48,7 @@ public sealed record SaveOffPlanProjectCommand(
     decimal? MaxPriceUsd,
     DateOnly? ExpectedCompletion);
 
-public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, IClock clock)
+public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, TimeProvider timeProvider)
 {
     public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, SaveOffPlanProjectCommand command, CancellationToken cancellationToken = default)
     {
@@ -75,7 +75,7 @@ public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
                 command.MinPriceUsd,
                 command.MaxPriceUsd,
                 command.ExpectedCompletion,
-                clock.UtcNow);
+                timeProvider.GetUtcNow());
 
             await projects.AddAsync(project, cancellationToken);
             return Result.Success(project);

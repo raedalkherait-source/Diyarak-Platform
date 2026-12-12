@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Platform.BuildingBlocks;
 using Xunit;
 
@@ -9,7 +10,7 @@ public sealed class PhoneAuthenticationUseCaseTests
 
     private readonly InMemoryIdentityStore _store = new();
     private readonly CapturingOtpSender _sender = new();
-    private readonly FakeClock _clock = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero));
     private readonly FakeTokenIssuer _issuer = new();
 
     [Fact]
@@ -18,7 +19,7 @@ public sealed class PhoneAuthenticationUseCaseTests
         Result<DateTimeOffset> result = await CreateRequest().ExecuteAsync(Phone);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(_clock.UtcNow + RequestPhoneVerificationUseCase.CodeLifetime, result.Value);
+        Assert.Equal(_clock.GetUtcNow() + RequestPhoneVerificationUseCase.CodeLifetime, result.Value);
 
         (var phone, string code) = Assert.Single(_sender.Sent);
         Assert.Equal(Phone, phone.Value);
@@ -52,7 +53,7 @@ public sealed class PhoneAuthenticationUseCaseTests
         Result<DateTimeOffset> throttled = await useCase.ExecuteAsync(Phone);
         Assert.Equal(PhoneAuthenticationErrors.TooManyRequests, throttled.Error);
 
-        _clock.UtcNow += RequestPhoneVerificationUseCase.ThrottleWindow + TimeSpan.FromSeconds(1);
+        _clock.Advance(RequestPhoneVerificationUseCase.ThrottleWindow + TimeSpan.FromSeconds(1));
         Assert.True((await useCase.ExecuteAsync(Phone)).IsSuccess);
     }
 
@@ -105,7 +106,7 @@ public sealed class PhoneAuthenticationUseCaseTests
         Result<PhoneSignInResult> first =
             await CreateVerify().ExecuteAsync(Phone, await RequestCodeAsync());
 
-        _clock.UtcNow = _clock.UtcNow.AddMinutes(1);
+        _clock.Advance(TimeSpan.FromMinutes(1));
 
         Result<PhoneSignInResult> second =
             await CreateVerify().ExecuteAsync(Phone, await RequestCodeAsync());
@@ -155,7 +156,7 @@ public sealed class PhoneAuthenticationUseCaseTests
     public async Task Verify_expired_code_fails()
     {
         string code = await RequestCodeAsync();
-        _clock.UtcNow += RequestPhoneVerificationUseCase.CodeLifetime;
+        _clock.Advance(RequestPhoneVerificationUseCase.CodeLifetime);
 
         Result<PhoneSignInResult> result = await CreateVerify().ExecuteAsync(Phone, code);
 
@@ -166,7 +167,7 @@ public sealed class PhoneAuthenticationUseCaseTests
     public async Task Verify_only_accepts_latest_code()
     {
         string firstCode = await RequestCodeAsync();
-        _clock.UtcNow = _clock.UtcNow.AddSeconds(30);
+        _clock.Advance(TimeSpan.FromSeconds(30));
         string secondCode = await RequestCodeAsync();
 
         if (firstCode == secondCode)

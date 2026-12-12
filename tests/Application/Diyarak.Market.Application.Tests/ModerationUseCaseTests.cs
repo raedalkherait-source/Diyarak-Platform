@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -13,14 +14,14 @@ public sealed class ModerationUseCaseTests
 
     private readonly Listings _listings = new();
     private readonly Reports _reports = new();
-    private readonly Clock _clock = new();
+    private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Visitor_can_report_only_public_listings()
     {
         MarketListing published = Add(publish: true);
         MarketListing draft = Add(publish: false);
-        var useCase = new ReportListingUseCase(_listings, _reports, _clock);
+        var useCase = new ReportListingUseCase(_listings, _reports, _timeProvider);
 
         Result<Guid> reported = await useCase.ExecuteAsync(published.Id, ListingReportReason.FraudOrScam, "طلب تحويل");
 
@@ -34,7 +35,7 @@ public sealed class ModerationUseCaseTests
     public async Task Reports_per_listing_are_capped_per_hour()
     {
         MarketListing listing = Add(publish: true);
-        var useCase = new ReportListingUseCase(_listings, _reports, _clock);
+        var useCase = new ReportListingUseCase(_listings, _reports, _timeProvider);
 
         for (int i = 0; i < ReportListingUseCase.MaximumReportsPerListingPerHour; i++)
             Assert.True((await useCase.ExecuteAsync(listing.Id, ListingReportReason.Duplicate, null)).IsSuccess);
@@ -47,7 +48,7 @@ public sealed class ModerationUseCaseTests
     {
         MarketListing first = Add(publish: true);
         MarketListing second = Add(publish: true);
-        var report = new ReportListingUseCase(_listings, _reports, _clock);
+        var report = new ReportListingUseCase(_listings, _reports, _timeProvider);
         await report.ExecuteAsync(first.Id, ListingReportReason.FraudOrScam, null);
         await report.ExecuteAsync(first.Id, ListingReportReason.IncorrectInformation, null);
         await report.ExecuteAsync(second.Id, ListingReportReason.Duplicate, null);
@@ -62,7 +63,7 @@ public sealed class ModerationUseCaseTests
     public async Task Suspend_hides_listing_and_resolves_open_reports()
     {
         MarketListing listing = Add(publish: true);
-        await new ReportListingUseCase(_listings, _reports, _clock).ExecuteAsync(listing.Id, ListingReportReason.FraudOrScam, null);
+        await new ReportListingUseCase(_listings, _reports, _timeProvider).ExecuteAsync(listing.Id, ListingReportReason.FraudOrScam, null);
         ModerateListingUseCase moderate = CreateModerate();
 
         Result result = await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "احتيال مؤكد");
@@ -81,7 +82,7 @@ public sealed class ModerationUseCaseTests
     public async Task Dismiss_resolves_reports_without_touching_listing()
     {
         MarketListing listing = Add(publish: true);
-        await new ReportListingUseCase(_listings, _reports, _clock).ExecuteAsync(listing.Id, ListingReportReason.Other, null);
+        await new ReportListingUseCase(_listings, _reports, _timeProvider).ExecuteAsync(listing.Id, ListingReportReason.Other, null);
 
         Assert.True((await CreateModerate().ExecuteAsync(listing.Id, Moderator, ModerationAction.DismissReports)).IsSuccess);
 
@@ -102,7 +103,7 @@ public sealed class ModerationUseCaseTests
         Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(listing.Id, Guid.Empty, ModerationAction.DismissReports)).Error);
     }
 
-    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _clock);
+    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _timeProvider);
 
     private MarketListing Add(bool publish)
     {
@@ -119,10 +120,7 @@ public sealed class ModerationUseCaseTests
         return listing;
     }
 
-    private sealed class Clock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = new(2026, 11, 20, 9, 0, 0, TimeSpan.Zero);
-    }
+
 
     private sealed class Listings : IMarketListingRepository
     {

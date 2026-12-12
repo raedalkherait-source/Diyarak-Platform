@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
@@ -28,7 +29,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
 
         Result<OffPlanProject> result = await useCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -45,7 +46,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
 
         Result<OffPlanProject> result = await useCase.ExecuteAsync(Guid.NewGuid(), ValidCommand());
@@ -59,7 +60,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects);
 
@@ -80,7 +81,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects);
         var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects);
@@ -97,7 +98,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects);
 
@@ -113,7 +114,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var updateUseCase = new UpdateOffPlanProjectUseCase(agencies, projects);
 
@@ -142,7 +143,7 @@ public sealed class OffPlanProjectTests
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
         var projects = new InMemoryProjectRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var listUseCase = new ListMyOffPlanProjectsUseCase(agencies, projects);
 
@@ -174,10 +175,6 @@ public sealed class OffPlanProjectTests
                 null, null, null, DateTimeOffset.UtcNow));
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private sealed class InMemoryAgencyRepo(List<Agency> agencies) : IAgencyRepository
     {

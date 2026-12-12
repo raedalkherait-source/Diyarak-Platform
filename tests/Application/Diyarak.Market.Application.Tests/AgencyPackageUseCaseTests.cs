@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
@@ -64,7 +65,7 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
         Result<AgencyPackage> result = await useCase.ExecuteAsync(agency.Id, 50, 90, "Premium package");
@@ -80,7 +81,7 @@ public sealed class AgencyPackageUseCaseTests
     {
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
         Result<AgencyPackage> result = await useCase.ExecuteAsync(Guid.NewGuid(), 50, 90, null);
@@ -94,7 +95,7 @@ public sealed class AgencyPackageUseCaseTests
     {
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
         Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, 50, 90, null)).Error);
@@ -110,7 +111,7 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var assignUseCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
         Result<AgencyPackage> assigned = await assignUseCase.ExecuteAsync(agency.Id, 50, 90, null);
@@ -128,7 +129,7 @@ public sealed class AgencyPackageUseCaseTests
     public async Task Revoke_nonexistent_fails()
     {
         var packages = new InMemoryPackageRepository();
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new RevokeAgencyPackageUseCase(packages, clock);
         Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid())).Error);
@@ -140,7 +141,7 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
         var counter = new FakeCounter(3);
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new GetListingQuotaUseCase(agencies, packages, counter, clock);
         ListingQuotaInfo info = await useCase.ExecuteAsync(Guid.NewGuid());
@@ -161,7 +162,7 @@ public sealed class AgencyPackageUseCaseTests
         AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 100, Now.AddDays(30), null, Now);
         await packages.AddAsync(package);
         var counter = new FakeCounter(50);
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         var useCase = new GetListingQuotaUseCase(agencies, packages, counter, clock);
         ListingQuotaInfo info = await useCase.ExecuteAsync(agency.OwnerUserId);
@@ -182,7 +183,7 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
         var counter = new FakeCounter(AgencyPackage.DefaultFreeQuota);
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var txRunner = new FakeTransactionRunner();
 
         MarketListing listing = Create(userId, publish: false);
@@ -205,7 +206,7 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
         var counter = new FakeCounter(AgencyPackage.DefaultFreeQuota - 1);
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var txRunner = new FakeTransactionRunner();
 
         MarketListing listing = Create(userId, publish: false);
@@ -229,7 +230,7 @@ public sealed class AgencyPackageUseCaseTests
         AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 100, Now.AddDays(30), null, Now);
         await packages.AddAsync(package);
         var counter = new FakeCounter(50);
-        var clock = new FakeClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var txRunner = new FakeTransactionRunner();
         var listings = new InMemoryListingRepository();
         var propertyChecker = new FakePropertyChecker(true);
@@ -351,10 +352,6 @@ public sealed class AgencyPackageUseCaseTests
             Task.FromResult(count);
     }
 
-    private sealed class FakeClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private sealed class FakeTransactionRunner : IMarketTransactionRunner
     {

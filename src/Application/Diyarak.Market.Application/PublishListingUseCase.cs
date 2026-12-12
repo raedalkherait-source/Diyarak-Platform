@@ -13,7 +13,7 @@ public sealed class PublishListingUseCase
     private readonly IActiveListingCounter _activeListingCounter;
     private readonly IAgencyRepository _agencies;
     private readonly IAgencyPackageRepository _packages;
-    private readonly IClock _clock;
+    private readonly TimeProvider _timeProvider;
 
     public PublishListingUseCase(
         IMarketListingRepository listingRepository,
@@ -22,7 +22,7 @@ public sealed class PublishListingUseCase
         IActiveListingCounter activeListingCounter,
         IAgencyRepository agencies,
         IAgencyPackageRepository packages,
-        IClock? clock = null)
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(propertyExistenceChecker);
@@ -37,7 +37,7 @@ public sealed class PublishListingUseCase
         _activeListingCounter = activeListingCounter;
         _agencies = agencies;
         _packages = packages;
-        _clock = clock ?? SystemClock.Instance;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<Result> ExecuteAsync(
@@ -103,7 +103,7 @@ public sealed class PublishListingUseCase
 
                 try
                 {
-                    listing.Publish(_clock.UtcNow);
+                    listing.Publish(_timeProvider.GetUtcNow());
                 }
                 catch (InvalidOperationException)
                 {
@@ -135,7 +135,7 @@ public sealed class PublishListingUseCase
             return AgencyPackage.DefaultFreeQuota;
 
         AgencyPackage? activePackage = await _packages
-            .FindActiveByAgencyAsync(agency.Id, _clock.UtcNow, cancellationToken);
+            .FindActiveByAgencyAsync(agency.Id, _timeProvider.GetUtcNow(), cancellationToken);
 
         return activePackage?.ListingQuota ?? AgencyPackage.DefaultFreeQuota;
     }

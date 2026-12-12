@@ -7,7 +7,7 @@ namespace Diyarak.Api.Authentication.Phone;
 
 internal sealed class JwtAccessTokenIssuer(
     PhoneAuthenticationOptions options,
-    IClock clock)
+    TimeProvider timeProvider)
     : IAccessTokenIssuer
 {
     private readonly JsonWebTokenHandler _handler = new();
@@ -23,7 +23,7 @@ internal sealed class JwtAccessTokenIssuer(
                 nameof(userId));
         }
 
-        DateTimeOffset now = clock.UtcNow;
+        DateTimeOffset now = timeProvider.GetUtcNow();
         DateTimeOffset expiresAt = now.Add(options.AccessTokenLifetime);
 
         var descriptor = new SecurityTokenDescriptor

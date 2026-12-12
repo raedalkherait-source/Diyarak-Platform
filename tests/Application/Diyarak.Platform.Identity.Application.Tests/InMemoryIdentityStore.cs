@@ -1,13 +1,6 @@
-using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Platform.Identity.Application.Tests;
-
-internal sealed class FakeClock : IClock
-{
-    public DateTimeOffset UtcNow { get; set; } =
-        new(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
-}
 
 internal sealed class CapturingOtpSender : IOtpSender
 {

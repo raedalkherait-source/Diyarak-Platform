@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
@@ -103,7 +104,7 @@ public sealed class ListingFavoriteUseCaseTests
     }
 
     private static AddListingFavoriteUseCase CreateAdd(Store store, MarketListing listing) =>
-        new(new Listings(listing), store, new StubMarketTransactionRunner(), new Clock());
+        new(new Listings(listing), store, new StubMarketTransactionRunner(), new FakeTimeProvider(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero)));
 
     private static MarketListing CreateListing(bool publish)
     {
@@ -127,10 +128,7 @@ public sealed class ListingFavoriteUseCaseTests
                 PropertyCategory.Apartment,
                 new PropertyAddress("Street", "1", "10115", "Damascus")));
 
-    private sealed class Clock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = new(2026, 11, 20, 9, 0, 0, TimeSpan.Zero);
-    }
+
 
     private sealed class Store : IListingFavoriteStore
     {

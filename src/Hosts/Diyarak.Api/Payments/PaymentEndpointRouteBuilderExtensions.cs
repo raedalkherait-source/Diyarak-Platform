@@ -106,7 +106,7 @@ internal static class PaymentEndpointRouteBuilderExtensions
             : ToProblem(result.Error, http);
     }
 
-    internal static async Task<IResult> PromotionAsync(string listingId, IAuthenticatedActorAccessor actor, IMarketListingRepository listings, IListingPromotionStore promotions, IClock clock, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> PromotionAsync(string listingId, IAuthenticatedActorAccessor actor, IMarketListingRepository listings, IListingPromotionStore promotions, TimeProvider timeProvider, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(listingId, out Guid parsed))
             return ToProblem(PaymentErrors.ListingNotFound, http);
@@ -116,7 +116,7 @@ internal static class PaymentEndpointRouteBuilderExtensions
             return ToProblem(PaymentErrors.ListingNotFound, http);
 
         http.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new PromotionResponse(parsed, await promotions.FindActiveUntilAsync(parsed, clock.UtcNow, token)));
+        return Results.Ok(new PromotionResponse(parsed, await promotions.FindActiveUntilAsync(parsed, timeProvider.GetUtcNow(), token)));
     }
 
     internal static async Task<IResult> PendingAsync(IPaymentOrderStore orders, HttpContext http, CancellationToken token)

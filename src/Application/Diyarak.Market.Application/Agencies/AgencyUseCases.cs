@@ -139,7 +139,7 @@ public enum AgencyVerificationDecision
 }
 
 /// <summary>Moderators verify or reject a pending agency (authorization is enforced by the host).</summary>
-public sealed class DecideAgencyVerificationUseCase(IAgencyRepository agencies, IClock clock)
+public sealed class DecideAgencyVerificationUseCase(IAgencyRepository agencies, TimeProvider timeProvider)
 {
     public async Task<Result<Agency>> ExecuteAsync(Guid agencyId, AgencyVerificationDecision decision, string? note, CancellationToken cancellationToken = default)
     {
@@ -152,7 +152,7 @@ public sealed class DecideAgencyVerificationUseCase(IAgencyRepository agencies, 
         try
         {
             if (decision == AgencyVerificationDecision.Verify)
-                agency.Verify(clock.UtcNow);
+                agency.Verify(timeProvider.GetUtcNow());
             else if (decision == AgencyVerificationDecision.Reject)
                 agency.Reject(note ?? string.Empty);
             else

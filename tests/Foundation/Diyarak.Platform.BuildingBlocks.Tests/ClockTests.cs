@@ -2,5 +2,7 @@ namespace Diyarak.Platform.BuildingBlocks.Tests;
 
 public sealed class ClockTests
 {
-    [Fact] public void System_clock_returns_utc_offset() => Assert.Equal(TimeSpan.Zero, SystemClock.Instance.UtcNow.Offset);
+    [Fact]
+    public void System_time_provider_returns_utc() =>
+        Assert.Equal(TimeSpan.Zero, TimeProvider.System.GetUtcNow().Offset);
 }

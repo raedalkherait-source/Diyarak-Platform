@@ -90,7 +90,7 @@ internal sealed partial class LogSavedSearchAlertNotifier(
 internal sealed partial class SavedSearchAlertWorker(
     IServiceScopeFactory scopes,
     SavedSearchAlertOptions options,
-    IClock clock,
+    TimeProvider timeProvider,
     ILogger<SavedSearchAlertWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -99,7 +99,7 @@ internal sealed partial class SavedSearchAlertWorker(
 
         do
         {
-            int hour = Diyarak.Market.Application.Statistics.StatisticsCalendar.LocalHour(clock.UtcNow);
+            int hour = Diyarak.Market.Application.Statistics.StatisticsCalendar.LocalHour(timeProvider.GetUtcNow());
             if (hour >= options.WindowStartHour && hour < options.WindowEndHour)
                 await RunOnceAsync(stoppingToken);
         }
