@@ -47,7 +47,8 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
 
             services.AddSingleton(gateway);
             // The concrete client is also used for saved-search alerts (ADR-0070).
-            services.AddHttpClient<HttpSmsGatewayOtpSender>();
+            services.AddHttpClient<HttpSmsGatewayOtpSender>()
+                .AddStandardResilienceHandler();
             services.AddTransient<IOtpSender>(provider => provider.GetRequiredService<HttpSmsGatewayOtpSender>());
         }
         else
