@@ -196,31 +196,14 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
     private static bool TryParsePagination(
         IQueryCollection query,
         out int page,
-        out int pageSize)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        page = ListOwnedPropertiesUseCase.DefaultPage;
-        pageSize = ListOwnedPropertiesUseCase.DefaultPageSize;
-
-        if (query.TryGetValue("page", out var pageValues) &&
-            (pageValues.Count != 1 ||
-             !int.TryParse(pageValues[0], out page)))
-        {
-            return false;
-        }
-
-        if (query.TryGetValue("pageSize", out var pageSizeValues) &&
-            (pageSizeValues.Count != 1 ||
-             !int.TryParse(pageSizeValues[0], out pageSize)))
-        {
-            return false;
-        }
-
-        return page > 0 &&
-            pageSize > 0 &&
-            pageSize <= ListOwnedPropertiesUseCase.MaximumPageSize;
-    }
+        out int pageSize) =>
+        PaginationParser.TryParse(
+            query,
+            ListOwnedPropertiesUseCase.DefaultPage,
+            ListOwnedPropertiesUseCase.DefaultPageSize,
+            ListOwnedPropertiesUseCase.MaximumPageSize,
+            out page,
+            out pageSize);
 
 
     private static MarketPropertyResponse ToResponse(

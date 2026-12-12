@@ -321,31 +321,14 @@ public static class MarketListingEndpointRouteBuilderExtensions
     private static bool TryParsePagination(
         IQueryCollection query,
         out int page,
-        out int pageSize)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        page = ListOwnedListingsUseCase.DefaultPage;
-        pageSize = ListOwnedListingsUseCase.DefaultPageSize;
-
-        if (query.TryGetValue("page", out var pageValues) &&
-            (pageValues.Count != 1 ||
-             !int.TryParse(pageValues[0], out page)))
-        {
-            return false;
-        }
-
-        if (query.TryGetValue("pageSize", out var pageSizeValues) &&
-            (pageSizeValues.Count != 1 ||
-             !int.TryParse(pageSizeValues[0], out pageSize)))
-        {
-            return false;
-        }
-
-        return page > 0 &&
-            pageSize > 0 &&
-            pageSize <= ListOwnedListingsUseCase.MaximumPageSize;
-    }
+        out int pageSize) =>
+        PaginationParser.TryParse(
+            query,
+            ListOwnedListingsUseCase.DefaultPage,
+            ListOwnedListingsUseCase.DefaultPageSize,
+            ListOwnedListingsUseCase.MaximumPageSize,
+            out page,
+            out pageSize);
 
     private static MarketListingResponse ToResponse(
         MarketListing listing)
