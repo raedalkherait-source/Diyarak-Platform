@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Platform.BuildingBlocks;
 using Xunit;
@@ -12,14 +13,14 @@ public sealed class SavedSearchUseCaseTests
     public async Task Creates_a_trimmed_search_and_rejects_duplicates()
     {
         var store = new Store();
-        CreateSavedSearchUseCase useCase = new(store, new StubMarketTransactionRunner(), new Clock());
+        CreateSavedSearchUseCase useCase = new(store, new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
 
         Result<SavedSearch> created = await useCase.ExecuteAsync(User, "  شقق في المزة ", "governorate=Damascus");
         Result<SavedSearch> again = await useCase.ExecuteAsync(User, "other name", "governorate=Damascus");
 
         Assert.True(created.IsSuccess);
         Assert.Equal("شقق في المزة", created.Value.Name);
-        Assert.Equal(Clock.Now, created.Value.LastSeenAt);
+        Assert.Equal(Now, created.Value.LastSeenAt);
         Assert.Equal(SavedSearchErrors.Duplicate, again.Error);
         Assert.Single(store.Items);
     }
@@ -30,7 +31,7 @@ public sealed class SavedSearchUseCaseTests
     [InlineData("bad\nname")]
     public async Task Rejects_invalid_names(string name)
     {
-        Result<SavedSearch> result = await new CreateSavedSearchUseCase(new Store(), new StubMarketTransactionRunner(), new Clock())
+        Result<SavedSearch> result = await new CreateSavedSearchUseCase(new Store(), new StubMarketTransactionRunner(), new FakeTimeProvider(Now))
             .ExecuteAsync(User, name, "governorate=Damascus");
 
         Assert.Equal(SavedSearchErrors.InvalidRequest, result.Error);
@@ -41,9 +42,9 @@ public sealed class SavedSearchUseCaseTests
     {
         var store = new Store();
         for (int index = 0; index < SavedSearchErrors.MaximumSearches; index++)
-            store.Items.Add(new SavedSearch(Guid.NewGuid(), User, "s", $"q={index}", Clock.Now, Clock.Now));
+            store.Items.Add(new SavedSearch(Guid.NewGuid(), User, "s", $"q={index}", Now, Now));
 
-        Result<SavedSearch> result = await new CreateSavedSearchUseCase(store, new StubMarketTransactionRunner(), new Clock())
+        Result<SavedSearch> result = await new CreateSavedSearchUseCase(store, new StubMarketTransactionRunner(), new FakeTimeProvider(Now))
             .ExecuteAsync(User, "one more", "governorate=Aleppo");
 
         Assert.Equal(SavedSearchErrors.LimitReached, result.Error);
@@ -72,12 +73,12 @@ public sealed class SavedSearchUseCaseTests
     public async Task Seen_and_delete_are_scoped_to_the_owner()
     {
         var store = new Store();
-        var search = new SavedSearch(Guid.NewGuid(), User, "s", "q", Clock.Now.AddDays(-1), Clock.Now.AddDays(-1));
+        var search = new SavedSearch(Guid.NewGuid(), User, "s", "q", Now.AddDays(-1), Now.AddDays(-1));
         store.Items.Add(search);
 
-        Assert.Equal(SavedSearchErrors.NotFound, (await new MarkSavedSearchSeenUseCase(store, new Clock()).ExecuteAsync(Guid.NewGuid(), search.Id)).Error);
-        Assert.True((await new MarkSavedSearchSeenUseCase(store, new Clock()).ExecuteAsync(User, search.Id)).IsSuccess);
-        Assert.Equal(Clock.Now, store.Items.Single().LastSeenAt);
+        Assert.Equal(SavedSearchErrors.NotFound, (await new MarkSavedSearchSeenUseCase(store, new FakeTimeProvider(Now)).ExecuteAsync(Guid.NewGuid(), search.Id)).Error);
+        Assert.True((await new MarkSavedSearchSeenUseCase(store, new FakeTimeProvider(Now)).ExecuteAsync(User, search.Id)).IsSuccess);
+        Assert.Equal(Now, store.Items.Single().LastSeenAt);
 
         Assert.Equal(SavedSearchErrors.NotFound, (await new DeleteSavedSearchUseCase(store).ExecuteAsync(Guid.NewGuid(), search.Id)).Error);
         Assert.True((await new DeleteSavedSearchUseCase(store).ExecuteAsync(User, search.Id)).IsSuccess);
@@ -88,7 +89,7 @@ public sealed class SavedSearchUseCaseTests
     public async Task Alert_run_sends_one_summary_per_user_and_respects_the_daily_interval()
     {
         var store = new Store();
-        var seen = Clock.Now.AddDays(-2);
+        var seen = Now.AddDays(-2);
         store.Items.Add(new SavedSearch(Guid.NewGuid(), User, "a", "a", seen, seen, AlertsEnabled: true));
         store.Items.Add(new SavedSearch(Guid.NewGuid(), User, "b", "b", seen, seen, AlertsEnabled: true));
         store.Items.Add(new SavedSearch(Guid.NewGuid(), User, "off", "c", seen, seen, AlertsEnabled: false));
@@ -96,7 +97,7 @@ public sealed class SavedSearchUseCaseTests
         store.Items.Add(new SavedSearch(Guid.NewGuid(), quietUser, "none", "d", seen, seen, AlertsEnabled: true));
         var listings = new CountingQuery(new Dictionary<string, int> { ["a"] = 2, ["b"] = 3, ["c"] = 50 });
         var notifier = new Notifier();
-        var useCase = new SendSavedSearchAlertsUseCase(store, listings, notifier, new Clock());
+        var useCase = new SendSavedSearchAlertsUseCase(store, listings, notifier, new FakeTimeProvider(Now));
         SavedSearchCriteriaParser parse = query => new PublishedListingSearchCriteria(Property: new PublishedPropertySearchCriteria(Location: new PublishedPropertyLocationSearchCriteria(query, null)));
 
         SavedSearchAlertRun first = await useCase.ExecuteAsync(parse, 100);
@@ -104,7 +105,7 @@ public sealed class SavedSearchUseCaseTests
         Assert.Equal(2, first.UsersChecked);
         Assert.Equal(1, first.AlertsSent);
         Assert.Equal((User, 5), Assert.Single(notifier.Sent));
-        Assert.All(store.Items.Where(item => item.UserId == User && item.AlertsEnabled), item => Assert.Equal(Clock.Now, item.LastAlertedAt));
+        Assert.All(store.Items.Where(item => item.UserId == User && item.AlertsEnabled), item => Assert.Equal(Now, item.LastAlertedAt));
         Assert.Null(store.Items.Single(item => item.UserId == quietUser).LastAlertedAt);
 
         SavedSearchAlertRun second = await useCase.ExecuteAsync(parse, 100);
@@ -115,18 +116,18 @@ public sealed class SavedSearchUseCaseTests
     [Fact]
     public void Alerts_count_from_the_later_of_last_visit_and_last_alert()
     {
-        var visited = Clock.Now.AddDays(-3);
-        var alerted = Clock.Now.AddDays(-1);
+        var visited = Now.AddDays(-3);
+        var alerted = Now.AddDays(-1);
         var search = new SavedSearch(Guid.NewGuid(), User, "a", "a", visited, visited, AlertsEnabled: true, LastAlertedAt: alerted);
         Assert.Equal(alerted, search.AlertSince);
-        Assert.Equal(Clock.Now, (search with { LastSeenAt = Clock.Now }).AlertSince);
+        Assert.Equal(Now, (search with { LastSeenAt = Now }).AlertSince);
     }
 
     [Fact]
     public async Task Alerts_toggle_is_owner_scoped()
     {
         var store = new Store();
-        var search = new SavedSearch(Guid.NewGuid(), User, "s", "q", Clock.Now, Clock.Now);
+        var search = new SavedSearch(Guid.NewGuid(), User, "s", "q", Now, Now);
         store.Items.Add(search);
         var useCase = new SetSavedSearchAlertsUseCase(store);
 
@@ -135,12 +136,7 @@ public sealed class SavedSearchUseCaseTests
         Assert.True(store.Items.Single().AlertsEnabled);
     }
 
-    private sealed class Clock : IClock
-    {
-        public static readonly DateTimeOffset Now = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
-
-        public DateTimeOffset UtcNow => Now;
-    }
+    private static readonly DateTimeOffset Now = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
 
     private sealed class CountingQuery(Dictionary<string, int> counts) : IPublishedListingQuery
     {

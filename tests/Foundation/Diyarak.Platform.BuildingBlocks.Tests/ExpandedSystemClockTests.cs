@@ -3,31 +3,18 @@ namespace Diyarak.Platform.BuildingBlocks.Tests;
 public sealed class ExpandedSystemClockTests
 {
     [Fact]
-    public void Instance_is_singleton()
-    {
-        Assert.Same(SystemClock.Instance, SystemClock.Instance);
-    }
-
-    [Fact]
-    public void UtcNow_returns_current_time()
+    public void System_time_provider_returns_current_time()
     {
         DateTimeOffset before = DateTimeOffset.UtcNow;
-        DateTimeOffset result = SystemClock.Instance.UtcNow;
+        DateTimeOffset result = TimeProvider.System.GetUtcNow();
         DateTimeOffset after = DateTimeOffset.UtcNow;
         Assert.InRange(result, before, after);
     }
 
     [Fact]
-    public void UtcNow_offset_is_zero()
+    public void System_time_provider_offset_is_zero()
     {
-        Assert.Equal(TimeSpan.Zero, SystemClock.Instance.UtcNow.Offset);
-    }
-
-    [Fact]
-    public void Implements_IClock()
-    {
-        Assert.IsAssignableFrom<IClock>(SystemClock.Instance);
-        Assert.True(SystemClock.Instance.UtcNow <= DateTimeOffset.UtcNow);
+        Assert.Equal(TimeSpan.Zero, TimeProvider.System.GetUtcNow().Offset);
     }
 
     [Fact]

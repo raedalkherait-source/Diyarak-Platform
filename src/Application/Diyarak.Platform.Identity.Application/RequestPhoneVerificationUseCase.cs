@@ -14,23 +14,23 @@ public sealed class RequestPhoneVerificationUseCase
     private readonly IPhoneVerificationChallengeRepository _challenges;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IOtpSender _sender;
-    private readonly IClock _clock;
+    private readonly TimeProvider _timeProvider;
 
     public RequestPhoneVerificationUseCase(
         IPhoneVerificationChallengeRepository challenges,
         IIdentityUnitOfWork unitOfWork,
         IOtpSender sender,
-        IClock clock)
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(challenges);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(sender);
-        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _challenges = challenges;
         _unitOfWork = unitOfWork;
         _sender = sender;
-        _clock = clock;
+        _timeProvider = timeProvider;
     }
 
     /// <returns>The expiry time of the issued code.</returns>
@@ -44,7 +44,7 @@ public sealed class RequestPhoneVerificationUseCase
                 PhoneAuthenticationErrors.InvalidPhoneNumber);
         }
 
-        DateTimeOffset now = _clock.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
 
         int recentCount = await _challenges.CountIssuedSinceAsync(
             phone,

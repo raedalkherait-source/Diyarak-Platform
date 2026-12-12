@@ -125,7 +125,7 @@ builder.Services.AddPayments();
 // After phone authentication, which registers the SMS gateway the alerts reuse.
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 
-builder.Services.TryAddSingleton<IClock>(SystemClock.Instance);
+builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IListingPhotoStorage>(
     _ => new FileSystemListingPhotoStorage(
         builder.Configuration["Media:FileSystem:RootPath"]

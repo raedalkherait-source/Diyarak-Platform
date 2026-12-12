@@ -31,7 +31,7 @@ public sealed class GetListingContactUseCase(
     IMarketListingRepository listings,
     IPublisherPhoneLookup phones,
     Statistics.IListingStatisticsStore? statistics = null,
-    IClock? clock = null)
+    TimeProvider? timeProvider = null)
 {
     public async Task<Result<ListingContactDetails>> ExecuteAsync(
         Guid listingId,
@@ -52,7 +52,7 @@ public sealed class GetListingContactUseCase(
 
         if (statistics is not null)
         {
-            DateOnly today = Statistics.StatisticsCalendar.Today((clock ?? SystemClock.Instance).UtcNow);
+            DateOnly today = Statistics.StatisticsCalendar.Today((timeProvider ?? TimeProvider.System).GetUtcNow());
             await statistics.IncrementAsync(listing.Id, today, Statistics.ListingStatistic.ContactReveal, cancellationToken);
         }
 

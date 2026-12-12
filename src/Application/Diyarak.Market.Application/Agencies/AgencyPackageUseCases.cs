@@ -41,7 +41,7 @@ public static class AgencyPackageErrors
 public sealed class AssignAgencyPackageUseCase(
     IAgencyRepository agencies,
     IAgencyPackageRepository packages,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<AgencyPackage>> ExecuteAsync(
         Guid agencyId, int listingQuota, int durationDays, string? note,
@@ -54,7 +54,7 @@ public sealed class AssignAgencyPackageUseCase(
         if (agency is null)
             return Result.Failure<AgencyPackage>(AgencyPackageErrors.AgencyNotFound);
 
-        DateTimeOffset now = clock.UtcNow;
+        DateTimeOffset now = timeProvider.GetUtcNow();
         AgencyPackage package;
 
         try
@@ -74,7 +74,7 @@ public sealed class AssignAgencyPackageUseCase(
 }
 
 /// <summary>Moderators revoke a package early.</summary>
-public sealed class RevokeAgencyPackageUseCase(IAgencyPackageRepository packages, IClock clock)
+public sealed class RevokeAgencyPackageUseCase(IAgencyPackageRepository packages, TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(Guid packageId, CancellationToken cancellationToken = default)
     {
@@ -87,7 +87,7 @@ public sealed class RevokeAgencyPackageUseCase(IAgencyPackageRepository packages
 
         try
         {
-            package.Revoke(clock.UtcNow);
+            package.Revoke(timeProvider.GetUtcNow());
         }
         catch (InvalidOperationException)
         {
@@ -105,7 +105,7 @@ public sealed class GetListingQuotaUseCase(
     IAgencyRepository agencies,
     IAgencyPackageRepository packages,
     IActiveListingCounter counter,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<ListingQuotaInfo> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default)
     {
@@ -115,7 +115,7 @@ public sealed class GetListingQuotaUseCase(
         if (agency is null)
             return new ListingQuotaInfo(AgencyPackage.DefaultFreeQuota, activeCount, null);
 
-        AgencyPackage? activePackage = await packages.FindActiveByAgencyAsync(agency.Id, clock.UtcNow, cancellationToken);
+        AgencyPackage? activePackage = await packages.FindActiveByAgencyAsync(agency.Id, timeProvider.GetUtcNow(), cancellationToken);
         int quota = activePackage?.ListingQuota ?? AgencyPackage.DefaultFreeQuota;
 
         return new ListingQuotaInfo(quota, activeCount, activePackage);

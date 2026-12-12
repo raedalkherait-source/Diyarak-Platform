@@ -15,7 +15,7 @@ public sealed class VerifyPhoneUseCase
     private readonly IPhoneAccountRepository _accounts;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAccessTokenIssuer _tokenIssuer;
-    private readonly IClock _clock;
+    private readonly TimeProvider _timeProvider;
     private readonly IUserSessionRepository? _sessions;
 
     public VerifyPhoneUseCase(
@@ -23,7 +23,7 @@ public sealed class VerifyPhoneUseCase
         IPhoneAccountRepository accounts,
         IIdentityUnitOfWork unitOfWork,
         IAccessTokenIssuer tokenIssuer,
-        IClock clock,
+        TimeProvider timeProvider,
         IUserSessionRepository? sessions = null)
     {
         _sessions = sessions;
@@ -31,13 +31,13 @@ public sealed class VerifyPhoneUseCase
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(tokenIssuer);
-        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _challenges = challenges;
         _accounts = accounts;
         _unitOfWork = unitOfWork;
         _tokenIssuer = tokenIssuer;
-        _clock = clock;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<PhoneSignInResult>> ExecuteAsync(
@@ -66,7 +66,7 @@ public sealed class VerifyPhoneUseCase
                 PhoneAuthenticationErrors.VerificationFailed);
         }
 
-        DateTimeOffset now = _clock.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
 
         PhoneVerificationOutcome outcome = challenge.Attempt(
             PhoneVerificationCode.Matches(challenge.Id, code!, challenge.CodeHash),

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
@@ -21,7 +22,7 @@ public sealed class ContractorTests
     public async Task Create_succeeds()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateContractorUseCase(repo, clock);
 
         Result<Contractor> result = await useCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -36,7 +37,7 @@ public sealed class ContractorTests
     public async Task Create_fails_duplicate()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateContractorUseCase(repo, clock);
 
         await useCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -50,7 +51,7 @@ public sealed class ContractorTests
     public async Task Update_changes_name()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
         var updateUseCase = new UpdateContractorUseCase(repo);
 
@@ -67,7 +68,7 @@ public sealed class ContractorTests
     public async Task Publish_and_unpublish()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
         var toggleUseCase = new ToggleContractorPublishUseCase(repo);
 
@@ -86,7 +87,7 @@ public sealed class ContractorTests
     public async Task Delete_fails_when_published()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
         var toggleUseCase = new ToggleContractorPublishUseCase(repo);
         var deleteUseCase = new DeleteContractorUseCase(repo);
@@ -102,7 +103,7 @@ public sealed class ContractorTests
     public async Task Delete_succeeds_when_unpublished()
     {
         var repo = new InMemoryContractorRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
         var deleteUseCase = new DeleteContractorUseCase(repo);
 
@@ -131,10 +132,6 @@ public sealed class ContractorTests
                 (ContractorSpecialty)999, "+963912345678", DateTimeOffset.UtcNow));
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private sealed class InMemoryContractorRepo : IContractorRepository
     {

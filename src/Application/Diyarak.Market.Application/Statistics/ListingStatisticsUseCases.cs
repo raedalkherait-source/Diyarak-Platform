@@ -71,7 +71,7 @@ public static class StatisticsCalendar
 public sealed class RecordListingViewUseCase(
     IMarketListingRepository listings,
     IListingStatisticsStore statistics,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     /// <returns><c>true</c> when the view was counted.</returns>
     public async Task<bool> ExecuteAsync(Guid listingId, Guid? viewerUserId, CancellationToken cancellationToken = default)
@@ -83,7 +83,7 @@ public sealed class RecordListingViewUseCase(
         if (listing is null || !listing.IsPubliclyVisible || listing.PublisherUserId == viewerUserId)
             return false;
 
-        await statistics.IncrementAsync(listingId, StatisticsCalendar.Today(clock.UtcNow), ListingStatistic.View, cancellationToken);
+        await statistics.IncrementAsync(listingId, StatisticsCalendar.Today(timeProvider.GetUtcNow()), ListingStatistic.View, cancellationToken);
         return true;
     }
 }
@@ -102,7 +102,7 @@ public sealed class GetListingStatisticsUseCase(
     IMarketListingRepository listings,
     IListingStatisticsStore statistics,
     IListingFavoriteStore favorites,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<ListingStatisticsReport>> ExecuteAsync(
         Guid listingId,
@@ -122,7 +122,7 @@ public sealed class GetListingStatisticsUseCase(
         if (listing is null || listing.PublisherUserId != actorUserId)
             return Result.Failure<ListingStatisticsReport>(ListingStatisticsErrors.NotFound);
 
-        DateOnly to = StatisticsCalendar.Today(clock.UtcNow);
+        DateOnly to = StatisticsCalendar.Today(timeProvider.GetUtcNow());
         DateOnly from = to.AddDays(1 - days);
 
         Dictionary<DateOnly, ListingDailyStatistics> recorded =
@@ -152,7 +152,7 @@ public sealed class GetListingStatisticsUseCase(
 public sealed class ListOwnedListingStatisticsUseCase(
     IMarketListingRepository listings,
     IListingStatisticsStore statistics,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<IReadOnlyList<ListingStatisticsTotals>>> ExecuteAsync(
         Guid actorUserId,
@@ -169,7 +169,7 @@ public sealed class ListOwnedListingStatisticsUseCase(
         if (owned.Count == 0)
             return Result.Success<IReadOnlyList<ListingStatisticsTotals>>([]);
 
-        DateOnly from = StatisticsCalendar.Today(clock.UtcNow).AddDays(1 - days);
+        DateOnly from = StatisticsCalendar.Today(timeProvider.GetUtcNow()).AddDays(1 - days);
         IReadOnlyList<ListingStatisticsTotals> totals =
             await statistics.SumAsync([.. owned.Select(listing => listing.Id)], from, cancellationToken);
 

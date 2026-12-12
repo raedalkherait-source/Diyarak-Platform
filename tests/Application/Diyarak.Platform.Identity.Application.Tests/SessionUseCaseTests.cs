@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Platform.BuildingBlocks;
 using Xunit;
 
@@ -9,7 +10,7 @@ public sealed class SessionUseCaseTests
 
     private readonly InMemoryIdentityStore _store = new();
     private readonly CapturingOtpSender _sender = new();
-    private readonly FakeClock _clock = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero));
     private readonly FakeTokenIssuer _issuer = new();
 
     [Fact]
@@ -18,7 +19,7 @@ public sealed class SessionUseCaseTests
         PhoneSignInResult signIn = await SignInAsync();
 
         Assert.NotNull(signIn.RefreshToken);
-        Assert.Equal(_clock.UtcNow + UserSession.IdleLifetime, signIn.RefreshToken!.ExpiresAt);
+        Assert.Equal(_clock.GetUtcNow() + UserSession.IdleLifetime, signIn.RefreshToken!.ExpiresAt);
         UserSession session = Assert.Single(_store.Sessions.Values);
         Assert.Equal(signIn.UserId, session.UserId);
         Assert.DoesNotContain(session.CurrentTokenHash, signIn.RefreshToken.Value, StringComparison.Ordinal);
@@ -29,14 +30,14 @@ public sealed class SessionUseCaseTests
     public async Task Refresh_rotates_token_and_issues_new_access_token()
     {
         PhoneSignInResult signIn = await SignInAsync();
-        _clock.UtcNow = _clock.UtcNow.AddDays(3);
+        _clock.Advance(TimeSpan.FromDays(3));
 
         Result<RefreshedSession> refreshed = await Refresh(signIn.RefreshToken!.Value);
 
         Assert.True(refreshed.IsSuccess);
         Assert.NotEqual(signIn.RefreshToken.Value, refreshed.Value.RefreshToken.Value);
         Assert.Equal($"token-for-{signIn.UserId:N}", refreshed.Value.AccessToken.Value);
-        Assert.Equal(_clock.UtcNow + UserSession.IdleLifetime, refreshed.Value.RefreshToken.ExpiresAt);
+        Assert.Equal(_clock.GetUtcNow() + UserSession.IdleLifetime, refreshed.Value.RefreshToken.ExpiresAt);
 
         Assert.True((await Refresh(refreshed.Value.RefreshToken.Value)).IsSuccess);
     }
@@ -50,7 +51,7 @@ public sealed class SessionUseCaseTests
 
         Assert.Equal(SessionErrors.Stale, (await Refresh(first)).Error);
 
-        _clock.UtcNow = _clock.UtcNow.AddMinutes(2);
+        _clock.Advance(TimeSpan.FromMinutes(2));
         Assert.Equal(SessionErrors.Invalid, (await Refresh(first)).Error);
 
         // The legitimate holder of the newest token is signed out as well.
@@ -90,7 +91,7 @@ public sealed class SessionUseCaseTests
     public async Task Logout_revokes_only_that_session_and_reveals_nothing()
     {
         PhoneSignInResult phone1 = await SignInAsync();
-        _clock.UtcNow = _clock.UtcNow.AddMinutes(1);
+        _clock.Advance(TimeSpan.FromMinutes(1));
         PhoneSignInResult phone2 = await SignInAsync();
         var logout = new RevokeSessionUseCase(_store, _store, _clock);
 
@@ -105,7 +106,7 @@ public sealed class SessionUseCaseTests
     public async Task Logout_all_revokes_every_session_of_the_user()
     {
         PhoneSignInResult phone1 = await SignInAsync();
-        _clock.UtcNow = _clock.UtcNow.AddMinutes(1);
+        _clock.Advance(TimeSpan.FromMinutes(1));
         PhoneSignInResult phone2 = await SignInAsync();
 
         await new RevokeAllSessionsUseCase(_store, _clock).ExecuteAsync(phone1.UserId);

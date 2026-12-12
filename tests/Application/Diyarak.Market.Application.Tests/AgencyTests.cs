@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
@@ -87,7 +88,7 @@ public sealed class AgencyTests
         var repository = new Repository();
         Agency agency = Agency.Create(Guid.NewGuid(), Owner, "مكتب حمص", null, "Homs", "حمص");
         repository.Items.Add(agency);
-        var decide = new DecideAgencyVerificationUseCase(repository, new Clock());
+        var decide = new DecideAgencyVerificationUseCase(repository, new FakeTimeProvider(Now));
 
         Assert.Equal(AgencyErrors.InvalidTransition, (await decide.ExecuteAsync(agency.Id, AgencyVerificationDecision.Verify, null)).Error);
 
@@ -96,15 +97,10 @@ public sealed class AgencyTests
 
         Result<Agency> verified = await decide.ExecuteAsync(agency.Id, AgencyVerificationDecision.Verify, null);
         Assert.True(verified.IsSuccess);
-        Assert.Equal(Clock.Now, verified.Value.VerifiedAt);
+        Assert.Equal(Now, verified.Value.VerifiedAt);
     }
 
-    private sealed class Clock : IClock
-    {
-        public static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
-
-        public DateTimeOffset UtcNow => Now;
-    }
+    private static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
 
     private sealed class Repository : IAgencyRepository
     {

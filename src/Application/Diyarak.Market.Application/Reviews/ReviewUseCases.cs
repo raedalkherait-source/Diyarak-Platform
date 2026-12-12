@@ -37,7 +37,7 @@ public sealed class CreateReviewUseCase(
     IReviewRepository reviews,
     IContractorRepository contractors,
     IAgencyRepository agencies,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<Review>> ExecuteAsync(
         Guid authorUserId,
@@ -79,7 +79,7 @@ public sealed class CreateReviewUseCase(
                 Guid.NewGuid(), authorUserId,
                 command.SubjectId, command.SubjectType,
                 command.Rating, command.Comment,
-                clock.UtcNow);
+                timeProvider.GetUtcNow());
         }
         catch (ArgumentException)
         {

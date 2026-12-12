@@ -32,7 +32,7 @@ public sealed record SaveContractorCommand(
 
 public sealed class CreateContractorUseCase(
     IContractorRepository repository,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<Contractor>> ExecuteAsync(
         Guid userId,
@@ -51,7 +51,7 @@ public sealed class CreateContractorUseCase(
                 command.Name, command.Description,
                 command.Governorate, command.District,
                 command.Specialty, command.Phone,
-                clock.UtcNow);
+                timeProvider.GetUtcNow());
         }
         catch (ArgumentException)
         {

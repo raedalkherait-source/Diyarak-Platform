@@ -8,7 +8,7 @@ public sealed class UploadListingPhotoUseCase(
     IMarketListingRepository listings,
     IListingPhotoRepository photos,
     IListingPhotoStorage storage,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<ListingPhoto>> ExecuteAsync(
         Guid listingId,
@@ -59,7 +59,7 @@ public sealed class UploadListingPhotoUseCase(
             format,
             sanitized.Length,
             position,
-            clock.UtcNow);
+            timeProvider.GetUtcNow());
 
         await storage.SaveAsync(photo.StorageKey, sanitized, format.ToContentType(), cancellationToken);
 

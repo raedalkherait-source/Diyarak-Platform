@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -48,7 +49,7 @@ public sealed class PaymentUseCaseTests
         MarketListing listing = Create(publish: true);
         var orders = new Orders();
         var promotions = new Promotions();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new Clock());
+        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
 
         PaymentOrder first = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
         Assert.True((await decide.ExecuteAsync(first.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
@@ -66,7 +67,7 @@ public sealed class PaymentUseCaseTests
         MarketListing listing = Create(publish: true);
         var orders = new Orders();
         var promotions = new Promotions();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new Clock());
+        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
         PaymentOrder order = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
 
         Assert.Equal(PaymentErrors.InvalidRequest, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Reject, " ")).Error);
@@ -77,7 +78,7 @@ public sealed class PaymentUseCaseTests
     }
 
     private static CreatePaymentOrderUseCase CreateUseCase(MarketListing listing, Orders orders) =>
-        new(new Listings(listing), orders, new Catalog(), new StubMarketTransactionRunner(), new Clock());
+        new(new Listings(listing), orders, new Catalog(), new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
 
     private static MarketListing Create(bool publish)
     {
@@ -90,10 +91,7 @@ public sealed class PaymentUseCaseTests
         return listing;
     }
 
-    private sealed class Clock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
-    }
+
 
     private sealed class Catalog : IPaymentCatalog
     {

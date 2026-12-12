@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Application.Statistics;
 using Diyarak.Market.Listing;
@@ -20,7 +21,7 @@ public sealed class ListingStatisticsUseCaseTests
     {
         MarketListing listing = Create(publish: true);
         var store = new Store();
-        var useCase = new RecordListingViewUseCase(new Listings(listing), store, new Clock());
+        var useCase = new RecordListingViewUseCase(new Listings(listing), store, new FakeTimeProvider(Now));
 
         Assert.True(await useCase.ExecuteAsync(listing.Id, viewerUserId: null));
         Assert.True(await useCase.ExecuteAsync(listing.Id, Guid.NewGuid()));
@@ -36,7 +37,7 @@ public sealed class ListingStatisticsUseCaseTests
         MarketListing draft = Create(publish: false);
         var store = new Store();
 
-        Assert.False(await new RecordListingViewUseCase(new Listings(draft), store, new Clock()).ExecuteAsync(draft.Id, null));
+        Assert.False(await new RecordListingViewUseCase(new Listings(draft), store, new FakeTimeProvider(Now)).ExecuteAsync(draft.Id, null));
         Assert.Empty(store.Rows);
     }
 
@@ -51,7 +52,7 @@ public sealed class ListingStatisticsUseCaseTests
         store.Add(listing.Id, Today.AddDays(-10), ListingStatistic.View, 100); // outside a 7-day window
         var favorites = new Favorites(3);
 
-        Result<ListingStatisticsReport> report = await new GetListingStatisticsUseCase(new Listings(listing), store, favorites, new Clock())
+        Result<ListingStatisticsReport> report = await new GetListingStatisticsUseCase(new Listings(listing), store, favorites, new FakeTimeProvider(Now))
             .ExecuteAsync(listing.Id, listing.PublisherUserId, 7);
 
         Assert.True(report.IsSuccess);
@@ -68,7 +69,7 @@ public sealed class ListingStatisticsUseCaseTests
     public async Task Report_is_owner_only_and_validates_the_period()
     {
         MarketListing listing = Create(publish: true);
-        var useCase = new GetListingStatisticsUseCase(new Listings(listing), new Store(), new Favorites(0), new Clock());
+        var useCase = new GetListingStatisticsUseCase(new Listings(listing), new Store(), new Favorites(0), new FakeTimeProvider(Now));
 
         Assert.Equal(ListingStatisticsErrors.NotFound, (await useCase.ExecuteAsync(listing.Id, Guid.NewGuid(), 30)).Error);
         Assert.Equal(ListingStatisticsErrors.InvalidRequest, (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, 6)).Error);
@@ -81,7 +82,7 @@ public sealed class ListingStatisticsUseCaseTests
         MarketListing listing = Create(publish: true);
         listing.SetContact(new ListingContactOptions(true, true));
         var store = new Store();
-        var useCase = new GetListingContactUseCase(new Listings(listing), new Phones(), store, new Clock());
+        var useCase = new GetListingContactUseCase(new Listings(listing), new Phones(), store, new FakeTimeProvider(Now));
 
         Assert.True((await useCase.ExecuteAsync(listing.Id)).IsSuccess);
         Assert.Equal(1, store.Count(listing.Id, Today, ListingStatistic.ContactReveal));
@@ -98,10 +99,7 @@ public sealed class ListingStatisticsUseCaseTests
         return listing;
     }
 
-    private sealed class Clock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
-    }
+
 
     private sealed class Phones : IPublisherPhoneLookup
     {

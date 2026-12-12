@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Reviews;
@@ -37,7 +38,7 @@ public sealed class ReviewTests
         await contractorRepo.AddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
 
         Result<Review> result = await useCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
@@ -56,7 +57,7 @@ public sealed class ReviewTests
         await contractorRepo.AddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
 
         await useCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
@@ -74,7 +75,7 @@ public sealed class ReviewTests
         await contractorRepo.AddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
 
         Result<Review> result = await useCase.ExecuteAsync(ContractorOwnerUserId, ValidCommand(contractor.Id));
@@ -87,7 +88,7 @@ public sealed class ReviewTests
     public async Task Create_fails_subject_not_found()
     {
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var useCase = new CreateReviewUseCase(reviewRepo, new InMemoryContractorRepo(), new InMemoryAgencyRepo(), clock);
 
         Result<Review> result = await useCase.ExecuteAsync(AuthorUserId, ValidCommand(Guid.NewGuid()));
@@ -104,7 +105,7 @@ public sealed class ReviewTests
         await contractorRepo.AddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
         var deleteUseCase = new DeleteReviewUseCase(reviewRepo);
 
@@ -123,7 +124,7 @@ public sealed class ReviewTests
         await contractorRepo.AddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
         var deleteUseCase = new DeleteReviewUseCase(reviewRepo);
 
@@ -154,10 +155,6 @@ public sealed class ReviewTests
                 ReviewSubjectType.Contractor, 4, new string('أ', 1001), DateTimeOffset.UtcNow));
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private sealed class InMemoryReviewRepo : IReviewRepository
     {

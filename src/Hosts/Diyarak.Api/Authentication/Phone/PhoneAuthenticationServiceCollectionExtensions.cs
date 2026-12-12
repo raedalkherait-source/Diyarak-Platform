@@ -36,7 +36,7 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
             $"{OidcAuthenticationOptions.SectionName}:Enabled");
 
         services.AddSingleton(settings);
-        services.TryAddSingleton<IClock>(Diyarak.Platform.BuildingBlocks.SystemClock.Instance);
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         if (settings.OtpSender == PhoneAuthenticationOptions.HttpGatewaySender)
         {

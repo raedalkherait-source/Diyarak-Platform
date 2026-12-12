@@ -197,7 +197,7 @@ public sealed class CreatePaymentOrderUseCase(
     IPaymentOrderStore orders,
     IPaymentCatalog catalog,
     IMarketTransactionRunner transactionRunner,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<PaymentOrder>> ExecuteAsync(
         Guid actorUserId,
@@ -229,7 +229,7 @@ public sealed class CreatePaymentOrderUseCase(
                 PaymentOrder order;
                 try
                 {
-                    order = PaymentOrder.Create(Guid.NewGuid(), actorUserId, product, listingId, price, method, payerReference, clock.UtcNow);
+                    order = PaymentOrder.Create(Guid.NewGuid(), actorUserId, product, listingId, price, method, payerReference, timeProvider.GetUtcNow());
                 }
                 catch (ArgumentException)
                 {
@@ -257,7 +257,7 @@ public sealed class DecidePaymentOrderUseCase(
     IPaymentOrderStore orders,
     IListingPromotionStore promotions,
     IMarketTransactionRunner transactionRunner,
-    IClock clock)
+    TimeProvider timeProvider)
 {
     public async Task<Result<PaymentOrder>> ExecuteAsync(
         Guid orderId,
@@ -276,7 +276,7 @@ public sealed class DecidePaymentOrderUseCase(
                 if (order is null)
                     return Result.Failure<PaymentOrder>(PaymentErrors.NotFound);
 
-                DateTimeOffset now = clock.UtcNow;
+                DateTimeOffset now = timeProvider.GetUtcNow();
                 try
                 {
                     if (decision == PaymentDecision.Confirm)

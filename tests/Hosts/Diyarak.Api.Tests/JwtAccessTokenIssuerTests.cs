@@ -1,5 +1,5 @@
+using Microsoft.Extensions.Time.Testing;
 using Diyarak.Api.Authentication.Phone;
-using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
@@ -35,10 +35,6 @@ public sealed class JwtAccessTokenIssuerTests
                 .Build(),
             new FakeHostEnvironment());
 
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow => now;
-    }
 
     private sealed class FakeHostEnvironment : IHostEnvironment
     {
@@ -52,7 +48,7 @@ public sealed class JwtAccessTokenIssuerTests
     public void Issue_returns_valid_jwt()
     {
         var options = LoadOptions();
-        var issuer = new JwtAccessTokenIssuer(options, new FixedClock(Now));
+        var issuer = new JwtAccessTokenIssuer(options, new FakeTimeProvider(Now));
 
         IssuedAccessToken token = issuer.Issue(Guid.NewGuid());
 
@@ -66,7 +62,7 @@ public sealed class JwtAccessTokenIssuerTests
     {
         var options = LoadOptions();
         var key = JwtAccessTokenIssuer.CreateSigningKey(options);
-        var issuer = new JwtAccessTokenIssuer(options, new FixedClock(Now));
+        var issuer = new JwtAccessTokenIssuer(options, new FakeTimeProvider(Now));
         Guid userId = Guid.NewGuid();
 
         IssuedAccessToken token = issuer.Issue(userId);
@@ -88,21 +84,21 @@ public sealed class JwtAccessTokenIssuerTests
     [Fact]
     public void Issue_rejects_empty_user_id()
     {
-        var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FixedClock(Now));
+        var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FakeTimeProvider(Now));
         Assert.Throws<ArgumentException>(() => issuer.Issue(Guid.Empty));
     }
 
     [Fact]
     public void Issuer_property_returns_configured_value()
     {
-        var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FixedClock(Now));
+        var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FakeTimeProvider(Now));
         Assert.Equal("https://auth.diyarak.app", issuer.Issuer);
     }
 
     [Fact]
     public void Issue_respects_custom_lifetime()
     {
-        var issuer = new JwtAccessTokenIssuer(LoadOptions(lifetimeMinutes: 30), new FixedClock(Now));
+        var issuer = new JwtAccessTokenIssuer(LoadOptions(lifetimeMinutes: 30), new FakeTimeProvider(Now));
         IssuedAccessToken token = issuer.Issue(Guid.NewGuid());
         Assert.Equal(Now.AddMinutes(30), token.ExpiresAt);
     }
