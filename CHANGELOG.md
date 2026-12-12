@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add HTTP resilience handler (retries, circuit breaker, timeout) for SMS gateway HttpClient via Microsoft.Extensions.Http.Resilience
 - Replace custom IClock/SystemClock with .NET TimeProvider across 46 files; use FakeTimeProvider in tests
 - Add GlobalExceptionHandler (IExceptionHandler) for structured ProblemDetails error responses with LoggerMessage logging
 - Add OpenAPI operation transformer for automatic error response metadata (401/403 for auth endpoints, 400/422 for mutating endpoints)
