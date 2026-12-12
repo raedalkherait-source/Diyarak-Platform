@@ -22,6 +22,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     }
 
     internal static async Task<IResult> ListPublicAsync(
+        HttpContext httpContext,
         int? page,
         string? governorate,
         ListPublicOffPlanProjectsUseCase useCase,
@@ -31,7 +32,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             page ?? 1, governorate, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(new
         {
@@ -42,18 +43,20 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
 
     internal static async Task<IResult> GetPublicAsync(
         Guid projectId,
+        HttpContext httpContext,
         GetPublicOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
     {
         Result<PublicOffPlanProjectItem> result = await useCase.ExecuteAsync(projectId, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(ToPublicResponse(result.Value.Project, result.Value.Agency));
     }
 
     internal static async Task<IResult> ListMineAsync(
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         ListMyOffPlanProjectsUseCase useCase,
         CancellationToken cancellationToken)
@@ -62,13 +65,14 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         Result<IReadOnlyList<OffPlanProject>> result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(new { items = result.Value.Select(ToManagementResponse) });
     }
 
     internal static async Task<IResult> CreateAsync(
         CreateProjectRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         CreateOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
@@ -89,7 +93,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Created($"/api/market/offplan/{result.Value.Id}", ToManagementResponse(result.Value));
     }
@@ -97,6 +101,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     internal static async Task<IResult> UpdateAsync(
         Guid projectId,
         UpdateProjectRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         UpdateOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
@@ -119,7 +124,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(ToManagementResponse(result.Value));
     }
@@ -127,6 +132,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     internal static async Task<IResult> TogglePublishAsync(
         Guid projectId,
         TogglePublishRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         PublishOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
@@ -136,13 +142,14 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             actorUserId, projectId, request.ExpectedVersion, request.Publish, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
     internal static async Task<IResult> DeleteAsync(
         Guid projectId,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         DeleteOffPlanProjectUseCase useCase,
         CancellationToken cancellationToken)
@@ -151,7 +158,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         Result deleteResult = await useCase.ExecuteAsync(actorUserId, projectId, cancellationToken);
 
         if (!deleteResult.IsSuccess)
-            return ToProblem(deleteResult.Error);
+            return ErrorResultMapper.ToProblemResult(deleteResult.Error, httpContext);
 
         return Results.NoContent();
     }
@@ -193,14 +200,6 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         createdAt = project.CreatedAt,
     };
 
-
-    private static IResult ToProblem(Error error) => error.Type switch
-    {
-        ErrorType.Validation => Results.BadRequest(new { error = error.Description }),
-        ErrorType.NotFound => Results.NotFound(new { error = error.Description }),
-        ErrorType.Conflict => Results.Conflict(new { error = error.Description }),
-        _ => Results.Problem(error.Description, statusCode: 500),
-    };
 
     internal sealed record CreateProjectRequest(
         string Name,

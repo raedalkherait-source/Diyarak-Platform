@@ -144,18 +144,8 @@ internal static class PaymentEndpointRouteBuilderExtensions
             ? userId
             : throw new InvalidOperationException("An authorization policy succeeded without an internal user identifier.");
 
-    private static IResult ToProblem(Error error, HttpContext http)
-    {
-        (int status, string title) = error.Type switch
-        {
-            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
-            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
-            _ => throw new InvalidOperationException($"Unsupported expected payment error type '{error.Type}'."),
-        };
-        return Results.Problem(statusCode: status, title: title, detail: error.Description,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["traceId"] = http.TraceIdentifier });
-    }
+    private static IResult ToProblem(Error error, HttpContext http) =>
+        ErrorResultMapper.ToProblemResult(error, http);
 
     internal sealed record CreateOrderRequest(string? ListingId, string? Product, string? Method, string? Reference);
     internal sealed record RejectRequest(string? Note);

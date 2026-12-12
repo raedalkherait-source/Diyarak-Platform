@@ -47,18 +47,20 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     }
 
     internal static async Task<IResult> GetMineAsync(
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         GetMyContractorUseCase useCase,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
     internal static async Task<IResult> CreateAsync(
         CreateContractorRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         CreateContractorUseCase useCase,
         CancellationToken cancellationToken)
@@ -73,13 +75,14 @@ public static class MarketContractorEndpointRouteBuilderExtensions
             specialty, request.Phone);
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.Created($"/api/market/contractor/{result.Value.Id}", ToManagementResponse(result.Value));
     }
 
     internal static async Task<IResult> UpdateAsync(
         Guid contractorId,
         UpdateContractorRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         UpdateContractorUseCase useCase,
         CancellationToken cancellationToken)
@@ -94,32 +97,34 @@ public static class MarketContractorEndpointRouteBuilderExtensions
             specialty, request.Phone);
 
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, command, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
     internal static async Task<IResult> TogglePublishAsync(
         Guid contractorId,
         ToggleContractorPublishRequest request,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         ToggleContractorPublishUseCase useCase,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, request.Publish, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
     internal static async Task<IResult> DeleteAsync(
         Guid contractorId,
+        HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         DeleteContractorUseCase useCase,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, cancellationToken);
-        if (!result.IsSuccess) return ToProblem(result.Error);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
         return Results.NoContent();
     }
 
@@ -147,14 +152,6 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         version = c.Version,
     };
 
-
-    private static IResult ToProblem(Diyarak.Platform.BuildingBlocks.Error error) => error.Type switch
-    {
-        Diyarak.Platform.BuildingBlocks.ErrorType.Validation => Results.BadRequest(new { error = error.Description }),
-        Diyarak.Platform.BuildingBlocks.ErrorType.NotFound => Results.NotFound(new { error = error.Description }),
-        Diyarak.Platform.BuildingBlocks.ErrorType.Conflict => Results.Conflict(new { error = error.Description }),
-        _ => Results.Problem(error.Description, statusCode: 500),
-    };
 
     internal sealed record CreateContractorRequest(
         string Name,

@@ -186,22 +186,8 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             : throw new InvalidOperationException(
                 "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
 
-    private static IResult ToProblem(Error error, HttpContext http)
-    {
-        (int statusCode, string title) = error.Type switch
-        {
-            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
-            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
-            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
-            _ => throw new InvalidOperationException($"Unsupported expected agency error type '{error.Type}'."),
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: error.Description,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["traceId"] = http.TraceIdentifier });
-    }
+    private static IResult ToProblem(Error error, HttpContext http) =>
+        ErrorResultMapper.ToProblemResult(error, http);
 
     internal sealed record SaveAgencyRequest(string? Name, string? Description, string? Governorate, string? City, long? Version);
 
