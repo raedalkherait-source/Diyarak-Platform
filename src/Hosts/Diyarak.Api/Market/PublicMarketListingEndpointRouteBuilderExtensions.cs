@@ -789,31 +789,14 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
     private static bool TryParsePagination(
         IQueryCollection query,
         out int page,
-        out int pageSize)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        page = ListPublishedListingsUseCase.DefaultPage;
-        pageSize = ListPublishedListingsUseCase.DefaultPageSize;
-
-        if (query.TryGetValue("page", out var pageValues) &&
-            (pageValues.Count != 1 ||
-             !int.TryParse(pageValues[0], out page)))
-        {
-            return false;
-        }
-
-        if (query.TryGetValue("pageSize", out var pageSizeValues) &&
-            (pageSizeValues.Count != 1 ||
-             !int.TryParse(pageSizeValues[0], out pageSize)))
-        {
-            return false;
-        }
-
-        return page > 0 &&
-            pageSize > 0 &&
-            pageSize <= ListPublishedListingsUseCase.MaximumPageSize;
-    }
+        out int pageSize) =>
+        PaginationParser.TryParse(
+            query,
+            ListPublishedListingsUseCase.DefaultPage,
+            ListPublishedListingsUseCase.DefaultPageSize,
+            ListPublishedListingsUseCase.MaximumPageSize,
+            out page,
+            out pageSize);
 
     internal static PublicMarketListingResponse ToResponse(
         PublishedListingProjection projection) =>
