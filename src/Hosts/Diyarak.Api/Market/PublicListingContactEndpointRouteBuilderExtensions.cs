@@ -31,13 +31,13 @@ internal static class PublicListingContactEndpointRouteBuilderExtensions
         httpContext.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
 
         if (!Guid.TryParse(listingId, out Guid parsedListingId))
-            return ToProblem(GetListingContactErrors.NotFound, httpContext);
+            return ErrorResultMapper.ToProblemResult(GetListingContactErrors.NotFound, httpContext);
 
         Result<ListingContactDetails> result =
             await useCase.ExecuteAsync(parsedListingId, cancellationToken);
 
         if (!result.IsSuccess)
-            return ToProblem(result.Error, httpContext);
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         ListingContactDetails contact = result.Value;
         string digits = contact.PhoneNumber.Value.TrimStart('+');
@@ -48,9 +48,6 @@ internal static class PublicListingContactEndpointRouteBuilderExtensions
                 contact.AllowCalls ? $"tel:{contact.PhoneNumber.Value}" : null,
                 contact.AllowWhatsApp ? $"https://wa.me/{digits}" : null));
     }
-
-    private static IResult ToProblem(Error error, HttpContext httpContext) =>
-        ErrorResultMapper.ToProblemResult(error, httpContext);
 
     internal sealed record PublicListingContactResponse(
         string PhoneNumber,

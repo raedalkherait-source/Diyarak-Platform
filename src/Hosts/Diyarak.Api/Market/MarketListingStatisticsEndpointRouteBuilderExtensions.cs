@@ -65,7 +65,7 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsed) || !TryParseDays(httpContext.Request.Query["days"], out int days))
             return ErrorResultMapper.ToProblemResult(ListingStatisticsErrors.InvalidRequest, httpContext);
 
-        Result<ListingStatisticsReport> result = await useCase.ExecuteAsync(parsed, RequireActor(actor), days, cancellationToken);
+        Result<ListingStatisticsReport> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), days, cancellationToken);
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
@@ -91,7 +91,7 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
         if (!TryParseDays(httpContext.Request.Query["days"], out int days))
             return ErrorResultMapper.ToProblemResult(ListingStatisticsErrors.InvalidRequest, httpContext);
 
-        Result<IReadOnlyList<ListingStatisticsTotals>> result = await useCase.ExecuteAsync(RequireActor(actor), days, cancellationToken);
+        Result<IReadOnlyList<ListingStatisticsTotals>> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), days, cancellationToken);
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
@@ -112,13 +112,6 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
 
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out days);
     }
-
-    private static Guid RequireActor(IAuthenticatedActorAccessor actor) =>
-        actor.UserId is { } userId && userId != Guid.Empty
-            ? userId
-            : throw new InvalidOperationException(
-                "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
-
 
     internal sealed record DailyStatisticsResponse(DateOnly Day, int Views, int ContactReveals);
 
