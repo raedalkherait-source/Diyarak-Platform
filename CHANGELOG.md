@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 8 integration tests for middleware stack (correlation ID, security headers, compression, auth)
 - Consolidate remaining 10 ToProblem methods into ErrorResultMapper with status override and HEAD support, removing ~80 lines
 - Extract shared PaginationParser from 3 endpoint files, removing ~60 lines of duplicated query-string parsing
 - Add HTTP resilience handler (retries, circuit breaker, timeout) for SMS gateway HttpClient via Microsoft.Extensions.Http.Resilience
