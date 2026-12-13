@@ -18,22 +18,22 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             .MapPost("/api/market/listings/{listingId}/photos", UploadAsync)
             .RequireMappedUserManagement()
             .WithMetadata(new RequestSizeLimitAttribute(ListingPhoto.MaximumSizeBytes + (64 * 1024)))
-            .WithTags("Photos").WithSummary("Upload a listing photo");
+            .WithTags("Photos").WithSummary("Upload a listing photo").WithName("UploadListingPhoto");
 
         endpoints
             .MapGet("/api/market/listings/{listingId}/photos", ListAsync)
             .RequireMappedUserManagement()
-            .WithTags("Photos").WithSummary("List photos of a listing");
+            .WithTags("Photos").WithSummary("List photos of a listing").WithName("ListListingPhotos");
 
         endpoints
             .MapGet("/api/market/listings/{listingId}/photos/{photoId}/content", GetOwnerContentAsync)
             .RequireMappedUserManagement()
-            .WithTags("Photos").WithSummary("Get photo content (owner)");
+            .WithTags("Photos").WithSummary("Get photo content (owner)").WithName("GetOwnerPhotoContent");
 
         endpoints
             .MapDelete("/api/market/listings/{listingId}/photos/{photoId}", DeleteAsync)
             .RequireMappedUserManagement()
-            .WithTags("Photos").WithSummary("Delete a listing photo");
+            .WithTags("Photos").WithSummary("Delete a listing photo").WithName("DeleteListingPhoto");
 
         return endpoints;
     }
@@ -49,7 +49,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
                 [HttpMethods.Get, HttpMethods.Head],
                 GetPublicContentAsync)
             .AllowAnonymous()
-            .WithTags("Photos").WithSummary("Get public listing photo");
+            .WithTags("Photos").WithSummary("Get public listing photo").WithName("GetPublicListingPhoto");
 
         return endpoints;
     }

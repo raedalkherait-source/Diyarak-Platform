@@ -237,7 +237,8 @@ app.MapGet(
             {
                 service = "Diyarak.Api",
                 status = "Running",
-            }));
+            }))
+    .WithName("GetRoot");
 
 app.MapGet(
         "/api/version",
@@ -252,7 +253,8 @@ app.MapGet(
             }))
     .WithTags("System")
     .WithSummary("Get application version and build info")
-    .CacheOutput("Public");
+    .CacheOutput("Public")
+    .WithName("GetVersion");
 
 app.MapPublicMarketListingEndpoints();
 app.MapPublicMarketListingPhotoEndpoints();

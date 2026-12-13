@@ -9,11 +9,11 @@ public static class MarketReviewEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("List reviews for a subject");
-        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("Get average rating for a subject");
+        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("List reviews for a subject").WithName("ListReviews");
+        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("Get average rating for a subject").WithName("GetSubjectRating");
 
-        endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Submit a review");
-        endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review");
+        endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Submit a review").WithName("CreateReview");
+        endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review").WithName("DeleteReview");
 
         return endpoints;
     }

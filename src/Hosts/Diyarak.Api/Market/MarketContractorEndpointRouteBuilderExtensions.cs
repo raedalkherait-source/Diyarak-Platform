@@ -9,13 +9,13 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("List public contractors");
+        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("List public contractors").WithName("ListPublicContractors");
 
-        endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Get my contractor profile");
-        endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile");
-        endpoints.MapPut("/api/market/contractor/{contractorId}", UpdateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Update a contractor profile");
-        endpoints.MapPut("/api/market/contractor/{contractorId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Publish or unpublish a contractor");
-        endpoints.MapDelete("/api/market/contractor/{contractorId}", DeleteAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Delete a contractor profile");
+        endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Get my contractor profile").WithName("GetMyContractor");
+        endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile").WithName("CreateContractor");
+        endpoints.MapPut("/api/market/contractor/{contractorId}", UpdateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Update a contractor profile").WithName("UpdateContractor");
+        endpoints.MapPut("/api/market/contractor/{contractorId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Publish or unpublish a contractor").WithName("ToggleContractorPublish");
+        endpoints.MapDelete("/api/market/contractor/{contractorId}", DeleteAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Delete a contractor profile").WithName("DeleteContractor");
 
         return endpoints;
     }

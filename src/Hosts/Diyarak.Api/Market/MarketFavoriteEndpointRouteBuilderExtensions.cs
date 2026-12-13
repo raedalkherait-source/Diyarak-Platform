@@ -13,10 +13,10 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet(FavoritesPath, ListAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings");
-        endpoints.MapGet($"{FavoritesPath}/{{listingId}}", GetStatusAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Check if a listing is favorited");
-        endpoints.MapPut($"{FavoritesPath}/{{listingId}}", AddAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Add a listing to favorites");
-        endpoints.MapDelete($"{FavoritesPath}/{{listingId}}", RemoveAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Remove a listing from favorites");
+        endpoints.MapGet(FavoritesPath, ListAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings").WithName("ListFavorites");
+        endpoints.MapGet($"{FavoritesPath}/{{listingId}}", GetStatusAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Check if a listing is favorited").WithName("GetFavoriteStatus");
+        endpoints.MapPut($"{FavoritesPath}/{{listingId}}", AddAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Add a listing to favorites").WithName("AddFavorite");
+        endpoints.MapDelete($"{FavoritesPath}/{{listingId}}", RemoveAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Remove a listing from favorites").WithName("RemoveFavorite");
 
         return endpoints;
     }

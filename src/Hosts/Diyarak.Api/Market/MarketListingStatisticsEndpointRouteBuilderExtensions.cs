@@ -18,7 +18,7 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
                     RecordViewAsync(listingId, viewerUserId: null, useCase, cancellationToken))
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ViewPolicy)
-            .WithTags("Statistics").WithSummary("Record a public listing view");
+            .WithTags("Statistics").WithSummary("Record a public listing view").WithName("RecordPublicListingView");
 
         return endpoints;
     }
@@ -34,10 +34,10 @@ public static class MarketListingStatisticsEndpointRouteBuilderExtensions
                     RecordViewAsync(listingId, actor.UserId, useCase, cancellationToken))
             .RequireMappedUserManagement()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ViewPolicy)
-            .WithTags("Statistics").WithSummary("Record an authenticated listing view");
+            .WithTags("Statistics").WithSummary("Record an authenticated listing view").WithName("RecordAuthenticatedListingView");
 
-        endpoints.MapGet("/api/market/listings/{listingId}/statistics", GetAsync).RequireMappedUserManagement().WithTags("Statistics").WithSummary("Get listing statistics");
-        endpoints.MapGet("/api/market/listings/statistics", ListAsync).RequireMappedUserManagement().WithTags("Statistics").WithSummary("List statistics for all owned listings");
+        endpoints.MapGet("/api/market/listings/{listingId}/statistics", GetAsync).RequireMappedUserManagement().WithTags("Statistics").WithSummary("Get listing statistics").WithName("GetListingStatistics");
+        endpoints.MapGet("/api/market/listings/statistics", ListAsync).RequireMappedUserManagement().WithTags("Statistics").WithSummary("List statistics for all owned listings").WithName("ListListingStatistics");
 
         return endpoints;
     }
