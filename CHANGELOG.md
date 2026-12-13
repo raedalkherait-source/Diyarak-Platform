@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 7 error handling integration tests (ProblemDetails format, traceId, 401, content type, security headers)
 - Optimise Dockerfile.api restore layer caching by copying .csproj files individually before source copy
 - Inline remaining ToProblem wrappers and RequireActor duplicates from 5 endpoint files (~30 lines removed)
 - Add 8 integration tests for middleware stack (correlation ID, security headers, compression, auth)
