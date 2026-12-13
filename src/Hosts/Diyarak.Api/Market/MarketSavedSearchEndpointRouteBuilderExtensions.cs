@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using Diyarak.Market.Application.SavedSearches;
 using Microsoft.AspNetCore.WebUtilities;
@@ -11,8 +12,8 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
     private const string SavedSearchesPath = "/api/market/saved-searches";
 
     /// <summary>Filter keys of the public search; paging and anything else are dropped.</summary>
-    private static readonly HashSet<string> FilterKeys = new(StringComparer.Ordinal)
-    {
+    private static readonly FrozenSet<string> FilterKeys = FrozenSet.ToFrozenSet(
+    [
         "transactionIntent", "propertyCategory", "commercialSubtype",
         "city", "postalCode", "governorate", "district",
         "priceMin", "priceMax", "priceCurrency",
@@ -21,7 +22,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         "bathroomCountMin", "bathroomCountMax", "furnishingQuality", "propertyFeature",
         "constructionYearMin", "constructionYearMax", "parkingSpaceCountMin", "parkingSpaceCountMax",
         "legalTitleType", "finishingLevel", "floorMin", "floorMax", "bbox",
-    };
+    ], StringComparer.Ordinal);
 
     public static IEndpointRouteBuilder MapMarketSavedSearchEndpoints(
         this IEndpointRouteBuilder endpoints)
