@@ -72,14 +72,17 @@ internal static class ModerationEndpointRouteBuilderExtensions
             !Enum.TryParse(request.Reason, ignoreCase: false, out ListingReportReason reason) ||
             !Enum.IsDefined(reason))
         {
-            return ToProblem(ModerationErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
         }
 
         Result<Guid> result = await useCase.ExecuteAsync(parsedListingId, reason, request.Comment, cancellationToken);
 
         return result.IsSuccess
             ? Results.Accepted(value: new ReportResponse(result.Value))
-            : ToProblem(result.Error, httpContext);
+            : ErrorResultMapper.ToProblemResult(
+                result.Error,
+                httpContext,
+                result.Error == ModerationErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
     }
 
     internal static async Task<IResult> QueueAsync(ListModerationQueueUseCase useCase, CancellationToken cancellationToken)
@@ -101,10 +104,10 @@ internal static class ModerationEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(listingId, out Guid parsedListingId))
-            return ToProblem(ModerationErrors.ListingNotFound, httpContext);
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.ListingNotFound, httpContext);
 
         Result<ModerationQueueItem> result = await useCase.ExecuteAsync(parsedListingId, cancellationToken);
-        return result.IsSuccess ? Results.Ok(ToItemResponse(result.Value)) : ToProblem(result.Error, httpContext);
+        return result.IsSuccess ? Results.Ok(ToItemResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ModerateAsync(
@@ -117,10 +120,10 @@ internal static class ModerationEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(listingId, out Guid parsedListingId) || actorAccessor.UserId is not { } moderator)
-            return ToProblem(ModerationErrors.InvalidRequest, httpContext);
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
 
         Result result = await useCase.ExecuteAsync(parsedListingId, moderator, action, note, cancellationToken);
-        return result.IsSuccess ? Results.NoContent() : ToProblem(result.Error, httpContext);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     private static ModerationItemResponse ToItemResponse(ModerationQueueItem item) =>
@@ -138,12 +141,6 @@ internal static class ModerationEndpointRouteBuilderExtensions
             listing.Price is { } price ? new MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code) : null,
             listing.ModerationNote,
             listing.ClosureReason?.ToString());
-
-    private static IResult ToProblem(Error error, HttpContext httpContext) =>
-        ErrorResultMapper.ToProblemResult(
-            error,
-            httpContext,
-            error == ModerationErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 

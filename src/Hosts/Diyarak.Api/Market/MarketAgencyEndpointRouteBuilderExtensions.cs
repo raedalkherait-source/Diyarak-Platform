@@ -44,31 +44,31 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
 
     internal static async Task<IResult> GetMineAsync(IAuthenticatedActorAccessor actor, GetMyAgencyUseCase useCase, HttpContext http, CancellationToken token)
     {
-        Result<Agency> result = await useCase.ExecuteAsync(RequireActor(actor), token);
+        Result<Agency> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
         http.Response.Headers.CacheControl = "no-store";
-        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ToProblem(result.Error, http);
+        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> SaveMineAsync(SaveAgencyRequest? request, IAuthenticatedActorAccessor actor, SaveMyAgencyUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (request is null || request.Name is null || request.City is null)
-            return ToProblem(AgencyErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
 
         Result<Agency> result = await useCase.ExecuteAsync(
-            RequireActor(actor),
+            actor.GetRequiredUserId(),
             new SaveAgencyCommand(request.Name, request.Description, request.Governorate, request.City, request.Version),
             token);
 
-        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ToProblem(result.Error, http);
+        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> RequestVerificationAsync(VerificationRequest? request, IAuthenticatedActorAccessor actor, RequestAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (request is null || request.RegistrationNumber is null || request.Version is not > 0)
-            return ToProblem(AgencyErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
 
-        Result<Agency> result = await useCase.ExecuteAsync(RequireActor(actor), request.RegistrationNumber, request.Version.Value, token);
-        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ToProblem(result.Error, http);
+        Result<Agency> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), request.RegistrationNumber, request.Version.Value, token);
+        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> GetPublicAsync(string agencyId, GetPublicAgencyUseCase useCase, HttpContext http, CancellationToken token)
@@ -78,12 +78,12 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         if (!Guid.TryParse(agencyId, out Guid parsed) ||
             (!string.IsNullOrEmpty(pageValue) && !int.TryParse(pageValue, NumberStyles.None, CultureInfo.InvariantCulture, out page)))
         {
-            return ToProblem(AgencyErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
         }
 
         Result<PublicAgencyPage> result = await useCase.ExecuteAsync(parsed, page, token);
         if (!result.IsSuccess)
-            return ToProblem(result.Error, http);
+            return ErrorResultMapper.ToProblemResult(result.Error, http);
 
         Agency agency = result.Value.Agency;
         http.Response.Headers.CacheControl = "public, max-age=0, must-revalidate";
@@ -105,15 +105,15 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     internal static async Task<IResult> DecideAsync(string agencyId, AgencyVerificationDecision decision, string? note, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsed))
-            return ToProblem(AgencyErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
 
         Result<Agency> result = await useCase.ExecuteAsync(parsed, decision, note, token);
-        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ToProblem(result.Error, http);
+        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> GetQuotaAsync(IAuthenticatedActorAccessor actor, GetListingQuotaUseCase useCase, HttpContext http, CancellationToken token)
     {
-        ListingQuotaInfo info = await useCase.ExecuteAsync(RequireActor(actor), token);
+        ListingQuotaInfo info = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
         http.Response.Headers.CacheControl = "no-store";
 
         return Results.Ok(new QuotaResponse(
@@ -130,11 +130,11 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         AssignAgencyPackageUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsed) || request is null || request.ListingQuota is not > 0 || request.DurationDays is not > 0)
-            return ToProblem(AgencyPackageErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
         Result<AgencyPackage> result = await useCase.ExecuteAsync(parsed, request.ListingQuota.Value, request.DurationDays.Value, request.Note, token);
         if (!result.IsSuccess)
-            return ToProblem(result.Error, http);
+            return ErrorResultMapper.ToProblemResult(result.Error, http);
 
         AgencyPackage package = result.Value;
         return Results.Created(
@@ -147,10 +147,10 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         RevokeAgencyPackageUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out _) || !Guid.TryParse(packageId, out Guid parsedPackageId))
-            return ToProblem(AgencyPackageErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
         Result result = await useCase.ExecuteAsync(parsedPackageId, token);
-        return result.IsSuccess ? Results.NoContent() : ToProblem(result.Error, http);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> ListPackagesAsync(
@@ -158,7 +158,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         IAgencyPackageRepository packages, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsed))
-            return ToProblem(AgencyPackageErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
         IReadOnlyList<AgencyPackage> all = await packages.ListByAgencyAsync(parsed, token);
         http.Response.Headers.CacheControl = "no-store";
@@ -179,15 +179,6 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             agency.RegistrationNumber,
             agency.VerificationNote,
             agency.VerifiedAt);
-
-    private static Guid RequireActor(IAuthenticatedActorAccessor actor) =>
-        actor.UserId is { } userId && userId != Guid.Empty
-            ? userId
-            : throw new InvalidOperationException(
-                "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
-
-    private static IResult ToProblem(Error error, HttpContext http) =>
-        ErrorResultMapper.ToProblemResult(error, http);
 
     internal sealed record SaveAgencyRequest(string? Name, string? Description, string? Governorate, string? City, long? Version);
 

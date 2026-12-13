@@ -85,7 +85,7 @@ internal static class PaymentEndpointRouteBuilderExtensions
     internal static async Task<IResult> MyOrdersAsync(IAuthenticatedActorAccessor actor, IPaymentOrderStore orders, HttpContext http, CancellationToken token)
     {
         http.Response.Headers.CacheControl = "no-store";
-        IReadOnlyList<PaymentOrder> mine = await orders.ListByUserAsync(RequireActor(actor), 50, token);
+        IReadOnlyList<PaymentOrder> mine = await orders.ListByUserAsync(actor.GetRequiredUserId(), 50, token);
         return Results.Ok(new OrderListResponse([.. mine.Select(ToResponse)]));
     }
 
@@ -97,23 +97,23 @@ internal static class PaymentEndpointRouteBuilderExtensions
             !Enum.TryParse(request.Method, ignoreCase: false, out PaymentMethod method) ||
             int.TryParse(request.Product, out _) || int.TryParse(request.Method, out _))
         {
-            return ToProblem(PaymentErrors.InvalidRequest, http);
+            return ErrorResultMapper.ToProblemResult(PaymentErrors.InvalidRequest, http);
         }
 
-        Result<PaymentOrder> result = await useCase.ExecuteAsync(RequireActor(actor), listingId, product, method, request.Reference ?? string.Empty, token);
+        Result<PaymentOrder> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), listingId, product, method, request.Reference ?? string.Empty, token);
         return result.IsSuccess
             ? Results.Created($"/api/market/payments/orders/{result.Value.Id}", ToResponse(result.Value))
-            : ToProblem(result.Error, http);
+            : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> PromotionAsync(string listingId, IAuthenticatedActorAccessor actor, IMarketListingRepository listings, IListingPromotionStore promotions, TimeProvider timeProvider, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(listingId, out Guid parsed))
-            return ToProblem(PaymentErrors.ListingNotFound, http);
+            return ErrorResultMapper.ToProblemResult(PaymentErrors.ListingNotFound, http);
 
         MarketListing? listing = await listings.FindByIdAsync(parsed, token);
-        if (listing is null || listing.PublisherUserId != RequireActor(actor))
-            return ToProblem(PaymentErrors.ListingNotFound, http);
+        if (listing is null || listing.PublisherUserId != actor.GetRequiredUserId())
+            return ErrorResultMapper.ToProblemResult(PaymentErrors.ListingNotFound, http);
 
         http.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new PromotionResponse(parsed, await promotions.FindActiveUntilAsync(parsed, timeProvider.GetUtcNow(), token)));
@@ -129,23 +129,15 @@ internal static class PaymentEndpointRouteBuilderExtensions
     internal static async Task<IResult> DecideAsync(string orderId, PaymentDecision decision, string? note, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(orderId, out Guid parsed))
-            return ToProblem(PaymentErrors.NotFound, http);
+            return ErrorResultMapper.ToProblemResult(PaymentErrors.NotFound, http);
 
-        Result<PaymentOrder> result = await useCase.ExecuteAsync(parsed, RequireActor(actor), decision, note, token);
-        return result.IsSuccess ? Results.Ok(ToResponse(result.Value)) : ToProblem(result.Error, http);
+        Result<PaymentOrder> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), decision, note, token);
+        return result.IsSuccess ? Results.Ok(ToResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     private static OrderResponse ToResponse(PaymentOrder order) =>
         new(order.Id, order.ListingId, order.Product.ToString(), PaymentProducts.FeaturedDays(order.Product), order.Price.Amount, order.Price.Currency,
             order.Method.ToString(), order.PayerReference, order.Status.ToString(), order.DecisionNote, order.CreatedAt, order.DecidedAt);
-
-    private static Guid RequireActor(IAuthenticatedActorAccessor actor) =>
-        actor.UserId is { } userId && userId != Guid.Empty
-            ? userId
-            : throw new InvalidOperationException("An authorization policy succeeded without an internal user identifier.");
-
-    private static IResult ToProblem(Error error, HttpContext http) =>
-        ErrorResultMapper.ToProblemResult(error, http);
 
     internal sealed record CreateOrderRequest(string? ListingId, string? Product, string? Method, string? Reference);
     internal sealed record RejectRequest(string? Note);
