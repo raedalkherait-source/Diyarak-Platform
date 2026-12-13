@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add WithName operation IDs to all 82 minimal API endpoints for typed client generation (NSwag, Kiota)
 - Enhance .dockerignore to exclude tests (249MB), docs, scripts and IDE files from Docker build context
 - Add ActivitySource distributed tracing middleware for OpenTelemetry-compatible observability
 - Add 7 error handling integration tests (ProblemDetails format, traceId, 401, content type, security headers)
