@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Optimise Dockerfile.api restore layer caching by copying .csproj files individually before source copy
 - Inline remaining ToProblem wrappers and RequireActor duplicates from 5 endpoint files (~30 lines removed)
 - Add 8 integration tests for middleware stack (correlation ID, security headers, compression, auth)
 - Consolidate remaining 10 ToProblem methods into ErrorResultMapper with status override and HEAD support, removing ~80 lines
