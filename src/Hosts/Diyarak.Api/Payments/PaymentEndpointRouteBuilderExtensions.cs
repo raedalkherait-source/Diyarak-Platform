@@ -57,19 +57,19 @@ internal static class PaymentEndpointRouteBuilderExtensions
 
     internal static IEndpointRouteBuilder MapPaymentEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/market/payments/catalog", Catalog).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get payment catalog");
-        endpoints.MapGet("/api/market/payments/orders", MyOrdersAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("List my payment orders");
-        endpoints.MapPost("/api/market/payments/orders", CreateAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Create a payment order");
-        endpoints.MapGet("/api/market/listings/{listingId}/promotion", PromotionAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get listing promotion status");
+        endpoints.MapGet("/api/market/payments/catalog", Catalog).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get payment catalog").WithName("GetPaymentCatalog");
+        endpoints.MapGet("/api/market/payments/orders", MyOrdersAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("List my payment orders").WithName("ListMyPaymentOrders");
+        endpoints.MapPost("/api/market/payments/orders", CreateAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Create a payment order").WithName("CreatePaymentOrder");
+        endpoints.MapGet("/api/market/listings/{listingId}/promotion", PromotionAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get listing promotion status").WithName("GetListingPromotion");
 
         RouteGroupBuilder moderation = endpoints.MapGroup("/api/moderation/payments");
         moderation.RequireAuthorization(ModerationEndpointRouteBuilderExtensions.ModeratorPolicy);
         moderation.WithMetadata(MarketManagementEndpointMetadata.Instance);
-        moderation.MapGet(string.Empty, PendingAsync).WithTags("Payment Moderation").WithSummary("List pending payment orders");
+        moderation.MapGet(string.Empty, PendingAsync).WithTags("Payment Moderation").WithSummary("List pending payment orders").WithName("ListPendingPaymentOrders");
         moderation.MapPost("/{orderId}/confirm", (string orderId, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(orderId, PaymentDecision.Confirm, null, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Confirm a payment order");
+            DecideAsync(orderId, PaymentDecision.Confirm, null, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Confirm a payment order").WithName("ConfirmPaymentOrder");
         moderation.MapPost("/{orderId}/reject", (string orderId, RejectRequest? request, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(orderId, PaymentDecision.Reject, request?.Note, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Reject a payment order");
+            DecideAsync(orderId, PaymentDecision.Reject, request?.Note, actor, useCase, http, token)).WithTags("Payment Moderation").WithSummary("Reject a payment order").WithName("RejectPaymentOrder");
 
         return endpoints;
     }

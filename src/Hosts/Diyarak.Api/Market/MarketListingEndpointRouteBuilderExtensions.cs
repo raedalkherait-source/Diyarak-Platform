@@ -16,21 +16,21 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 "/api/market/listings",
                 CreateListingAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Create a draft listing");
+            .WithTags("Listings").WithSummary("Create a draft listing").WithName("CreateListing");
 
         endpoints
             .MapGet(
                 "/api/market/listings",
                 ListOwnedListingsAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("List owned listings");
+            .WithTags("Listings").WithSummary("List owned listings").WithName("ListOwnedListings");
 
         endpoints
             .MapGet(
                 "/api/market/listings/{listingId}",
                 GetListingAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Get an owned listing");
+            .WithTags("Listings").WithSummary("Get an owned listing").WithName("GetOwnedListing");
 
         endpoints
             .MapMethods(
@@ -38,14 +38,14 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 new[] { HttpMethods.Patch },
                 UpdateListingAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Update a draft listing");
+            .WithTags("Listings").WithSummary("Update a draft listing").WithName("UpdateListing");
 
         endpoints
             .MapPost(
                 "/api/market/listings/{listingId}/publish",
                 PublishListingAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Publish a listing");
+            .WithTags("Listings").WithSummary("Publish a listing").WithName("PublishListing");
 
         endpoints
             .MapPost(
@@ -53,7 +53,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
                     ChangeStatusAsync(listingId, ListingStatusChange.Pause, null, actorAccessor, useCase, httpContext, cancellationToken))
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Pause a published listing");
+            .WithTags("Listings").WithSummary("Pause a published listing").WithName("PauseListing");
 
         endpoints
             .MapPost(
@@ -61,7 +61,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
                     ChangeStatusAsync(listingId, ListingStatusChange.Resume, null, actorAccessor, useCase, httpContext, cancellationToken))
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Resume a paused listing");
+            .WithTags("Listings").WithSummary("Resume a paused listing").WithName("ResumeListing");
 
         endpoints
             .MapPost(
@@ -71,14 +71,14 @@ public static class MarketListingEndpointRouteBuilderExtensions
                         ? ChangeStatusAsync(listingId, ListingStatusChange.Close, reason, actorAccessor, useCase, httpContext, cancellationToken)
                         : Task.FromResult(ErrorResultMapper.ToProblemResult(ChangeListingStatusErrors.InvalidRequest, httpContext)))
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Close a listing");
+            .WithTags("Listings").WithSummary("Close a listing").WithName("CloseListing");
 
         endpoints
             .MapDelete(
                 "/api/market/listings/{listingId}",
                 DeleteDraftListingAsync)
             .RequireMappedUserManagement()
-            .WithTags("Listings").WithSummary("Delete a draft listing");
+            .WithTags("Listings").WithSummary("Delete a draft listing").WithName("DeleteDraftListing");
 
         return endpoints;
     }

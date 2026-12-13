@@ -20,28 +20,28 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
             .MapPost(RequestPath, RequestCodeAsync)
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
-            .WithTags("Authentication").WithSummary("Request a phone OTP code");
+            .WithTags("Authentication").WithSummary("Request a phone OTP code").WithName("RequestPhoneCode");
 
         endpoints
             .MapPost(VerifyPath, VerifyCodeAsync)
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
-            .WithTags("Authentication").WithSummary("Verify a phone OTP code");
+            .WithTags("Authentication").WithSummary("Verify a phone OTP code").WithName("VerifyPhoneCode");
 
         endpoints
             .MapPost("/api/auth/session/refresh", RefreshAsync)
             .AllowAnonymous()
-            .WithTags("Authentication").WithSummary("Refresh an access token");
+            .WithTags("Authentication").WithSummary("Refresh an access token").WithName("RefreshSession");
 
         endpoints
             .MapPost("/api/auth/session/logout", LogoutAsync)
             .AllowAnonymous()
-            .WithTags("Authentication").WithSummary("Logout current session");
+            .WithTags("Authentication").WithSummary("Logout current session").WithName("Logout");
 
         endpoints
             .MapPost("/api/auth/session/logout-all", LogoutAllAsync)
             .RequireMappedUserManagement()
-            .WithTags("Authentication").WithSummary("Logout all sessions");
+            .WithTags("Authentication").WithSummary("Logout all sessions").WithName("LogoutAll");
 
         return endpoints;
     }

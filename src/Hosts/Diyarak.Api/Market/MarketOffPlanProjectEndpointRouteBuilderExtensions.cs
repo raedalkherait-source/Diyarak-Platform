@@ -9,14 +9,14 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("List public off-plan projects");
-        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("Get a public off-plan project");
+        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("List public off-plan projects").WithName("ListPublicOffPlanProjects");
+        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("Get a public off-plan project").WithName("GetPublicOffPlanProject");
 
-        endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("List my off-plan projects");
-        endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project");
-        endpoints.MapPut("/api/market/offplan/{projectId}", UpdateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Update an off-plan project");
-        endpoints.MapPut("/api/market/offplan/{projectId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Publish or unpublish a project");
-        endpoints.MapDelete("/api/market/offplan/{projectId}", DeleteAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Delete an off-plan project");
+        endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("List my off-plan projects").WithName("ListMyOffPlanProjects");
+        endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project").WithName("CreateOffPlanProject");
+        endpoints.MapPut("/api/market/offplan/{projectId}", UpdateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Update an off-plan project").WithName("UpdateOffPlanProject");
+        endpoints.MapPut("/api/market/offplan/{projectId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Publish or unpublish a project").WithName("ToggleOffPlanProjectPublish");
+        endpoints.MapDelete("/api/market/offplan/{projectId}", DeleteAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Delete an off-plan project").WithName("DeleteOffPlanProject");
 
         return endpoints;
     }

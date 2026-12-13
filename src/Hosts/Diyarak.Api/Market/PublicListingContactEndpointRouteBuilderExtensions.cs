@@ -15,7 +15,7 @@ internal static class PublicListingContactEndpointRouteBuilderExtensions
             .MapGet(ContactPath, GetContactAsync)
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ContactPolicy)
-            .WithTags("Public Listings").WithSummary("Get listing contact details");
+            .WithTags("Public Listings").WithSummary("Get listing contact details").WithName("GetListingContact");
 
         return endpoints;
     }
