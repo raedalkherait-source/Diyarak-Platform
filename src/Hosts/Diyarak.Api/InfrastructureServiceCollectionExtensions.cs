@@ -76,6 +76,11 @@ internal static class InfrastructureServiceCollectionExtensions
                 Timeout = TimeSpan.FromSeconds(30),
                 TimeoutStatusCode = StatusCodes.Status504GatewayTimeout
             };
+            options.AddPolicy("Upload", new RequestTimeoutPolicy
+            {
+                Timeout = TimeSpan.FromSeconds(60),
+                TimeoutStatusCode = StatusCodes.Status504GatewayTimeout
+            });
         });
         return services;
     }

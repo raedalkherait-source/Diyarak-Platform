@@ -18,6 +18,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             .MapPost("/api/market/listings/{listingId}/photos", UploadAsync)
             .RequireMappedUserManagement()
             .WithMetadata(new RequestSizeLimitAttribute(ListingPhoto.MaximumSizeBytes + (64 * 1024)))
+            .WithRequestTimeout("Upload")
             .WithTags("Photos").WithSummary("Upload a listing photo").WithName("UploadListingPhoto");
 
         endpoints
