@@ -1,12 +1,50 @@
+# Build artifacts
 **/bin/
 **/obj/
 **/node_modules/
 **/.next/
 **/TestResults/
 **/App_Data/
-.git/
 artifacts/
-docker/.env
+
+# Version control
+.git/
+.gitattributes
+.gitignore
+
+# IDE and editor
+**/*.user
+**/*.suo
+**/*.sln.docstates
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tests (not needed in production image)
+tests/
+
+# Documentation and samples
+docs/
+samples/
+*.md
+LICENSE
+
+# Scripts and tools (not needed in image)
+scripts/
+tools/
+
+# CI/CD
+.github/
+
+# Claude / AI
+.claude/
+
+# Docker configs (avoid recursive context)
+docker/
 deploy/.env
 deploy/api.env
-**/*.user
+
+# Portal (separate build)
+portal/
