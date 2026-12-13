@@ -6,10 +6,36 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.201 AS build
 WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
-# Restore first so dependency layers are cached between source changes.
+# 1. Copy build infrastructure so the restore layer is cached between source changes.
 COPY .editorconfig global.json NuGet.config Directory.Build.props Directory.Build.targets Directory.Packages.props dotnet-tools.json ./
-COPY src/ src/
+
+# 2. Copy only .csproj files to maximise restore cache hits.
+COPY src/Foundation/Diyarak.Platform.BuildingBlocks/Diyarak.Platform.BuildingBlocks.csproj src/Foundation/Diyarak.Platform.BuildingBlocks/
+COPY src/Foundation/Diyarak.Platform.Contracts/Diyarak.Platform.Contracts.csproj src/Foundation/Diyarak.Platform.Contracts/
+COPY src/Foundation/Diyarak.Platform.Domain.Primitives/Diyarak.Platform.Domain.Primitives.csproj src/Foundation/Diyarak.Platform.Domain.Primitives/
+COPY src/Foundation/Diyarak.Platform.SharedKernel/Diyarak.Platform.SharedKernel.csproj src/Foundation/Diyarak.Platform.SharedKernel/
+COPY src/Core/Diyarak.Platform.Audit/Diyarak.Platform.Audit.csproj src/Core/Diyarak.Platform.Audit/
+COPY src/Core/Diyarak.Platform.Authorization/Diyarak.Platform.Authorization.csproj src/Core/Diyarak.Platform.Authorization/
+COPY src/Core/Diyarak.Platform.Identity/Diyarak.Platform.Identity.csproj src/Core/Diyarak.Platform.Identity/
+COPY src/Core/Diyarak.Platform.Listing/Diyarak.Platform.Listing.csproj src/Core/Diyarak.Platform.Listing/
+COPY src/Core/Diyarak.Platform.Media/Diyarak.Platform.Media.csproj src/Core/Diyarak.Platform.Media/
+COPY src/Core/Diyarak.Platform.Notification/Diyarak.Platform.Notification.csproj src/Core/Diyarak.Platform.Notification/
+COPY src/Core/Diyarak.Platform.ReferenceData/Diyarak.Platform.ReferenceData.csproj src/Core/Diyarak.Platform.ReferenceData/
+COPY src/Core/Diyarak.Platform.Relationship/Diyarak.Platform.Relationship.csproj src/Core/Diyarak.Platform.Relationship/
+COPY src/Core/Diyarak.Platform.Search/Diyarak.Platform.Search.csproj src/Core/Diyarak.Platform.Search/
+COPY src/Application/Diyarak.Market.Application/Diyarak.Market.Application.csproj src/Application/Diyarak.Market.Application/
+COPY src/Application/Diyarak.Platform.Identity.Application/Diyarak.Platform.Identity.Application.csproj src/Application/Diyarak.Platform.Identity.Application/
+COPY src/Integrations/Diyarak.Platform.Messaging.Http/Diyarak.Platform.Messaging.Http.csproj src/Integrations/Diyarak.Platform.Messaging.Http/
+COPY src/Integrations/Diyarak.Platform.Persistence.PostgreSql/Diyarak.Platform.Persistence.PostgreSql.csproj src/Integrations/Diyarak.Platform.Persistence.PostgreSql/
+COPY src/Integrations/Diyarak.Platform.Storage.FileSystem/Diyarak.Platform.Storage.FileSystem.csproj src/Integrations/Diyarak.Platform.Storage.FileSystem/
+COPY src/Modules/Diyarak.Market.Company/Diyarak.Market.Company.csproj src/Modules/Diyarak.Market.Company/
+COPY src/Modules/Diyarak.Market.Listing/Diyarak.Market.Listing.csproj src/Modules/Diyarak.Market.Listing/
+COPY src/Modules/Diyarak.Market.Property/Diyarak.Market.Property.csproj src/Modules/Diyarak.Market.Property/
+COPY src/Hosts/Diyarak.Api/Diyarak.Api.csproj src/Hosts/Diyarak.Api/
 RUN dotnet restore src/Hosts/Diyarak.Api/Diyarak.Api.csproj
+
+# 3. Copy source and publish.
+COPY src/ src/
 RUN dotnet tool restore
 RUN dotnet publish src/Hosts/Diyarak.Api/Diyarak.Api.csproj -c Release --no-restore -o /out/api /p:UseAppHost=false
 
