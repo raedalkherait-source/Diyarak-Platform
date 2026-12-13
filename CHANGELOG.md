@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 4 endpoint authorization audit integration tests (mutating auth, moderation auth, public GET, endpoint count)
 - Add 7 OpenAPI document validation integration tests (operationId, tags, uniqueness, 401 responses, info section)
 - Add named Upload timeout policy (60s) for photo upload and CSV import; convert static HashSet to FrozenSet
 - Add WithName operation IDs to all 82 minimal API endpoints for typed client generation (NSwag, Kiota)
