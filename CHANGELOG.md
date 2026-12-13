@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Inline remaining ToProblem wrappers and RequireActor duplicates from 5 endpoint files (~30 lines removed)
 - Add 8 integration tests for middleware stack (correlation ID, security headers, compression, auth)
 - Consolidate remaining 10 ToProblem methods into ErrorResultMapper with status override and HEAD support, removing ~80 lines
 - Extract shared PaginationParser from 3 endpoint files, removing ~60 lines of duplicated query-string parsing
