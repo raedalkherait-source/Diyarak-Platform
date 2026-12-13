@@ -148,6 +148,7 @@ app.UseStatusCodePages();
 app.UseResponseCompression();
 
 app.UseHttpLogging();
+app.UseMiddleware<TracingMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
