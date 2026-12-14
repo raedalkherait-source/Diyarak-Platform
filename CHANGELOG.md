@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Apply `dotnet format` to 33 files for consistent code style enforcement
 - Add 5 API versioning integration tests (query-string, header, default fallback, body parity, public endpoint)
 - Add 8 output caching integration tests (cached endpoints, identical responses, query-string separation, auth exclusion)
 - Add 8 integration tests for logging and log enrichment middleware (log levels, scope enrichment, UserId)
