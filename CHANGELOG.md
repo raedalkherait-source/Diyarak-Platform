@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 5 API versioning integration tests (query-string, header, default fallback, body parity, public endpoint)
 - Add 8 output caching integration tests (cached endpoints, identical responses, query-string separation, auth exclusion)
 - Add 8 integration tests for logging and log enrichment middleware (log levels, scope enrichment, UserId)
 - Add 4 GlobalExceptionHandler integration tests (500 ProblemDetails, content type, RFC 9110 type, no leaked details)
