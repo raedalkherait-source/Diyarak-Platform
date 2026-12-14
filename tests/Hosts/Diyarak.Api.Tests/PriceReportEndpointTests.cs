@@ -79,8 +79,8 @@ public sealed class PriceReportEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IAreaPriceReportQuery>();
-                services.AddSingleton<IAreaPriceReportQuery>(_query);
+            services.RemoveAll<IAreaPriceReportQuery>();
+            services.AddSingleton<IAreaPriceReportQuery>(_query);
         }
     }
 

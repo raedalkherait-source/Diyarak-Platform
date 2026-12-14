@@ -197,8 +197,8 @@ public sealed class ContractorEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IContractorRepository>();
-                services.AddSingleton<IContractorRepository>(_contractors);
+            services.RemoveAll<IContractorRepository>();
+            services.AddSingleton<IContractorRepository>(_contractors);
         }
     }
 

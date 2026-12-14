@@ -1,10 +1,10 @@
 using System.IO.Compression;
+using Asp.Versioning;
+using Diyarak.Platform.Persistence.PostgreSql;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Asp.Versioning;
-using Diyarak.Platform.Persistence.PostgreSql;
 
 namespace Diyarak.Api;
 

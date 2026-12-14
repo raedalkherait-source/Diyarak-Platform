@@ -1,10 +1,10 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;

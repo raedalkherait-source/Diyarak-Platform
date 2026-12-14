@@ -1,6 +1,6 @@
-using Xunit;
 using Diyarak.Api.Market;
 using Diyarak.Platform.Domain.Primitives;
+using Xunit;
 
 namespace Diyarak.Api.Tests;
 

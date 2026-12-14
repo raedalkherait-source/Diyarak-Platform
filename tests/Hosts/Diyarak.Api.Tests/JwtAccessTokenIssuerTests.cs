@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Api.Authentication.Phone;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;

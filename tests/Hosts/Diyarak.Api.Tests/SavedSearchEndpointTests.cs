@@ -194,10 +194,10 @@ public sealed class SavedSearchEndpointTests
     {
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<ISavedSearchStore>();
-                services.AddSingleton<ISavedSearchStore>(new InMemorySavedSearchStore());
-                services.RemoveAll<IPublishedListingQuery>();
-                services.AddSingleton<IPublishedListingQuery>(new EmptyListingQuery());
+            services.RemoveAll<ISavedSearchStore>();
+            services.AddSingleton<ISavedSearchStore>(new InMemorySavedSearchStore());
+            services.RemoveAll<IPublishedListingQuery>();
+            services.AddSingleton<IPublishedListingQuery>(new EmptyListingQuery());
         }
     }
 

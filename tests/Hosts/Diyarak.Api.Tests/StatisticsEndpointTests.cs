@@ -172,8 +172,8 @@ public sealed class StatisticsEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IMarketListingRepository>();
+            services.AddSingleton<IMarketListingRepository>(_listings);
         }
     }
 

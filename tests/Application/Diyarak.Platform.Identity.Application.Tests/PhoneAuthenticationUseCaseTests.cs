@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Platform.BuildingBlocks;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Diyarak.Platform.Identity.Application.Tests;

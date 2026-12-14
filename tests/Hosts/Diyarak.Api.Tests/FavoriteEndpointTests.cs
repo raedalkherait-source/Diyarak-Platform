@@ -159,10 +159,10 @@ public sealed class FavoriteEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IListingFavoriteStore>();
-                services.AddSingleton<IListingFavoriteStore>(Favorites);
+            services.RemoveAll<IMarketListingRepository>();
+            services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IListingFavoriteStore>();
+            services.AddSingleton<IListingFavoriteStore>(Favorites);
         }
     }
 

@@ -1,7 +1,7 @@
-using Xunit;
 using Diyarak.Api.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
 
 namespace Diyarak.Api.Tests;
 

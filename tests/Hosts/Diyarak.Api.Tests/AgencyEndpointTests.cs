@@ -143,10 +143,10 @@ public sealed class AgencyEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IAgencyRepository>();
-                services.AddSingleton<IAgencyRepository>(_agencies);
+            services.RemoveAll<IMarketListingRepository>();
+            services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IAgencyRepository>();
+            services.AddSingleton<IAgencyRepository>(_agencies);
         }
     }
 
