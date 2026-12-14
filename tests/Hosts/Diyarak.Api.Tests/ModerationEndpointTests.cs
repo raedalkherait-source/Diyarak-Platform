@@ -156,16 +156,16 @@ public sealed class ModerationEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IExternalIdentityResolver>();
-                services.AddSingleton<IExternalIdentityResolver>(new SubjectResolver());
-                services.RemoveAll<IPublisherPhoneLookup>();
-                services.AddSingleton<IPublisherPhoneLookup>(new Phones());
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IListingReportRepository>();
-                services.AddSingleton<IListingReportRepository>(_reports);
-                services.RemoveAll<IListingModerationQuery>();
-                services.AddSingleton<IListingModerationQuery>(_listings);
+            services.RemoveAll<IExternalIdentityResolver>();
+            services.AddSingleton<IExternalIdentityResolver>(new SubjectResolver());
+            services.RemoveAll<IPublisherPhoneLookup>();
+            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IMarketListingRepository>();
+            services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IListingReportRepository>();
+            services.AddSingleton<IListingReportRepository>(_reports);
+            services.RemoveAll<IListingModerationQuery>();
+            services.AddSingleton<IListingModerationQuery>(_listings);
         }
     }
 

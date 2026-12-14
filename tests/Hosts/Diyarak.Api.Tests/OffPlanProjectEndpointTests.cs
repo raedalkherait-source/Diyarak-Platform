@@ -212,10 +212,10 @@ public sealed class OffPlanProjectEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IAgencyRepository>();
-                services.AddSingleton<IAgencyRepository>(_agencies);
-                services.RemoveAll<IOffPlanProjectRepository>();
-                services.AddSingleton<IOffPlanProjectRepository>(_projects);
+            services.RemoveAll<IAgencyRepository>();
+            services.AddSingleton<IAgencyRepository>(_agencies);
+            services.RemoveAll<IOffPlanProjectRepository>();
+            services.AddSingleton<IOffPlanProjectRepository>(_projects);
         }
     }
 

@@ -11,14 +11,14 @@ public sealed class SavedSearchAlertOptionsTests
         int interval = 60,
         int maxUsers = 200,
         Uri? portalUrl = null) => new()
-    {
-        Enabled = true,
-        WindowStartHour = windowStart,
-        WindowEndHour = windowEnd,
-        IntervalMinutes = interval,
-        MaximumUsersPerRun = maxUsers,
-        PortalUrl = portalUrl ?? new Uri("https://diyarak.app"),
-    };
+        {
+            Enabled = true,
+            WindowStartHour = windowStart,
+            WindowEndHour = windowEnd,
+            IntervalMinutes = interval,
+            MaximumUsersPerRun = maxUsers,
+            PortalUrl = portalUrl ?? new Uri("https://diyarak.app"),
+        };
 
     [Fact]
     public void Validate_passes_for_valid_enabled_options()

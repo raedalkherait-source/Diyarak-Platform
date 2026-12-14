@@ -223,16 +223,16 @@ public sealed class PaymentEndpointTests
 
         protected override void ConfigureTestServices(IServiceCollection services)
         {
-                services.RemoveAll<IMarketListingRepository>();
-                services.AddSingleton<IMarketListingRepository>(_listings);
-                services.RemoveAll<IPaymentOrderStore>();
-                services.AddSingleton<IPaymentOrderStore>(_orders);
-                services.RemoveAll<IListingPromotionStore>();
-                services.AddSingleton<IListingPromotionStore>(_promotions);
-                services.RemoveAll<Diyarak.Market.Application.Favorites.IListingFavoriteStore>();
-                services.AddSingleton<Diyarak.Market.Application.Favorites.IListingFavoriteStore>(new NullFavoriteStore());
-                services.RemoveAll<IPublisherPhoneLookup>();
-                services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IMarketListingRepository>();
+            services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IPaymentOrderStore>();
+            services.AddSingleton<IPaymentOrderStore>(_orders);
+            services.RemoveAll<IListingPromotionStore>();
+            services.AddSingleton<IListingPromotionStore>(_promotions);
+            services.RemoveAll<Diyarak.Market.Application.Favorites.IListingFavoriteStore>();
+            services.AddSingleton<Diyarak.Market.Application.Favorites.IListingFavoriteStore>(new NullFavoriteStore());
+            services.RemoveAll<IPublisherPhoneLookup>();
+            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
         }
     }
 

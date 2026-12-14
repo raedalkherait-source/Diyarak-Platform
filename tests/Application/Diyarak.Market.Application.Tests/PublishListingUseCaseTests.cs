@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 

@@ -1,6 +1,6 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Platform.BuildingBlocks;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Diyarak.Market.Application.Tests;

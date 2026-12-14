@@ -1,8 +1,8 @@
-using Microsoft.Extensions.Time.Testing;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 

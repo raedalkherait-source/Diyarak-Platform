@@ -1,5 +1,5 @@
-using Xunit;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
 
 namespace Diyarak.Api.Tests;
 
