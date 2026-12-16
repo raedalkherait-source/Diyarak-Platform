@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Expand architecture test enforcement: sealed classes in application/integration layers, file-scoped namespaces, no direct HttpClient instantiation (17 → 21 tests)
 - Add 6 CORS policy integration tests (preflight allowed/disallowed origins, simple requests, any-header, POST method)
 - Add 7 security headers integration tests (X-Content-Type-Options, X-Frame-Options, CSP, Permissions-Policy, Referrer-Policy)
 - Add 5 response compression integration tests (Brotli preference, gzip fallback, decompressibility, Vary header)
