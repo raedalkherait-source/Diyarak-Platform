@@ -223,29 +223,65 @@ public sealed class ArchitectureTests
     [Fact]
     public void Domain_module_classes_are_sealed_or_abstract()
     {
-        string[] moduleDirectories =
-        [
+        List<string> violations = FindUnsealedPublicClasses(
             Path.Combine(Root, "src", "Modules"),
-            Path.Combine(Root, "src", "Core"),
-        ];
+            Path.Combine(Root, "src", "Core"));
+        Assert.True(violations.Count == 0, $"Non-sealed public classes found in domain/core:\n{string.Join("\n", violations)}");
+    }
 
+    [Fact]
+    public void Application_layer_classes_are_sealed_or_abstract()
+    {
+        string appDir = Path.Combine(Root, "src", "Application");
+        List<string> violations = FindUnsealedPublicClasses(appDir);
+        Assert.True(violations.Count == 0, $"Non-sealed public classes found in application layer:\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void Integration_layer_classes_are_sealed_or_abstract()
+    {
+        string intDir = Path.Combine(Root, "src", "Integrations");
+        List<string> violations = FindUnsealedPublicClasses(intDir);
+        Assert.True(violations.Count == 0, $"Non-sealed public classes found in integration layer:\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void Source_files_use_file_scoped_namespaces()
+    {
         List<string> violations = [];
-        foreach (string moduleDir in moduleDirectories)
-            foreach (string csFile in Directory.EnumerateFiles(moduleDir, "*.cs", SearchOption.AllDirectories))
+        foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains("/obj/") || csFile.Contains("/bin/") || csFile.Contains("/Migrations/")) continue;
+            foreach (string line in File.ReadLines(csFile))
             {
-                if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
-                string content = File.ReadAllText(csFile);
-                if (content.Contains("public class ", StringComparison.Ordinal) &&
-                    !content.Contains("public sealed class ", StringComparison.Ordinal) &&
-                    !content.Contains("public abstract class ", StringComparison.Ordinal) &&
-                    !content.Contains("public static class ", StringComparison.Ordinal))
+                string trimmed = line.TrimStart();
+                if (trimmed.StartsWith("namespace ", StringComparison.Ordinal) && !trimmed.EndsWith(';'))
                 {
-                    string relative = Path.GetRelativePath(Root, csFile);
-                    violations.Add(relative);
+                    violations.Add(Path.GetRelativePath(Root, csFile));
+                    break;
                 }
             }
+        }
 
-        Assert.True(violations.Count == 0, $"Non-sealed public classes found in domain/core:\n{string.Join("\n", violations)}");
+        Assert.True(violations.Count == 0, $"Block-scoped namespaces found (use file-scoped):\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void No_direct_HttpClient_instantiation_in_source()
+    {
+        List<string> violations = [];
+        foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            string content = File.ReadAllText(csFile);
+            if (content.Contains("new HttpClient()", StringComparison.Ordinal) ||
+                content.Contains("new HttpClient(new", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(Root, csFile));
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Direct HttpClient instantiation found (use IHttpClientFactory):\n{string.Join("\n", violations)}");
     }
 
     [Fact]
@@ -263,6 +299,26 @@ public sealed class ArchitectureTests
                     $"{projectName} references another module: {refName}");
             }
         }
+    }
+
+    private static List<string> FindUnsealedPublicClasses(params string[] directories)
+    {
+        List<string> violations = [];
+        foreach (string dir in directories)
+            foreach (string csFile in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+                string content = File.ReadAllText(csFile);
+                if (content.Contains("public class ", StringComparison.Ordinal) &&
+                    !content.Contains("public sealed class ", StringComparison.Ordinal) &&
+                    !content.Contains("public abstract class ", StringComparison.Ordinal) &&
+                    !content.Contains("public static class ", StringComparison.Ordinal))
+                {
+                    violations.Add(Path.GetRelativePath(Root, csFile));
+                }
+            }
+
+        return violations;
     }
 
     private static string[] ReadPackageReferences(string project)
