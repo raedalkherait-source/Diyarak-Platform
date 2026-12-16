@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 5 response compression integration tests (Brotli preference, gzip fallback, decompressibility, Vary header)
 - Add 6 ErrorResultMapper integration tests (ProblemDetails structure, extensions, validation mapping, content type)
 - Apply `dotnet format` to 33 files for consistent code style enforcement
 - Add 5 API versioning integration tests (query-string, header, default fallback, body parity, public endpoint)
