@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 6 CORS policy integration tests (preflight allowed/disallowed origins, simple requests, any-header, POST method)
 - Add 7 security headers integration tests (X-Content-Type-Options, X-Frame-Options, CSP, Permissions-Policy, Referrer-Policy)
 - Add 5 response compression integration tests (Brotli preference, gzip fallback, decompressibility, Vary header)
 - Add 6 ErrorResultMapper integration tests (ProblemDetails structure, extensions, validation mapping, content type)
