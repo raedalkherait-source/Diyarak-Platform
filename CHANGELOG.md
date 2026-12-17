@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add 6 integration tests for health check JSON response format (content type, status values, totalDuration, entries structure, camelCase)
 - Add structured JSON response writer for health check endpoints (/health, /health/live, /health/ready) with per-check status, duration, and tags
 - Expand architecture test enforcement: sealed classes in application/integration layers, file-scoped namespaces, no direct HttpClient instantiation (17 → 21 tests)
 - Add 6 CORS policy integration tests (preflight allowed/disallowed origins, simple requests, any-header, POST method)
