@@ -217,7 +217,8 @@ app.MapHealthChecks(
     "/health/live",
     new HealthCheckOptions
     {
-        Predicate = _ => false
+        Predicate = _ => false,
+        ResponseWriter = HealthCheckResponseWriter.WriteAsync,
     });
 
 app.MapHealthChecks(
@@ -225,10 +226,16 @@ app.MapHealthChecks(
     new HealthCheckOptions
     {
         Predicate = check =>
-            check.Tags.Contains("ready")
+            check.Tags.Contains("ready"),
+        ResponseWriter = HealthCheckResponseWriter.WriteAsync,
     });
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks(
+    "/health",
+    new HealthCheckOptions
+    {
+        ResponseWriter = HealthCheckResponseWriter.WriteAsync,
+    });
 
 app.MapGet(
         "/",
