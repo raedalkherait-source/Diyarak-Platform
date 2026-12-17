@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add integration tests for request decompression middleware (5 tests: gzip, brotli, deflate, uncompressed, corrupted)
 - Add integration tests for StatusCodePages ProblemDetails responses (5 tests: 404, 415, traceId, structure, unauthenticated)
 - Return structured ProblemDetails (application/problem+json) for HTTP error status codes (404, 405, 406, 408, 415, 429) with trace ID correlation
 - Add request decompression middleware: accept gzip, brotli and deflate Content-Encoding on request bodies
