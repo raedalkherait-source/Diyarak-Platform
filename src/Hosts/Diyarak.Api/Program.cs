@@ -19,7 +19,17 @@ const string CorsPolicy = "frontend";
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.ConfigureHostOptions(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
-builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 5 * 1024 * 1024;
+    options.Limits.MaxRequestHeaderCount = 50;
+    options.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+    options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+    options.Limits.MinRequestBodyDataRate = new Microsoft.AspNetCore.Server.Kestrel.Core.MinDataRate(
+        bytesPerSecond: 240, gracePeriod: TimeSpan.FromSeconds(5));
+});
 
 var postgresConnectionString =
     builder.Configuration.GetConnectionString("Postgres")
