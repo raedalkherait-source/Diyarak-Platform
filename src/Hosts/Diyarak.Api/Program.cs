@@ -155,7 +155,33 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
-app.UseStatusCodePages();
+app.UseStatusCodePages(async context =>
+{
+    var response = context.HttpContext.Response;
+    if (response.HasStarted || response.ContentLength > 0)
+        return;
+
+    response.ContentType = "application/problem+json";
+    var statusCode = response.StatusCode;
+    var problem = new Microsoft.AspNetCore.Http.HttpValidationProblemDetails
+    {
+        Status = statusCode,
+        Title = Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(statusCode),
+        Detail = statusCode switch
+        {
+            StatusCodes.Status404NotFound => "The requested resource was not found.",
+            StatusCodes.Status405MethodNotAllowed => "The HTTP method is not allowed for this resource.",
+            StatusCodes.Status406NotAcceptable => "The requested media type is not supported.",
+            StatusCodes.Status408RequestTimeout => "The request timed out.",
+            StatusCodes.Status415UnsupportedMediaType => "The request content type is not supported.",
+            StatusCodes.Status429TooManyRequests => "Too many requests. Please try again later.",
+            _ => null,
+        },
+    };
+    problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+
+    await response.WriteAsJsonAsync(problem, context.HttpContext.RequestAborted);
+});
 app.UseRequestDecompression();
 app.UseResponseCompression();
 
