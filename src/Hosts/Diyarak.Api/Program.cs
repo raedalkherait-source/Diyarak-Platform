@@ -73,6 +73,7 @@ builder.Services.AddOpenApi(options =>
     });
 });
 
+builder.Services.AddRequestDecompressionDefaults();
 builder.Services.AddResponseCompressionDefaults();
 builder.Services.AddOutputCache(options =>
 {
@@ -155,6 +156,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRequestDecompression();
 app.UseResponseCompression();
 
 app.UseHttpLogging();
