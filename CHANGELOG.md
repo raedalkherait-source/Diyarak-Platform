@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Return structured ProblemDetails (application/problem+json) for HTTP error status codes (404, 405, 406, 408, 415, 429) with trace ID correlation
 - Add request decompression middleware: accept gzip, brotli and deflate Content-Encoding on request bodies
 - Harden Kestrel server limits: 5 MB max body, 50 max headers, 32 KB header cap, 30s header timeout, min data rate (slow-loris protection)
 - Add 6 integration tests for health check JSON response format (content type, status values, totalDuration, entries structure, camelCase)
