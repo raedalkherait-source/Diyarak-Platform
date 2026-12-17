@@ -10,6 +10,12 @@ namespace Diyarak.Api;
 
 internal static class InfrastructureServiceCollectionExtensions
 {
+    public static IServiceCollection AddRequestDecompressionDefaults(this IServiceCollection services)
+    {
+        services.AddRequestDecompression();
+        return services;
+    }
+
     public static IServiceCollection AddResponseCompressionDefaults(this IServiceCollection services)
     {
         services.AddResponseCompression(options =>
