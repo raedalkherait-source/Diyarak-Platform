@@ -301,6 +301,84 @@ public sealed class ArchitectureTests
         }
     }
 
+    [Fact]
+    public void Source_does_not_use_DateTime_Now_or_UtcNow()
+    {
+        HashSet<string> allowed = ["DomainEvent.cs"];
+
+        List<string> violations = [];
+        foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            if (allowed.Contains(Path.GetFileName(csFile))) continue;
+            string content = File.ReadAllText(csFile);
+            if (content.Contains("DateTime.Now", StringComparison.Ordinal) ||
+                content.Contains("DateTime.UtcNow", StringComparison.Ordinal) ||
+                content.Contains("DateTimeOffset.Now", StringComparison.Ordinal) ||
+                content.Contains("DateTimeOffset.UtcNow", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(Root, csFile));
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Direct DateTime/DateTimeOffset.Now/UtcNow found (use TimeProvider):\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void Source_does_not_use_Thread_Sleep()
+    {
+        List<string> violations = [];
+        foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            string content = File.ReadAllText(csFile);
+            if (content.Contains("Thread.Sleep", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(Root, csFile));
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Thread.Sleep found (use Task.Delay with CancellationToken):\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void Source_does_not_use_sync_over_async()
+    {
+        List<string> violations = [];
+        foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            string content = File.ReadAllText(csFile);
+            if (content.Contains(".Result", StringComparison.Ordinal) &&
+                (content.Contains("Task<", StringComparison.Ordinal) || content.Contains("ValueTask<", StringComparison.Ordinal)))
+            {
+                violations.Add(Path.GetRelativePath(Root, csFile));
+            }
+            if (content.Contains(".Wait()", StringComparison.Ordinal) ||
+                content.Contains(".GetAwaiter().GetResult()", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(Root, csFile));
+            }
+        }
+
+        violations = violations.Distinct().ToList();
+        Assert.True(violations.Count == 0, $"Sync-over-async found (.Result, .Wait(), .GetAwaiter().GetResult()):\n{string.Join("\n", violations)}");
+    }
+
+    [Fact]
+    public void No_warnings_as_errors_suppression_in_source_projects()
+    {
+        foreach (string project in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            if (project.Contains("/obj/") || project.Contains("/bin/")) continue;
+            string content = File.ReadAllText(project);
+            Assert.False(
+                content.Contains("<NoWarn>", StringComparison.OrdinalIgnoreCase) ||
+                content.Contains("<TreatWarningsAsErrors>false</TreatWarningsAsErrors>", StringComparison.OrdinalIgnoreCase),
+                $"{Path.GetRelativePath(Root, project)} suppresses warnings — keep warnings-are-errors clean");
+        }
+    }
+
     private static List<string> FindUnsealedPublicClasses(params string[] directories)
     {
         List<string> violations = [];
