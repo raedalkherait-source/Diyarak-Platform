@@ -70,10 +70,10 @@ public sealed class PhoneAuthenticationOptions
         {
             key = Convert.FromBase64String(options.SigningKey);
         }
-        catch (FormatException)
+        catch (FormatException exception)
         {
             throw new InvalidOperationException(
-                $"{SectionName}:SigningKey must be base64-encoded.");
+                $"{SectionName}:SigningKey must be base64-encoded.", exception);
         }
 
         if (key.Length < MinimumSigningKeyBytes)
