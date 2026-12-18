@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- **Tests**: Add 6 startup configuration validation tests (missing/empty connection string, successful startup, health, root, version endpoints)
 - Added 6 content negotiation integration tests (Accept header handling, JSON content type, quality-value preference)
 - Added 429 (rate limit) and 500 (server error) response metadata to OpenAPI operation transformer for all endpoints
 - Added graceful shutdown lifecycle logging with IHostApplicationLifetime hooks (startup time, shutdown initiation, total uptime)
