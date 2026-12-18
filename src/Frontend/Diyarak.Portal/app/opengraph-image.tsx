@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt = "ديارك — عقارات سوريا للبيع والإيجار";
@@ -5,9 +7,8 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function OgImage() {
-  const notoSansArabic = await fetch(
-    new URL("https://fonts.gstatic.com/s/cairo/v31/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hAc5W1Q.ttf"),
-  ).then((res) => res.arrayBuffer());
+  // Bundled locally so production builds need no network access.
+  const cairoBold = await readFile(join(process.cwd(), "app/_fonts/Cairo-Bold.ttf"));
 
   return new ImageResponse(
     (
@@ -26,7 +27,12 @@ export default async function OgImage() {
         }}
       >
         <div style={{ fontSize: 72, fontWeight: 700, marginBottom: 16, display: "flex" }}>ديارك</div>
-        <div style={{ fontSize: 32, opacity: 0.9, display: "flex" }}>عقارات سوريا للبيع والإيجار</div>
+        {/* Satori has no bidi support, so RTL word order is laid out explicitly. */}
+        <div style={{ fontSize: 32, opacity: 0.9, display: "flex", flexDirection: "row-reverse", gap: 0 }}>
+          {"عقارات سوريا للبيع والإيجار".split(" ").map((word) => (
+            <span key={word}>{word}</span>
+          ))}
+        </div>
         <div
           style={{
             marginTop: 40,
@@ -44,7 +50,7 @@ export default async function OgImage() {
       fonts: [
         {
           name: "Cairo",
-          data: notoSansArabic,
+          data: cairoBold,
           style: "normal",
           weight: 700,
         },
