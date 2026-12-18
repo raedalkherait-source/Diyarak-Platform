@@ -18,6 +18,10 @@ internal sealed class MarketListingFavoriteRecordConfiguration
             .IsDescending(false, true)
             .HasDatabaseName("ix_market_listing_favorites_user_id_created_at");
 
+        // Serves per-listing favorite counts; the primary key leads with user_id.
+        builder.HasIndex(record => record.ListingId)
+            .HasDatabaseName("ix_market_listing_favorites_listing_id");
+
         builder.Property(record => record.UserId).HasColumnName("user_id").HasColumnType("uuid");
         builder.Property(record => record.ListingId).HasColumnName("listing_id").HasColumnType("uuid");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");

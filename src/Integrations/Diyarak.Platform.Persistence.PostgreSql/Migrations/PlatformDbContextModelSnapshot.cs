@@ -399,6 +399,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.HasKey("UserId", "ListingId")
                         .HasName("pk_market_listing_favorites");
 
+                    b.HasIndex("ListingId")
+                        .HasDatabaseName("ix_market_listing_favorites_listing_id");
+
                     b.HasIndex("UserId", "CreatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_market_listing_favorites_user_id_created_at");
