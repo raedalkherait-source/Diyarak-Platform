@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -5,6 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Diyarak.Platform.Persistence.PostgreSql.Migrations;
 
 /// <inheritdoc />
+[DbContext(typeof(PlatformDbContext))]
+[Migration("20261121233000_MarketOffPlanProjects")]
 public partial class MarketOffPlanProjects : Migration
 {
     private static readonly string[] PublishedIndexColumns = ["is_published", "created_at"];

@@ -17,7 +17,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -285,6 +285,73 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                             t.HasCheckConstraint("ck_market_agencies_registration", "verification_status = 0 OR registration_number IS NOT NULL");
 
                             t.HasCheckConstraint("ck_market_agencies_verified_at", "(verification_status = 2) = (verified_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketContractorRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("District")
+                        .HasColumnType("text")
+                        .HasColumnName("district");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<int>("Specialty")
+                        .HasColumnType("integer")
+                        .HasColumnName("specialty");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_contractors");
+
+                    b.HasIndex("OwnerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_contractors_owner_user_id");
+
+                    b.HasIndex("IsPublished", "CreatedAt")
+                        .HasDatabaseName("ix_market_contractors_published");
+
+                    b.ToTable("contractors", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_contractors_name_length", "char_length(name) BETWEEN 2 AND 100");
                         });
                 });
 
@@ -579,6 +646,87 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketOffPlanProjectRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agency_id");
+
+                    b.Property<int>("ConstructionStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("construction_status");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("district");
+
+                    b.Property<DateOnly?>("ExpectedCompletion")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_completion");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<decimal?>("MaxPriceUsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("max_price_usd");
+
+                    b.Property<decimal?>("MinPriceUsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("min_price_usd");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("TotalUnits")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_units");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_off_plan_projects");
+
+                    b.HasIndex("AgencyId")
+                        .HasDatabaseName("ix_market_off_plan_projects_agency_id");
+
+                    b.HasIndex("IsPublished", "CreatedAt")
+                        .HasDatabaseName("ix_market_off_plan_projects_published");
+
+                    b.ToTable("off_plan_projects", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_off_plan_projects_name_length", "char_length(name) BETWEEN 3 AND 120");
+
+                            t.HasCheckConstraint("ck_market_off_plan_projects_price_range", "min_price_usd IS NULL OR max_price_usd IS NULL OR min_price_usd <= max_price_usd");
+
+                            t.HasCheckConstraint("ck_market_off_plan_projects_total_units", "total_units > 0");
+                        });
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPaymentOrderRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -805,6 +953,53 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("properties", "market", t =>
                         {
                             t.HasCheckConstraint("ck_market_properties_owner_user_id_non_empty", "owner_user_id IS NULL OR owner_user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<int>("SubjectType")
+                        .HasColumnType("integer")
+                        .HasColumnName("subject_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_reviews");
+
+                    b.HasIndex("AuthorUserId", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_reviews_author_subject");
+
+                    b.HasIndex("SubjectId", "CreatedAt")
+                        .HasDatabaseName("ix_market_reviews_subject_created");
+
+                    b.ToTable("reviews", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_reviews_rating", "rating BETWEEN 1 AND 5");
                         });
                 });
 
