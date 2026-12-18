@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- **Tests**: Add 5 DI container validation integration tests (service resolution, use case registration, route count, TimeProvider)
 - Added architecture tests for code quality conventions: no DateTime.Now/UtcNow, no Thread.Sleep, no sync-over-async, no warning suppression (21→25 tests)
 - **Tests**: Add 6 authentication behavior integration tests (missing/malformed/expired/wrong-audience tokens, valid access, anonymous endpoints)
 - Added endpoint metadata completeness tests (summary, tag consistency, tag capitalization, request body declaration)
