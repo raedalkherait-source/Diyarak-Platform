@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add request timeout integration tests (6 tests: default/upload policy registration, 30s/60s timeouts, 504 status code)
 - Add Kestrel server limits integration tests (5 tests: body size, header count, header size, liveness, security headers)
 - Add integration tests for request decompression middleware (5 tests: gzip, brotli, deflate, uncompressed, corrupted)
 - Add integration tests for StatusCodePages ProblemDetails responses (5 tests: 404, 415, traceId, structure, unauthenticated)
