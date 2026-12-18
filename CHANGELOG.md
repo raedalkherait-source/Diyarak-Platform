@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Added endpoint metadata completeness tests (summary, tag consistency, tag capitalization, request body declaration)
 - Add forwarded headers integration tests (trusted proxy, untrusted proxy, ForwardLimit)
 - **Tests**: Add 5 correlation ID middleware integration tests (echo, auto-generation, overlong rejection, max length, traceId propagation)
 - Add request timeout integration tests (6 tests: default/upload policy registration, 30s/60s timeouts, 504 status code)
