@@ -63,9 +63,9 @@ public sealed class HttpSmsGatewayOtpSender : IOtpSender
         {
             response = await _httpClient.SendAsync(request, timeout.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new OtpDeliveryException("The SMS gateway did not respond in time.");
+            throw new OtpDeliveryException("The SMS gateway did not respond in time.", exception);
         }
         catch (HttpRequestException exception)
         {
