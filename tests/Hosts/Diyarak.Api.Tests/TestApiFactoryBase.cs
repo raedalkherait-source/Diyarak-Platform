@@ -26,9 +26,12 @@ namespace Diyarak.Api.Tests;
 
 internal class TestApiFactoryBase : WebApplicationFactory<Program>
 {
-    protected const string Issuer = "https://issuer.example.test";
-    protected const string Audience = "diyarak-api";
-    protected static readonly SymmetricSecurityKey SigningKey = new(Enumerable.Range(7, 32).Select(static v => (byte)v).ToArray());
+    internal const string TestIssuer = "https://issuer.example.test";
+    internal const string TestAudience = "diyarak-api";
+    internal static readonly SymmetricSecurityKey TestSigningKey = new(Enumerable.Range(7, 32).Select(static v => (byte)v).ToArray());
+    protected const string Issuer = TestIssuer;
+    protected const string Audience = TestAudience;
+    protected static SymmetricSecurityKey SigningKey => TestSigningKey;
 
     public HttpClient ClientFor(Guid userId)
     {
