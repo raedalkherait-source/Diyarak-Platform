@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Added 429 (rate limit) and 500 (server error) response metadata to OpenAPI operation transformer for all endpoints
 - Added graceful shutdown lifecycle logging with IHostApplicationLifetime hooks (startup time, shutdown initiation, total uptime)
 - Added centralized JSON serialization via ConfigureHttpJsonOptions (camelCase naming, JsonStringEnumConverter)
 - Added structured startup diagnostics logging (version, environment, runtime, endpoint count) via source-generated LoggerMessage
