@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Added graceful shutdown lifecycle logging with IHostApplicationLifetime hooks (startup time, shutdown initiation, total uptime)
 - Added centralized JSON serialization via ConfigureHttpJsonOptions (camelCase naming, JsonStringEnumConverter)
 - Added structured startup diagnostics logging (version, environment, runtime, endpoint count) via source-generated LoggerMessage
 - **Tests**: Add 6 JSON serialization contract tests (camelCase naming, RFC 7807 structure, content types, media type validation)
