@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Asp.Versioning;
 using Diyarak.Platform.Persistence.PostgreSql;
 using Microsoft.AspNetCore.Http.Timeouts;
@@ -10,6 +12,16 @@ namespace Diyarak.Api;
 
 internal static class InfrastructureServiceCollectionExtensions
 {
+    public static IServiceCollection AddJsonDefaults(this IServiceCollection services)
+    {
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        });
+        return services;
+    }
+
     public static IServiceCollection AddRequestDecompressionDefaults(this IServiceCollection services)
     {
         services.AddRequestDecompression();

@@ -73,6 +73,7 @@ builder.Services.AddOpenApi(options =>
     });
 });
 
+builder.Services.AddJsonDefaults();
 builder.Services.AddRequestDecompressionDefaults();
 builder.Services.AddResponseCompressionDefaults();
 builder.Services.AddOutputCache(options =>
