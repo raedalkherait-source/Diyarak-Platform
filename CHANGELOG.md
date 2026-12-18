@@ -563,6 +563,8 @@ All notable changes follow Keep a Changelog conventions. Versions follow Semanti
   Draft-only rule of ADR-0029).
 - Public listing ETags include photo identifiers.
 - Property street, house number, and postal code are now optional (ADR-0051).
+- Domain primitives (`CountryCode`, `Currency`, `LanguageCode`, `PhoneNumber`) use
+  `[GeneratedRegex]` source generator instead of `RegexOptions.Compiled`.
 
 ### Security
 - Per-client (IP-partitioned) rate limiting on all API routes, with `Retry-After` (ADR-0050).
