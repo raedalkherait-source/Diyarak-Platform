@@ -2,9 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Diyarak.Platform.Domain.Primitives;
 
-public sealed record CountryCode
+public sealed partial record CountryCode
 {
-    private static readonly Regex Pattern = new("^[A-Z]{2}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex("^[A-Z]{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Pattern();
     private CountryCode(string value) => Value = value;
     public string Value { get; }
     public static CountryCode Syria { get; } = new("SY");
@@ -12,7 +13,7 @@ public sealed record CountryCode
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         string normalized = value.Trim().ToUpperInvariant();
-        return Pattern.IsMatch(normalized) ? new CountryCode(normalized) : throw new ArgumentException("Country code must contain two letters.", nameof(value));
+        return Pattern().IsMatch(normalized) ? new CountryCode(normalized) : throw new ArgumentException("Country code must contain two letters.", nameof(value));
     }
     public override string ToString() => Value;
 }

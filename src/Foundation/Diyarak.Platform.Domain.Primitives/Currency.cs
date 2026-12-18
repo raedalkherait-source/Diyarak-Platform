@@ -3,9 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace Diyarak.Platform.Domain.Primitives;
 
-public sealed record Currency
+public sealed partial record Currency
 {
-    private static readonly Regex CodePattern = new("^[A-Z]{3}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex("^[A-Z]{3}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CodePattern();
 
     private Currency(string code) => Code = code;
 
@@ -19,7 +20,7 @@ public sealed record Currency
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         string normalized = code.Trim().ToUpperInvariant();
-        return CodePattern.IsMatch(normalized)
+        return CodePattern().IsMatch(normalized)
             ? new Currency(normalized)
             : throw new ArgumentException("Currency must be a three-letter alphabetic code.", nameof(code));
     }
@@ -29,7 +30,7 @@ public sealed record Currency
         currency = null;
         if (string.IsNullOrWhiteSpace(code)) return false;
         string normalized = code.Trim().ToUpperInvariant();
-        if (!CodePattern.IsMatch(normalized)) return false;
+        if (!CodePattern().IsMatch(normalized)) return false;
         currency = new Currency(normalized);
         return true;
     }
