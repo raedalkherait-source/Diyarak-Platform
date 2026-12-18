@@ -3,9 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace Diyarak.Platform.Domain.Primitives;
 
-public sealed record PhoneNumber
+public sealed partial record PhoneNumber
 {
-    private static readonly Regex E164Pattern = new("^\\+[1-9][0-9]{7,14}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^\+[1-9][0-9]{7,14}$", RegexOptions.CultureInvariant)]
+    private static partial Regex E164Pattern();
     private PhoneNumber(string value) => Value = value;
     public string Value { get; }
 
@@ -13,7 +14,7 @@ public sealed record PhoneNumber
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         string normalized = value.Trim();
-        return E164Pattern.IsMatch(normalized)
+        return E164Pattern().IsMatch(normalized)
             ? new PhoneNumber(normalized)
             : throw new ArgumentException("Phone number must use E.164 format.", nameof(value));
     }
@@ -23,7 +24,7 @@ public sealed record PhoneNumber
         phone = null;
         if (string.IsNullOrWhiteSpace(value)) return false;
         string normalized = value.Trim();
-        if (!E164Pattern.IsMatch(normalized)) return false;
+        if (!E164Pattern().IsMatch(normalized)) return false;
         phone = new PhoneNumber(normalized);
         return true;
     }
