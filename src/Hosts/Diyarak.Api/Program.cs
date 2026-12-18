@@ -69,6 +69,9 @@ builder.Services.AddOpenApi(options =>
             operation.Responses?.TryAdd("422", new Microsoft.OpenApi.OpenApiResponse { Description = "Validation error" });
         }
 
+        operation.Responses?.TryAdd("429", new Microsoft.OpenApi.OpenApiResponse { Description = "Rate limit exceeded" });
+        operation.Responses?.TryAdd("500", new Microsoft.OpenApi.OpenApiResponse { Description = "Server error" });
+
         return Task.CompletedTask;
     });
 });
