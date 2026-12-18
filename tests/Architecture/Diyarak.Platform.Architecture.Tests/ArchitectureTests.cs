@@ -179,7 +179,7 @@ public sealed class ArchitectureTests
 
         string[] allProjects = Directory
             .EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories)
-            .Where(f => !f.Contains("/obj/") && !f.Contains("/bin/"))
+            .Where(f => !IsUnder(f, "obj") && !IsUnder(f, "bin"))
             .Select(Path.GetFileNameWithoutExtension)
             .Where(n => n is not null)
             .Cast<string>()
@@ -251,7 +251,7 @@ public sealed class ArchitectureTests
         List<string> violations = [];
         foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (csFile.Contains("/obj/") || csFile.Contains("/bin/") || csFile.Contains("/Migrations/")) continue;
+            if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin") || IsUnder(csFile, "Migrations")) continue;
             foreach (string line in File.ReadLines(csFile))
             {
                 string trimmed = line.TrimStart();
@@ -272,7 +272,7 @@ public sealed class ArchitectureTests
         List<string> violations = [];
         foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin")) continue;
             string content = File.ReadAllText(csFile);
             if (content.Contains("new HttpClient()", StringComparison.Ordinal) ||
                 content.Contains("new HttpClient(new", StringComparison.Ordinal))
@@ -309,7 +309,7 @@ public sealed class ArchitectureTests
         List<string> violations = [];
         foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin")) continue;
             if (allowed.Contains(Path.GetFileName(csFile))) continue;
             string content = File.ReadAllText(csFile);
             if (content.Contains("DateTime.Now", StringComparison.Ordinal) ||
@@ -330,7 +330,7 @@ public sealed class ArchitectureTests
         List<string> violations = [];
         foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin")) continue;
             string content = File.ReadAllText(csFile);
             if (content.Contains("Thread.Sleep", StringComparison.Ordinal))
             {
@@ -347,7 +347,7 @@ public sealed class ArchitectureTests
         List<string> violations = [];
         foreach (string csFile in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
         {
-            if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+            if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin")) continue;
             string content = File.ReadAllText(csFile);
             if (content.Contains(".Result", StringComparison.Ordinal) &&
                 (content.Contains("Task<", StringComparison.Ordinal) || content.Contains("ValueTask<", StringComparison.Ordinal)))
@@ -370,7 +370,7 @@ public sealed class ArchitectureTests
     {
         foreach (string project in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories))
         {
-            if (project.Contains("/obj/") || project.Contains("/bin/")) continue;
+            if (IsUnder(project, "obj") || IsUnder(project, "bin")) continue;
             string content = File.ReadAllText(project);
             Assert.False(
                 content.Contains("<NoWarn>", StringComparison.OrdinalIgnoreCase) ||
@@ -385,7 +385,7 @@ public sealed class ArchitectureTests
         foreach (string dir in directories)
             foreach (string csFile in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
-                if (csFile.Contains("/obj/") || csFile.Contains("/bin/")) continue;
+                if (IsUnder(csFile, "obj") || IsUnder(csFile, "bin")) continue;
                 string content = File.ReadAllText(csFile);
                 if (content.Contains("public class ", StringComparison.Ordinal) &&
                     !content.Contains("public sealed class ", StringComparison.Ordinal) &&
@@ -410,6 +410,9 @@ public sealed class ArchitectureTests
         XDocument document = XDocument.Load(project);
         return document.Descendants("ProjectReference").Select(element => element.Attribute("Include")?.Value).Where(value => value is not null).Cast<string>().Select(reference => reference.Replace('\\', '/')).ToArray();
     }
+
+    private static bool IsUnder(string path, string directoryName) =>
+        path.Replace('\\', '/').Contains($"/{directoryName}/", StringComparison.Ordinal);
 
     private static string FindRepositoryRoot()
     {
