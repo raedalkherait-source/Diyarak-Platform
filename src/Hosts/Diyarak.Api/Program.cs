@@ -333,6 +333,8 @@ if (phoneAuthentication.Enabled ||
     app.MapModerationEndpoints();
 }
 
+StartupDiagnostics.LogStartupInfo(app);
+
 app.Run();
 
 public partial class Program { }
