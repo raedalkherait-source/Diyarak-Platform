@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix contractors, off-plan projects and reviews tables never being created: register their migrations with EF, regenerate the model snapshot, add a design-time DbContext factory and migration integrity tests; fix Release build errors from the Meziantou.Analyzer 3 upgrade
 - Fix OG/Twitter image production build failure by replacing system font with explicit Cairo Arabic font (Satori font parser compatibility)
 - **Tests**: Add 6 startup configuration validation tests (missing/empty connection string, successful startup, health, root, version endpoints)
 - Added 6 content negotiation integration tests (Accept header handling, JSON content type, quality-value preference)
