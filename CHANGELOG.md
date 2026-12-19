@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix flaky tracing middleware tests: each test now matches its own request by a unique `traceparent` trace id instead of capturing activities from test classes running in parallel
 - Fix the API crashing at startup in Development when saved-search alerts are disabled: `SendSavedSearchAlertsUseCase` is now registered only when alerts are enabled, like the alert worker
 - Add `ix_market_listing_favorites_listing_id` index so per-listing favorite counts use an index-only scan instead of a full table scan
 - Fix contractors, off-plan projects and reviews tables never being created: register their migrations with EF, regenerate the model snapshot, add a design-time DbContext factory and migration integrity tests; fix Release build errors from the Meziantou.Analyzer 3 upgrade
