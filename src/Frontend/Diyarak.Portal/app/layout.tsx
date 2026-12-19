@@ -83,21 +83,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site-footer">
           <div className="container footer-grid">
             <nav className="footer-col" aria-label="تصفح العقارات">
-              <h3 className="footer-heading">تصفح العقارات</h3>
+              <h2 className="footer-heading">تصفح العقارات</h2>
               <Link href="/search?transactionIntent=Sell">شراء</Link>
               <Link href="/search?transactionIntent=Rent">إيجار</Link>
               <Link href="/search?propertyCategory=CommercialProperty">عقارات تجارية</Link>
               <NavLink href="/projects">مشاريع على المخطط</NavLink>
             </nav>
             <nav className="footer-col" aria-label="خدمات">
-              <h3 className="footer-heading">خدمات</h3>
+              <h2 className="footer-heading">خدمات</h2>
               <NavLink href="/prices">أسعار العقارات</NavLink>
               <NavLink href="/contractors">دليل المقاولين</NavLink>
               <NavLink href="/tools">أدوات عقارية</NavLink>
               <NavLink href="/compare">مقارنة الإعلانات</NavLink>
             </nav>
             <nav className="footer-col" aria-label="ديارك">
-              <h3 className="footer-heading">ديارك</h3>
+              <h2 className="footer-heading">ديارك</h2>
               <NavLink href="/faq">الأسئلة الشائعة</NavLink>
               <NavLink href="/contact">تواصل معنا</NavLink>
             </nav>
