@@ -5,6 +5,8 @@ namespace Diyarak.Api.Tests;
 
 public sealed class TracingMiddlewareTests : IDisposable
 {
+    private const string HostingSourceName = "Microsoft.AspNetCore";
+
     private readonly TestApiFactory _factory = new();
 
     public void Dispose() => _factory.Dispose();
@@ -12,139 +14,82 @@ public sealed class TracingMiddlewareTests : IDisposable
     [Fact]
     public async Task Activity_is_started_for_request()
     {
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-        };
-        ActivitySource.AddActivityListener(listener);
+        Activity activity = await CaptureServerActivityAsync("/api/version");
 
-        Activity? captured = null;
-        using var subscription = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStarted = activity => captured = activity,
-        };
-        ActivitySource.AddActivityListener(subscription);
-
-        HttpClient client = _factory.CreateClient();
-
-        await client.GetAsync("/api/version");
-
-        Assert.NotNull(captured);
+        Assert.Equal(Diagnostics.ServiceName, activity.Source.Name);
     }
 
     [Fact]
     public async Task Activity_includes_http_method_tag()
     {
-        Activity? stopped = null;
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => stopped = activity,
-        };
-        ActivitySource.AddActivityListener(listener);
+        Activity activity = await CaptureServerActivityAsync("/api/version");
 
-        HttpClient client = _factory.CreateClient();
-
-        await client.GetAsync("/api/version");
-
-        Assert.NotNull(stopped);
-        Assert.Equal("GET", stopped.GetTagItem("http.method"));
+        Assert.Equal("GET", activity.GetTagItem("http.method"));
     }
 
     [Fact]
     public async Task Activity_includes_url_tag()
     {
-        Activity? stopped = null;
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => stopped = activity,
-        };
-        ActivitySource.AddActivityListener(listener);
+        Activity activity = await CaptureServerActivityAsync("/api/version");
 
-        HttpClient client = _factory.CreateClient();
-
-        await client.GetAsync("/api/version");
-
-        Assert.NotNull(stopped);
-        Assert.Equal("/api/version", stopped.GetTagItem("http.url"));
+        Assert.Equal("/api/version", activity.GetTagItem("http.url"));
     }
 
     [Fact]
     public async Task Activity_includes_status_code_tag()
     {
-        Activity? stopped = null;
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => stopped = activity,
-        };
-        ActivitySource.AddActivityListener(listener);
+        Activity activity = await CaptureServerActivityAsync("/api/version");
 
-        HttpClient client = _factory.CreateClient();
-
-        await client.GetAsync("/api/version");
-
-        Assert.NotNull(stopped);
-        Assert.Equal(200, stopped.GetTagItem("http.status_code"));
+        Assert.Equal(200, activity.GetTagItem("http.status_code"));
     }
 
     [Fact]
     public async Task Activity_sets_error_status_for_4xx()
     {
-        Activity? stopped = null;
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity =>
-            {
-                if (activity.GetTagItem("http.url")?.ToString() == "/api/market/agency")
-                    stopped = activity;
-            },
-        };
-        ActivitySource.AddActivityListener(listener);
+        Activity activity = await CaptureServerActivityAsync("/api/market/agency");
 
-        HttpClient client = _factory.CreateClient();
-
-        await client.GetAsync("/api/market/agency");
-
-        Assert.NotNull(stopped);
-        Assert.Equal(401, stopped.GetTagItem("http.status_code"));
-        Assert.Equal(ActivityStatusCode.Error, stopped.Status);
+        Assert.Equal(401, activity.GetTagItem("http.status_code"));
+        Assert.Equal(ActivityStatusCode.Error, activity.Status);
     }
 
     [Fact]
     public async Task Activity_kind_is_server()
     {
-        Activity? stopped = null;
+        Activity activity = await CaptureServerActivityAsync("/api/version");
+
+        Assert.Equal(ActivityKind.Server, activity.Kind);
+    }
+
+    // The ActivitySource is static, so a listener also sees requests from test classes running in
+    // parallel. Each request carries its own trace id, and only the activity with that id is accepted.
+    // Listening to the hosting source makes ASP.NET Core honour the incoming traceparent header.
+    private async Task<Activity> CaptureServerActivityAsync(string path)
+    {
+        ActivityTraceId traceId = ActivityTraceId.CreateRandom();
+        TaskCompletionSource<Activity> stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using var listener = new ActivityListener
         {
-            ShouldListenTo = source => source.Name == Diagnostics.ServiceName,
+            ShouldListenTo = source => source.Name is Diagnostics.ServiceName or HostingSourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
                 ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => stopped = activity,
+            ActivityStopped = activity =>
+            {
+                if (activity.Source.Name == Diagnostics.ServiceName && activity.TraceId == traceId)
+                {
+                    stopped.TrySetResult(activity);
+                }
+            },
         };
         ActivitySource.AddActivityListener(listener);
 
         HttpClient client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01");
 
-        await client.GetAsync("/api/version");
+        using HttpResponseMessage response = await client.SendAsync(request);
 
-        Assert.NotNull(stopped);
-        Assert.Equal(ActivityKind.Server, stopped.Kind);
+        return await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     private sealed class TestApiFactory : TestApiFactoryBase;
