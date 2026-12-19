@@ -1,6 +1,7 @@
 using Diyarak.Api.Market;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Platform.Messaging.Http;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.SavedSearchAlerts;
 
@@ -144,7 +145,11 @@ internal static class SavedSearchAlertServiceCollectionExtensions
         services.AddSingleton(options);
 
         if (!options.Enabled)
+        {
+            // The use-case assembly scan registers this too; without a notifier it fails Development's ValidateOnBuild.
+            services.RemoveAll<SendSavedSearchAlertsUseCase>();
             return services;
+        }
 
         bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(HttpSmsGatewayOtpSender));
         if (gatewayConfigured)

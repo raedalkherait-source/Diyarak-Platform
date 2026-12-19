@@ -40,6 +40,8 @@ public sealed class DependencyInjectionTests : IDisposable
         System.Reflection.Assembly appAssembly = typeof(Diyarak.Market.Application.CreateListingUseCase).Assembly;
         var useCaseTypes = appAssembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && t.Name.EndsWith("UseCase", StringComparison.Ordinal))
+            // Registered only when saved-search alerts are enabled; see SavedSearchAlertRegistrationTests.
+            .Where(t => t != typeof(Diyarak.Market.Application.SavedSearches.SendSavedSearchAlertsUseCase))
             .ToList();
 
         Assert.NotEmpty(useCaseTypes);
