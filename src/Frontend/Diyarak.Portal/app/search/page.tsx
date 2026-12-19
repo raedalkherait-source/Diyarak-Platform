@@ -202,6 +202,7 @@ export default async function SearchPage({ searchParams }: Props) {
                 area={parseBbox(firstValue(params.bbox))}
               />
             ) : null}
+            <h2 className="sr-only">نتائج البحث</h2>
             <div className="grid">
               {result.items.map((listing) => (
                 <ListingCard key={listing.listingId} listing={listing} />

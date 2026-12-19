@@ -66,7 +66,7 @@ export default async function ProjectsPage({
             {data.items.map((project) => (
               <Link key={project.id} href={`/projects/${project.id}`} className="panel project-card">
                 <div className="project-header">
-                  <h3 className="project-name">{project.name}</h3>
+                  <h2 className="project-name">{project.name}</h2>
                   <span className={`status-badge status-${project.constructionStatus.toLowerCase()}`}>
                     {constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus}
                   </span>

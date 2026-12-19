@@ -10,6 +10,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
   const [lightbox, setLightbox] = useState(false);
   const current = photos[index];
   const closeRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
 
   const prev = useCallback(() => setIndex((i) => (i - 1 + photos.length) % photos.length), [photos.length]);
@@ -32,7 +33,11 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
     }
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      openRef.current?.focus();
+    };
   }, [lightbox, prev, next]);
 
   if (!current) {
@@ -46,21 +51,23 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
 
   return (
     <div onKeyDown={handleKeyDown} role="region" aria-roledescription="معرض صور" aria-label={title}>
-      <div
-        className="gallery-main clickable"
-        tabIndex={0}
-        role="img"
-        aria-label={`${title} — صورة ${index + 1} من ${photos.length}`}
-        onClick={() => setLightbox(true)}
-      >
-        <Image
-          src={photoSrc(listingId, current.photoId)}
-          alt={`${title} — صورة ${index + 1} من ${photos.length}`}
-          fill
-          priority={index === 0}
-          sizes="(max-width: 900px) 100vw, 800px"
-          quality={75}
-        />
+      <div className="gallery-main">
+        <button
+          ref={openRef}
+          type="button"
+          className="gallery-open"
+          aria-label={`تكبير الصورة: ${title} — صورة ${index + 1} من ${photos.length}`}
+          onClick={() => setLightbox(true)}
+        >
+          <Image
+            src={photoSrc(listingId, current.photoId)}
+            alt=""
+            fill
+            priority={index === 0}
+            sizes="(max-width: 900px) 100vw, 800px"
+            quality={75}
+          />
+        </button>
         {photos.length > 1 ? (
           <div className="gallery-nav">
             <button type="button" onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="الصورة السابقة">→</button>
@@ -72,16 +79,16 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
       {photos.length > 1 ? (
         <div className="gallery-thumbs" role="list">
           {photos.map((photo, photoIndex) => (
-            <button
-              key={photo.photoId}
-              type="button"
-              role="listitem"
-              aria-current={photoIndex === index}
-              aria-label={`عرض الصورة ${photoIndex + 1}`}
-              onClick={() => setIndex(photoIndex)}
-            >
-              <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" quality={60} />
-            </button>
+            <div key={photo.photoId} role="listitem">
+              <button
+                type="button"
+                aria-current={photoIndex === index}
+                aria-label={`عرض الصورة ${photoIndex + 1}`}
+                onClick={() => setIndex(photoIndex)}
+              >
+                <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" quality={60} />
+              </button>
+            </div>
           ))}
         </div>
       ) : null}
