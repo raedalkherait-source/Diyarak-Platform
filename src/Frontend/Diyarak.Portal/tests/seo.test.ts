@@ -87,3 +87,32 @@ describe("structured data", () => {
     expect(entities[0]!["@type"]).toBe("Question");
   });
 });
+
+describe("entity page metadata", () => {
+  it("builds canonical, Open Graph and Twitter tags", async () => {
+    const { entityPageMetadata } = await import("@/lib/seo");
+    const metadata = entityPageMetadata({ title: "مكتب الشام", description: "عقارات", path: "/agencies/abc", type: "profile" });
+    expect(metadata.alternates).toEqual({ canonical: "/agencies/abc" });
+    expect(metadata.openGraph).toMatchObject({
+      title: "مكتب الشام",
+      description: "عقارات",
+      url: expect.stringMatching(/\/agencies\/abc$/),
+      siteName: "ديارك",
+      locale: "ar_SY",
+      type: "profile",
+    });
+    expect(metadata.twitter).toEqual({ card: "summary", title: "مكتب الشام", description: "عقارات" });
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("marks non-indexable entities noindex but followable", async () => {
+    const { entityPageMetadata } = await import("@/lib/seo");
+    expect(entityPageMetadata({ title: "t", description: "d", path: "/p", indexable: false }).robots).toEqual({ index: false, follow: true });
+  });
+
+  it("never indexes the service unavailable state", async () => {
+    const { serviceUnavailableMetadata } = await import("@/lib/seo");
+    expect(serviceUnavailableMetadata.robots).toEqual({ index: false, follow: false });
+    expect(serviceUnavailableMetadata.description).toBeUndefined();
+  });
+});

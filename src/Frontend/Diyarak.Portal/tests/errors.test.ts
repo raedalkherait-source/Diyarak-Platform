@@ -14,6 +14,12 @@ describe("errorMessage", () => {
     expect(errorMessage(null, 404)).toBe("العنصر غير موجود.");
   });
 
+  it("returns service unavailable message when the API is down or times out", () => {
+    for (const status of [502, 503, 504]) {
+      expect(errorMessage(null, status)).toBe("تعذر الاتصال بالخدمة حالياً. حاول مرة أخرى بعد قليل.");
+    }
+  });
+
   it("returns generic message for unknown code", () => {
     expect(errorMessage("unknown.code")).toBe("حدث خطأ غير متوقع. حاول مرة أخرى.");
   });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPriceReport, type PriceReportEntry } from "@/lib/api";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { getPriceReport, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
 import { governorateLabels, categoryLabels, transactionIntentLabels, label } from "@/lib/labels";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
@@ -33,7 +34,8 @@ export default async function PricesPage({
   searchParams: Promise<{ governorate?: string }>;
 }) {
   const { governorate } = await searchParams;
-  const report = await getPriceReport(governorate);
+  const report = await orUnavailable(getPriceReport(governorate));
+  if (report === unavailable) return <ServiceUnavailable />;
   const entries = report?.entries ?? [];
   const grouped = groupByArea(entries);
   const isDistrict = !!governorate;
