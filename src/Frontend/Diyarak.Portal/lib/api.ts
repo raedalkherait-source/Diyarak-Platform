@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { nearestForwardedFor } from "./contact";
 import type { PublicAgencyProfile } from "./agency";
 import type { PublicListing, PublicListingPage } from "./types";
@@ -42,10 +43,14 @@ export function searchListings(query: URLSearchParams): Promise<PublicListingPag
   return getJson<PublicListingPage>(`/api/market/public/listings?${query.toString()}`);
 }
 
-export function getListing(listingId: string): Promise<PublicListing | null> {
+/**
+ * Entity lookups are memoised per request: the segment layout checks existence (so a missing id
+ * gets a real 404 before streaming starts) and the page and its metadata reuse the same response.
+ */
+export const getListing = cache((listingId: string): Promise<PublicListing | null> => {
   if (!/^[0-9a-fA-F-]{36}$/.test(listingId)) return Promise.resolve(null);
   return getJson<PublicListing>(`/api/market/public/listings/${listingId}`);
-}
+});
 
 export interface PublicAgencyPage {
   agency: PublicAgencyProfile;
@@ -54,10 +59,10 @@ export interface PublicAgencyPage {
   hasMore: boolean;
 }
 
-export function getAgency(agencyId: string, page = 1): Promise<PublicAgencyPage | null> {
+export const getAgency = cache((agencyId: string, page = 1): Promise<PublicAgencyPage | null> => {
   if (!/^[0-9a-fA-F-]{36}$/.test(agencyId)) return Promise.resolve(null);
   return getJson<PublicAgencyPage>(`/api/market/public/agencies/${agencyId}?page=${page}`);
-}
+});
 
 export interface PublicOffPlanProject {
   id: string;
@@ -84,10 +89,10 @@ export function listOffPlanProjects(page = 1, governorate?: string): Promise<Pub
   return getJson<PublicOffPlanProjectsPage>(`/api/market/public/offplan?${params.toString()}`);
 }
 
-export function getOffPlanProject(projectId: string): Promise<PublicOffPlanProject | null> {
+export const getOffPlanProject = cache((projectId: string): Promise<PublicOffPlanProject | null> => {
   if (!/^[0-9a-fA-F-]{36}$/.test(projectId)) return Promise.resolve(null);
   return getJson<PublicOffPlanProject>(`/api/market/public/offplan/${projectId}`);
-}
+});
 
 export interface PriceReportEntry {
   area: string;

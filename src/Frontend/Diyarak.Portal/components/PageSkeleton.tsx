@@ -1,4 +1,4 @@
-export default function Loading() {
+export function PageSkeleton() {
   return (
     <div className="container section" role="status" aria-busy="true" aria-label="جارٍ التحميل">
       <div className="skeleton-page">
