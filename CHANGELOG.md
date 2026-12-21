@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add account data export: `GET /api/account/export` and a download button on the portal settings page give the signed-in user a JSON file with their phone accounts, sessions, properties, listings with photo metadata and statistics, favorites, saved searches, reviews, contractor profiles, agency and payment orders, without token hashes, photo files or other users' data (ADR-0082)
 - Add a privacy policy page at `/privacy`, linked from the footer, the sitemap and a new FAQ entry on deleting an account, describing only what the platform does: what is collected, who sees it, third parties, cookies, retention and 14-day backups, and self-service deletion; correct the FAQ answer that said exact map locations are not stored (ADR-0081)
 - Add self-service agency closure: `DELETE /api/market/agency?version=N` and a confirmed form on the agency page remove the agency with its packages, off-plan projects and reviews in one transaction, warn about an active package first, and keep the owner's listings as personal listings; agency owners can then delete their account (ADR-0080)
 - Add account deletion: `DELETE /api/account` and a confirmed form on the portal settings page permanently erase the user's phone account, sessions, listings with photos, properties, favorites, saved searches, reviews and contractor profile in one transaction; payment orders are kept with the user unlinked, and agency owners are refused until the agency is closed (ADR-0079)
