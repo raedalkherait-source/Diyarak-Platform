@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add account deletion: `DELETE /api/account` and a confirmed form on the portal settings page permanently erase the user's phone account, sessions, listings with photos, properties, favorites, saved searches, reviews and contractor profile in one transaction; payment orders are kept with the user unlinked, and agency owners are refused until the agency is closed (ADR-0079)
 - Speed up public listing search (home page 93 ms -> 3 ms in the database, page 500 489 ms -> 52 ms) by paging featured and regular listings separately instead of sorting every published listing on the featured flag; load the moderation queue's reported listings in one query instead of one per listing (336 -> 4 queries); count saved-search new results in SQL instead of loading up to 100 listings per search
 - Fix agency package revocation ignoring the agency in the URL (a moderator on agency B's page could revoke agency A's package; now 404); IDOR audit of 45 cross-user checks on the real stack, with cross-user tests for reviews, saved searches, contractors, off-plan projects and payments
 - Fix soft 404 on listing, agency and project pages: missing ids now return HTTP 404 (existence check in a segment layout above the loading Suspense boundary, memoised so the page does not fetch twice) instead of 200 with the not-found page
