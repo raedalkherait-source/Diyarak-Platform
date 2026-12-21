@@ -100,6 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <h2 className="footer-heading">ديارك</h2>
               <NavLink href="/faq">الأسئلة الشائعة</NavLink>
               <NavLink href="/contact">تواصل معنا</NavLink>
+              <NavLink href="/privacy">سياسة الخصوصية</NavLink>
             </nav>
           </div>
           <div className="container footer-bottom">
