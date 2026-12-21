@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 
 type Currency = "USD" | "SYP";
 
@@ -127,6 +128,8 @@ export default function SettingsPage() {
         <button type="button" className="button" onClick={save}>حفظ الإعدادات</button>
         {saved ? <span className="success" role="status">تم الحفظ</span> : null}
       </div>
+
+      <DeleteAccountForm />
     </div>
   );
 }

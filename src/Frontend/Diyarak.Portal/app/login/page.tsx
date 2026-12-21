@@ -4,7 +4,7 @@ import { safeNextPath } from "@/lib/redirects";
 
 export const metadata: Metadata = { title: "تسجيل الدخول", robots: { index: false } };
 
-type Props = { searchParams: Promise<{ next?: string; expired?: string; signedOut?: string }> };
+type Props = { searchParams: Promise<{ next?: string; expired?: string; signedOut?: string; accountDeleted?: string }> };
 
 export default async function LoginPage({ searchParams }: Props) {
   const params = await searchParams;
@@ -12,6 +12,7 @@ export default async function LoginPage({ searchParams }: Props) {
     <div className="container section">
       {params.expired ? <p className="notice center" role="alert">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}
       {params.signedOut === "all" ? <p className="success center" role="status">تم تسجيل خروجك من جميع الأجهزة.</p> : null}
+      {params.accountDeleted ? <p className="success center" role="status">حُذف حسابك وبياناتك نهائياً.</p> : null}
       <LoginForm next={safeNextPath(params.next)} />
     </div>
   );

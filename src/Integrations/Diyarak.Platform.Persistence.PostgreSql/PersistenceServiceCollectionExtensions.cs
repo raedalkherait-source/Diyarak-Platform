@@ -142,6 +142,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlDraftListingDeletionStore>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Accounts.IAccountErasureStore,
+            PostgreSqlAccountErasureStore>();
+
+        services.AddScoped<
             IMarketTransactionRunner,
             PostgreSqlMarketTransactionRunner>();
 

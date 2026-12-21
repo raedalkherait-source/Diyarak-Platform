@@ -325,6 +325,7 @@ if (phoneAuthentication.Enabled ||
     app.MapMarketListingEndpoints();
     app.MapMarketListingPhotoManagementEndpoints();
     app.MapMarketFavoriteEndpoints();
+    app.MapMarketAccountEndpoints();
     app.MapMarketSavedSearchEndpoints();
     app.MapMarketListingStatisticsEndpoints();
     app.MapMarketAgencyEndpoints();
