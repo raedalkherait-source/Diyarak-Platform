@@ -146,6 +146,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlAccountErasureStore>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Agencies.IAgencyClosureStore,
+            PostgreSqlAgencyClosureStore>();
+
+        services.AddScoped<
             IMarketTransactionRunner,
             PostgreSqlMarketTransactionRunner>();
 

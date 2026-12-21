@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencyProfileForm, VerificationRequestForm } from "@/components/AgencyForms";
+import { CloseAgencyForm } from "@/components/CloseAgencyForm";
 import { verificationStatusLabels, type OwnerAgency } from "@/lib/agency";
 import { managementFetch } from "@/lib/managementApi";
 
@@ -11,12 +12,16 @@ type Props = { searchParams: Promise<{ notice?: string }> };
 const notices: Record<string, string> = {
   saved: "تم حفظ بيانات المكتب.",
   requested: "تم إرسال طلب التوثيق. سنراجعه قريباً.",
+  closed: "أُغلق المكتب. بقيت إعلاناتك منشورة كإعلانات شخصية.",
 };
+
+type QuotaInfo = { activePackage: { listingQuota: number; expiresAt: string } | null };
 
 export default async function MyAgencyPage({ searchParams }: Props) {
   const { notice } = await searchParams;
   const result = await managementFetch<OwnerAgency>("/api/market/agency");
   const agency = result.ok ? result.value : null;
+  const quota = agency ? await managementFetch<QuotaInfo>("/api/market/quota") : null;
 
   return (
     <div className="container section narrow">
@@ -49,6 +54,8 @@ export default async function MyAgencyPage({ searchParams }: Props) {
           <VerificationRequestForm agency={agency} />
         </section>
       ) : null}
+
+      {agency ? <CloseAgencyForm version={agency.version} activePackage={quota?.ok ? quota.value.activePackage : null} /> : null}
     </div>
   );
 }

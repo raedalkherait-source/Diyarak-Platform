@@ -126,7 +126,7 @@ export interface DeleteAccountState {
 }
 
 const deleteAccountMessages: Record<string, string> = {
-  "market.account_delete.agency_owned": "حسابك مرتبط بمكتب عقاري. تواصل معنا لإغلاق المكتب أولاً، ثم احذف حسابك.",
+  "market.account_delete.agency_owned": "حسابك مرتبط بمكتب عقاري. أغلق المكتب أولاً من صفحة «مكتبي العقاري»، ثم احذف حسابك.",
   "market.account_delete.concurrent_modification": "تغيّرت بيانات حسابك أثناء الحذف. حاول مرة أخرى.",
 };
 
@@ -290,6 +290,29 @@ const agencyMessages: Record<string, string> = {
   "market.agency.concurrent_modification": "تغيّرت بيانات المكتب في مكان آخر. حدّث الصفحة وحاول مجدداً.",
   "market.agency.invalid_transition": "لا يمكن تقديم طلب توثيق الآن.",
 };
+
+export interface CloseAgencyState {
+  error?: string;
+}
+
+/** Permanently closes the signed-in user's agency; their listings stay as personal listings. */
+export async function closeAgency(version: number, _state: CloseAgencyState, form: FormData): Promise<CloseAgencyState> {
+  if (form.get("confirm") !== "yes") return { error: "أكّد أنك تريد إغلاق المكتب نهائياً." };
+  if (!Number.isSafeInteger(version) || version <= 0) return { error: "حدّث الصفحة وحاول مجدداً." };
+
+  const result = await managementFetch(`/api/market/agency?version=${version}`, { method: "DELETE" });
+  if (!result.ok) {
+    if (result.code === "market.agency.not_found") return { error: "لم يعد هناك مكتب لإغلاقه. حدّث الصفحة." };
+    if (result.code && agencyMessages[result.code]) return { error: agencyMessages[result.code] };
+    if (result.status === 503) return { error: "تعذر الاتصال بالخدمة حالياً. حاول مرة أخرى بعد قليل." };
+    return { error: "تعذر إغلاق المكتب. حاول مرة أخرى." };
+  }
+
+  revalidatePath("/my");
+  revalidatePath("/my/agency");
+  revalidateTag(publicListingsTag);
+  redirect("/my/agency?notice=closed");
+}
 
 /** Creates or updates the signed-in user's agency profile. */
 export async function saveAgency(version: number | null, _state: AgencyFormState, form: FormData): Promise<AgencyFormState> {

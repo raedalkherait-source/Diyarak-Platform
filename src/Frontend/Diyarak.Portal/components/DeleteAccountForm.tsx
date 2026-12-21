@@ -14,7 +14,7 @@ export function DeleteAccountForm() {
         يحذف هذا حسابك ورقم هاتفك نهائياً، ومعه إعلاناتك وصورها، وعقاراتك، والمفضلة، وعمليات البحث المحفوظة،
         وتقييماتك، وملف المقاول. لا يمكن التراجع عن الحذف. تبقى سجلات الدفع لأغراض المحاسبة دون ربطها بك.
       </p>
-      <form action={action} className="delete-account-form">
+      <form action={action} className="danger-confirm-form">
         <label className="checkbox-field">
           <input type="checkbox" name="confirm" value="yes" required />
           أفهم أن حذف الحساب نهائي

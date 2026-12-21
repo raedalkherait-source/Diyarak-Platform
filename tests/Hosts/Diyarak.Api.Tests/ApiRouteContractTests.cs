@@ -40,6 +40,7 @@ public sealed class ApiRouteContractTests : IDisposable
         string[] expectedRoutes =
         [
             "DELETE /api/account",
+            "DELETE /api/market/agency",
             "DELETE /api/market/favorites/{listingId}",
             "DELETE /api/market/listings/{listingId}",
             "DELETE /api/market/saved-searches/{searchId}",
@@ -139,6 +140,7 @@ public sealed class ApiRouteContractTests : IDisposable
         string[] knownRoutes =
         [
             "DELETE /api/account",
+            "DELETE /api/market/agency",
             "DELETE /api/market/contractor/{contractorId}",
             "DELETE /api/market/favorites/{listingId}",
             "DELETE /api/market/listings/{listingId}",

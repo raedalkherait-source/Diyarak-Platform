@@ -22,6 +22,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
 
         endpoints.MapGet("/api/market/agency", GetMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Get my agency").WithName("GetMyAgency");
         endpoints.MapPut("/api/market/agency", SaveMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Create or update my agency").WithName("SaveMyAgency");
+        endpoints.MapDelete("/api/market/agency", CloseMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Permanently close my agency").WithName("CloseMyAgency");
         endpoints.MapPost("/api/market/agency/verification", RequestVerificationAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Request agency verification").WithName("RequestAgencyVerification");
 
         RouteGroupBuilder moderation = endpoints.MapGroup("/api/moderation/agencies");
@@ -47,6 +48,18 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         Result<Agency> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
         http.Response.Headers.CacheControl = "no-store";
         return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
+    }
+
+    /// <summary>Closes the actor's agency. The expected version is passed as <c>?version=</c>.</summary>
+    internal static async Task<IResult> CloseMineAsync(string? version, IAuthenticatedActorAccessor actor, CloseMyAgencyUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+
+        if (!long.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out long expectedVersion) || expectedVersion <= 0)
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
+
+        Result result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), expectedVersion, token);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> SaveMineAsync(SaveAgencyRequest? request, IAuthenticatedActorAccessor actor, SaveMyAgencyUseCase useCase, HttpContext http, CancellationToken token)
