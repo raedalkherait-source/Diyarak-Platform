@@ -180,6 +180,26 @@ public sealed class OffPlanProjectEndpointTests
         Assert.True(body.RootElement.TryGetProperty("agency", out _));
     }
 
+    [Fact]
+    public async Task Another_agency_owner_cannot_update_publish_or_delete_a_project()
+    {
+        using var factory = new TestApiFactory();
+        Agency agency = factory.SeedAgency(UserId);
+        OffPlanProject project = factory.SeedProject(agency.Id);
+        Guid otherOwner = Guid.NewGuid();
+        factory.SeedAgency(otherOwner);
+        using HttpClient stranger = factory.ClientFor(otherOwner);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync(
+            $"/api/market/offplan/{project.Id}",
+            new { ExpectedVersion = project.Version, Name = "Hijacked", Governorate = "Damascus", District = "Mezzeh", ConstructionStatus = 1, TotalUnits = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync(
+            $"/api/market/offplan/{project.Id}/publish", new { ExpectedVersion = project.Version, Publish = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/market/offplan/{project.Id}")).StatusCode);
+        Assert.NotEqual("Hijacked", project.Name);
+        Assert.False(project.IsPublished);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryAgencyRepository _agencies = new();

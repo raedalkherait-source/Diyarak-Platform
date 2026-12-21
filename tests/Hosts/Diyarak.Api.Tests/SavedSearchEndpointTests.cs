@@ -190,6 +190,25 @@ public sealed class SavedSearchEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Another_user_cannot_mark_toggle_or_delete_a_saved_search()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient owner = factory.ClientFor(UserId);
+        using HttpClient stranger = factory.ClientFor(Guid.NewGuid());
+
+        HttpResponseMessage createResponse = await owner.PostAsJsonAsync(
+            "/api/market/saved-searches",
+            new { Name = "Private search", Query = "city=Latakia" });
+        using JsonDocument created = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        Guid searchId = created.RootElement.GetProperty("searchId").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"/api/market/saved-searches/{searchId}/seen", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync($"/api/market/saved-searches/{searchId}/alerts", new { Enabled = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/market/saved-searches/{searchId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/market/saved-searches/{searchId}")).StatusCode);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         protected override void ConfigureTestServices(IServiceCollection services)

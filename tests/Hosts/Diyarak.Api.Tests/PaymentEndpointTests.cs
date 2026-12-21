@@ -182,6 +182,36 @@ public sealed class PaymentEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 
+    [Fact]
+    public async Task Another_user_cannot_order_or_read_promotion_of_a_listing()
+    {
+        using var factory = new TestApiFactory();
+        MarketListing listing = factory.AddPublishedListing(UserId);
+        using HttpClient stranger = factory.ClientFor(Guid.NewGuid());
+
+        HttpResponseMessage order = await stranger.PostAsJsonAsync("/api/market/payments/orders", new
+        {
+            ListingId = listing.Id.ToString(),
+            Product = "FeaturedListing7Days",
+            Method = "BankTransfer",
+            Reference = "TX-1",
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, order.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/api/market/listings/{listing.Id}/promotion")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ordinary_user_cannot_list_or_decide_payment_orders()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.ClientFor(UserId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/moderation/payments")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/moderation/payments/{Guid.NewGuid()}/confirm", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/moderation/payments/{Guid.NewGuid()}/reject", new { Note = "x" })).StatusCode);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();

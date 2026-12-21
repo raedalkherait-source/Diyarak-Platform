@@ -174,6 +174,27 @@ public sealed class ContractorEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Another_user_cannot_update_publish_or_delete_a_contractor()
+    {
+        using var factory = new TestApiFactory();
+        Contractor contractor = factory.SeedContractor(UserId);
+        using HttpClient stranger = factory.ClientFor(Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync(
+            $"/api/market/contractor/{contractor.Id}",
+            new { Version = 1L, Name = "Hijacked", Governorate = "Damascus", Specialty = "Plumbing", Phone = "+963912345678" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync(
+            $"/api/market/contractor/{contractor.Id}/publish", new { Version = 1L, Publish = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/market/contractor/{contractor.Id}")).StatusCode);
+
+        using HttpClient owner = factory.ClientFor(UserId);
+        HttpResponseMessage mine = await owner.GetAsync("/api/market/contractor");
+        using JsonDocument body = JsonDocument.Parse(await mine.Content.ReadAsStringAsync());
+        Assert.NotEqual("Hijacked", body.RootElement.GetProperty("name").GetString());
+        Assert.False(body.RootElement.GetProperty("isPublished").GetBoolean());
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryContractorRepository _contractors = new();

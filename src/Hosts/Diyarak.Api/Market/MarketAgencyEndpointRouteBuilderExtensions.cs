@@ -146,10 +146,10 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string agencyId, string packageId,
         RevokeAgencyPackageUseCase useCase, HttpContext http, CancellationToken token)
     {
-        if (!Guid.TryParse(agencyId, out _) || !Guid.TryParse(packageId, out Guid parsedPackageId))
+        if (!Guid.TryParse(agencyId, out Guid parsedAgencyId) || !Guid.TryParse(packageId, out Guid parsedPackageId))
             return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
-        Result result = await useCase.ExecuteAsync(parsedPackageId, token);
+        Result result = await useCase.ExecuteAsync(parsedAgencyId, parsedPackageId, token);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 

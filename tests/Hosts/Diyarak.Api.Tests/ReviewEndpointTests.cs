@@ -152,6 +152,23 @@ public sealed class ReviewEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Delete_review_of_another_author_returns_404_and_keeps_it()
+    {
+        using var factory = new TestApiFactory();
+        Contractor contractor = factory.AddPublishedContractor(Guid.NewGuid());
+        using HttpClient author = factory.ClientFor(UserId);
+        using HttpClient stranger = factory.ClientFor(Guid.NewGuid());
+
+        HttpResponseMessage createResponse = await author.PostAsJsonAsync("/api/market/reviews",
+            new { SubjectId = contractor.Id, SubjectType = "Contractor", Rating = 4, Comment = "Mine" });
+        using JsonDocument created = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        Guid reviewId = created.RootElement.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/market/reviews/{reviewId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await author.DeleteAsync($"/api/market/reviews/{reviewId}")).StatusCode);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryContractorRepository _contractors = new();
