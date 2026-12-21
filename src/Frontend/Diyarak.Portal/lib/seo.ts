@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { siteUrl } from "./site";
 import type { PublicListing } from "./types";
 import { photoSrc } from "./format";
@@ -109,4 +110,36 @@ export function listingStructuredData(listing: PublicListing): Record<string, un
   }
 
   return data;
+}
+
+/** Metadata while the API is unavailable: a neutral title that must never be indexed. */
+export const serviceUnavailableMetadata: Metadata = {
+  title: "الخدمة غير متاحة مؤقتاً",
+  robots: { index: false, follow: false },
+};
+
+/** Canonical, Open Graph and Twitter metadata shared by public entity pages (agencies, projects). */
+export function entityPageMetadata(input: {
+  title: string;
+  description: string;
+  path: string;
+  type?: "website" | "profile";
+  indexable?: boolean;
+}): Metadata {
+  const url = `${siteUrl()}${input.path}`;
+  return {
+    title: input.title,
+    description: input.description,
+    alternates: { canonical: input.path },
+    openGraph: {
+      title: input.title,
+      description: input.description,
+      url,
+      siteName: "ديارك",
+      locale: "ar_SY",
+      type: input.type ?? "website",
+    },
+    twitter: { card: "summary", title: input.title, description: input.description },
+    ...(input.indexable === false ? { robots: { index: false, follow: true } } : {}),
+  };
 }

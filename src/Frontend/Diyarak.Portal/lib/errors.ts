@@ -28,5 +28,6 @@ export function errorMessage(code: string | null | undefined, status?: number): 
   if (code && messages[code]) return messages[code];
   if (status === 429) return "طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.";
   if (status === 404) return "العنصر غير موجود.";
+  if (status === 502 || status === 503 || status === 504) return "تعذر الاتصال بالخدمة حالياً. حاول مرة أخرى بعد قليل.";
   return "حدث خطأ غير متوقع. حاول مرة أخرى.";
 }

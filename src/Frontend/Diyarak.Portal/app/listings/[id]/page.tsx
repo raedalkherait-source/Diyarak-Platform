@@ -14,8 +14,9 @@ import { RecentlyViewedRecorder, RecentlyViewedList } from "@/components/Recentl
 import { ListingNotes } from "@/components/ListingNotes";
 import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
-import { getListing } from "@/lib/api";
-import { breadcrumbStructuredData, listingStructuredData } from "@/lib/seo";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { getListing, orUnavailable, unavailable } from "@/lib/api";
+import { breadcrumbStructuredData, listingStructuredData, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
 import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice, photoSrc } from "@/lib/format";
@@ -34,8 +35,9 @@ import {
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const listing = await getListing((await params).id);
-  if (!listing) return { title: "الإعلان غير موجود" };
+  const listing = await orUnavailable(getListing((await params).id));
+  if (listing === unavailable) return serviceUnavailableMetadata;
+  if (!listing) notFound();
 
   const cover = listing.photos[0];
   const loc = listing.property.location;
@@ -68,7 +70,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ListingPage({ params }: Props) {
-  const listing = await getListing((await params).id);
+  const listing = await orUnavailable(getListing((await params).id));
+  if (listing === unavailable) return <ServiceUnavailable />;
   if (!listing) notFound();
 
   const property = listing.property;

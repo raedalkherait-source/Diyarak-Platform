@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listOffPlanProjects } from "@/lib/api";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
@@ -30,7 +31,8 @@ export default async function ProjectsPage({
 }) {
   const params = await searchParams;
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
-  const data = await listOffPlanProjects(page, params.governorate);
+  const data = await orUnavailable(listOffPlanProjects(page, params.governorate));
+  if (data === unavailable) return <ServiceUnavailable />;
 
   return (
     <div className="container section">

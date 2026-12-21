@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getOffPlanProject } from "@/lib/api";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { getOffPlanProject, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
-import { breadcrumbStructuredData } from "@/lib/seo";
+import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const project = await getOffPlanProject(id);
-  if (!project) return { title: "مشروع غير موجود" };
+  const project = await orUnavailable(getOffPlanProject(id));
+  if (project === unavailable) return serviceUnavailableMetadata;
+  if (!project) notFound();
   const desc = `${project.name} — ${constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus} في ${governorateLabels[project.governorate] ?? project.governorate}`;
-  return {
-    title: project.name,
-    description: desc,
-    alternates: { canonical: `/projects/${id}` },
-    openGraph: { title: project.name, description: desc },
-  };
+  return entityPageMetadata({ title: project.name, description: desc, path: `/projects/${project.id}` });
 }
 
 function formatPrice(min: number | null, max: number | null): string {
@@ -31,7 +28,8 @@ function formatPrice(min: number | null, max: number | null): string {
 
 export default async function ProjectDetailPage({ params }: Props) {
   const { id } = await params;
-  const project = await getOffPlanProject(id);
+  const project = await orUnavailable(getOffPlanProject(id));
+  if (project === unavailable) return <ServiceUnavailable />;
   if (!project) notFound();
 
   const structured = {

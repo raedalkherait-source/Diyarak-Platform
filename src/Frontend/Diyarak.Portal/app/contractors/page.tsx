@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listContractors, getSubjectRating } from "@/lib/api";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { listContractors, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
@@ -25,12 +26,13 @@ export default async function ContractorsPage({
 }) {
   const { page: pageStr, governorate, specialty } = await searchParams;
   const page = Math.max(1, parseInt(pageStr ?? "1", 10) || 1);
-  const data = await listContractors(page, governorate, specialty);
+  const data = await orUnavailable(listContractors(page, governorate, specialty));
+  if (data === unavailable) return <ServiceUnavailable />;
   const items = data?.items ?? [];
   const hasMore = data?.hasMore ?? false;
 
   const ratings = await Promise.all(
-    items.map((c) => getSubjectRating(c.id).then((r) => [c.id, r] as const)),
+    items.map((c) => orNull(getSubjectRating(c.id)).then((r) => [c.id, r] as const)),
   );
   const ratingMap = Object.fromEntries(ratings);
 

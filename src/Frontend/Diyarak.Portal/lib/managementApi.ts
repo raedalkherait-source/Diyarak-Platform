@@ -2,9 +2,26 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { nearestForwardedFor } from "./contact";
+import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
 import { getSessionToken } from "./session";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
+
+/** Dashboard calls may upload photos, so they get a generous deadline; sign-in calls a short one. */
+const managementTimeoutMs = timeoutFrom(process.env.DIYARAK_MANAGEMENT_TIMEOUT_MS, 60_000);
+const publicPostTimeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 15_000);
+
+/** Result returned when the API cannot be reached, so forms show a message instead of crashing. */
+const unavailableResult = { ok: false, status: 503, code: null } as const;
+
+async function tryFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response | null> {
+  try {
+    return await fetchWithDeadline(url, init, timeoutMs);
+  } catch (error) {
+    if (error instanceof ApiUnavailableError) return null;
+    throw error;
+  }
+}
 
 export interface ManagementListing {
   listingId: string;
@@ -58,12 +75,12 @@ export async function managementFetch<T>(
     requestHeaders["Content-Type"] = init.contentType;
   }
 
-  const response = await fetch(`${apiUrl}${path}`, {
-    method: init.method ?? "GET",
-    headers: requestHeaders,
-    body,
-    cache: "no-store",
-  });
+  const response = await tryFetch(
+    `${apiUrl}${path}`,
+    { method: init.method ?? "GET", headers: requestHeaders, body, cache: "no-store" },
+    managementTimeoutMs,
+  );
+  if (!response) return unavailableResult;
 
   if (response.status === 403 && init.allowForbidden) return { ok: false, status: 403, code: null };
   if (response.status === 401 || response.status === 403) redirect("/login?expired=1");
@@ -84,12 +101,17 @@ export async function managementFetch<T>(
 
 /** Anonymous call used by the sign-in flow. */
 export async function publicPost<T>(path: string, json: unknown): Promise<ApiResult<T>> {
-  const response = await fetch(`${apiUrl}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", ...(await forwardedHeaders()) },
-    body: JSON.stringify(json),
-    cache: "no-store",
-  });
+  const response = await tryFetch(
+    `${apiUrl}${path}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...(await forwardedHeaders()) },
+      body: JSON.stringify(json),
+      cache: "no-store",
+    },
+    publicPostTimeoutMs,
+  );
+  if (!response) return unavailableResult;
 
   if (!response.ok) {
     let code: string | null = null;

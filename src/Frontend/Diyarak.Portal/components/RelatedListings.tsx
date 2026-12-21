@@ -1,4 +1,4 @@
-import { searchListings } from "@/lib/api";
+import { orNull, searchListings } from "@/lib/api";
 import { ListingCard } from "./ListingCard";
 
 interface RelatedListingsProps {
@@ -18,7 +18,7 @@ export async function RelatedListings({ listingId, governorate, category, transa
     pageSize: "5",
   });
 
-  const result = await searchListings(params);
+  const result = await orNull(searchListings(params));
   const related = (result?.items ?? []).filter((l) => l.listingId !== listingId).slice(0, 4);
   if (related.length === 0) return null;
 

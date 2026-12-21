@@ -3,34 +3,38 @@ import { headers } from "next/headers";
 import { nearestForwardedFor } from "./contact";
 import type { PublicAgencyProfile } from "./agency";
 import type { PublicListing, PublicListingPage } from "./types";
+import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
+
+export { ApiUnavailableError, orNull, orUnavailable, unavailable } from "./resilience";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
 
 /** Cache tag of every public listing response; invalidated when listings change or a saved search opens. */
 export const publicListingsTag = "public-listings";
 
-export class ApiUnavailableError extends Error {}
+/** Public pages give up on the API after this long and show a friendly "unavailable" state. */
+const timeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 8000);
 
 async function getJson<T>(path: string): Promise<T | null> {
   let response: Response;
-
   // Forward the visitor address so the API's per-client rate limit does not treat every
   // server-rendered page as coming from the portal itself (requires ReverseProxy:KnownProxies).
   const requestHeaders: Record<string, string> = { Accept: "application/json" };
   const client = nearestForwardedFor((await headers()).get("x-forwarded-for"));
   if (client) requestHeaders["X-Forwarded-For"] = client;
 
-  try {
-    response = await fetch(`${apiUrl}${path}`, {
-      headers: requestHeaders,
-      next: { revalidate: 30, tags: [publicListingsTag] },
-    });
-  } catch (error) {
-    throw new ApiUnavailableError(`Diyarak API is unreachable: ${(error as Error).message}`);
-  }
+  response = await fetchWithDeadline(
+    `${apiUrl}${path}`,
+    { headers: requestHeaders, next: { revalidate: 30, tags: [publicListingsTag] } },
+    timeoutMs,
+  );
 
   if (response.status === 404 || response.status === 400) return null;
-  if (!response.ok) throw new ApiUnavailableError(`Diyarak API returned ${response.status} for ${path}`);
+  if (!response.ok) {
+    const failure = new ApiUnavailableError(`Diyarak API returned ${response.status} for ${path}`);
+    console.error(failure.message);
+    throw failure;
+  }
   return (await response.json()) as T;
 }
 

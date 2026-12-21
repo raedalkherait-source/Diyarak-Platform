@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
 import { ReviewSection } from "@/components/ReviewSection";
-import { getAgency, listReviews, getSubjectRating } from "@/lib/api";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
+import { getAgency, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, label } from "@/lib/labels";
 import { getSessionToken } from "@/lib/session";
-import { breadcrumbStructuredData } from "@/lib/seo";
+import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> };
@@ -18,32 +19,34 @@ function pageNumber(value: string | undefined): number {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const [{ id }, { page }] = await Promise.all([params, searchParams]);
-  const data = await getAgency(id, pageNumber(page));
-  if (!data) return { title: "مكتب غير موجود", robots: { index: false } };
+  const data = await orUnavailable(getAgency(id, pageNumber(page)));
+  if (data === unavailable) return serviceUnavailableMetadata;
+  if (!data) notFound();
 
   const place = [data.agency.city, label(governorateLabels, data.agency.governorate)].filter(Boolean).join("، ");
   const title = `${data.agency.name} — مكتب عقاري في ${place}`;
   const desc = data.agency.description?.slice(0, 160) ?? `عقارات ${data.agency.name} للبيع والإيجار في ${place} على ديارك.`;
-  return {
+  return entityPageMetadata({
     title,
     description: desc,
-    alternates: { canonical: `/agencies/${data.agency.agencyId}` },
-    openGraph: { title, description: desc },
-    robots: data.agency.verified ? undefined : { index: false, follow: true },
-  };
+    path: `/agencies/${data.agency.agencyId}`,
+    type: "profile",
+    indexable: data.agency.verified,
+  });
 }
 
 export default async function AgencyPage({ params, searchParams }: Props) {
   const [{ id }, { page }] = await Promise.all([params, searchParams]);
   const current = pageNumber(page);
-  const data = await getAgency(id, current);
+  const data = await orUnavailable(getAgency(id, current));
+  if (data === unavailable) return <ServiceUnavailable />;
   if (!data) notFound();
 
   const { agency, items, hasMore } = data;
 
   const [reviewsData, ratingData, token] = await Promise.all([
-    listReviews(agency.agencyId),
-    getSubjectRating(agency.agencyId),
+    orNull(listReviews(agency.agencyId)),
+    orNull(getSubjectRating(agency.agencyId)),
     getSessionToken(),
   ]);
 
