@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix soft 404 on listing, agency and project pages: missing ids now return HTTP 404 (existence check in a segment layout above the loading Suspense boundary, memoised so the page does not fetch twice) instead of 200 with the not-found page
 - Fix portal behaviour when the API is down or slow: public calls time out after 8 s instead of streaming a skeleton forever, detail and list pages show a noindex "service unavailable" state with retry, sign-in shows an inline connection error; agency and project pages gain full Open Graph and Twitter metadata
 - Fix portal accessibility: axe-core audit of 10 pages went from 50 violations (41 serious contrast) to 0; darker accent and `--on-accent` token, keyboard-operable listing gallery with focus return, visible mobile menu icon, heading order, and a CSS contrast test
 - Update `actions/checkout` to v7 in all workflows and `Microsoft.Extensions.TimeProvider.Testing` to 11.1.0 (supersedes Dependabot PRs stuck on merge conflicts)
