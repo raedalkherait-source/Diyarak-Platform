@@ -58,6 +58,32 @@ public sealed class PostgreSqlMarketListingRepositoryTests
     }
 
     [Fact]
+    public async Task FindByIdsAsync_loads_existing_listings_in_one_call()
+    {
+        await using PlatformDbContext context = CreateContext();
+
+        MarketListing first = CreateListing(Guid.NewGuid());
+        MarketListing second = CreateListing(Guid.NewGuid());
+        context.MarketListings.AddRange(
+            MarketListingRecordMapper.FromDomain(first),
+            MarketListingRecordMapper.FromDomain(second));
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var repository = new PostgreSqlMarketListingRepository(context);
+        Guid missing = Guid.NewGuid();
+
+        IReadOnlyDictionary<Guid, MarketListing> found =
+            await repository.FindByIdsAsync([first.Id, second.Id, first.Id, missing]);
+
+        Assert.Equal(2, found.Count);
+        Assert.Equal(first.Id, found[first.Id].Id);
+        Assert.Equal(second.Id, found[second.Id].Id);
+        Assert.False(found.ContainsKey(missing));
+        Assert.Empty(await repository.FindByIdsAsync([]));
+    }
+
+    [Fact]
     public async Task FindByPublisherUserIdAsync_returns_empty_when_owner_has_no_listings()
     {
         await using PlatformDbContext context = CreateContext();

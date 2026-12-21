@@ -33,6 +33,27 @@ internal sealed class PostgreSqlMarketListingRepository
             : MarketListingRecordMapper.ToDomain(record);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, MarketListing>> FindByIdsAsync(
+        IReadOnlyCollection<Guid> listingIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(listingIds);
+
+        if (listingIds.Count == 0)
+            return new Dictionary<Guid, MarketListing>();
+
+        Guid[] ids = [.. listingIds.Distinct()];
+        List<MarketListingRecord> records =
+            await _context.MarketListings
+                .AsNoTracking()
+                .Where(listing => ids.Contains(listing.Id))
+                .ToListAsync(cancellationToken);
+
+        return records.ToDictionary(
+            record => record.Id,
+            MarketListingRecordMapper.ToDomain);
+    }
+
     public async Task<IReadOnlyList<MarketListing>> FindByPublisherUserIdAsync(
         Guid publisherUserId,
         CancellationToken cancellationToken = default)

@@ -150,12 +150,10 @@ public sealed class ListSavedSearchesUseCase(
 
             if (criteria is not null)
             {
-                IReadOnlyList<PublishedListingProjection> fresh = await listings.ListPageAsync(
-                    0,
-                    SavedSearchErrors.NewListingCountCap + 1,
+                count = await listings.CountAsync(
                     criteria with { PublishedAfter = search.LastSeenAt },
+                    SavedSearchErrors.NewListingCountCap + 1,
                     cancellationToken);
-                count = fresh.Count;
             }
 
             summaries.Add(new SavedSearchSummary(
@@ -250,12 +248,10 @@ public sealed class SendSavedSearchAlertsUseCase(
                 if (parse(search.Query) is not { } criteria)
                     continue;
 
-                IReadOnlyList<PublishedListingProjection> fresh = await listings.ListPageAsync(
-                    0,
-                    SavedSearchErrors.NewListingCountCap + 1,
+                total += await listings.CountAsync(
                     criteria with { PublishedAfter = search.AlertSince },
+                    SavedSearchErrors.NewListingCountCap + 1,
                     cancellationToken);
-                total += fresh.Count;
             }
 
             if (total == 0)
