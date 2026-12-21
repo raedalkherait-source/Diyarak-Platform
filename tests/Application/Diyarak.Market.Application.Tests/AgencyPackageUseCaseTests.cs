@@ -117,7 +117,7 @@ public sealed class AgencyPackageUseCaseTests
         Result<AgencyPackage> assigned = await assignUseCase.ExecuteAsync(agency.Id, 50, 90, null);
 
         var revokeUseCase = new RevokeAgencyPackageUseCase(packages, clock);
-        Result result = await revokeUseCase.ExecuteAsync(assigned.Value.Id);
+        Result result = await revokeUseCase.ExecuteAsync(agency.Id, assigned.Value.Id);
         Assert.True(result.IsSuccess);
 
         AgencyPackage? revoked = await packages.FindByIdAsync(assigned.Value.Id);
@@ -132,7 +132,36 @@ public sealed class AgencyPackageUseCaseTests
         var clock = new FakeTimeProvider(Now);
 
         var useCase = new RevokeAgencyPackageUseCase(packages, clock);
-        Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid())).Error);
+        Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid(), Guid.NewGuid())).Error);
+    }
+
+    [Fact]
+    public async Task Revoke_package_of_another_agency_fails_and_keeps_it_active()
+    {
+        Agency owner = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "Owner", null, null, "حلب");
+        Agency other = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "Other", null, null, "دمشق");
+        var agencies = new InMemoryAgencyRepository();
+        await agencies.TryAddAsync(owner);
+        await agencies.TryAddAsync(other);
+        var packages = new InMemoryPackageRepository();
+        var clock = new FakeTimeProvider(Now);
+
+        Result<AgencyPackage> assigned = await new AssignAgencyPackageUseCase(agencies, packages, clock)
+            .ExecuteAsync(owner.Id, 50, 90, null);
+
+        Result result = await new RevokeAgencyPackageUseCase(packages, clock).ExecuteAsync(other.Id, assigned.Value.Id);
+
+        Assert.Equal(AgencyPackageErrors.PackageNotFound, result.Error);
+        AgencyPackage? stored = await packages.FindByIdAsync(assigned.Value.Id);
+        Assert.NotNull(stored);
+        Assert.False(stored.IsRevoked);
+    }
+
+    [Fact]
+    public async Task Revoke_with_empty_agency_is_invalid()
+    {
+        var useCase = new RevokeAgencyPackageUseCase(new InMemoryPackageRepository(), new FakeTimeProvider(Now));
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Guid.NewGuid())).Error);
     }
 
     [Fact]

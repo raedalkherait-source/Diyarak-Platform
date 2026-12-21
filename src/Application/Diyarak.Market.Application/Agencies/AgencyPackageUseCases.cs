@@ -76,13 +76,17 @@ public sealed class AssignAgencyPackageUseCase(
 /// <summary>Moderators revoke a package early.</summary>
 public sealed class RevokeAgencyPackageUseCase(IAgencyPackageRepository packages, TimeProvider timeProvider)
 {
-    public async Task<Result> ExecuteAsync(Guid packageId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Revokes <paramref name="packageId"/> only when it belongs to <paramref name="agencyId"/>;
+    /// a package of another agency is reported as not found.
+    /// </summary>
+    public async Task<Result> ExecuteAsync(Guid agencyId, Guid packageId, CancellationToken cancellationToken = default)
     {
-        if (packageId == Guid.Empty)
+        if (agencyId == Guid.Empty || packageId == Guid.Empty)
             return Result.Failure(AgencyPackageErrors.InvalidRequest);
 
         AgencyPackage? package = await packages.FindByIdAsync(packageId, cancellationToken);
-        if (package is null)
+        if (package is null || package.AgencyId != agencyId)
             return Result.Failure(AgencyPackageErrors.PackageNotFound);
 
         try
