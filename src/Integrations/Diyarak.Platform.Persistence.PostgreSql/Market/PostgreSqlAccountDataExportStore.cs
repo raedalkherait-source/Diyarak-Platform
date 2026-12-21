@@ -1,0 +1,264 @@
+using Diyarak.Market.Application.Accounts;
+using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
+using Diyarak.Platform.Domain.Primitives;
+using Diyarak.Platform.Persistence.PostgreSql.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Diyarak.Platform.Persistence.PostgreSql.Market;
+
+/// <summary>
+/// Reads, without tracking, the user's own rows from the tables <see cref="PostgreSqlAccountErasureStore"/> clears, and
+/// maps them to the export. Stored integers become their enum names when serialised.
+/// </summary>
+internal sealed class PostgreSqlAccountDataExportStore
+    : IAccountDataExportStore
+{
+    private readonly PlatformDbContext _context;
+
+    public PostgreSqlAccountDataExportStore(
+        PlatformDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    public async Task<AccountDataExport> ExportAsync(
+        Guid userId,
+        DateTimeOffset generatedAt,
+        CancellationToken cancellationToken = default)
+    {
+        List<PhoneAccountRecord> phoneAccounts = await _context.PhoneAccounts.AsNoTracking()
+            .Where(account => account.UserId == userId)
+            .OrderBy(account => account.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<UserSessionRecord> sessions = await _context.UserSessions.AsNoTracking()
+            .Where(session => session.UserId == userId)
+            .OrderBy(session => session.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<MarketPropertyRecord> properties = await _context.MarketProperties.AsNoTracking()
+            .Where(property => property.OwnerUserId == userId)
+            .OrderBy(property => property.Id)
+            .ToListAsync(cancellationToken);
+
+        List<ExportedListing> listings = await ExportListingsAsync(userId, cancellationToken);
+
+        List<MarketListingFavoriteRecord> favorites = await _context.MarketListingFavorites.AsNoTracking()
+            .Where(favorite => favorite.UserId == userId)
+            .OrderBy(favorite => favorite.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<MarketSavedSearchRecord> savedSearches = await _context.MarketSavedSearches.AsNoTracking()
+            .Where(search => search.UserId == userId)
+            .OrderBy(search => search.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<MarketReviewRecord> reviews = await _context.MarketReviews.AsNoTracking()
+            .Where(review => review.AuthorUserId == userId)
+            .OrderBy(review => review.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<MarketContractorRecord> contractors = await _context.MarketContractors.AsNoTracking()
+            .Where(contractor => contractor.OwnerUserId == userId)
+            .OrderBy(contractor => contractor.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        List<MarketPaymentOrderRecord> paymentOrders = await _context.MarketPaymentOrders.AsNoTracking()
+            .Where(order => order.UserId == userId)
+            .OrderBy(order => order.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return new AccountDataExport(
+            generatedAt,
+            userId,
+            [.. phoneAccounts.Select(account => new ExportedPhoneAccount(account.PhoneNumber, account.CreatedAt))],
+            [.. sessions.Select(session => new ExportedSession(
+                session.CreatedAt,
+                session.LastRotatedAt,
+                session.ExpiresAt,
+                session.RevokedAt))],
+            [.. properties.Select(ToExport)],
+            listings,
+            [.. favorites.Select(favorite => new ExportedFavorite(favorite.ListingId, favorite.CreatedAt))],
+            [.. savedSearches.Select(search => new ExportedSavedSearch(
+                search.Name,
+                search.Query,
+                search.CreatedAt,
+                search.AlertsEnabled,
+                search.LastAlertedAt))],
+            [.. reviews.Select(review => new ExportedReview(
+                (ReviewSubjectType)review.SubjectType,
+                review.SubjectId,
+                review.Rating,
+                review.Comment,
+                review.CreatedAt))],
+            [.. contractors.Select(contractor => new ExportedContractor(
+                contractor.Id,
+                contractor.Name,
+                contractor.Description,
+                contractor.Governorate,
+                contractor.District,
+                (ContractorSpecialty)contractor.Specialty,
+                contractor.Phone,
+                contractor.IsPublished,
+                contractor.CreatedAt))],
+            await ExportAgencyAsync(userId, cancellationToken),
+            [.. paymentOrders.Select(order => new ExportedPaymentOrder(
+                order.Id,
+                (PaymentProduct)order.Product,
+                order.ListingId,
+                order.Amount,
+                order.Currency,
+                (PaymentMethod)order.Method,
+                order.PayerReference,
+                (PaymentOrderStatus)order.Status,
+                order.CreatedAt,
+                order.DecisionNote,
+                order.DecidedAt))]);
+    }
+
+    private async Task<List<ExportedListing>> ExportListingsAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        List<MarketListingRecord> listings = await _context.MarketListings.AsNoTracking()
+            .Where(listing => listing.PublisherUserId == userId)
+            .OrderBy(listing => listing.FirstPublishedAt)
+            .ThenBy(listing => listing.Id)
+            .ToListAsync(cancellationToken);
+        List<Guid> listingIds = [.. listings.Select(listing => listing.Id)];
+
+        ILookup<Guid, MarketListingPhotoRecord> photos = (await _context.MarketListingPhotos.AsNoTracking()
+                .Where(photo => listingIds.Contains(photo.ListingId))
+                .OrderBy(photo => photo.Position)
+                .ToListAsync(cancellationToken))
+            .ToLookup(photo => photo.ListingId);
+        ILookup<Guid, MarketListingDailyStatisticsRecord> statistics = (await _context.MarketListingDailyStatistics.AsNoTracking()
+                .Where(day => listingIds.Contains(day.ListingId))
+                .OrderBy(day => day.Day)
+                .ToListAsync(cancellationToken))
+            .ToLookup(day => day.ListingId);
+        ILookup<Guid, MarketListingPromotionRecord> promotions = (await _context.MarketListingPromotions.AsNoTracking()
+                .Where(promotion => listingIds.Contains(promotion.ListingId))
+                .OrderBy(promotion => promotion.StartsAt)
+                .ToListAsync(cancellationToken))
+            .ToLookup(promotion => promotion.ListingId);
+
+        return [.. listings.Select(listing => new ExportedListing(
+            listing.Id,
+            listing.SubjectType,
+            listing.SubjectId,
+            (ListingStatus)listing.Status,
+            (PublishingRole?)listing.PublishingRole,
+            (TransactionIntent?)listing.TransactionIntent,
+            listing.Headline,
+            listing.PriceIsOnRequest,
+            listing.PriceAmount,
+            listing.PriceCurrency,
+            listing.AvailableFromDate,
+            (ListingClosureReason?)listing.ClosureReason,
+            listing.ModerationNote,
+            listing.FirstPublishedAt,
+            listing.ContactAllowCalls,
+            listing.ContactAllowWhatsApp,
+            [.. photos[listing.Id].Select(photo => new ExportedPhoto(
+                photo.Id,
+                photo.Position,
+                (ListingPhotoFormat)photo.Format,
+                photo.SizeBytes,
+                photo.UploadedAt))],
+            [.. statistics[listing.Id].Select(day => new ExportedDailyStatistics(day.Day, day.Views, day.ContactReveals))],
+            [.. promotions[listing.Id].Select(promotion => new ExportedPromotion(promotion.StartsAt, promotion.EndsAt))]))];
+    }
+
+    private async Task<ExportedAgency?> ExportAgencyAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        MarketAgencyRecord? agency = await _context.MarketAgencies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.OwnerUserId == userId, cancellationToken);
+        if (agency is null)
+            return null;
+
+        List<MarketAgencyPackageRecord> packages = await _context.MarketAgencyPackages.AsNoTracking()
+            .Where(package => package.AgencyId == agency.Id)
+            .OrderBy(package => package.CreatedAt)
+            .ToListAsync(cancellationToken);
+        List<MarketOffPlanProjectRecord> projects = await _context.MarketOffPlanProjects.AsNoTracking()
+            .Where(project => project.AgencyId == agency.Id)
+            .OrderBy(project => project.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return new ExportedAgency(
+            agency.Id,
+            agency.Name,
+            agency.Description,
+            agency.Governorate,
+            agency.City,
+            (AgencyVerificationStatus)agency.VerificationStatus,
+            agency.RegistrationNumber,
+            agency.VerificationNote,
+            agency.VerifiedAt,
+            [.. packages.Select(package => new ExportedAgencyPackage(
+                package.ListingQuota,
+                package.CreatedAt,
+                package.ExpiresAt,
+                package.IsRevoked,
+                package.RevokedAt))],
+            [.. projects.Select(project => new ExportedOffPlanProject(
+                project.Id,
+                project.Name,
+                project.Description,
+                project.Governorate,
+                project.District,
+                (ConstructionStatus)project.ConstructionStatus,
+                project.TotalUnits,
+                project.MinPriceUsd,
+                project.MaxPriceUsd,
+                project.ExpectedCompletion,
+                project.IsPublished,
+                project.CreatedAt))]);
+    }
+
+    private static ExportedProperty ToExport(
+        MarketPropertyRecord property) =>
+        new(
+            property.Id,
+            (PropertyCategory)property.Category,
+            (SyrianGovernorate?)property.Governorate,
+            property.City,
+            property.District,
+            property.Street,
+            property.HouseNumber,
+            property.PostalCode,
+            property.Latitude,
+            property.Longitude,
+            Area(property.LivingAreaValue, property.LivingAreaUnit),
+            Area(property.UsableAreaValue, property.UsableAreaUnit),
+            property.TotalRooms,
+            property.BedroomCount,
+            property.BathroomCount,
+            (FurnishingQuality?)property.FurnishingQuality,
+            [.. property.Features.Select(feature => (PropertyFeature)feature)],
+            property.ConstructionYear,
+            property.LastModernizationYear,
+            (CommercialPropertySubtype?)property.CommercialSubtype,
+            Area(property.SalesAreaValue, property.SalesAreaUnit),
+            Area(property.TotalAreaValue, property.TotalAreaUnit),
+            property.ParkingSpaceCount,
+            (LegalTitleType?)property.LegalTitleType,
+            (FinishingLevel?)property.FinishingLevel,
+            property.FloorNumber,
+            property.BuildingFloorCount);
+
+    private static ExportedArea? Area(
+        decimal? value,
+        int? unit) =>
+        value is { } amount && unit is { } areaUnit
+            ? new ExportedArea(amount, (AreaUnit)areaUnit)
+            : null;
+}

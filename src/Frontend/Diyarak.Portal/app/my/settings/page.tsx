@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
+import { ExportDataSection } from "@/components/ExportDataSection";
 
 type Currency = "USD" | "SYP";
 
@@ -129,6 +130,7 @@ export default function SettingsPage() {
         {saved ? <span className="success" role="status">تم الحفظ</span> : null}
       </div>
 
+      <ExportDataSection />
       <DeleteAccountForm />
     </div>
   );

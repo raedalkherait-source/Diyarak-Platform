@@ -146,6 +146,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlAccountErasureStore>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Accounts.IAccountDataExportStore,
+            PostgreSqlAccountDataExportStore>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Agencies.IAgencyClosureStore,
             PostgreSqlAgencyClosureStore>();
 
