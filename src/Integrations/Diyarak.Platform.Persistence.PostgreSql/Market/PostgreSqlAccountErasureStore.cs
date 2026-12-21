@@ -1,0 +1,126 @@
+using Diyarak.Market.Application.Accounts;
+using Diyarak.Market.Company;
+using Microsoft.EntityFrameworkCore;
+
+namespace Diyarak.Platform.Persistence.PostgreSql.Market;
+
+/// <summary>
+/// Erases a user's rows with a single <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>,
+/// so either everything goes or nothing does. Rows are loaded and removed through the change
+/// tracker so concurrency tokens are honoured; a user's data is small enough for that.
+/// </summary>
+internal sealed class PostgreSqlAccountErasureStore
+    : IAccountErasureStore
+{
+    private readonly PlatformDbContext _context;
+
+    public PostgreSqlAccountErasureStore(
+        PlatformDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    public async Task<AccountErasure> EraseAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (await _context.MarketAgencies.AnyAsync(agency => agency.OwnerUserId == userId, cancellationToken))
+            return new AccountErasure(AccountErasureStatus.AgencyOwned, []);
+
+        List<MarketListingRecord> listings = await _context.MarketListings
+            .Where(listing => listing.PublisherUserId == userId)
+            .ToListAsync(cancellationToken);
+        List<Guid> listingIds = [.. listings.Select(listing => listing.Id)];
+
+        List<MarketListingPhotoRecord> photos = await _context.MarketListingPhotos
+            .Where(photo => listingIds.Contains(photo.ListingId))
+            .ToListAsync(cancellationToken);
+
+        List<MarketContractorRecord> contractors = await _context.MarketContractors
+            .Where(contractor => contractor.OwnerUserId == userId)
+            .ToListAsync(cancellationToken);
+        List<Guid> contractorIds = [.. contractors.Select(contractor => contractor.Id)];
+
+        List<string> phoneNumbers = await _context.PhoneAccounts
+            .Where(account => account.UserId == userId)
+            .Select(account => account.PhoneNumber)
+            .ToListAsync(cancellationToken);
+
+        _context.MarketListings.RemoveRange(listings);
+        _context.MarketListingPhotos.RemoveRange(photos);
+        _context.MarketContractors.RemoveRange(contractors);
+
+        // Other users' favorites of the deleted listings go too, as do the listings' statistics,
+        // promotion periods and reports: nothing is left for them to point at.
+        _context.MarketListingFavorites.RemoveRange(
+            await _context.MarketListingFavorites
+                .Where(favorite => favorite.UserId == userId || listingIds.Contains(favorite.ListingId))
+                .ToListAsync(cancellationToken));
+        _context.MarketListingDailyStatistics.RemoveRange(
+            await _context.MarketListingDailyStatistics
+                .Where(statistics => listingIds.Contains(statistics.ListingId))
+                .ToListAsync(cancellationToken));
+        _context.MarketListingPromotions.RemoveRange(
+            await _context.MarketListingPromotions
+                .Where(promotion => listingIds.Contains(promotion.ListingId))
+                .ToListAsync(cancellationToken));
+        _context.MarketListingReports.RemoveRange(
+            await _context.MarketListingReports
+                .Where(report => listingIds.Contains(report.ListingId))
+                .ToListAsync(cancellationToken));
+        _context.MarketProperties.RemoveRange(
+            await _context.MarketProperties
+                .Where(property => property.OwnerUserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.MarketSavedSearches.RemoveRange(
+            await _context.MarketSavedSearches
+                .Where(search => search.UserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.MarketReviews.RemoveRange(
+            await _context.MarketReviews
+                .Where(review =>
+                    review.AuthorUserId == userId ||
+                    (review.SubjectType == (int)ReviewSubjectType.Contractor && contractorIds.Contains(review.SubjectId)))
+                .ToListAsync(cancellationToken));
+
+        // Payment orders are accounting records: they stay, but no longer identify the payer.
+        foreach (MarketPaymentOrderRecord order in await _context.MarketPaymentOrders
+                     .Where(order => order.UserId == userId)
+                     .ToListAsync(cancellationToken))
+        {
+            order.UserId = Guid.Empty;
+        }
+
+        _context.UserSessions.RemoveRange(
+            await _context.UserSessions
+                .Where(session => session.UserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.ExternalIdentityMappings.RemoveRange(
+            await _context.ExternalIdentityMappings
+                .Where(mapping => mapping.UserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.PhoneVerificationChallenges.RemoveRange(
+            await _context.PhoneVerificationChallenges
+                .Where(challenge => phoneNumbers.Contains(challenge.PhoneNumber))
+                .ToListAsync(cancellationToken));
+        _context.PhoneAccounts.RemoveRange(
+            await _context.PhoneAccounts
+                .Where(account => account.UserId == userId)
+                .ToListAsync(cancellationToken));
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.ChangeTracker.Clear();
+            return new AccountErasure(AccountErasureStatus.ConcurrentModification, []);
+        }
+
+        return new AccountErasure(
+            AccountErasureStatus.Erased,
+            [.. photos.Select(photo => photo.StorageKey)]);
+    }
+}

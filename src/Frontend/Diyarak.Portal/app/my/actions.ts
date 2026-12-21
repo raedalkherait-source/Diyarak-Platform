@@ -121,6 +121,31 @@ export async function logoutEverywhere(): Promise<void> {
   redirect("/login?signedOut=all");
 }
 
+export interface DeleteAccountState {
+  error?: string;
+}
+
+const deleteAccountMessages: Record<string, string> = {
+  "market.account_delete.agency_owned": "حسابك مرتبط بمكتب عقاري. تواصل معنا لإغلاق المكتب أولاً، ثم احذف حسابك.",
+  "market.account_delete.concurrent_modification": "تغيّرت بيانات حسابك أثناء الحذف. حاول مرة أخرى.",
+};
+
+/** Permanently deletes the signed-in account and its data, then signs out. */
+export async function deleteAccount(_state: DeleteAccountState, form: FormData): Promise<DeleteAccountState> {
+  if (form.get("confirm") !== "yes") return { error: "أكّد أنك تريد حذف حسابك نهائياً." };
+
+  const result = await managementFetch("/api/account", { method: "DELETE" });
+  if (!result.ok) {
+    if (result.code && deleteAccountMessages[result.code]) return { error: deleteAccountMessages[result.code] };
+    if (result.status === 503) return { error: "تعذر الاتصال بالخدمة حالياً. حاول مرة أخرى بعد قليل." };
+    return { error: "تعذر حذف الحساب. حاول مرة أخرى." };
+  }
+
+  await clearSession();
+  revalidateTag(publicListingsTag);
+  redirect("/login?accountDeleted=1");
+}
+
 export interface EditListingState {
   ok?: boolean;
   errors?: Record<string, string>;
