@@ -1583,6 +1583,98 @@ public sealed class PostgreSqlPublishedListingQueryTests
         Assert.Equal(third.Id, result[1].Id);
     }
 
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    [InlineData(4, 2)]
+    [InlineData(0, 5)]
+    public async Task ListPageAsync_pages_featured_listings_first_then_newest(int skip, int take)
+    {
+        await using PlatformDbContext context = CreateContext();
+
+        var now = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        MarketListingRecord[] records =
+        [
+            .. Enumerable.Range(1, 5).Select(
+                index =>
+                {
+                    MarketListingRecord record = MarketListingRecordMapper.FromDomain(
+                        CreateListing(Guid.Parse($"00000000-0000-0000-0000-00000000000{index}"), published: true));
+                    record.FirstPublishedAt = now.AddDays(-index);
+                    return record;
+                }),
+        ];
+
+        AddListingsWithDefaultProperties(context, records);
+
+        // Listings 4 and 5 are promoted now; listing 3 only had an expired promotion.
+        context.MarketListingPromotions.AddRange(
+            CreatePromotion(records[3].Id, now.AddDays(-1), now.AddDays(1)),
+            CreatePromotion(records[4].Id, now.AddDays(-1), now.AddDays(1)),
+            CreatePromotion(records[2].Id, now.AddDays(-9), now.AddDays(-2)));
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var query = new PostgreSqlPublishedListingQuery(context, new FixedTimeProvider(now));
+
+        IReadOnlyList<PublishedListingProjection> result = await query.ListPageAsync(skip, take);
+
+        // Featured newest first (4, 5), then the rest newest first (1, 2, 3).
+        (Guid Id, bool Featured)[] expected =
+        [
+            (records[3].Id, true),
+            (records[4].Id, true),
+            (records[0].Id, false),
+            (records[1].Id, false),
+            (records[2].Id, false),
+        ];
+
+        Assert.Equal(
+            expected.Skip(skip).Take(take).ToArray(),
+            result.Select(item => (item.Listing.Id, item.IsFeatured)).ToArray());
+    }
+
+    [Fact]
+    public async Task CountAsync_counts_matching_listings_up_to_the_limit()
+    {
+        await using PlatformDbContext context = CreateContext();
+
+        AddListingsWithDefaultProperties(context,
+            MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: true, TransactionIntent.Rent)),
+            MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: true, TransactionIntent.Sell)),
+            MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: true, TransactionIntent.Sell)),
+            MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: false, TransactionIntent.Sell)));
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var query = new PostgreSqlPublishedListingQuery(context);
+        var sell = new PublishedListingSearchCriteria { TransactionIntents = [TransactionIntent.Sell] };
+
+        Assert.Equal(2, await query.CountAsync(sell, limit: 10));
+        Assert.Equal(3, await query.CountAsync(null, limit: 10));
+        Assert.Equal(1, await query.CountAsync(null, limit: 1));
+    }
+
+    private static MarketListingPromotionRecord CreatePromotion(
+        Guid listingId,
+        DateTimeOffset startsAt,
+        DateTimeOffset endsAt) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ListingId = listingId,
+            OrderId = Guid.NewGuid(),
+            StartsAt = startsAt,
+            EndsAt = endsAt,
+        };
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private static void AddListingsWithDefaultProperties(
         PlatformDbContext context,
         params MarketListingRecord[] listings)

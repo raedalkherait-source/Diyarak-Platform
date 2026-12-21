@@ -8,6 +8,23 @@ public interface IMarketListingRepository
         Guid listingId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Loads several listings at once; ids that do not exist are left out of the result.</summary>
+    public async Task<IReadOnlyDictionary<Guid, MarketListing>> FindByIdsAsync(
+        IReadOnlyCollection<Guid> listingIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(listingIds);
+
+        var found = new Dictionary<Guid, MarketListing>();
+        foreach (Guid listingId in listingIds.Distinct())
+        {
+            if (await FindByIdAsync(listingId, cancellationToken) is { } listing)
+                found[listingId] = listing;
+        }
+
+        return found;
+    }
+
     public Task<IReadOnlyList<MarketListing>> FindByPublisherUserIdAsync(
         Guid publisherUserId,
         CancellationToken cancellationToken = default);

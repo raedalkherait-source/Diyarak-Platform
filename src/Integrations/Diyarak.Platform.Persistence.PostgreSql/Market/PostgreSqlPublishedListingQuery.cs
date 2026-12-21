@@ -29,29 +29,87 @@ internal sealed class PostgreSqlPublishedListingQuery
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
-        IQueryable<MarketListingRecord> query =
-            BuildQuery(criteria);
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        var records =
-            await query
+
+        IQueryable<MarketListingRecord> listings =
+            BuildQuery(criteria)
                 .Where(
                     listing =>
                         listing.SubjectType ==
-                        MarketListingSubjectTypes.Property)
-                .Join(
-                    _context.MarketProperties.AsNoTracking(),
-                    listing => listing.SubjectId,
-                    property => property.Id,
-                    (listing, property) => new
-                    {
-                        Listing = listing,
-                        Property = property,
-                        Featured = _context.MarketListingPromotions.Any(
-                            promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now),
-                    })
-                // Featured listings first (ADR-0071), then newest; the id keeps paging stable (ADR-0066).
-                .OrderByDescending(pair => pair.Featured)
-                .ThenByDescending(pair => pair.Listing.FirstPublishedAt)
+                        MarketListingSubjectTypes.Property);
+
+        IQueryable<MarketListingRecord> featured =
+            listings.Where(
+                listing => _context.MarketListingPromotions.Any(
+                    promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now));
+
+        IQueryable<MarketListingRecord> regular =
+            listings.Where(
+                listing => !_context.MarketListingPromotions.Any(
+                    promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now));
+
+        // Featured listings come first (ADR-0071), then newest; the id keeps paging stable (ADR-0066).
+        // Sorting on the featured flag itself makes PostgreSQL join and sort every published listing,
+        // so the two parts are paged separately: the small featured set first, then the rest read
+        // in order from the (status, first_published_at DESC, id) index.
+        List<PublishedListingProjection> page =
+            await LoadPageAsync(featured, skip, take, isFeatured: true, cancellationToken);
+
+        if (page.Count == take)
+            return page;
+
+        int featuredTotal =
+            page.Count > 0 || skip == 0
+                ? skip + page.Count
+                : await JoinProperties(featured).CountAsync(cancellationToken);
+
+        page.AddRange(
+            await LoadPageAsync(
+                regular,
+                Math.Max(0, skip - featuredTotal),
+                take - page.Count,
+                isFeatured: false,
+                cancellationToken));
+
+        return page;
+    }
+
+    public Task<int> CountAsync(
+        PublishedListingSearchCriteria? criteria,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        // Counts in the database instead of loading up to `limit` listings with their properties.
+        return JoinProperties(
+                BuildQuery(criteria)
+                    .Where(
+                        listing =>
+                            listing.SubjectType ==
+                            MarketListingSubjectTypes.Property))
+            .Take(limit)
+            .CountAsync(cancellationToken);
+    }
+
+    private IQueryable<ListingWithProperty> JoinProperties(
+        IQueryable<MarketListingRecord> listings) =>
+        listings.Join(
+            _context.MarketProperties.AsNoTracking(),
+            listing => listing.SubjectId,
+            property => property.Id,
+            (listing, property) => new ListingWithProperty { Listing = listing, Property = property });
+
+    private async Task<List<PublishedListingProjection>> LoadPageAsync(
+        IQueryable<MarketListingRecord> listings,
+        int skip,
+        int take,
+        bool isFeatured,
+        CancellationToken cancellationToken)
+    {
+        List<ListingWithProperty> records =
+            await JoinProperties(listings)
+                .OrderByDescending(pair => pair.Listing.FirstPublishedAt)
                 .ThenBy(pair => pair.Listing.Id)
                 .Skip(skip)
                 .Take(take)
@@ -63,9 +121,17 @@ internal sealed class PostgreSqlPublishedListingQuery
                     MarketListingRecordMapper.ToDomain(pair.Listing),
                     MarketPropertyRecordMapper.ToDomain(pair.Property))
                 {
-                    IsFeatured = pair.Featured,
+                    IsFeatured = isFeatured,
                 })
-            .ToArray();
+            .ToList();
+    }
+
+    // A member-initialised type (not a positional record) so EF Core can translate ordering on its members.
+    private sealed class ListingWithProperty
+    {
+        public required MarketListingRecord Listing { get; init; }
+
+        public required MarketPropertyRecord Property { get; init; }
     }
 
     internal IQueryable<MarketListingRecord> BuildQuery(

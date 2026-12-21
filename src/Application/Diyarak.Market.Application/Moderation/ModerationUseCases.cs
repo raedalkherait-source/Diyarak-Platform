@@ -70,12 +70,16 @@ public sealed class ListModerationQueueUseCase(
     public async Task<IReadOnlyList<ModerationQueueItem>> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyList<ListingReport> open = await reports.ListOpenAsync(0, MaximumReportsScanned, cancellationToken);
-        var items = new List<ModerationQueueItem>();
+        IGrouping<Guid, ListingReport>[] groups = [.. open.GroupBy(report => report.ListingId)];
 
-        foreach (IGrouping<Guid, ListingReport> group in open.GroupBy(report => report.ListingId))
+        // One batched lookup instead of one query per reported listing.
+        IReadOnlyDictionary<Guid, MarketListing> found =
+            await listings.FindByIdsAsync([.. groups.Select(group => group.Key)], cancellationToken);
+
+        var items = new List<ModerationQueueItem>(groups.Length);
+        foreach (IGrouping<Guid, ListingReport> group in groups)
         {
-            MarketListing? listing = await listings.FindByIdAsync(group.Key, cancellationToken);
-            if (listing is not null)
+            if (found.TryGetValue(group.Key, out MarketListing? listing))
                 items.Add(new ModerationQueueItem(listing, [.. group]));
         }
 
