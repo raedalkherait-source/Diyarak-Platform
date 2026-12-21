@@ -476,6 +476,11 @@ img { max-width: 100%; display: block; }
 .faq-item summary::before { content: "▸ "; color: var(--accent); }
 .faq-item[open] summary::before { content: "▾ "; }
 .faq-item p { padding: 0 16px 14px; margin: 0; color: var(--muted); line-height: 1.7; }
+.privacy-page section { margin-block: 24px; }
+.privacy-page h2 { font-size: 1.15rem; margin-block-end: 8px; }
+.privacy-page ul { padding-inline-start: 20px; margin: 0; }
+.privacy-page li, .privacy-page p { line-height: 1.8; }
+.privacy-page li + li { margin-block-start: 6px; }
 
 /* Accessibility */
 .skip-link { position: absolute; top: -100%; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); padding: 8px 16px; border-radius: 0 0 8px 8px; z-index: 1000; font-weight: 600; text-decoration: none; }
