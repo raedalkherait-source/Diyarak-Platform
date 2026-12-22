@@ -13,6 +13,7 @@ public enum ModerationLogAction
     AgencyPackageRevoked = 7,
     PaymentConfirmed = 8,
     PaymentRejected = 9,
+    ReviewRemoved = 10,
 }
 
 public enum ModerationLogSubject
@@ -20,6 +21,7 @@ public enum ModerationLogSubject
     Listing = 1,
     Agency = 2,
     PaymentOrder = 3,
+    Review = 4,
 }
 
 /// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>
@@ -28,7 +30,7 @@ public enum ModerationLogSubject
 /// <param name="ModeratorUserId">The moderator who made it.</param>
 /// <param name="Action">What was decided.</param>
 /// <param name="SubjectType">What kind of record the decision was about.</param>
-/// <param name="SubjectId">The listing, agency or payment order.</param>
+/// <param name="SubjectId">The listing, agency, payment order or review.</param>
 /// <param name="Note">The moderator's own note, such as a suspension or rejection reason.</param>
 /// <param name="Details">
 /// Facts recorded by the platform, as invariant <c>key=value</c> pairs separated by <c>; </c>, such

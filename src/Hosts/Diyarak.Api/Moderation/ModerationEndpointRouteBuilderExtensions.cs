@@ -2,7 +2,9 @@ using System.Globalization;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Listing;
+using Microsoft.AspNetCore.OutputCaching;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Api.Moderation;
@@ -55,6 +57,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
         group.MapPost("/listings/{listingId}/dismiss-reports", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
+        group.MapGet("/reviews", ReviewsAsync).WithTags("Moderation").WithSummary("List all reviews, newest first").WithName("ListReviewsForModeration");
+        group.MapPost("/reviews/{reviewId}/remove", RemoveReviewAsync).WithTags("Moderation").WithSummary("Remove an abusive review").WithName("RemoveReview");
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
         return endpoints;
@@ -121,6 +125,58 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 item.Entry.Details))],
             page,
             result.Value.HasMore));
+    }
+
+    internal static async Task<IResult> ReviewsAsync(
+        ListReviewsForModerationUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        string? pageValue = httpContext.Request.Query["page"];
+        int page = 1;
+        if (!string.IsNullOrEmpty(pageValue) && !int.TryParse(pageValue, NumberStyles.None, CultureInfo.InvariantCulture, out page))
+            return ErrorResultMapper.ToProblemResult(ReviewModerationErrors.InvalidRequest, httpContext);
+
+        Result<ReviewModerationPage> result = await useCase.ExecuteAsync(page, cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        return Results.Ok(new ModerationReviewsResponse(
+            [.. result.Value.Items.Select(item => new ModerationReviewResponse(
+                item.Review.Id,
+                item.Review.SubjectType,
+                item.Review.SubjectId,
+                item.SubjectName,
+                item.Review.Rating,
+                item.Review.Comment,
+                item.Review.CreatedAt))],
+            page,
+            result.Value.HasMore));
+    }
+
+    internal static async Task<IResult> RemoveReviewAsync(
+        string reviewId,
+        RemoveReviewRequest? request,
+        IAuthenticatedActorAccessor actor,
+        RemoveReviewUseCase useCase,
+        IOutputCacheStore cache,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Guid.TryParse(reviewId, out Guid parsedReviewId))
+            return ErrorResultMapper.ToProblemResult(ReviewErrors.NotFound, httpContext);
+
+        Result result = await useCase.ExecuteAsync(parsedReviewId, actor.GetRequiredUserId(), request?.Note, cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        // The review disappears from public pages and ratings at once.
+        await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
+        return Results.NoContent();
     }
 
     internal static async Task<IResult> SuspendedAsync(ListSuspendedListingsUseCase useCase, CancellationToken cancellationToken)
@@ -207,6 +263,19 @@ internal static class ModerationEndpointRouteBuilderExtensions
         Guid SubjectId,
         string? Note,
         string? Details);
+
+    internal sealed record RemoveReviewRequest(string? Note);
+
+    internal sealed record ModerationReviewResponse(
+        Guid ReviewId,
+        ReviewSubjectType SubjectType,
+        Guid SubjectId,
+        string? SubjectName,
+        int Rating,
+        string? Comment,
+        DateTimeOffset CreatedAt);
+
+    internal sealed record ModerationReviewsResponse(IReadOnlyList<ModerationReviewResponse> Items, int Page, bool HasMore);
 
     internal sealed record ModerationLogResponse(IReadOnlyList<ModerationLogItemResponse> Items, int Page, bool HasMore);
 }

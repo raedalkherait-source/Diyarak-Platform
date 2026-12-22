@@ -83,6 +83,9 @@ builder.Services.AddOutputCache(options =>
 {
     options.AddPolicy("Public", policy =>
         policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*"));
+    // Tagged so a new, deleted or moderated review shows at once instead of after a minute.
+    options.AddPolicy(MarketReviewEndpointRouteBuilderExtensions.CachePolicy, policy =>
+        policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*").Tag(MarketReviewEndpointRouteBuilderExtensions.CacheTag));
 });
 builder.Services.AddApiVersioningDefaults();
 

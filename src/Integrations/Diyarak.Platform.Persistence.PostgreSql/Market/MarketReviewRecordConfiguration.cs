@@ -35,5 +35,10 @@ internal sealed class MarketReviewRecordConfiguration
 
         builder.HasIndex(record => new { record.SubjectId, record.CreatedAt })
             .HasDatabaseName("ix_market_reviews_subject_created");
+
+        // Moderators read every review, newest first.
+        builder.HasIndex(record => new { record.CreatedAt, record.Id })
+            .IsDescending(true, true)
+            .HasDatabaseName("ix_market_reviews_created_at_id");
     }
 }

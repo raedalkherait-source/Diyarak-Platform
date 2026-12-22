@@ -51,6 +51,7 @@ export default async function AdminPage() {
     <div className="container section narrow">
       <h1>مراجعة الإعلانات</h1>
       <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
+      <p className="notice"><Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.</p>
 
       <section>
         <h2>مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>

@@ -7,6 +7,8 @@ import {
   moderationLogSubjectHref,
   moderationLogSubjectLabels,
   parseModerationDetails,
+  reviewSubjectHref,
+  reviewSubjectLabels,
   shortenId,
 } from "@/lib/moderation";
 
@@ -18,10 +20,10 @@ describe("moderation log labels", () => {
     const actions = [
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
-      "paymentConfirmed", "paymentRejected",
+      "paymentConfirmed", "paymentRejected", "reviewRemoved",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
-    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "paymentOrder"]);
+    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "paymentOrder", "review"]);
     for (const value of [...Object.values(moderationLogActionLabels), ...Object.values(moderationLogSubjectLabels)])
       expect(value.trim().length).toBeGreaterThan(0);
   });
@@ -30,6 +32,7 @@ describe("moderation log labels", () => {
     expect(moderationLogSubjectHref("listing", "abc")).toBe("/listings/abc");
     expect(moderationLogSubjectHref("agency", "abc")).toBe("/agencies/abc");
     expect(moderationLogSubjectHref("paymentOrder", "abc")).toBeNull();
+    expect(moderationLogSubjectHref("review", "abc")).toBeNull();
   });
 });
 
@@ -47,6 +50,15 @@ describe("parseModerationDetails", () => {
       { key: "amount", label: "المبلغ", value: "25 USD" },
       { key: "future", label: "future", value: "a=b" },
     ]);
+  });
+
+  it("translates the reviewed type of a removed review", () => {
+    expect(parseModerationDetails("reviewedType=agency; reviewedId=a1; rating=1").map((part) => [part.label, part.value])).toEqual([
+      ["نوع المُقيَّم", "مكتب"],
+      ["المُقيَّم", "a1"],
+      ["النجوم", "1"],
+    ]);
+    expect(parseModerationDetails("reviewedType=contractor")[0]!.value).toBe("مقاول");
   });
 
   it("returns nothing for empty details", () => {
@@ -80,5 +92,24 @@ describe("admin pages", () => {
     expect(logPage).toContain("robots: { index: false }");
     expect(logPage).toContain("/api/moderation/log?page=");
     expect(logPage).toContain("allowForbidden: true");
+  });
+});
+
+describe("review moderation", () => {
+  it("labels both reviewed types and links agencies to their page", () => {
+    expect(Object.keys(reviewSubjectLabels).sort()).toEqual(["agency", "contractor"]);
+    expect(reviewSubjectHref("agency", "a1")).toBe("/agencies/a1");
+    expect(reviewSubjectHref("contractor", "c1")).toBe("/contractors");
+  });
+
+  it("is reachable from the moderation page, needs a reason and stays out of search", () => {
+    const admin = readFileSync(join(root, "app/admin/page.tsx"), "utf8");
+    const page = readFileSync(join(root, "app/admin/reviews/page.tsx"), "utf8");
+    const actions = readFileSync(join(root, "app/admin/actions.ts"), "utf8");
+    expect(admin).toContain('href="/admin/reviews"');
+    expect(page).toContain("robots: { index: false }");
+    expect(page).toMatch(/name="note" required maxLength=\{500\}/);
+    expect(actions).toContain("/api/moderation/reviews/${reviewId}/remove");
+    expect(actions).toMatch(/note\.length === 0 \|\| note\.length > 500/);
   });
 });
