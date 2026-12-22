@@ -75,11 +75,31 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         }
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
     {
-        await context.MarketContractors
-            .Where(r => r.Id == id)
-            .ExecuteDeleteAsync(cancellationToken);
+        // One SaveChanges, so the profile and its reviews go together or not at all. The version is
+        // the concurrency token, so a profile changed since it was read is left alone.
+        var record = await context.MarketContractors
+            .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (record is null || record.Version != expectedVersion)
+            return false;
+
+        context.MarketContractors.Remove(record);
+        context.MarketReviews.RemoveRange(
+            await context.MarketReviews
+                .Where(review => review.SubjectType == (int)ReviewSubjectType.Contractor && review.SubjectId == id)
+                .ToListAsync(cancellationToken));
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            context.ChangeTracker.Clear();
+            return false;
+        }
     }
 
     private static MarketContractorRecord FromDomain(Contractor c) => new()

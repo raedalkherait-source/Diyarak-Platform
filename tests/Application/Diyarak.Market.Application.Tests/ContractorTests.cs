@@ -115,6 +115,20 @@ public sealed class ContractorTests
     }
 
     [Fact]
+    public async Task Delete_fails_when_the_profile_changed_after_it_was_read()
+    {
+        var repo = new InMemoryContractorRepo();
+        var createUseCase = new CreateContractorUseCase(repo, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
+        repo.ChangedByAnotherRequest = true;
+
+        Result deleteResult = await new DeleteContractorUseCase(repo).ExecuteAsync(OwnerUserId, created.Value.Id);
+
+        Assert.Equal(ContractorErrors.ConcurrentModification, deleteResult.Error);
+        Assert.Single(repo.Items);
+    }
+
+    [Fact]
     public async Task Public_profile_is_found_only_once_published()
     {
         var repo = new InMemoryContractorRepo();
@@ -177,10 +191,10 @@ public sealed class ContractorTests
             }
             return Task.FromResult(true);
         }
-        public Task DeleteAsync(Guid id, CancellationToken ct = default)
-        {
-            Items.RemoveAll(c => c.Id == id);
-            return Task.CompletedTask;
-        }
+        /// <summary>When set, the profile behaves as if another request changed it after it was read.</summary>
+        public bool ChangedByAnotherRequest { get; set; }
+
+        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
+            Task.FromResult(!ChangedByAnotherRequest && Items.RemoveAll(c => c.Id == id && c.Version == expectedVersion) > 0);
     }
 }
