@@ -267,6 +267,8 @@ img { max-width: 100%; display: block; }
 .gallery-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .panel + .panel { margin-block-start: 16px; }
+/* Grid cards are spaced by the grid gap; the stacking margin would push every card after the first down. */
+:is(.contact-grid, .tools-grid, .contractor-grid, .project-grid) > .panel { margin-block-start: 0; }
 /* Fieldsets reused inside an editor section: drop the inner card so panels do not nest visually. */
 .panel .panel { border: 0; box-shadow: none; padding: 0; background: none; }
 .panel .panel legend { padding-inline: 0; margin-block-end: 8px; }

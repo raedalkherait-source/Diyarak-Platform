@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { breadcrumbStructuredData } from "@/lib/seo";
-import { jsonForScript } from "@/lib/site";
+import { jsonForScript, supportWhatsAppDisplay, supportWhatsAppHref } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "تواصل معنا",
@@ -38,7 +38,10 @@ export default function ContactPage() {
         <section className="panel contact-card">
           <h2>واتساب</h2>
           <p>للتواصل السريع:</p>
-          <address><a href="https://wa.me/message" target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="contact-link button secondary">مراسلة عبر واتساب</a></address>
+          <address>
+            <p><bdi className="nowrap" dir="ltr" translate="no">{supportWhatsAppDisplay}</bdi></p>
+            <a href={supportWhatsAppHref()} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="contact-link button whatsapp">مراسلة عبر واتساب</a>
+          </address>
         </section>
 
         <section className="panel contact-card">
