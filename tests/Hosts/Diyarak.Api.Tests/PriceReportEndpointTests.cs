@@ -68,9 +68,29 @@ public sealed class PriceReportEndpointTests
         Assert.Equal(10, entry.GetProperty("listingCount").GetInt32());
     }
 
+    [Fact]
+    public async Task Report_entries_carry_the_price_per_square_metre_when_known()
+    {
+        using var factory = new TestApiFactory();
+        factory.Add(new AreaPriceReportEntry("Damascus", "Sell", "Apartment", 5, 308_000m, 308_000m, 50_000m, 1_000_000m, "USD", 1166.67m, 3));
+        factory.Add(new AreaPriceReportEntry("Aleppo", "Rent", "Apartment", 3, 400m, 400m, 300m, 500m, "USD", null, 2));
+        using HttpClient client = factory.CreateClient();
+
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/public/price-reports"));
+        JsonElement known = body.RootElement.GetProperty("entries")[0];
+        JsonElement unknown = body.RootElement.GetProperty("entries")[1];
+
+        Assert.Equal(1166.67m, known.GetProperty("averagePricePerSquareMeter").GetDecimal());
+        Assert.Equal(3, known.GetProperty("areaListingCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, unknown.GetProperty("averagePricePerSquareMeter").ValueKind);
+        Assert.Equal(2, unknown.GetProperty("areaListingCount").GetInt32());
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly StubPriceReportQuery _query = new();
+
+        public void Add(AreaPriceReportEntry entry) => _query.Entries.Add(entry);
 
         public void SeedReport(string area, string intent, string category, int count, decimal avg, decimal min, decimal max, string currency)
         {

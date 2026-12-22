@@ -44,7 +44,9 @@ public static class MarketPriceReportEndpointRouteBuilderExtensions
         entry.AveragePrice,
         entry.MinPrice,
         entry.MaxPrice,
-        entry.Currency);
+        entry.Currency,
+        entry.AveragePricePerSquareMeter,
+        entry.AreaListingCount);
 
     internal sealed record PriceReportResponse(IReadOnlyList<PriceReportEntryDto> Entries);
 
@@ -56,5 +58,7 @@ public static class MarketPriceReportEndpointRouteBuilderExtensions
         decimal AveragePrice,
         decimal MinPrice,
         decimal MaxPrice,
-        string Currency);
+        string Currency,
+        decimal? AveragePricePerSquareMeter,
+        int AreaListingCount);
 }
