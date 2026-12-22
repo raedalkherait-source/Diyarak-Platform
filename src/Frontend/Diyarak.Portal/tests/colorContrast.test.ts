@@ -22,6 +22,10 @@ function luminance(hex: string): number {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
+function sixDigits(hex: string): string {
+  return hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex;
+}
+
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
@@ -41,6 +45,20 @@ const pairs: [string, string][] = [
   ["accent", "bg"], ["accent", "surface"],
   ["brand", "bg"], ["brand", "surface"],
   ["on-accent", "accent"],
+  ["on-brand", "brand"],
+  ["on-hero", "hero-from"], ["on-hero", "hero-to"],
+  ["brand-strong", "brand-soft"],
+  ["danger", "danger-soft"], ["danger", "surface"], ["danger", "bg"],
+  ["success", "success-soft"],
+  ["warning", "warning-soft"],
+  ["info", "info-soft"],
+  ["neutral", "neutral-soft"],
+  ["text", "surface-alt"],
+];
+
+// Icons and other non-text graphics need 3:1 (WCAG 1.4.11).
+const graphicPairs: [string, string][] = [
+  ["favorite", "surface"], ["favorite", "bg"],
 ];
 
 describe.each(Object.entries(themes))("%s theme colour contrast", (_, theme) => {
@@ -48,6 +66,45 @@ describe.each(Object.entries(themes))("%s theme colour contrast", (_, theme) => 
     expect(theme[fg], `--${fg} missing`).toBeDefined();
     expect(theme[bg], `--${bg} missing`).toBeDefined();
     expect(contrast(theme[fg]!, theme[bg]!)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(graphicPairs)("--%s graphics on --%s meet WCAG AA", (fg, bg) => {
+    expect(contrast(theme[fg]!, theme[bg]!)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("dark themes", () => {
+  it.each([':root:not([data-theme="light"]) {', ':root[data-theme="dark"] {'])("%s redefines every light colour", (selector) => {
+    const dark = tokens(block(selector));
+    expect(Object.keys(light).filter((name) => !(name in dark))).toEqual([]);
+  });
+});
+
+/** Every top-level rule as [selector, declarations]; nested at-rule bodies are included as their own rules. */
+function rules(): [string, string][] {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1]!.trim(), m[2]!]);
+}
+
+describe("status colours", () => {
+  const statusSelector = /\.(form-error|form-success|success|warning|field-error|status-[\w-]+|close-listing|danger)\b/;
+
+  it("take their colours from the theme, so dark mode changes them too", () => {
+    const hardCoded = rules()
+      .filter(([selector, body]) => statusSelector.test(selector) && /#[0-9a-fA-F]{3,8}\b/.test(body))
+      .map(([selector]) => selector);
+    expect(hardCoded).toEqual([]);
+  });
+
+  // Fixed colours that stay the same in both themes.
+  it.each([".button.whatsapp", ".notification-badge", ".featured-badge"])("%s text meets WCAG AA", (selector) => {
+    const rule = rules().find(([candidate]) => candidate === selector);
+    expect(rule, `${selector} not found`).toBeDefined();
+    const background = rule![1].match(/background:\s*(#[0-9a-fA-F]{3,6})\b/)?.[1];
+    const color = rule![1].match(/(?<![-\w])color:\s*(#[0-9a-fA-F]{3,6})\b/)?.[1];
+    expect(background, `${selector} background`).toBeDefined();
+    expect(color, `${selector} color`).toBeDefined();
+    expect(contrast(sixDigits(color!), sixDigits(background!))).toBeGreaterThanOrEqual(4.5);
   });
 });
 
