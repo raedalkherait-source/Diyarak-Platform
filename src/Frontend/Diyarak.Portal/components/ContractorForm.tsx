@@ -1,0 +1,71 @@
+"use client";
+
+import { useActionState } from "react";
+import { createContractor, updateContractor, type ContractorFormState } from "@/app/my/actions";
+import { contractorSpecialtyLabels, governorateLabels } from "@/lib/labels";
+
+/** The signed-in user's contractor profile (GET /api/market/contractor). */
+export interface OwnerContractor {
+  id: string;
+  name: string;
+  description: string | null;
+  governorate: string;
+  district: string | null;
+  specialty: string;
+  phone: string;
+  isPublished: boolean;
+  version: number;
+}
+
+/** Creates the profile, or edits it when `existing` is given. */
+export function ContractorForm({ existing }: { existing: OwnerContractor | null }) {
+  const action = existing ? updateContractor.bind(null, existing.id) : createContractor;
+  const [state, formAction, pending] = useActionState<ContractorFormState, FormData>(action, {});
+
+  return (
+    <form action={formAction} className="form-stack">
+      {existing ? <input type="hidden" name="version" value={existing.version} /> : null}
+      {state.status === "error" && <p className="form-error" role="alert">{state.message}</p>}
+      {state.status === "saved" && <p className="form-success" role="status">{state.message}</p>}
+
+      <label className="field">
+        الاسم
+        <input name="name" autoComplete="organization" required minLength={2} maxLength={100} defaultValue={existing?.name ?? ""} />
+      </label>
+
+      <label className="field">
+        الوصف
+        <textarea name="description" maxLength={2000} rows={3} defaultValue={existing?.description ?? ""} />
+      </label>
+
+      <label className="field">
+        المحافظة
+        <select name="governorate" required defaultValue={existing?.governorate ?? ""}>
+          <option value="">اختر</option>
+          {Object.entries(governorateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+
+      <label className="field">
+        المنطقة
+        <input name="district" maxLength={100} defaultValue={existing?.district ?? ""} />
+      </label>
+
+      <label className="field">
+        التخصص
+        <select name="specialty" required defaultValue={existing?.specialty ?? "GeneralConstruction"}>
+          {Object.entries(contractorSpecialtyLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+
+      <label className="field">
+        رقم الهاتف
+        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={existing?.phone ?? ""} dir="ltr" />
+      </label>
+
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "جارٍ الحفظ…" : existing ? "حفظ التعديلات" : "إنشاء الملف"}
+      </button>
+    </form>
+  );
+}

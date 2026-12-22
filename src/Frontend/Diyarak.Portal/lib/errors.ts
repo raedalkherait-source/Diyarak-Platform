@@ -22,6 +22,17 @@ const messages: Record<string, string> = {
   "market.listing_photo.limit_reached": "وصلت إلى الحد الأقصى (30 صورة).",
   "market.listing_photo.listing_not_editable": "لا يمكن تعديل صور إعلان منتهٍ.",
   "market.listing_photo.concurrent_modification": "حدث تعارض أثناء الرفع. حاول مجدداً.",
+  "market.contractor.already_exists": "لديك ملف مقاول بالفعل. عدّله من هذه الصفحة.",
+  "market.contractor.cannot_delete_published": "ألغِ نشر الملف قبل حذفه.",
+  "market.contractor.concurrent_modification": "تغيّر الملف في مكان آخر. حدّث الصفحة وحاول مجدداً.",
+  "market.contractor.invalid_request": "بعض بيانات الملف غير صالحة. راجع الاسم ورقم الهاتف.",
+  "market.contractor.not_found": "لم نجد ملف المقاول. حدّث الصفحة.",
+  "market.offplan.concurrent_modification": "تغيّر المشروع في مكان آخر. حدّث الصفحة وحاول مجدداً.",
+  "market.offplan.invalid_request": "بعض بيانات المشروع غير صالحة. راجع الحقول ونطاق السعر.",
+  "market.offplan.invalid_transition": "لا يمكن تنفيذ هذا الآن. ألغِ نشر المشروع قبل حذفه.",
+  "market.offplan.not_an_agency": "المشاريع على المخطط متاحة للمكاتب العقارية فقط.",
+  "market.offplan.not_found": "لم نجد المشروع. حدّث الصفحة.",
+  confirm_required: "أكّد الحذف بوضع علامة في المربع أولاً.",
 };
 
 export function errorMessage(code: string | null | undefined, status?: number): string {

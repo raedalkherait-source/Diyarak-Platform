@@ -1,171 +1,119 @@
-"use client";
-
-import { useActionState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import {
-  createOffPlanProject,
-  toggleOffPlanPublish,
-  deleteOffPlanProject,
-  type OffPlanProjectFormState,
-} from "../actions";
-import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
+import { OffPlanProjectForm, type ManagedOffPlanProject } from "@/components/OffPlanProjectForm";
+import { errorMessage } from "@/lib/errors";
+import { formatNumber } from "@/lib/format";
+import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
+import { managementFetch } from "@/lib/managementApi";
+import { deleteOffPlanProject, toggleOffPlanPublish } from "../actions";
 
-interface ManagedProject {
-  id: string;
-  version: number;
-  name: string;
-  description: string | null;
-  governorate: string;
-  district: string;
-  constructionStatus: string;
-  totalUnits: number;
-  minPriceUsd: number | null;
-  maxPriceUsd: number | null;
-  expectedCompletion: string | null;
-  isPublished: boolean;
-  createdAt: string;
+export const metadata: Metadata = { title: "مشاريعي على المخطط", robots: { index: false } };
+
+type Props = { searchParams: Promise<{ notice?: string; error?: string }> };
+
+const notices: Record<string, string> = {
+  created: "أُنشئ المشروع كمسودة. انشره ليظهر في صفحة المشاريع.",
+  published: "نُشر المشروع، ويظهر الآن في صفحة المشاريع.",
+  unpublished: "أُلغي نشر المشروع.",
+  deleted: "حُذف المشروع.",
+};
+
+function priceRange(project: ManagedOffPlanProject): string | null {
+  const { minPriceUsd: min, maxPriceUsd: max } = project;
+  if (min !== null && max !== null) return `${formatNumber(min)} – ${formatNumber(max)} $`;
+  if (min !== null) return `من ${formatNumber(min)} $`;
+  if (max !== null) return `حتى ${formatNumber(max)} $`;
+  return null;
 }
 
-export default function MyProjectsPage() {
-  const [projects, setProjects] = useState<ManagedProject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
+/** An agency's off-plan projects, loaded on the server with the session token (ADR-0087). */
+export default async function MyProjectsPage({ searchParams }: Props) {
+  const { notice, error } = await searchParams;
+  const result = await managementFetch<{ items: ManagedOffPlanProject[] }>("/api/market/offplan");
 
-  useEffect(() => {
-    fetch("/api/market/offplan", { credentials: "include" })
-      .then(async (r) => {
-        if (r.ok) {
-          const data = (await r.json()) as { items: ManagedProject[] };
-          setProjects(data.items);
-        }
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  if (!result.ok && result.code === "market.offplan.not_an_agency") {
+    return (
+      <div className="container section narrow">
+        <Link href="/my" className="notice">→ إعلاناتي</Link>
+        <h1>مشاريعي على المخطط</h1>
+        <p className="notice">
+          المشاريع على المخطط متاحة للمكاتب العقارية. أنشئ صفحة لمكتبك أولاً، ثم أضف مشاريعك من هنا.
+        </p>
+        <Link href="/my/agency" className="button">إنشاء مكتب عقاري</Link>
+      </div>
+    );
+  }
 
-  const [createState, createAction, createPending] = useActionState<OffPlanProjectFormState, FormData>(
-    createOffPlanProject,
-    {},
-  );
+  const projects = result.ok ? result.value.items : [];
 
   return (
-    <div className="container section">
-      <div className="section-title">
-        <h1>مشاريعي على المخطط</h1>
-        <Link className="button secondary" href="/my">العودة</Link>
-      </div>
+    <div className="container section narrow">
+      <Link href="/my" className="notice">→ إعلاناتي</Link>
+      <h1>مشاريعي على المخطط</h1>
+      {notice && notices[notice] ? <p className="success" role="status">{notices[notice]}</p> : null}
+      {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
 
-      <button type="button" className="button toggle-form-btn" onClick={() => setShowForm(!showForm)}>
-        {showForm ? "إخفاء النموذج" : "مشروع جديد"}
-      </button>
-
-      {showForm && (
-        <form action={createAction} className="form-stack">
-          <ProjectFormFields />
-          <button className="button" type="submit" disabled={createPending}>
-            {createPending ? "جاري الحفظ..." : "إنشاء المشروع"}
-          </button>
-          {createState.status === "error" && <p className="form-error" role="alert">{createState.message}</p>}
-        </form>
-      )}
-
-      {loading ? (
-        <p>جاري التحميل...</p>
-      ) : projects.length === 0 ? (
-        <p>لا توجد مشاريع. أنشئ مشروعك الأول.</p>
+      {!result.ok ? (
+        <p className="form-error" role="alert">تعذر تحميل مشاريعك الآن. حدّث الصفحة بعد قليل.</p>
       ) : (
-        <div className="card-grid">
-          {projects.map((project) => (
-            <div key={project.id} className="card">
-              <h3>{project.name}</h3>
-              <p className="card-meta">
-                {governorateLabels[project.governorate] ?? project.governorate} — {project.district}
-              </p>
-              <p className="card-meta">
-                {constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus}
-                {" · "}{project.totalUnits} وحدة
-              </p>
-              <p className="card-meta">
-                {project.isPublished ? "منشور" : "مسودة"}
-              </p>
-              <div className="card-actions">
-                <button
-                  className={`button small ${project.isPublished ? "secondary" : ""}`}
-                  aria-label={`${project.isPublished ? "إلغاء نشر" : "نشر"} ${project.name}`}
-                  onClick={() => toggleOffPlanPublish(project.id, project.version, !project.isPublished)}
-                >
-                  {project.isPublished ? "إلغاء النشر" : "نشر"}
-                </button>
-                {!project.isPublished && (
-                  <button
-                    className="button small secondary danger"
-                    aria-label={`حذف ${project.name}`}
-                    onClick={() => {
-                      if (confirm("هل أنت متأكد من حذف هذا المشروع؟")) {
-                        deleteOffPlanProject(project.id);
-                      }
-                    }}
-                  >
-                    حذف
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <>
+          <details className="panel new-project" open={projects.length === 0}>
+            <summary>مشروع جديد</summary>
+            <OffPlanProjectForm />
+          </details>
+
+          {projects.length === 0 ? (
+            <p className="notice">لا توجد مشاريع بعد. أنشئ مشروعك الأول، ثم انشره ليظهر في صفحة المشاريع.</p>
+          ) : (
+            <ul className="my-list" role="list">
+              {projects.map((project) => {
+                const range = priceRange(project);
+                return (
+                  <li key={project.id} className="panel">
+                    <span className={`status status-${project.isPublished ? "published" : "draft"}`}>
+                      {project.isPublished ? "منشور" : "مسودة"}
+                    </span>
+                    <h2>
+                      {project.isPublished ? <Link href={`/projects/${project.id}`}>{project.name}</Link> : project.name}
+                    </h2>
+                    <p className="notice">
+                      {[
+                        `${governorateLabels[project.governorate] ?? project.governorate} — ${project.district}`,
+                        constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus,
+                        `${formatNumber(project.totalUnits)} وحدة`,
+                        range,
+                      ].filter(Boolean).join(" · ")}
+                    </p>
+                    <div className="card-actions">
+                      <form action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
+                        <button type="submit" className={`button${project.isPublished ? " secondary" : ""}`}>
+                          {project.isPublished ? "إلغاء النشر" : "نشر"}
+                        </button>
+                      </form>
+                    </div>
+                    <details className="manage-disclosure">
+                      <summary>تعديل المشروع</summary>
+                      <OffPlanProjectForm project={project} />
+                    </details>
+                    {project.isPublished ? null : (
+                      <details className="close-listing">
+                        <summary>حذف المشروع…</summary>
+                        <form action={deleteOffPlanProject.bind(null, project.id)} className="danger-confirm-form">
+                          <label className="checkbox-field">
+                            <input type="checkbox" name="confirm" value="yes" required />
+                            أفهم أن حذف المشروع نهائي
+                          </label>
+                          <button type="submit" className="button secondary danger">احذف المشروع</button>
+                        </form>
+                      </details>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
-  );
-}
-
-function ProjectFormFields() {
-  return (
-    <>
-      <label className="field">
-        اسم المشروع
-        <input type="text" name="name" required minLength={3} maxLength={120} />
-      </label>
-      <label className="field">
-        الوصف
-        <textarea name="description" rows={4} maxLength={4000} />
-      </label>
-      <label className="field">
-        المحافظة
-        <select name="governorate" required>
-          <option value="">اختر المحافظة</option>
-          {Object.entries(governorateLabels).map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        المنطقة / الحي
-        <input type="text" name="district" required maxLength={100} />
-      </label>
-      <label className="field">
-        حالة البناء
-        <select name="constructionStatus" required>
-          {Object.entries(constructionStatusLabels).map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        عدد الوحدات
-        <input name="totalUnits" inputMode="numeric" maxLength={6} required />
-      </label>
-      <label className="field">
-        الحد الأدنى للسعر (USD)
-        <input name="minPriceUsd" inputMode="decimal" maxLength={20} />
-      </label>
-      <label className="field">
-        الحد الأعلى للسعر (USD)
-        <input name="maxPriceUsd" inputMode="decimal" maxLength={20} />
-      </label>
-      <label className="field">
-        تاريخ التسليم المتوقع
-        <input type="date" name="expectedCompletion" />
-      </label>
-    </>
   );
 }
