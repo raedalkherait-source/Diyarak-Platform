@@ -43,6 +43,66 @@ public sealed class ContractorEndpointTests
         Assert.Equal(1, body.RootElement.GetProperty("items").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("Plumbing")]
+    [InlineData("plumbing")]
+    [InlineData("3")]
+    public async Task List_public_filters_by_specialty_name_as_the_portal_sends_it(string specialty)
+    {
+        using var factory = new TestApiFactory();
+        Contractor plumber = factory.SeedPublished(ContractorSpecialty.Plumbing, "Damascus");
+        factory.SeedPublished(ContractorSpecialty.Painting, "Damascus");
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync($"/api/market/public/contractors?specialty={specialty}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(plumber.Id, item.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task List_public_combines_governorate_and_specialty_and_ignores_unknown_specialties()
+    {
+        using var factory = new TestApiFactory();
+        factory.SeedPublished(ContractorSpecialty.Plumbing, "Damascus");
+        Contractor aleppoPlumber = factory.SeedPublished(ContractorSpecialty.Plumbing, "Aleppo");
+        using HttpClient client = factory.CreateClient();
+
+        using (JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/public/contractors?governorate=Aleppo&specialty=Plumbing")))
+            Assert.Equal(aleppoPlumber.Id, Assert.Single(body.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using (JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/public/contractors?specialty=Astrology")))
+            Assert.Equal(2, body.RootElement.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Get_public_returns_a_published_contractor_only()
+    {
+        using var factory = new TestApiFactory();
+        Contractor published = factory.SeedPublished(ContractorSpecialty.Electrical, "Homs");
+        Contractor draft = factory.SeedContractor(Guid.NewGuid());
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync($"/api/market/public/contractors/{published.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(published.Id, body.RootElement.GetProperty("id").GetGuid());
+            Assert.Equal("Electrical", body.RootElement.GetProperty("specialty").GetString());
+            Assert.Equal("Homs", body.RootElement.GetProperty("governorate").GetString());
+            Assert.Equal("+963912345678", body.RootElement.GetProperty("phone").GetString());
+            Assert.False(body.RootElement.TryGetProperty("ownerUserId", out _));
+            Assert.False(body.RootElement.TryGetProperty("isPublished", out _));
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/market/public/contractors/{draft.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/market/public/contractors/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/market/public/contractors/not-a-guid")).StatusCode);
+    }
+
     [Fact]
     public async Task Get_mine_unauthenticated_returns_401()
     {
@@ -216,6 +276,16 @@ public sealed class ContractorEndpointTests
             return contractor;
         }
 
+        public Contractor SeedPublished(ContractorSpecialty specialty, string governorate)
+        {
+            var contractor = Contractor.Create(
+                Guid.NewGuid(), Guid.NewGuid(), $"{specialty} {governorate}", null,
+                governorate, null, specialty, "+963912345678", DateTimeOffset.UtcNow);
+            contractor.Publish();
+            _contractors.Items[contractor.Id] = contractor;
+            return contractor;
+        }
+
         protected override void ConfigureTestServices(IServiceCollection services)
         {
             services.RemoveAll<IContractorRepository>();
@@ -234,7 +304,11 @@ public sealed class ContractorEndpointTests
             Task.FromResult(Items.Values.FirstOrDefault(c => c.OwnerUserId == ownerUserId));
 
         public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Contractor>>([.. Items.Values.Where(c => c.IsPublished).Skip(offset).Take(take)]);
+            Task.FromResult<IReadOnlyList<Contractor>>([.. Items.Values
+                .Where(c => c.IsPublished)
+                .Where(c => governorate is null || c.Governorate == governorate)
+                .Where(c => specialty is null || c.Specialty == specialty)
+                .Skip(offset).Take(take)]);
 
         public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default)
         {

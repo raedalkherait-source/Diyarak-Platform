@@ -115,6 +115,25 @@ public sealed class ContractorTests
     }
 
     [Fact]
+    public async Task Public_profile_is_found_only_once_published()
+    {
+        var repo = new InMemoryContractorRepo();
+        var create = new CreateContractorUseCase(repo, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var getPublic = new GetPublicContractorUseCase(repo);
+        Contractor contractor = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+
+        Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(contractor.Id)).Error);
+
+        contractor.Publish();
+        Result<Contractor> found = await getPublic.ExecuteAsync(contractor.Id);
+
+        Assert.True(found.IsSuccess);
+        Assert.Equal(contractor.Id, found.Value.Id);
+        Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(Guid.NewGuid())).Error);
+        Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(Guid.Empty)).Error);
+    }
+
+    [Fact]
     public void Domain_validates_name_length()
     {
         Assert.Throws<ArgumentException>(() =>

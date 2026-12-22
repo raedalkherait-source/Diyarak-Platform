@@ -87,7 +87,7 @@ export const reviewSubjectLabels: Record<string, string> = {
   contractor: "مقاول",
 };
 
-/** Agencies have a page with their reviews; contractors are listed in the directory. */
+/** The public page that shows the reviewed agency or contractor with its reviews. */
 export function reviewSubjectHref(subjectType: string, subjectId: string): string {
-  return subjectType === "agency" ? `/agencies/${subjectId}` : "/contractors";
+  return subjectType === "agency" ? `/agencies/${subjectId}` : `/contractors/${subjectId}`;
 }

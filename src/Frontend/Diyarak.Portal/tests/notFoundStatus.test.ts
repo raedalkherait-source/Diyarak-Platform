@@ -13,6 +13,7 @@ const entityRoutes = [
   { segment: "listings", fetcher: "getListing(id)" },
   { segment: "agencies", fetcher: "getAgency(id, 1)" },
   { segment: "projects", fetcher: "getOffPlanProject(id)" },
+  { segment: "contractors", fetcher: "getContractor(id)" },
 ];
 
 describe("entity pages return a real 404 for missing ids", () => {
@@ -29,7 +30,7 @@ describe("entity pages return a real 404 for missing ids", () => {
 
   it("memoises entity lookups so the layout gate does not double-fetch", () => {
     const api = readFileSync(join(__dirname, "..", "lib", "api.ts"), "utf8");
-    for (const name of ["getListing", "getAgency", "getOffPlanProject"]) {
+    for (const name of ["getListing", "getAgency", "getOffPlanProject", "getContractor"]) {
       expect(api).toMatch(new RegExp(`export const ${name} = cache\\(`));
     }
   });

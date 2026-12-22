@@ -166,3 +166,17 @@ public sealed class ListPublicContractorsUseCase(IContractorRepository repositor
         return Result<IReadOnlyList<Contractor>>.Success(items);
     }
 }
+
+/// <summary>Anyone can open a published contractor profile; unpublished ones are not found.</summary>
+public sealed class GetPublicContractorUseCase(IContractorRepository repository)
+{
+    public async Task<Result<Contractor>> ExecuteAsync(
+        Guid contractorId,
+        CancellationToken cancellationToken = default)
+    {
+        Contractor? contractor = contractorId == Guid.Empty ? null : await repository.FindByIdAsync(contractorId, cancellationToken);
+        return contractor is { IsPublished: true }
+            ? Result.Success(contractor)
+            : Result.Failure<Contractor>(ContractorErrors.NotFound);
+    }
+}

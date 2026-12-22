@@ -124,6 +124,11 @@ export interface PublicContractorsPage {
   hasMore: boolean;
 }
 
+export const getContractor = cache((contractorId: string): Promise<PublicContractor | null> => {
+  if (!/^[0-9a-fA-F-]{36}$/.test(contractorId)) return Promise.resolve(null);
+  return getJson<PublicContractor>(`/api/market/public/contractors/${contractorId}`);
+});
+
 export function listContractors(page = 1, governorate?: string, specialty?: string): Promise<PublicContractorsPage | null> {
   const params = new URLSearchParams({ page: String(page) });
   if (governorate) params.set("governorate", governorate);

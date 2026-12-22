@@ -653,6 +653,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .contractor-desc { font-size: 0.85rem; white-space: pre-line; margin: 0 0 8px; }
 .contractor-phone { font-size: 0.9rem; margin: 0; }
 .contractor-phone a { color: var(--accent); text-decoration: none; }
+.contractor-contact { margin-block-start: 12px; }
 
 /* Pagination numbers */
 .pagination-num { min-width: 40px; text-align: center; }

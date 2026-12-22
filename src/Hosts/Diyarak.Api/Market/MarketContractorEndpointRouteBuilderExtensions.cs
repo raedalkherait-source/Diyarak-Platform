@@ -10,6 +10,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("List public contractors").WithName("ListPublicContractors");
+        endpoints.MapGet("/api/market/public/contractors/{contractorId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("Get a published contractor profile").WithName("GetPublicContractor");
 
         endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Get my contractor profile").WithName("GetMyContractor");
         endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile").WithName("CreateContractor");
@@ -23,13 +24,16 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     internal static async Task<IResult> ListPublicAsync(
         int? page,
         string? governorate,
-        int? specialty,
+        string? specialty,
         ListPublicContractorsUseCase useCase,
         CancellationToken cancellationToken)
     {
-        ContractorSpecialty? parsedSpecialty = specialty.HasValue && Enum.IsDefined((ContractorSpecialty)specialty.Value)
-            ? (ContractorSpecialty)specialty.Value
-            : null;
+        // The portal sends the specialty name ("Plumbing"); its number is accepted too. An unknown
+        // specialty lists every contractor rather than failing.
+        ContractorSpecialty? parsedSpecialty =
+            Enum.TryParse(specialty, ignoreCase: true, out ContractorSpecialty value) && Enum.IsDefined(value)
+                ? value
+                : null;
 
         var result = await useCase.ExecuteAsync(page ?? 1, governorate, parsedSpecialty, cancellationToken);
         if (!result.IsSuccess) return Results.Problem(statusCode: 500);
@@ -44,6 +48,21 @@ public static class MarketContractorEndpointRouteBuilderExtensions
             items = pageItems.Select(ToPublicResponse).ToArray(),
             hasMore,
         });
+    }
+
+    internal static async Task<IResult> GetPublicAsync(
+        string contractorId,
+        HttpContext httpContext,
+        GetPublicContractorUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(contractorId, out Guid parsed))
+            return ErrorResultMapper.ToProblemResult(ContractorErrors.NotFound, httpContext);
+
+        var result = await useCase.ExecuteAsync(parsed, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(ToPublicResponse(result.Value))
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> GetMineAsync(
