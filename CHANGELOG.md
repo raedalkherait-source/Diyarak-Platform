@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add agency package management for moderators: find any agency by name or owner phone at `/admin/agencies`, see its current quota and package history, assign packages and revoke active ones behind a confirmation (ADR-0086)
 - Add a public page per contractor with reviews, call and WhatsApp buttons, and fix the contractor directory's specialty filter, which returned an error for every specialty (ADR-0085)
 - Add review moderation: moderators list every agency and contractor review at `/admin/reviews` and delete abusive or fake ones with a required reason, recorded in the moderation log without the review text; public reviews and ratings update at once after a review is added, deleted or removed; delete buttons on `/admin/reviews` and `/my/projects` are now readable outlined buttons (ADR-0084)
 - Add a moderation log: every moderator decision (suspending or reinstating a listing, dismissing reports, verifying or rejecting an agency, assigning or revoking a package, confirming or rejecting a payment) is recorded in the same transaction with who made it, when, the note and short details; moderators read it at `/admin/log`, and failed decisions leave no entry (ADR-0083)
