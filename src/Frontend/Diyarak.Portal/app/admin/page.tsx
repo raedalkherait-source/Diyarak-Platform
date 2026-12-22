@@ -52,6 +52,7 @@ export default async function AdminPage() {
       <h1>مراجعة الإعلانات</h1>
       <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
       <p className="notice"><Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.</p>
+      <p className="notice"><Link href="/admin/agencies">المكاتب والباقات ←</Link> البحث عن مكتب وإضافة باقة أو إلغاؤها.</p>
 
       <section>
         <h2>مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>
@@ -84,7 +85,7 @@ export default async function AdminPage() {
             <li key={agency.agencyId} className="panel moderation-item">
               <div>
                 <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
-                <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong></p>
+                <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong> · <Link href={`/admin/agencies/${agency.agencyId}`}>الباقات</Link></p>
               </div>
               <form action={decideAgency.bind(null, agency.agencyId)} className="toolbar">
                 <button className="button" type="submit" name="decision" value="verify">توثيق</button>

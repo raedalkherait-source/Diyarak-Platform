@@ -66,7 +66,10 @@ export async function assignPackage(agencyId: string, form: FormData): Promise<v
   const listingQuota = Number(form.get("listingQuota") ?? "0");
   const durationDays = Number(form.get("durationDays") ?? "0");
   const note = String(form.get("note") ?? "").trim() || null;
-  if (!/^[0-9a-f-]{36}$/i.test(agencyId) || listingQuota <= 0 || durationDays <= 0) return;
+  if (!/^[0-9a-f-]{36}$/i.test(agencyId)) return;
+  if (!Number.isInteger(listingQuota) || listingQuota <= 0) return;
+  if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return;
+  if (note && note.length > 500) return;
 
   await managementFetch(`/api/moderation/agencies/${agencyId}/packages`, {
     method: "POST",
@@ -74,7 +77,21 @@ export async function assignPackage(agencyId: string, form: FormData): Promise<v
     allowForbidden: true,
   });
 
-  revalidatePath("/admin");
+  revalidatePath(`/admin/agencies/${agencyId}`);
+  revalidatePath("/admin/agencies");
+}
+
+export async function revokePackage(agencyId: string, packageId: string, form: FormData): Promise<void> {
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(agencyId) || !uuid.test(packageId) || form.get("confirm") !== "on") return;
+
+  await managementFetch(`/api/moderation/agencies/${agencyId}/packages/${packageId}`, {
+    method: "DELETE",
+    allowForbidden: true,
+  });
+
+  revalidatePath(`/admin/agencies/${agencyId}`);
+  revalidatePath("/admin/agencies");
 }
 
 export async function removeReview(reviewId: string, form: FormData): Promise<void> {

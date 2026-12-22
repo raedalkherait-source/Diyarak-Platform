@@ -26,7 +26,8 @@ export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "
 /** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
   if (subjectType === "listing") return `/listings/${subjectId}`;
-  if (subjectType === "agency") return `/agencies/${subjectId}`;
+  // Moderators land on the agency's moderation page, which links to its public page.
+  if (subjectType === "agency") return `/admin/agencies/${subjectId}`;
   return null;
 }
 

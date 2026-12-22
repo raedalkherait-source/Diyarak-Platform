@@ -134,7 +134,7 @@ internal sealed class PostgreSqlAgencyRepository
         VerifiedAt = agency.VerifiedAt,
     };
 
-    private static Agency ToDomain(MarketAgencyRecord record) =>
+    internal static Agency ToDomain(MarketAgencyRecord record) =>
         Agency.Restore(
             record.Id,
             record.OwnerUserId,
