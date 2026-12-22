@@ -1,6 +1,7 @@
 const arabicIndicDigits = /[٠-٩۰-۹]/g;
 
-function toWesternDigits(value: string): string {
+/** Replaces Arabic-Indic and Persian digits with Western ones. */
+export function toWesternDigits(value: string): string {
   return value.replace(arabicIndicDigits, (digit) => {
     const code = digit.charCodeAt(0);
     return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);

@@ -17,6 +17,12 @@ export const metadata: Metadata = {
 };
 
 const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 });
+const fmtSmall = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
+
+/** Rents per square metre are small: keep cents below 100 so 4.33 does not read as 4. */
+function formatPerSquareMeter(value: number): string {
+  return value < 100 ? fmtSmall.format(value) : fmt.format(value);
+}
 
 function groupByArea(entries: PriceReportEntry[]): Map<string, PriceReportEntry[]> {
   const map = new Map<string, PriceReportEntry[]>();
@@ -70,6 +76,7 @@ export default async function PricesPage({
         {isDistrict
           ? "متوسط الأسعار حسب المنطقة — بناءً على الإعلانات المنشورة حالياً."
           : "متوسط الأسعار حسب المحافظة — بناءً على الإعلانات المنشورة حالياً. اضغط على المحافظة لعرض التفاصيل حسب المنطقة."}
+        {" "}«سعر المتر» محسوب من الإعلانات التي ذُكرت مساحتها، ويظهر عند توفر 3 منها على الأقل.
       </p>
 
       {isDistrict && (
@@ -113,6 +120,7 @@ export default async function PricesPage({
                     <th scope="col">متوسط السعر</th>
                     <th scope="col">أقل سعر</th>
                     <th scope="col">أعلى سعر</th>
+                    <th scope="col">سعر المتر</th>
                     <th scope="col">العملة</th>
                   </tr>
                 </thead>
@@ -125,6 +133,7 @@ export default async function PricesPage({
                       <td className="price-avg">{fmt.format(e.averagePrice)}</td>
                       <td>{fmt.format(e.minPrice)}</td>
                       <td>{fmt.format(e.maxPrice)}</td>
+                      <td>{e.averagePricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : formatPerSquareMeter(e.averagePricePerSquareMeter)}</td>
                       <td>{e.currency}</td>
                     </tr>
                   ))}

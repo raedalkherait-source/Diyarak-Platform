@@ -88,7 +88,7 @@ export default function ComparePage() {
 
     Promise.all(
       stored.map((item) =>
-        fetch(`/api/public/listings/${item.id}`)
+        fetch(`/api/listings/${encodeURIComponent(item.id)}`)
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ),

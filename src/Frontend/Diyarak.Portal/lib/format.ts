@@ -14,10 +14,15 @@ export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }
 
+/** An amount with its currency symbol, e.g. "65,000 $" or "1,200,000 ل.س". */
+export function formatAmount(amount: number, currency: string | null): string {
+  const symbol = currency ? (currencyLabels[currency] ?? currency) : "";
+  return `${formatNumber(amount)} ${symbol}`.trim();
+}
+
 export function formatPrice(price: PublicListing["price"]): string {
   if (price.isOnRequest || price.amount === null) return "السعر عند الاتصال";
-  const symbol = price.currency ? (currencyLabels[price.currency] ?? price.currency) : "";
-  return `${formatNumber(price.amount)} ${symbol}`.trim();
+  return formatAmount(price.amount, price.currency);
 }
 
 export function formatArea(area: PublicListingArea | null): string {

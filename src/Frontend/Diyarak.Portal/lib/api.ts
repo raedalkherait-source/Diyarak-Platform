@@ -103,6 +103,9 @@ export interface PriceReportEntry {
   minPrice: number;
   maxPrice: number;
   currency: string;
+  /** Average of price ÷ living area over listings that state one; null under 3 such listings (ADR-0088). */
+  averagePricePerSquareMeter: number | null;
+  areaListingCount: number;
 }
 
 export interface PriceReportResponse {

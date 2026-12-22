@@ -572,6 +572,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .calculator-inputs input[type="range"] { width: 100%; accent-color: var(--accent); }
 .calculator-results { padding: 20px; }
 .calculator-results h2 { margin: 0 0 12px; font-size: 1rem; }
+.estimate-result h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.estimate-result + .estimate-result { margin-block-start: 16px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
 .calculator-summary { display: flex; flex-direction: column; gap: 10px; }
 .calculator-summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .calculator-summary dt { color: var(--muted); font-size: 0.9rem; }
