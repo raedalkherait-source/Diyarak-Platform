@@ -76,3 +76,18 @@ export async function assignPackage(agencyId: string, form: FormData): Promise<v
 
   revalidatePath("/admin");
 }
+
+export async function removeReview(reviewId: string, form: FormData): Promise<void> {
+  const note = String(form.get("note") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId) || note.length === 0 || note.length > 500) return;
+
+  await managementFetch(`/api/moderation/reviews/${reviewId}/remove`, {
+    method: "POST",
+    json: { note },
+    allowForbidden: true,
+  });
+
+  revalidatePath("/admin/reviews");
+  // Ratings show on agency pages, contractor cards and listings of agencies.
+  revalidateTag(publicListingsTag);
+}

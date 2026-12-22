@@ -694,9 +694,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 9");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 10");
 
-                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 3");
+                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 4");
                         });
                 });
 
@@ -1047,6 +1047,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.HasIndex("AuthorUserId", "SubjectId")
                         .IsUnique()
                         .HasDatabaseName("ix_market_reviews_author_subject");
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_market_reviews_created_at_id");
 
                     b.HasIndex("SubjectId", "CreatedAt")
                         .HasDatabaseName("ix_market_reviews_subject_created");

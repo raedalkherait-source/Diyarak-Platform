@@ -98,7 +98,7 @@ export default function MyProjectsPage() {
                 </button>
                 {!project.isPublished && (
                   <button
-                    className="button small danger"
+                    className="button small secondary danger"
                     aria-label={`حذف ${project.name}`}
                     onClick={() => {
                       if (confirm("هل أنت متأكد من حذف هذا المشروع؟")) {

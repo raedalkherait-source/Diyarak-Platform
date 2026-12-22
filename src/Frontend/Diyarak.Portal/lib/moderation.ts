@@ -18,11 +18,12 @@ export const moderationLogActionLabels: Record<string, string> = {
   agencyPackageRevoked: "إلغاء باقة مكتب",
   paymentConfirmed: "تأكيد دفعة",
   paymentRejected: "رفض دفعة",
+  reviewRemoved: "حذف تقييم",
 };
 
-export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder";
+export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review";
 
-/** Where a log entry's subject can be opened; payments have no public page. */
+/** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
   if (subjectType === "listing") return `/listings/${subjectId}`;
   if (subjectType === "agency") return `/agencies/${subjectId}`;
@@ -33,6 +34,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
   listing: "الإعلان",
   agency: "المكتب",
   paymentOrder: "طلب الدفع",
+  review: "التقييم",
 };
 
 const detailLabels: Record<string, string> = {
@@ -43,6 +45,13 @@ const detailLabels: Record<string, string> = {
   listingId: "الإعلان",
   product: "المنتج",
   amount: "المبلغ",
+  reviewedType: "نوع المُقيَّم",
+  reviewedId: "المُقيَّم",
+  rating: "النجوم",
+};
+
+const detailValueLabels: Record<string, Record<string, string>> = {
+  reviewedType: { agency: "مكتب", contractor: "مقاول" },
 };
 
 /** Splits "key=value; key=value" details into labelled parts; unknown keys keep their name. */
@@ -56,7 +65,7 @@ export function parseModerationDetails(details: string | null): { key: string; l
       const separator = part.indexOf("=");
       const key = separator > 0 ? part.slice(0, separator).trim() : part;
       const value = separator > 0 ? part.slice(separator + 1).trim() : "";
-      return { key, label: detailLabels[key] ?? key, value };
+      return { key, label: detailLabels[key] ?? key, value: detailValueLabels[key]?.[value] ?? value };
     });
 }
 
@@ -71,4 +80,14 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /** A UUID as its first 8 characters, enough to tell entries apart; other values are unchanged. */
 export function shortenId(value: string): string {
   return uuidPattern.test(value) ? value.slice(0, 8) : value;
+}
+
+export const reviewSubjectLabels: Record<string, string> = {
+  agency: "مكتب",
+  contractor: "مقاول",
+};
+
+/** Agencies have a page with their reviews; contractors are listed in the directory. */
+export function reviewSubjectHref(subjectType: string, subjectId: string): string {
+  return subjectType === "agency" ? `/agencies/${subjectId}` : "/contractors";
 }

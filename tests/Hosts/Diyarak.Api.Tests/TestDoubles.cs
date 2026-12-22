@@ -182,8 +182,11 @@ internal sealed class EmptyContractorRepository : IContractorRepository
         Task.CompletedTask;
 }
 
-internal sealed class EmptyReviewRepository : IReviewRepository
+internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerationQuery
 {
+    public Task<ReviewModerationPage> ListRecentAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReviewModerationPage([], false));
+
     public Task<Review?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult<Review?>(null);
 

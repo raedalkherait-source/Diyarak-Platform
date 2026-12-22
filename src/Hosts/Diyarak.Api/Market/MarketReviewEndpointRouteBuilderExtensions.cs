@@ -1,16 +1,23 @@
 using Diyarak.Market.Application.Reviews;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace Diyarak.Api.Market;
 
 public static class MarketReviewEndpointRouteBuilderExtensions
 {
+    /// <summary>The output cache policy of the public review routes.</summary>
+    public const string CachePolicy = "PublicReviews";
+
+    /// <summary>The output cache tag evicted whenever a review is added or deleted.</summary>
+    public const string CacheTag = "reviews";
+
     public static IEndpointRouteBuilder MapMarketReviewEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("List reviews for a subject").WithName("ListReviews");
-        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput("Public").WithTags("Reviews").WithSummary("Get average rating for a subject").WithName("GetSubjectRating");
+        endpoints.MapGet("/api/market/public/reviews", ListReviewsAsync).AllowAnonymous().CacheOutput(CachePolicy).WithTags("Reviews").WithSummary("List reviews for a subject").WithName("ListReviews");
+        endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput(CachePolicy).WithTags("Reviews").WithSummary("Get average rating for a subject").WithName("GetSubjectRating");
 
         endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Submit a review").WithName("CreateReview");
         endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review").WithName("DeleteReview");
@@ -57,6 +64,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         CreateReviewUseCase useCase,
+        IOutputCacheStore cache,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ReviewSubjectType>(request.SubjectType, ignoreCase: true, out var subjectType))
@@ -67,6 +75,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        await cache.EvictByTagAsync(CacheTag, cancellationToken);
 
         return Results.Created($"/api/market/public/reviews?subjectId={result.Value.SubjectId}", new
         {
@@ -82,11 +91,13 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         DeleteReviewUseCase useCase,
+        IOutputCacheStore cache,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, reviewId, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        await cache.EvictByTagAsync(CacheTag, cancellationToken);
         return Results.NoContent();
     }
 
