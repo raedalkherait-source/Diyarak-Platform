@@ -1,3 +1,5 @@
+using System.Globalization;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 
@@ -41,66 +43,94 @@ public static class AgencyPackageErrors
 public sealed class AssignAgencyPackageUseCase(
     IAgencyRepository agencies,
     IAgencyPackageRepository packages,
+    IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
     TimeProvider timeProvider)
 {
     public async Task<Result<AgencyPackage>> ExecuteAsync(
-        Guid agencyId, int listingQuota, int durationDays, string? note,
+        Guid agencyId, Guid moderatorUserId, int listingQuota, int durationDays, string? note,
         CancellationToken cancellationToken = default)
     {
-        if (agencyId == Guid.Empty || listingQuota <= 0 || durationDays <= 0 || durationDays > 365)
+        if (agencyId == Guid.Empty || moderatorUserId == Guid.Empty || listingQuota <= 0 || durationDays <= 0 || durationDays > 365)
             return Result.Failure<AgencyPackage>(AgencyPackageErrors.InvalidRequest);
 
-        Agency? agency = await agencies.FindByIdAsync(agencyId, cancellationToken);
-        if (agency is null)
-            return Result.Failure<AgencyPackage>(AgencyPackageErrors.AgencyNotFound);
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                Agency? agency = await agencies.FindByIdAsync(agencyId, token);
+                if (agency is null)
+                    return Result.Failure<AgencyPackage>(AgencyPackageErrors.AgencyNotFound);
 
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        AgencyPackage package;
+                DateTimeOffset now = timeProvider.GetUtcNow();
+                AgencyPackage package;
 
-        try
-        {
-            package = AgencyPackage.Create(
-                Guid.NewGuid(), agencyId, listingQuota,
-                now.AddDays(durationDays), note, now);
-        }
-        catch (ArgumentException)
-        {
-            return Result.Failure<AgencyPackage>(AgencyPackageErrors.InvalidRequest);
-        }
+                try
+                {
+                    package = AgencyPackage.Create(
+                        Guid.NewGuid(), agencyId, listingQuota,
+                        now.AddDays(durationDays), note, now);
+                }
+                catch (ArgumentException)
+                {
+                    return Result.Failure<AgencyPackage>(AgencyPackageErrors.InvalidRequest);
+                }
 
-        await packages.AddAsync(package, cancellationToken);
-        return Result.Success(package);
+                await packages.AddAsync(package, token);
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(
+                        now, moderatorUserId, ModerationLogAction.AgencyPackageAssigned, ModerationLogSubject.Agency, agencyId, note,
+                        string.Create(CultureInfo.InvariantCulture, $"packageId={package.Id}; listingQuota={listingQuota}; durationDays={durationDays}")),
+                    token);
+                return Result.Success(package);
+            },
+            cancellationToken);
     }
 }
 
 /// <summary>Moderators revoke a package early.</summary>
-public sealed class RevokeAgencyPackageUseCase(IAgencyPackageRepository packages, TimeProvider timeProvider)
+public sealed class RevokeAgencyPackageUseCase(
+    IAgencyPackageRepository packages,
+    IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// Revokes <paramref name="packageId"/> only when it belongs to <paramref name="agencyId"/>;
     /// a package of another agency is reported as not found.
     /// </summary>
-    public async Task<Result> ExecuteAsync(Guid agencyId, Guid packageId, CancellationToken cancellationToken = default)
+    public async Task<Result> ExecuteAsync(Guid agencyId, Guid packageId, Guid moderatorUserId, CancellationToken cancellationToken = default)
     {
-        if (agencyId == Guid.Empty || packageId == Guid.Empty)
+        if (agencyId == Guid.Empty || packageId == Guid.Empty || moderatorUserId == Guid.Empty)
             return Result.Failure(AgencyPackageErrors.InvalidRequest);
 
-        AgencyPackage? package = await packages.FindByIdAsync(packageId, cancellationToken);
-        if (package is null || package.AgencyId != agencyId)
-            return Result.Failure(AgencyPackageErrors.PackageNotFound);
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                AgencyPackage? package = await packages.FindByIdAsync(packageId, token);
+                if (package is null || package.AgencyId != agencyId)
+                    return Result.Failure(AgencyPackageErrors.PackageNotFound);
 
-        try
-        {
-            package.Revoke(timeProvider.GetUtcNow());
-        }
-        catch (InvalidOperationException)
-        {
-            return Result.Failure(AgencyPackageErrors.AlreadyRevoked);
-        }
+                DateTimeOffset now = timeProvider.GetUtcNow();
+                try
+                {
+                    package.Revoke(now);
+                }
+                catch (InvalidOperationException)
+                {
+                    return Result.Failure(AgencyPackageErrors.AlreadyRevoked);
+                }
 
-        return await packages.TrySaveAsync(package, cancellationToken)
-            ? Result.Success()
-            : Result.Failure(AgencyPackageErrors.PackageNotFound);
+                if (!await packages.TrySaveAsync(package, token))
+                    return Result.Failure(AgencyPackageErrors.PackageNotFound);
+
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(
+                        now, moderatorUserId, ModerationLogAction.AgencyPackageRevoked, ModerationLogSubject.Agency, agencyId,
+                        details: string.Create(CultureInfo.InvariantCulture, $"packageId={package.Id}")),
+                    token);
+                return Result.Success();
+            },
+            cancellationToken);
     }
 }
 

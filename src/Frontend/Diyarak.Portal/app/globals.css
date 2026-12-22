@@ -343,6 +343,14 @@ img { max-width: 100%; display: block; }
 .report-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .report-list li { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
 .report-list p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.moderation-log-item { display: grid; gap: 6px; }
+.moderation-log-item p { margin: 0; }
+.moderation-log-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.moderation-log-note { background: var(--bg); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+.moderation-log-details { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 0.875rem; color: var(--muted); }
+.moderation-log-details div { display: flex; gap: 6px; min-width: 0; }
+.moderation-log-details dt::after { content: ":"; }
+.moderation-log-details dd { margin: 0; overflow-wrap: anywhere; }
 .moderation-actions { display: grid; gap: 10px; align-content: start; }
 .suspend-form { display: grid; gap: 8px; }
 @media (max-width: 700px) { .moderation-item { grid-template-columns: 1fr; } }

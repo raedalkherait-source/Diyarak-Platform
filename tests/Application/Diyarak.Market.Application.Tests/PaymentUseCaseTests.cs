@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -49,7 +50,8 @@ public sealed class PaymentUseCaseTests
         MarketListing listing = Create(publish: true);
         var orders = new Orders();
         var promotions = new Promotions();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
+        var log = new RecordingModerationLog();
+        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
 
         PaymentOrder first = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
         Assert.True((await decide.ExecuteAsync(first.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
@@ -59,6 +61,10 @@ public sealed class PaymentUseCaseTests
         PaymentOrder second = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing30Days, PaymentMethod.BankTransfer, "BANK-2")).Value;
         Assert.True((await decide.ExecuteAsync(second.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
         Assert.Equal((Now.AddDays(7), Now.AddDays(37)), promotions.Periods[1]);
+
+        Assert.Equal([first.Id, second.Id], log.Entries.Select(entry => entry.SubjectId));
+        Assert.All(log.Entries, entry => Assert.Equal((ModerationLogAction.PaymentConfirmed, ModerationLogSubject.PaymentOrder, Moderator), (entry.Action, entry.SubjectType, entry.ModeratorUserId)));
+        Assert.StartsWith($"listingId={listing.Id}; product=FeaturedListing7Days; amount=", log.Entries[0].Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -67,7 +73,8 @@ public sealed class PaymentUseCaseTests
         MarketListing listing = Create(publish: true);
         var orders = new Orders();
         var promotions = new Promotions();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), new FakeTimeProvider(Now));
+        var log = new RecordingModerationLog();
+        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
         PaymentOrder order = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
 
         Assert.Equal(PaymentErrors.InvalidRequest, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Reject, " ")).Error);
@@ -75,6 +82,8 @@ public sealed class PaymentUseCaseTests
 
         Assert.Equal(PaymentOrderStatus.Rejected, rejected.Value.Status);
         Assert.Empty(promotions.Periods);
+        ModerationLogEntry entry = Assert.Single(log.Entries);
+        Assert.Equal((ModerationLogAction.PaymentRejected, "لم يصل المبلغ"), (entry.Action, entry.Note));
     }
 
     private static CreatePaymentOrderUseCase CreateUseCase(MarketListing listing, Orders orders) =>

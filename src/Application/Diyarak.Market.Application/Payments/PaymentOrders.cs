@@ -1,3 +1,5 @@
+using System.Globalization;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -257,6 +259,7 @@ public sealed class DecidePaymentOrderUseCase(
     IPaymentOrderStore orders,
     IListingPromotionStore promotions,
     IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
     TimeProvider timeProvider)
 {
     public async Task<Result<PaymentOrder>> ExecuteAsync(
@@ -303,6 +306,16 @@ public sealed class DecidePaymentOrderUseCase(
                     await promotions.AddAsync(order.ListingId, order.Id, start, start.AddDays(PaymentProducts.FeaturedDays(order.Product)), token);
                 }
 
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(
+                        now,
+                        moderatorId,
+                        decision == PaymentDecision.Confirm ? ModerationLogAction.PaymentConfirmed : ModerationLogAction.PaymentRejected,
+                        ModerationLogSubject.PaymentOrder,
+                        order.Id,
+                        decision == PaymentDecision.Reject ? note : null,
+                        string.Create(CultureInfo.InvariantCulture, $"listingId={order.ListingId}; product={order.Product}; amount={order.Price.Amount} {order.Price.Currency}")),
+                    token);
                 return Result.Success(order);
             },
             cancellationToken);

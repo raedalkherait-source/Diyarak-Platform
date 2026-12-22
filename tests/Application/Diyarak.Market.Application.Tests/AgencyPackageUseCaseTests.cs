@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -11,6 +12,8 @@ namespace Diyarak.Market.Application.Tests;
 
 public sealed class AgencyPackageUseCaseTests
 {
+    private static readonly Guid Moderator = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
     private static readonly DateTimeOffset Now = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -66,14 +69,19 @@ public sealed class AgencyPackageUseCaseTests
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
-        Result<AgencyPackage> result = await useCase.ExecuteAsync(agency.Id, 50, 90, "Premium package");
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        Result<AgencyPackage> result = await useCase.ExecuteAsync(agency.Id, Moderator, 50, 90, "Premium package");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(50, result.Value.ListingQuota);
         Assert.Equal(Now.AddDays(90), result.Value.ExpiresAt);
         Assert.Equal("Premium package", result.Value.Note);
+        ModerationLogEntry entry = Assert.Single(log.Entries);
+        Assert.Equal((ModerationLogAction.AgencyPackageAssigned, ModerationLogSubject.Agency, agency.Id, Moderator, Now), (entry.Action, entry.SubjectType, entry.SubjectId, entry.ModeratorUserId, entry.OccurredAt));
+        Assert.Equal("Premium package", entry.Note);
+        Assert.Equal($"packageId={result.Value.Id}; listingQuota=50; durationDays=90", entry.Details);
     }
 
     [Fact]
@@ -82,12 +90,14 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
-        Result<AgencyPackage> result = await useCase.ExecuteAsync(Guid.NewGuid(), 50, 90, null);
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        Result<AgencyPackage> result = await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 50, 90, null);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(AgencyPackageErrors.AgencyNotFound, result.Error);
+        Assert.Empty(log.Entries);
     }
 
     [Fact]
@@ -96,12 +106,14 @@ public sealed class AgencyPackageUseCaseTests
         var agencies = new InMemoryAgencyRepository();
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
-        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, 50, 90, null)).Error);
-        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), 0, 90, null)).Error);
-        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), 50, 0, null)).Error);
-        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), 50, 366, null)).Error);
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Moderator, 50, 90, null)).Error);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 0, 90, null)).Error);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 50, 0, null)).Error);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 50, 366, null)).Error);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Guid.Empty, 50, 90, null)).Error);
     }
 
     [Fact]
@@ -112,17 +124,20 @@ public sealed class AgencyPackageUseCaseTests
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        var assignUseCase = new AssignAgencyPackageUseCase(agencies, packages, clock);
-        Result<AgencyPackage> assigned = await assignUseCase.ExecuteAsync(agency.Id, 50, 90, null);
+        var assignUseCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        Result<AgencyPackage> assigned = await assignUseCase.ExecuteAsync(agency.Id, Moderator, 50, 90, null);
 
-        var revokeUseCase = new RevokeAgencyPackageUseCase(packages, clock);
-        Result result = await revokeUseCase.ExecuteAsync(agency.Id, assigned.Value.Id);
+        var revokeUseCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock);
+        Result result = await revokeUseCase.ExecuteAsync(agency.Id, assigned.Value.Id, Moderator);
         Assert.True(result.IsSuccess);
 
         AgencyPackage? revoked = await packages.FindByIdAsync(assigned.Value.Id);
         Assert.NotNull(revoked);
         Assert.True(revoked.IsRevoked);
+        Assert.Equal([ModerationLogAction.AgencyPackageAssigned, ModerationLogAction.AgencyPackageRevoked], log.Entries.Select(entry => entry.Action));
+        Assert.Equal($"packageId={assigned.Value.Id}", log.Entries[1].Details);
     }
 
     [Fact]
@@ -130,9 +145,10 @@ public sealed class AgencyPackageUseCaseTests
     {
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        var useCase = new RevokeAgencyPackageUseCase(packages, clock);
-        Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid(), Guid.NewGuid())).Error);
+        var useCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock);
+        Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid(), Guid.NewGuid(), Moderator)).Error);
     }
 
     [Fact]
@@ -145,23 +161,24 @@ public sealed class AgencyPackageUseCaseTests
         await agencies.TryAddAsync(other);
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
 
-        Result<AgencyPackage> assigned = await new AssignAgencyPackageUseCase(agencies, packages, clock)
-            .ExecuteAsync(owner.Id, 50, 90, null);
+        Result<AgencyPackage> assigned = await new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock).ExecuteAsync(owner.Id, Moderator, 50, 90, null);
 
-        Result result = await new RevokeAgencyPackageUseCase(packages, clock).ExecuteAsync(other.Id, assigned.Value.Id);
+        Result result = await new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock).ExecuteAsync(other.Id, assigned.Value.Id, Moderator);
 
         Assert.Equal(AgencyPackageErrors.PackageNotFound, result.Error);
         AgencyPackage? stored = await packages.FindByIdAsync(assigned.Value.Id);
         Assert.NotNull(stored);
         Assert.False(stored.IsRevoked);
+        Assert.Equal([ModerationLogAction.AgencyPackageAssigned], log.Entries.Select(entry => entry.Action));
     }
 
     [Fact]
     public async Task Revoke_with_empty_agency_is_invalid()
     {
-        var useCase = new RevokeAgencyPackageUseCase(new InMemoryPackageRepository(), new FakeTimeProvider(Now));
-        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Guid.NewGuid())).Error);
+        var useCase = new RevokeAgencyPackageUseCase(new InMemoryPackageRepository(), new StubMarketTransactionRunner(), new RecordingModerationLog(), new FakeTimeProvider(Now));
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Guid.NewGuid(), Moderator)).Error);
     }
 
     [Fact]

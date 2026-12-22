@@ -1,0 +1,129 @@
+using Diyarak.Platform.BuildingBlocks;
+
+namespace Diyarak.Market.Application.Moderation;
+
+public enum ModerationLogAction
+{
+    ListingSuspended = 1,
+    ListingReinstated = 2,
+    ListingReportsDismissed = 3,
+    AgencyVerified = 4,
+    AgencyRejected = 5,
+    AgencyPackageAssigned = 6,
+    AgencyPackageRevoked = 7,
+    PaymentConfirmed = 8,
+    PaymentRejected = 9,
+}
+
+public enum ModerationLogSubject
+{
+    Listing = 1,
+    Agency = 2,
+    PaymentOrder = 3,
+}
+
+/// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>
+/// <param name="Id">The entry's identifier.</param>
+/// <param name="OccurredAt">When the decision was made.</param>
+/// <param name="ModeratorUserId">The moderator who made it.</param>
+/// <param name="Action">What was decided.</param>
+/// <param name="SubjectType">What kind of record the decision was about.</param>
+/// <param name="SubjectId">The listing, agency or payment order.</param>
+/// <param name="Note">The moderator's own note, such as a suspension or rejection reason.</param>
+/// <param name="Details">
+/// Facts recorded by the platform, as invariant <c>key=value</c> pairs separated by <c>; </c>, such
+/// as the package quota or the payment amount; never free text from a user.
+/// </param>
+public sealed record ModerationLogEntry(
+    Guid Id,
+    DateTimeOffset OccurredAt,
+    Guid ModeratorUserId,
+    ModerationLogAction Action,
+    ModerationLogSubject SubjectType,
+    Guid SubjectId,
+    string? Note,
+    string? Details)
+{
+    /// <summary>Longest note kept; moderator notes are capped well below this elsewhere.</summary>
+    public const int MaximumNoteLength = 1000;
+
+    public const int MaximumDetailsLength = 500;
+}
+
+/// <param name="Entry">The recorded decision.</param>
+/// <param name="ModeratorPhoneNumber">The moderator's phone number, or null once their account is deleted.</param>
+public sealed record ModerationLogItem(
+    ModerationLogEntry Entry,
+    string? ModeratorPhoneNumber);
+
+/// <param name="Items">Entries on this page, newest first.</param>
+/// <param name="HasMore">Whether an older page exists.</param>
+public sealed record ModerationLogPage(
+    IReadOnlyList<ModerationLogItem> Items,
+    bool HasMore);
+
+/// <summary>Append-only record of moderator decisions.</summary>
+public interface IModerationLog
+{
+    /// <summary>Saves the entry; inside a transaction it commits or rolls back with the decision.</summary>
+    public Task AppendAsync(
+        ModerationLogEntry entry,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Entries newest first.</summary>
+    public Task<ModerationLogPage> ListAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Builds log entries with a fresh id and truncated text, so a long note never fails a decision.</summary>
+public static class ModerationLogEntries
+{
+    public static ModerationLogEntry Create(
+        DateTimeOffset occurredAt,
+        Guid moderatorUserId,
+        ModerationLogAction action,
+        ModerationLogSubject subjectType,
+        Guid subjectId,
+        string? note = null,
+        string? details = null) =>
+        new(
+            Guid.NewGuid(),
+            occurredAt,
+            moderatorUserId,
+            action,
+            subjectType,
+            subjectId,
+            Truncate(string.IsNullOrWhiteSpace(note) ? null : note.Trim(), ModerationLogEntry.MaximumNoteLength),
+            Truncate(details, ModerationLogEntry.MaximumDetailsLength));
+
+    private static string? Truncate(string? value, int length) =>
+        value is { Length: > 0 } text && text.Length > length ? text[..length] : value;
+}
+
+public static class ModerationLogErrors
+{
+    public static Error InvalidRequest { get; } =
+        Error.Validation(
+            "moderation.log.invalid_request",
+            "The page must be between 1 and 200.");
+}
+
+/// <summary>Lists moderator decisions, newest first, for moderators.</summary>
+public sealed class ListModerationLogUseCase(IModerationLog log)
+{
+    public const int PageSize = 50;
+
+    public const int MaximumPage = 200;
+
+    public async Task<Result<ModerationLogPage>> ExecuteAsync(
+        int page,
+        CancellationToken cancellationToken = default)
+    {
+        if (page is < 1 or > MaximumPage)
+            return Result.Failure<ModerationLogPage>(ModerationLogErrors.InvalidRequest);
+
+        return Result.Success(await log.ListAsync((page - 1) * PageSize, PageSize, cancellationToken));
+    }
+}

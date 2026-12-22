@@ -14,6 +14,7 @@ public sealed class ModerationUseCaseTests
 
     private readonly Listings _listings = new();
     private readonly Reports _reports = new();
+    private readonly RecordingModerationLog _log = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -76,6 +77,11 @@ public sealed class ModerationUseCaseTests
 
         Assert.True((await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate)).IsSuccess);
         Assert.Equal(ListingStatus.Published, listing.Status);
+
+        Assert.Equal(
+            [(ModerationLogAction.ListingSuspended, "احتيال مؤكد", "resolvedReports=1"), (ModerationLogAction.ListingReinstated, null, null)],
+            _log.Entries.Select(entry => (entry.Action, entry.Note, entry.Details)));
+        Assert.All(_log.Entries, entry => Assert.Equal((ModerationLogSubject.Listing, listing.Id, Moderator, _timeProvider.GetUtcNow()), (entry.SubjectType, entry.SubjectId, entry.ModeratorUserId, entry.OccurredAt)));
     }
 
     [Fact]
@@ -89,6 +95,8 @@ public sealed class ModerationUseCaseTests
         Assert.Equal(ListingStatus.Published, listing.Status);
         Assert.Equal(ListingReportResolution.Dismissed, Assert.Single(_reports.Items).Resolution);
         Assert.Empty(await new ListModerationQueueUseCase(_listings, _reports).ExecuteAsync());
+        ModerationLogEntry entry = Assert.Single(_log.Entries);
+        Assert.Equal((ModerationLogAction.ListingReportsDismissed, "resolvedReports=1"), (entry.Action, entry.Details));
     }
 
     [Fact]
@@ -101,9 +109,10 @@ public sealed class ModerationUseCaseTests
         Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate)).Error);
         Assert.Equal(ModerationErrors.ListingNotFound, (await moderate.ExecuteAsync(Guid.NewGuid(), Moderator, ModerationAction.DismissReports)).Error);
         Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(listing.Id, Guid.Empty, ModerationAction.DismissReports)).Error);
+        Assert.Empty(_log.Entries);
     }
 
-    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _timeProvider);
+    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _timeProvider);
 
     private MarketListing Add(bool publish)
     {

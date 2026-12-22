@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
@@ -139,37 +140,63 @@ public enum AgencyVerificationDecision
 }
 
 /// <summary>Moderators verify or reject a pending agency (authorization is enforced by the host).</summary>
-public sealed class DecideAgencyVerificationUseCase(IAgencyRepository agencies, TimeProvider timeProvider)
+public sealed class DecideAgencyVerificationUseCase(
+    IAgencyRepository agencies,
+    IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
+    TimeProvider timeProvider)
 {
-    public async Task<Result<Agency>> ExecuteAsync(Guid agencyId, AgencyVerificationDecision decision, string? note, CancellationToken cancellationToken = default)
+    public async Task<Result<Agency>> ExecuteAsync(
+        Guid agencyId,
+        Guid moderatorUserId,
+        AgencyVerificationDecision decision,
+        string? note,
+        CancellationToken cancellationToken = default)
     {
-        Agency? agency = agencyId == Guid.Empty ? null : await agencies.FindByIdAsync(agencyId, cancellationToken);
-        if (agency is null)
-            return Result.Failure<Agency>(AgencyErrors.NotFound);
-
-        long version = agency.Version;
-
-        try
-        {
-            if (decision == AgencyVerificationDecision.Verify)
-                agency.Verify(timeProvider.GetUtcNow());
-            else if (decision == AgencyVerificationDecision.Reject)
-                agency.Reject(note ?? string.Empty);
-            else
-                return Result.Failure<Agency>(AgencyErrors.InvalidRequest);
-        }
-        catch (ArgumentException)
-        {
+        if (moderatorUserId == Guid.Empty || !Enum.IsDefined(decision))
             return Result.Failure<Agency>(AgencyErrors.InvalidRequest);
-        }
-        catch (InvalidOperationException)
-        {
-            return Result.Failure<Agency>(AgencyErrors.InvalidTransition);
-        }
 
-        return await agencies.TrySaveAsync(agency, version, cancellationToken)
-            ? Result.Success(agency)
-            : Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                Agency? agency = agencyId == Guid.Empty ? null : await agencies.FindByIdAsync(agencyId, token);
+                if (agency is null)
+                    return Result.Failure<Agency>(AgencyErrors.NotFound);
+
+                long version = agency.Version;
+                DateTimeOffset now = timeProvider.GetUtcNow();
+
+                try
+                {
+                    if (decision == AgencyVerificationDecision.Verify)
+                        agency.Verify(now);
+                    else
+                        agency.Reject(note ?? string.Empty);
+                }
+                catch (ArgumentException)
+                {
+                    return Result.Failure<Agency>(AgencyErrors.InvalidRequest);
+                }
+                catch (InvalidOperationException)
+                {
+                    return Result.Failure<Agency>(AgencyErrors.InvalidTransition);
+                }
+
+                if (!await agencies.TrySaveAsync(agency, version, token))
+                    return Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
+
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(
+                        now,
+                        moderatorUserId,
+                        decision == AgencyVerificationDecision.Verify ? ModerationLogAction.AgencyVerified : ModerationLogAction.AgencyRejected,
+                        ModerationLogSubject.Agency,
+                        agency.Id,
+                        decision == AgencyVerificationDecision.Reject ? note : null),
+                    token);
+                return Result.Success(agency);
+            },
+            cancellationToken);
     }
 }
 

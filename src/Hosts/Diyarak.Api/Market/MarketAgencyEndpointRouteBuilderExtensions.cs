@@ -29,10 +29,10 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         moderation.RequireAuthorization(ModerationEndpointRouteBuilderExtensions.ModeratorPolicy);
         moderation.WithMetadata(MarketManagementEndpointMetadata.Instance);
         moderation.MapGet(string.Empty, ListPendingAsync).WithTags("Agency Moderation").WithSummary("List pending agency verifications").WithName("ListPendingAgencies");
-        moderation.MapPost("/{agencyId}/verify", (string agencyId, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(agencyId, AgencyVerificationDecision.Verify, null, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Verify an agency").WithName("VerifyAgency");
-        moderation.MapPost("/{agencyId}/reject", (string agencyId, RejectAgencyRequest? request, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
-            DecideAsync(agencyId, AgencyVerificationDecision.Reject, request?.Note, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Reject an agency").WithName("RejectAgency");
+        moderation.MapPost("/{agencyId}/verify", (string agencyId, IAuthenticatedActorAccessor actor, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
+            DecideAsync(agencyId, AgencyVerificationDecision.Verify, null, actor, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Verify an agency").WithName("VerifyAgency");
+        moderation.MapPost("/{agencyId}/reject", (string agencyId, RejectAgencyRequest? request, IAuthenticatedActorAccessor actor, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token) =>
+            DecideAsync(agencyId, AgencyVerificationDecision.Reject, request?.Note, actor, useCase, http, token)).WithTags("Agency Moderation").WithSummary("Reject an agency").WithName("RejectAgency");
 
         moderation.MapPost("/{agencyId}/packages", AssignPackageAsync).WithTags("Agency Moderation").WithSummary("Assign a package to an agency").WithName("AssignAgencyPackage");
         moderation.MapDelete("/{agencyId}/packages/{packageId}", RevokePackageAsync).WithTags("Agency Moderation").WithSummary("Revoke an agency package").WithName("RevokeAgencyPackage");
@@ -115,12 +115,12 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         return Results.Ok(new PendingAgenciesResponse([.. pending.Select(ToOwnerResponse)]));
     }
 
-    internal static async Task<IResult> DecideAsync(string agencyId, AgencyVerificationDecision decision, string? note, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> DecideAsync(string agencyId, AgencyVerificationDecision decision, string? note, IAuthenticatedActorAccessor actor, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsed))
             return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
 
-        Result<Agency> result = await useCase.ExecuteAsync(parsed, decision, note, token);
+        Result<Agency> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), decision, note, token);
         return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
@@ -139,13 +139,13 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     }
 
     internal static async Task<IResult> AssignPackageAsync(
-        string agencyId, AssignPackageRequest? request,
+        string agencyId, AssignPackageRequest? request, IAuthenticatedActorAccessor actor,
         AssignAgencyPackageUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsed) || request is null || request.ListingQuota is not > 0 || request.DurationDays is not > 0)
             return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
-        Result<AgencyPackage> result = await useCase.ExecuteAsync(parsed, request.ListingQuota.Value, request.DurationDays.Value, request.Note, token);
+        Result<AgencyPackage> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), request.ListingQuota.Value, request.DurationDays.Value, request.Note, token);
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, http);
 
@@ -156,13 +156,13 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     }
 
     internal static async Task<IResult> RevokePackageAsync(
-        string agencyId, string packageId,
+        string agencyId, string packageId, IAuthenticatedActorAccessor actor,
         RevokeAgencyPackageUseCase useCase, HttpContext http, CancellationToken token)
     {
         if (!Guid.TryParse(agencyId, out Guid parsedAgencyId) || !Guid.TryParse(packageId, out Guid parsedPackageId))
             return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
-        Result result = await useCase.ExecuteAsync(parsedAgencyId, parsedPackageId, token);
+        Result result = await useCase.ExecuteAsync(parsedAgencyId, parsedPackageId, actor.GetRequiredUserId(), token);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
