@@ -11,3 +11,13 @@ export function jsonForScript(value: unknown): string {
     .replace(/&/g, "\\u0026")
     .replace(/[\u2028\u2029]/g, (character) => (character === "\u2028" ? "\\u2028" : "\\u2029"));
 }
+
+/** The support team's WhatsApp number in E.164, and as shown on the page. */
+export const supportWhatsAppNumber = "+4915771194435";
+export const supportWhatsAppDisplay = "+49 1577 1194435";
+
+/** A wa.me link to the support team with an Arabic greeting already typed. */
+export function supportWhatsAppHref(): string {
+  const text = encodeURIComponent("مرحباً فريق ديارك،");
+  return `https://wa.me/${supportWhatsAppNumber.slice(1)}?text=${text}`;
+}
