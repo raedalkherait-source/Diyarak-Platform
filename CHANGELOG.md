@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix listing photos in container builds, which pointed at localhost, and the `/my/projects` and `/my/contractor` pages, which never loaded the owner's projects or profile
 - Fix the WhatsApp button on `/contact`, which opened a placeholder link; it now opens a chat with the support number, and cards in the contact, tools, contractor and project grids line up again
 - Add agency package management for moderators: find any agency by name or owner phone at `/admin/agencies`, see its current quota and package history, assign packages and revoke active ones behind a confirmation (ADR-0086)
 - Add a public page per contractor with reviews, call and WhatsApp buttons, and fix the contractor directory's specialty filter, which returned an error for every specialty (ADR-0085)
