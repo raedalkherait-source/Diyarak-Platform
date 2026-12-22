@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Platform.Domain.Primitives;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ public sealed class AgencyPackageModerationEndpointTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.False(factory.Package(packageOfA.Id).IsRevoked);
+        Assert.Empty(factory.Log.Entries);
     }
 
     [Fact]
@@ -47,6 +49,9 @@ public sealed class AgencyPackageModerationEndpointTests
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.True(factory.Package(packageOfA.Id).IsRevoked);
+
+        ModerationLogEntry entry = Assert.Single(factory.Log.Entries);
+        Assert.Equal((ModerationLogAction.AgencyPackageRevoked, agencyA.Id, ModeratorId), (entry.Action, entry.SubjectId, entry.ModeratorUserId));
     }
 
     [Fact]
@@ -91,6 +96,8 @@ public sealed class AgencyPackageModerationEndpointTests
 
         public AgencyPackage Package(Guid packageId) => _packages.Items[packageId];
 
+        public InMemoryModerationLog Log { get; } = new();
+
         protected override IHost CreateHost(IHostBuilder builder)
         {
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
@@ -113,6 +120,8 @@ public sealed class AgencyPackageModerationEndpointTests
             services.AddSingleton<IAgencyPackageRepository>(_packages);
             services.RemoveAll<IPublisherPhoneLookup>();
             services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IModerationLog>();
+            services.AddSingleton<IModerationLog>(Log);
         }
     }
 

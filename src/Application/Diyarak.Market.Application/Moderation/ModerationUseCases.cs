@@ -1,3 +1,4 @@
+using System.Globalization;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -117,6 +118,7 @@ public sealed class ModerateListingUseCase(
     IMarketListingRepository listings,
     IListingReportRepository reports,
     IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
     TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(
@@ -151,6 +153,9 @@ public sealed class ModerateListingUseCase(
                         report.Resolve(ListingReportResolution.Dismissed, moderatorUserId, now);
 
                     await reports.SaveResolutionsAsync(open, token);
+                    await log.AppendAsync(
+                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingReportsDismissed, ModerationLogSubject.Listing, listingId, details: ReportCount(open)),
+                        token);
                     return Result.Success();
                 }
 
@@ -177,10 +182,22 @@ public sealed class ModerateListingUseCase(
                         report.Resolve(ListingReportResolution.ListingSuspended, moderatorUserId, now);
 
                     await reports.SaveResolutionsAsync(open, token);
+                    await log.AppendAsync(
+                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listingId, note, ReportCount(open)),
+                        token);
+                }
+                else
+                {
+                    await log.AppendAsync(
+                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingReinstated, ModerationLogSubject.Listing, listingId),
+                        token);
                 }
 
                 return Result.Success();
             },
             cancellationToken);
     }
+
+    private static string ReportCount(IReadOnlyList<ListingReport> resolved) =>
+        string.Create(CultureInfo.InvariantCulture, $"resolvedReports={resolved.Count}");
 }

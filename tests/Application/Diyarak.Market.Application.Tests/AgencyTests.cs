@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Microsoft.Extensions.Time.Testing;
@@ -9,6 +10,8 @@ namespace Diyarak.Market.Application.Tests;
 public sealed class AgencyTests
 {
     private static readonly Guid Owner = Guid.NewGuid();
+
+    private static readonly Guid Moderator = Guid.NewGuid();
 
     [Fact]
     public void Verification_lifecycle_and_rename_resets_the_badge()
@@ -88,16 +91,22 @@ public sealed class AgencyTests
         var repository = new Repository();
         Agency agency = Agency.Create(Guid.NewGuid(), Owner, "مكتب حمص", null, "Homs", "حمص");
         repository.Items.Add(agency);
-        var decide = new DecideAgencyVerificationUseCase(repository, new FakeTimeProvider(Now));
+        var log = new RecordingModerationLog();
+        var decide = new DecideAgencyVerificationUseCase(repository, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
 
-        Assert.Equal(AgencyErrors.InvalidTransition, (await decide.ExecuteAsync(agency.Id, AgencyVerificationDecision.Verify, null)).Error);
+        Assert.Equal(AgencyErrors.InvalidTransition, (await decide.ExecuteAsync(agency.Id, Moderator, AgencyVerificationDecision.Verify, null)).Error);
 
         Result<Agency> requested = await new RequestAgencyVerificationUseCase(repository).ExecuteAsync(Owner, "HMS-1", agency.Version);
         Assert.True(requested.IsSuccess);
 
-        Result<Agency> verified = await decide.ExecuteAsync(agency.Id, AgencyVerificationDecision.Verify, null);
+        Result<Agency> verified = await decide.ExecuteAsync(agency.Id, Moderator, AgencyVerificationDecision.Verify, null);
         Assert.True(verified.IsSuccess);
         Assert.Equal(Now, verified.Value.VerifiedAt);
+
+        // Only the successful decision is logged, attributed to the moderator.
+        ModerationLogEntry entry = Assert.Single(log.Entries);
+        Assert.Equal((ModerationLogAction.AgencyVerified, ModerationLogSubject.Agency, agency.Id, Moderator), (entry.Action, entry.SubjectType, entry.SubjectId, entry.ModeratorUserId));
+        Assert.Equal(AgencyErrors.InvalidRequest, (await decide.ExecuteAsync(agency.Id, Guid.Empty, AgencyVerificationDecision.Verify, null)).Error);
     }
 
     private static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);

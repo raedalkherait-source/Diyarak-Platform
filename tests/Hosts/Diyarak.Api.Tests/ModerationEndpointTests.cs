@@ -111,6 +111,50 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Decisions_are_recorded_in_the_moderation_log_only_moderators_can_read()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: true);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{listing.Id}/suspend", new { note = "صور مضللة" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{listing.Id}/suspend", new { note = "" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/log")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/log")).StatusCode);
+
+        HttpResponseMessage response = await moderator.GetAsync("/api/moderation/log");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+
+        using JsonDocument log = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, log.RootElement.GetProperty("page").GetInt32());
+        Assert.False(log.RootElement.GetProperty("hasMore").GetBoolean());
+        JsonElement entry = Assert.Single(log.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("listingSuspended", entry.GetProperty("action").GetString());
+        Assert.Equal("listing", entry.GetProperty("subjectType").GetString());
+        Assert.Equal(listing.Id, entry.GetProperty("subjectId").GetGuid());
+        Assert.Equal(ModeratorPhone, entry.GetProperty("moderatorPhoneNumber").GetString());
+        Assert.Equal("صور مضللة", entry.GetProperty("note").GetString());
+        Assert.Equal("resolvedReports=0", entry.GetProperty("details").GetString());
+        Assert.False(entry.TryGetProperty("moderatorUserId", out _));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("201")]
+    [InlineData("abc")]
+    [InlineData("-1")]
+    public async Task Moderation_log_rejects_invalid_pages(string page)
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+
+        HttpResponseMessage response = await factory.ClientFor(ModeratorId).GetAsync($"/api/moderation/log?page={page}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public void Invalid_moderator_phone_configuration_fails_at_startup()
     {
         using var factory = new TestApiFactory(["0911000111"]);
@@ -122,6 +166,8 @@ public sealed class ModerationEndpointTests
     {
         private readonly InMemoryListings _listings = new();
         private readonly InMemoryReports _reports = new();
+
+        public InMemoryModerationLog Log { get; } = new() { Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone } };
 
         public MarketListing AddListing(bool publish)
         {
@@ -166,6 +212,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IListingReportRepository>(_reports);
             services.RemoveAll<IListingModerationQuery>();
             services.AddSingleton<IListingModerationQuery>(_listings);
+            services.RemoveAll<IModerationLog>();
+            services.AddSingleton<IModerationLog>(Log);
         }
     }
 

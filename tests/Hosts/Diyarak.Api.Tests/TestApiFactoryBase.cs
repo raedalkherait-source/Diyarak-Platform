@@ -107,6 +107,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
         services.RemoveAll<IMarketTransactionRunner>();
         services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IModerationLog>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IModerationLog>(new InMemoryModerationLog());
         services.RemoveAll<IListingStatisticsStore>();
         services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
         services.RemoveAll<ISavedSearchAlertNotifier>();

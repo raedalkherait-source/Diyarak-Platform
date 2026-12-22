@@ -1,3 +1,4 @@
+using System.Globalization;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Moderation;
@@ -54,6 +55,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
         group.MapPost("/listings/{listingId}/dismiss-reports", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
+        group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
         return endpoints;
     }
@@ -89,6 +91,36 @@ internal static class ModerationEndpointRouteBuilderExtensions
     {
         IReadOnlyList<ModerationQueueItem> items = await useCase.ExecuteAsync(cancellationToken);
         return Results.Ok(new ModerationQueueResponse([.. items.Select(ToItemResponse)]));
+    }
+
+    internal static async Task<IResult> LogAsync(
+        ListModerationLogUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        string? pageValue = httpContext.Request.Query["page"];
+        int page = 1;
+        if (!string.IsNullOrEmpty(pageValue) && !int.TryParse(pageValue, NumberStyles.None, CultureInfo.InvariantCulture, out page))
+            return ErrorResultMapper.ToProblemResult(ModerationLogErrors.InvalidRequest, httpContext);
+
+        Result<ModerationLogPage> result = await useCase.ExecuteAsync(page, cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        return Results.Ok(new ModerationLogResponse(
+            [.. result.Value.Items.Select(item => new ModerationLogItemResponse(
+                item.Entry.Id,
+                item.Entry.OccurredAt,
+                item.ModeratorPhoneNumber,
+                item.Entry.Action,
+                item.Entry.SubjectType,
+                item.Entry.SubjectId,
+                item.Entry.Note,
+                item.Entry.Details))],
+            page,
+            result.Value.HasMore));
     }
 
     internal static async Task<IResult> SuspendedAsync(ListSuspendedListingsUseCase useCase, CancellationToken cancellationToken)
@@ -165,4 +197,16 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ModerationQueueResponse(IReadOnlyList<ModerationItemResponse> Items);
 
     internal sealed record ModerationListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items);
+
+    internal sealed record ModerationLogItemResponse(
+        Guid Id,
+        DateTimeOffset OccurredAt,
+        string? ModeratorPhoneNumber,
+        ModerationLogAction Action,
+        ModerationLogSubject SubjectType,
+        Guid SubjectId,
+        string? Note,
+        string? Details);
+
+    internal sealed record ModerationLogResponse(IReadOnlyList<ModerationLogItemResponse> Items, int Page, bool HasMore);
 }

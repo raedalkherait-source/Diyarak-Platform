@@ -23,6 +23,37 @@ internal sealed class DirectResolver : IExternalIdentityResolver
         Task.FromResult(Guid.TryParse(identity.Subject, out Guid id) ? id : (Guid?)null);
 }
 
+internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderation.IModerationLog
+{
+    private readonly List<Diyarak.Market.Application.Moderation.ModerationLogEntry> _entries = [];
+
+    public IReadOnlyDictionary<Guid, string> Phones { get; init; } = new Dictionary<Guid, string>();
+
+    public IReadOnlyList<Diyarak.Market.Application.Moderation.ModerationLogEntry> Entries
+    {
+        get
+        {
+            lock (_entries)
+                return [.. _entries];
+        }
+    }
+
+    public Task AppendAsync(Diyarak.Market.Application.Moderation.ModerationLogEntry entry, CancellationToken cancellationToken = default)
+    {
+        lock (_entries)
+            _entries.Add(entry);
+        return Task.CompletedTask;
+    }
+
+    public Task<Diyarak.Market.Application.Moderation.ModerationLogPage> ListAsync(int skip, int take, CancellationToken cancellationToken = default)
+    {
+        List<Diyarak.Market.Application.Moderation.ModerationLogEntry> newestFirst = [.. Entries.OrderByDescending(entry => entry.OccurredAt).ThenByDescending(entry => entry.Id)];
+        return Task.FromResult(new Diyarak.Market.Application.Moderation.ModerationLogPage(
+            [.. newestFirst.Skip(skip).Take(take).Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Phones.GetValueOrDefault(entry.ModeratorUserId)))],
+            newestFirst.Count > skip + take));
+    }
+}
+
 internal sealed class PassThroughTransactionRunner : IMarketTransactionRunner
 {
     public Task<Result> ExecuteAsync(Func<CancellationToken, Task<Result>> operation, CancellationToken cancellationToken = default) =>
