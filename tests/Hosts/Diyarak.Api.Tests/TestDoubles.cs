@@ -187,8 +187,8 @@ internal sealed class EmptyContractorRepository : IContractorRepository
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 }
 
 internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerationQuery

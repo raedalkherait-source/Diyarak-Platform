@@ -212,6 +212,21 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
+    public async Task Delete_of_a_profile_changed_meanwhile_returns_409_and_keeps_it()
+    {
+        using var factory = new TestApiFactory();
+        Contractor contractor = factory.SeedContractor(UserId);
+        factory.Contractors.ChangedByAnotherRequest = true;
+        using HttpClient client = factory.ClientFor(UserId);
+
+        HttpResponseMessage response = await client.DeleteAsync($"/api/market/contractor/{contractor.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("market.contractor.concurrent_modification", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.True(factory.Contractors.Items.ContainsKey(contractor.Id));
+    }
+
+    [Fact]
     public async Task Delete_published_returns_400()
     {
         using var factory = new TestApiFactory();
@@ -258,6 +273,8 @@ public sealed class ContractorEndpointTests
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryContractorRepository _contractors = new();
+
+        public InMemoryContractorRepository Contractors => _contractors;
 
         public Contractor SeedContractor(Guid ownerUserId)
         {
@@ -322,10 +339,9 @@ public sealed class ContractorEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            Items.Remove(id);
-            return Task.CompletedTask;
-        }
+        public bool ChangedByAnotherRequest { get; set; }
+
+        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+            Task.FromResult(!ChangedByAnotherRequest && Items.Remove(id));
     }
 }

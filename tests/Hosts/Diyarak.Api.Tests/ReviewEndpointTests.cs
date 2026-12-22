@@ -219,11 +219,8 @@ public sealed class ReviewEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            Items.Remove(id);
-            return Task.CompletedTask;
-        }
+        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Remove(id));
     }
 
     private sealed class InMemoryReviewRepository : IReviewRepository

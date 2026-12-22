@@ -52,7 +52,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
           {contractor.isPublished ? null : (
             <section className="panel" aria-labelledby="delete-contractor-title">
               <h2 id="delete-contractor-title">حذف الملف</h2>
-              <p className="notice">يُزال ملفك من ديارك نهائياً ولا يمكن استرجاعه. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
+              <p className="notice">يُزال ملفك والتقييمات المكتوبة عنه من ديارك نهائياً، ولا يمكن استرجاعها. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
               <form action={deleteContractor.bind(null, contractor.id)} className="danger-confirm-form">
                 <label className="checkbox-field">
                   <input type="checkbox" name="confirm" value="yes" required />

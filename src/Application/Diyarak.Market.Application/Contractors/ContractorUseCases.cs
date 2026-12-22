@@ -10,7 +10,12 @@ public interface IContractorRepository
     public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default);
     public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default);
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default);
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the profile and the reviews about it, together. Returns <see langword="false"/>, and
+    /// deletes nothing, when the profile changed since <paramref name="expectedVersion"/>.
+    /// </summary>
+    public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default);
 }
 
 public static class ContractorErrors
@@ -131,7 +136,10 @@ public sealed class DeleteContractorUseCase(IContractorRepository repository)
         if (contractor.IsPublished)
             return Result.Failure(ContractorErrors.CannotDeletePublished);
 
-        await repository.DeleteAsync(contractorId, cancellationToken);
+        // The version guards the check above: a profile published in the meantime is not deleted.
+        if (!await repository.TryDeleteAsync(contractorId, contractor.Version, cancellationToken))
+            return Result.Failure(ContractorErrors.ConcurrentModification);
+
         return Result.Success();
     }
 }
