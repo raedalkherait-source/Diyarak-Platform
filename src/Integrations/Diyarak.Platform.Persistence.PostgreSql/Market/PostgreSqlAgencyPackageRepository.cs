@@ -79,7 +79,7 @@ internal sealed class PostgreSqlAgencyPackageRepository : IAgencyPackageReposito
         RevokedAt = package.RevokedAt,
     };
 
-    private static AgencyPackage ToDomain(MarketAgencyPackageRecord record) =>
+    internal static AgencyPackage ToDomain(MarketAgencyPackageRecord record) =>
         AgencyPackage.Restore(
             record.Id, record.AgencyId, record.ListingQuota,
             record.ExpiresAt, record.Note, record.CreatedAt,

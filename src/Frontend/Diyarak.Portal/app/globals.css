@@ -654,6 +654,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .contractor-phone { font-size: 0.9rem; margin: 0; }
 .contractor-phone a { color: var(--accent); text-decoration: none; }
 .contractor-contact { margin-block-start: 12px; }
+.agency-search { margin-block: 16px; align-items: flex-end; }
+.agency-search .field { flex: 1 1 240px; margin: 0; }
+.agency-search input { width: 100%; }
+.agency-moderation-name { font-size: 1.1rem; margin: 0 0 4px; }
+.agency-quota { margin-block: 16px; }
+.package-form { display: grid; gap: 12px; }
+.package-form .button { justify-self: start; }
+.nowrap { white-space: nowrap; }
 
 /* Pagination numbers */
 .pagination-num { min-width: 40px; text-align: center; }

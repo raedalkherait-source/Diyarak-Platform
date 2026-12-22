@@ -37,6 +37,8 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         moderation.MapPost("/{agencyId}/packages", AssignPackageAsync).WithTags("Agency Moderation").WithSummary("Assign a package to an agency").WithName("AssignAgencyPackage");
         moderation.MapDelete("/{agencyId}/packages/{packageId}", RevokePackageAsync).WithTags("Agency Moderation").WithSummary("Revoke an agency package").WithName("RevokeAgencyPackage");
         moderation.MapGet("/{agencyId}/packages", ListPackagesAsync).WithTags("Agency Moderation").WithSummary("List agency packages").WithName("ListAgencyPackages");
+        moderation.MapGet("/search", SearchForModerationAsync).WithTags("Agency Moderation").WithSummary("Find agencies by name or owner phone").WithName("SearchAgenciesForModeration");
+        moderation.MapGet("/{agencyId}", GetForModerationAsync).WithTags("Agency Moderation").WithSummary("Get an agency with its owner phone and active package").WithName("GetAgencyForModeration");
 
         endpoints.MapGet("/api/market/quota", GetQuotaAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Get my listing quota").WithName("GetMyListingQuota");
 
@@ -180,6 +182,47 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             new PackageDetailResponse(p.Id, p.ListingQuota, p.ExpiresAt, p.Note, p.CreatedAt, p.IsRevoked, p.RevokedAt))]));
     }
 
+    internal static async Task<IResult> SearchForModerationAsync(SearchAgenciesForModerationUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+
+        string? pageValue = http.Request.Query["page"];
+        int page = 1;
+        if (!string.IsNullOrEmpty(pageValue) && !int.TryParse(pageValue, NumberStyles.None, CultureInfo.InvariantCulture, out page))
+            return ErrorResultMapper.ToProblemResult(AgencyModerationErrors.InvalidRequest, http);
+
+        Result<AgencyForModerationPage> result = await useCase.ExecuteAsync(http.Request.Query["q"], page, token);
+        return result.IsSuccess
+            ? Results.Ok(new ModerationAgenciesResponse([.. result.Value.Items.Select(ToModerationResponse)], page, result.Value.HasMore))
+            : ErrorResultMapper.ToProblemResult(result.Error, http);
+    }
+
+    internal static async Task<IResult> GetForModerationAsync(string agencyId, GetAgencyForModerationUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(agencyId, out Guid parsed))
+            return ErrorResultMapper.ToProblemResult(AgencyModerationErrors.NotFound, http);
+
+        Result<AgencyForModeration> result = await useCase.ExecuteAsync(parsed, token);
+        return result.IsSuccess
+            ? Results.Ok(ToModerationResponse(result.Value))
+            : ErrorResultMapper.ToProblemResult(result.Error, http);
+    }
+
+    private static ModerationAgencyResponse ToModerationResponse(AgencyForModeration item) =>
+        new(
+            item.Agency.Id,
+            item.Agency.Name,
+            item.Agency.Governorate,
+            item.Agency.City,
+            item.Agency.VerificationStatus.ToString(),
+            item.Agency.RegistrationNumber,
+            item.Agency.VerifiedAt,
+            item.OwnerPhoneNumber,
+            item.ActivePackage is { } package
+                ? new PackageResponse(package.Id, package.ListingQuota, package.ExpiresAt, package.Note, package.CreatedAt)
+                : null);
+
     private static OwnerAgencyResponse ToOwnerResponse(Agency agency) =>
         new(
             agency.Id,
@@ -213,6 +256,20 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         DateTimeOffset? VerifiedAt);
 
     internal sealed record PendingAgenciesResponse(IReadOnlyList<OwnerAgencyResponse> Items);
+
+    /// <summary>The moderators' view: the owner's phone and the package that sets the listing quota.</summary>
+    internal sealed record ModerationAgencyResponse(
+        Guid AgencyId,
+        string Name,
+        string? Governorate,
+        string City,
+        string VerificationStatus,
+        string? RegistrationNumber,
+        DateTimeOffset? VerifiedAt,
+        string? OwnerPhoneNumber,
+        PackageResponse? ActivePackage);
+
+    internal sealed record ModerationAgenciesResponse(IReadOnlyList<ModerationAgencyResponse> Items, int Page, bool HasMore);
 
     /// <summary>The public profile; never includes the owner or the registration number.</summary>
     internal sealed record PublicAgencyProfileResponse(

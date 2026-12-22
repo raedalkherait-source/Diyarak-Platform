@@ -97,6 +97,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
         services.RemoveAll<IAgencyPackageRepository>();
         services.AddSingleton<IAgencyPackageRepository>(new EmptyPackageRepository());
+        services.RemoveAll<IAgencyModerationQuery>();
+        services.AddSingleton<IAgencyModerationQuery>(new EmptyAgencyModerationQuery());
         services.RemoveAll<IActiveListingCounter>();
         services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
         services.RemoveAll<IContractorRepository>();

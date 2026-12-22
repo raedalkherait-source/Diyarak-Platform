@@ -625,7 +625,7 @@ internal sealed class PostgreSqlPublishedListingQuery
         return query;
     }
 
-    private static string EscapeLikePattern(string value) =>
+    internal static string EscapeLikePattern(string value) =>
         value
             .Replace(@"\", @"\\", StringComparison.Ordinal)
             .Replace("%", @"\%", StringComparison.Ordinal)

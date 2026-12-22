@@ -137,6 +137,15 @@ internal sealed class EmptyAgencyRepository : IAgencyRepository
         Task.FromResult(true);
 }
 
+internal sealed class EmptyAgencyModerationQuery : IAgencyModerationQuery
+{
+    public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerPhoneNumber, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new AgencyForModerationPage([], false));
+
+    public Task<AgencyForModeration?> FindAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        Task.FromResult<AgencyForModeration?>(null);
+}
+
 internal sealed class EmptyPackageRepository : IAgencyPackageRepository
 {
     public Task<AgencyPackage?> FindByIdAsync(Guid packageId, CancellationToken cancellationToken = default) =>

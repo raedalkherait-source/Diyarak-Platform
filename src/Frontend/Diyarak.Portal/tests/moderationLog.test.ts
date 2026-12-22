@@ -30,7 +30,7 @@ describe("moderation log labels", () => {
 
   it("links listings and agencies but not payment orders", () => {
     expect(moderationLogSubjectHref("listing", "abc")).toBe("/listings/abc");
-    expect(moderationLogSubjectHref("agency", "abc")).toBe("/agencies/abc");
+    expect(moderationLogSubjectHref("agency", "abc")).toBe("/admin/agencies/abc");
     expect(moderationLogSubjectHref("paymentOrder", "abc")).toBeNull();
     expect(moderationLogSubjectHref("review", "abc")).toBeNull();
   });
