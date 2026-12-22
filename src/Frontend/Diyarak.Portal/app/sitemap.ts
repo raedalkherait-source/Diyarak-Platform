@@ -49,17 +49,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
+  // Agency pages are reached through their listings, so they are collected from the same pages.
+  // Only verified agencies: the others are not indexed.
+  const agencies = new Set<string>();
   try {
     for (let page = 1; (page - 1) * 100 < maximumListings; page++) {
       const result = await searchListings(new URLSearchParams({ page: String(page), pageSize: "100" }));
       if (!result) break;
-      for (const listing of result.items)
+      for (const listing of result.items) {
         entries.push({ url: `${base}/listings/${listing.listingId}`, changeFrequency: "weekly", priority: 0.7 });
+        if (listing.agency?.verified) agencies.add(listing.agency.agencyId);
+      }
       if (!result.hasMore) break;
     }
   } catch {
     // A sitemap without listings is better than a failing one; the next revalidation retries.
   }
+  for (const agencyId of agencies)
+    entries.push({ url: `${base}/agencies/${agencyId}`, changeFrequency: "weekly", priority: 0.6 });
 
   try {
     for (let page = 1; page <= 50; page++) {
