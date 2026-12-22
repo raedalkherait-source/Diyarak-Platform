@@ -1,6 +1,4 @@
 /** @type {import('next').NextConfig} */
-const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
-
 const nextConfig = {
   poweredByHeader: false,
   // Container builds set NEXT_OUTPUT=standalone for a minimal runtime image; local development
@@ -20,24 +18,10 @@ const nextConfig = {
     // Photo uploads go through a server action, one file per call (API limit: 10 MB).
     serverActions: { bodySizeLimit: "11mb" },
   },
-  async rewrites() {
-    // Photos are served through the portal origin so pages need no cross-origin image access.
-    return [
-      {
-        source: "/media/listings/:listingId/photos/:photoId",
-        destination: `${apiUrl}/api/market/public/listings/:listingId/photos/:photoId`,
-      },
-    ];
-  },
+  // No rewrites(): they are fixed when the image is built, and the container build has no
+  // DIYARAK_API_URL. Listing photos go through app/media/listings/.../route.ts instead (ADR-0087).
   async headers() {
     return [
-      {
-        source: "/media/listings/:path*",
-        headers: [
-          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
-      },
       {
         source: "/:path*",
         headers: [

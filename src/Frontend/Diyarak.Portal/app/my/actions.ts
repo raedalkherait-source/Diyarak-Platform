@@ -465,23 +465,47 @@ export async function createOffPlanProject(_state: OffPlanProjectFormState, form
   redirect("/my/projects?notice=created");
 }
 
-export async function updateOffPlanProject(projectId: string, expectedVersion: number, _state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
+/** The version comes from a hidden field, so it is the one the page last rendered, not the first. */
+function formVersion(form: FormData): number | null {
+  const version = Number(form.get("version"));
+  return Number.isSafeInteger(version) && version >= 0 ? version : null;
+}
+
+export async function updateOffPlanProject(projectId: string, _state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
+  const expectedVersion = formVersion(form);
+  if (!isListingId(projectId) || expectedVersion === null) return { status: "error", message: errorMessage("market.offplan.not_found") };
   const payload = { ...parseOffPlanForm(form), expectedVersion };
   const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "PUT", json: payload });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
-  revalidatePath("/my/projects");
+  revalidateProject(projectId);
   return { status: "saved", message: "تم حفظ التعديلات." };
 }
 
-export async function toggleOffPlanPublish(projectId: string, expectedVersion: number, publish: boolean): Promise<void> {
-  await managementFetch(`/api/market/offplan/${projectId}/publish`, { method: "PUT", json: { expectedVersion, publish } });
+/** Failed management actions come back to the page with the API's code, shown through errorMessage. */
+function failedTo(page: string, result: { status: number; code: string | null }): never {
+  redirect(`${page}?error=${encodeURIComponent(result.code ?? String(result.status))}`);
+}
+
+function revalidateProject(projectId: string): void {
   revalidatePath("/my/projects");
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function toggleOffPlanPublish(projectId: string, expectedVersion: number, publish: boolean): Promise<void> {
+  if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
+  const result = await managementFetch(`/api/market/offplan/${projectId}/publish`, { method: "PUT", json: { expectedVersion, publish } });
+  revalidateProject(projectId);
+  if (!result.ok) failedTo("/my/projects", result);
   redirect(`/my/projects?notice=${publish ? "published" : "unpublished"}`);
 }
 
-export async function deleteOffPlanProject(projectId: string): Promise<void> {
-  await managementFetch(`/api/market/offplan/${projectId}`, { method: "DELETE" });
-  revalidatePath("/my/projects");
+export async function deleteOffPlanProject(projectId: string, form: FormData): Promise<void> {
+  if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
+  if (form.get("confirm") !== "yes") failedTo("/my/projects", { status: 400, code: "confirm_required" });
+  const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "DELETE" });
+  revalidateProject(projectId);
+  if (!result.ok) failedTo("/my/projects", result);
   redirect("/my/projects?notice=deleted");
 }
 
@@ -520,23 +544,36 @@ export async function createContractor(_state: ContractorFormState, form: FormDa
   redirect("/my/contractor?notice=created");
 }
 
-export async function updateContractor(contractorId: string, expectedVersion: number, _state: ContractorFormState, form: FormData): Promise<ContractorFormState> {
+export async function updateContractor(contractorId: string, _state: ContractorFormState, form: FormData): Promise<ContractorFormState> {
+  const expectedVersion = formVersion(form);
+  if (!isListingId(contractorId) || expectedVersion === null) return { status: "error", message: errorMessage("market.contractor.not_found") };
   const payload = parseContractorForm(form);
   const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
-  revalidatePath("/my/contractor");
+  revalidateContractor(contractorId);
   return { status: "saved", message: "تم حفظ التعديلات." };
 }
 
-export async function toggleContractorPublish(contractorId: string, expectedVersion: number, publish: boolean): Promise<void> {
-  await managementFetch(`/api/market/contractor/${contractorId}/publish`, { method: "PUT", json: { version: expectedVersion, publish } });
+function revalidateContractor(contractorId: string): void {
   revalidatePath("/my/contractor");
+  revalidatePath("/contractors");
+  revalidatePath(`/contractors/${contractorId}`);
+}
+
+export async function toggleContractorPublish(contractorId: string, expectedVersion: number, publish: boolean): Promise<void> {
+  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}/publish`, { method: "PUT", json: { version: expectedVersion, publish } });
+  revalidateContractor(contractorId);
+  if (!result.ok) failedTo("/my/contractor", result);
   redirect(`/my/contractor?notice=${publish ? "published" : "unpublished"}`);
 }
 
-export async function deleteContractor(contractorId: string): Promise<void> {
-  await managementFetch(`/api/market/contractor/${contractorId}`, { method: "DELETE" });
-  revalidatePath("/my/contractor");
+export async function deleteContractor(contractorId: string, form: FormData): Promise<void> {
+  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
+  if (form.get("confirm") !== "yes") failedTo("/my/contractor", { status: 400, code: "confirm_required" });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "DELETE" });
+  revalidateContractor(contractorId);
+  if (!result.ok) failedTo("/my/contractor", result);
   redirect("/my/contractor?notice=deleted");
 }
 

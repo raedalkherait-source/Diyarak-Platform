@@ -1,93 +1,74 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContractorForm, type OwnerContractor } from "@/components/ContractorForm";
+import { errorMessage } from "@/lib/errors";
+import { managementFetch } from "@/lib/managementApi";
+import { deleteContractor, toggleContractorPublish } from "../actions";
 
-import { useActionState } from "react";
-import { governorateLabels, contractorSpecialtyLabels } from "@/lib/labels";
-import {
-  createContractor,
-  updateContractor,
-  toggleContractorPublish,
-  deleteContractor,
-  type ContractorFormState,
-} from "../actions";
+export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
 
-const governorates = Object.entries(governorateLabels);
-const specialties = Object.entries(contractorSpecialtyLabels);
+type Props = { searchParams: Promise<{ notice?: string; error?: string }> };
 
-interface ContractorData {
-  id: string;
-  name: string;
-  description: string | null;
-  governorate: string;
-  district: string | null;
-  specialty: string;
-  phone: string;
-  isPublished: boolean;
-  version: number;
-}
+const notices: Record<string, string> = {
+  created: "أُنشئ ملفك كمسودة. انشره ليظهر في دليل المقاولين.",
+  published: "نُشر ملفك، ويظهر الآن في دليل المقاولين.",
+  unpublished: "أُلغي نشر ملفك.",
+  deleted: "حُذف ملفك.",
+};
 
-function ContractorForm({ existing }: { existing: ContractorData | null }) {
-  const isNew = !existing;
-  const action = isNew
-    ? createContractor
-    : updateContractor.bind(null, existing.id, existing.version);
+/** The signed-in user's contractor profile, loaded on the server with the session token (ADR-0087). */
+export default async function ContractorManagementPage({ searchParams }: Props) {
+  const { notice, error } = await searchParams;
+  const result = await managementFetch<OwnerContractor>("/api/market/contractor");
+  const contractor = result.ok ? result.value : null;
+  const unavailable = !result.ok && result.status !== 404;
 
-  const [state, formAction, pending] = useActionState<ContractorFormState, FormData>(action, {});
-
-  return (
-    <form action={formAction} className="form-stack">
-      {state.status === "error" && <p className="form-error" role="alert">{state.message}</p>}
-      {state.status === "saved" && <p className="form-success" role="status">{state.message}</p>}
-
-      <label className="field">
-        الاسم
-        <input name="name" autoComplete="name" required minLength={2} maxLength={100} defaultValue={existing?.name ?? ""} />
-      </label>
-
-      <label className="field">
-        الوصف
-        <textarea name="description" maxLength={2000} rows={3} defaultValue={existing?.description ?? ""} />
-      </label>
-
-      <label className="field">
-        المحافظة
-        <select name="governorate" required defaultValue={existing?.governorate ?? ""}>
-          <option value="">اختر</option>
-          {governorates.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </label>
-
-      <label className="field">
-        المنطقة
-        <input name="district" maxLength={100} defaultValue={existing?.district ?? ""} />
-      </label>
-
-      <label className="field">
-        التخصص
-        <select name="specialty" required defaultValue={existing?.specialty ?? "GeneralConstruction"}>
-          {specialties.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </label>
-
-      <label className="field">
-        رقم الهاتف
-        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={existing?.phone ?? ""} dir="ltr" />
-      </label>
-
-      <button type="submit" className="button" disabled={pending}>
-        {isNew ? "إنشاء الملف" : "حفظ التعديلات"}
-      </button>
-    </form>
-  );
-}
-
-export default function ContractorManagementPage() {
   return (
     <div className="container section narrow-form">
+      <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>ملف المقاول</h1>
-      <p className="notice">
-        أنشئ ملفك كمقاول أو متعهد ليظهر في دليل المقاولين.
-      </p>
-      <ContractorForm existing={null} />
+      {notice && notices[notice] ? <p className="success" role="status">{notices[notice]}</p> : null}
+      {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
+
+      {unavailable ? (
+        <p className="form-error" role="alert">تعذر تحميل ملفك الآن. حدّث الصفحة بعد قليل.</p>
+      ) : contractor ? (
+        <>
+          <div className="toolbar profile-status">
+            <span className={`status status-${contractor.isPublished ? "published" : "draft"}`}>
+              {contractor.isPublished ? "منشور في دليل المقاولين" : "مسودة — لا يظهر في الدليل"}
+            </span>
+            {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
+            <form action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
+              <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
+                {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
+              </button>
+            </form>
+          </div>
+          <section className="panel">
+            <h2>بيانات الملف</h2>
+            <ContractorForm existing={contractor} />
+          </section>
+          {contractor.isPublished ? null : (
+            <section className="panel" aria-labelledby="delete-contractor-title">
+              <h2 id="delete-contractor-title">حذف الملف</h2>
+              <p className="notice">يُزال ملفك من ديارك نهائياً ولا يمكن استرجاعه. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
+              <form action={deleteContractor.bind(null, contractor.id)} className="danger-confirm-form">
+                <label className="checkbox-field">
+                  <input type="checkbox" name="confirm" value="yes" required />
+                  أفهم أن حذف الملف نهائي
+                </label>
+                <button type="submit" className="button secondary danger">احذف الملف نهائياً</button>
+              </form>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="notice">أنشئ ملفك كمقاول أو متعهد، ثم انشره ليظهر في دليل المقاولين.</p>
+          <ContractorForm existing={null} />
+        </>
+      )}
     </div>
   );
 }
