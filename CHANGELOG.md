@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the price per square metre to price reports and `/prices`, and fix `/tools/estimator` and `/compare`, which never loaded their data
 - Fix listing photos in container builds, which pointed at localhost, and the `/my/projects` and `/my/contractor` pages, which never loaded the owner's projects or profile
 - Fix the WhatsApp button on `/contact`, which opened a placeholder link; it now opens a chat with the support number, and cards in the contact, tools, contractor and project grids line up again
 - Add agency package management for moderators: find any agency by name or owner phone at `/admin/agencies`, see its current quota and package history, assign packages and revoke active ones behind a confirmation (ADR-0086)
