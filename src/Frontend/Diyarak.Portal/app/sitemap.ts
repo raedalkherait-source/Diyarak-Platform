@@ -73,5 +73,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Best-effort; the next revalidation retries.
   }
 
+  try {
+    for (let page = 1; page <= 50; page++) {
+      const result = await listContractors(page);
+      if (!result) break;
+      for (const contractor of result.items)
+        entries.push({ url: `${base}/contractors/${contractor.id}`, changeFrequency: "weekly", priority: 0.5 });
+      if (!result.hasMore) break;
+    }
+  } catch {
+    // Best-effort; the next revalidation retries.
+  }
+
   return entries;
 }

@@ -96,10 +96,10 @@ describe("admin pages", () => {
 });
 
 describe("review moderation", () => {
-  it("labels both reviewed types and links agencies to their page", () => {
+  it("labels both reviewed types and links each to its public page", () => {
     expect(Object.keys(reviewSubjectLabels).sort()).toEqual(["agency", "contractor"]);
     expect(reviewSubjectHref("agency", "a1")).toBe("/agencies/a1");
-    expect(reviewSubjectHref("contractor", "c1")).toBe("/contractors");
+    expect(reviewSubjectHref("contractor", "c1")).toBe("/contractors/c1");
   });
 
   it("is reachable from the moderation page, needs a reason and stays out of search", () => {

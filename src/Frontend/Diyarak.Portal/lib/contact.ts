@@ -1,3 +1,5 @@
+import { normalizePhone } from "./phone";
+
 const listingIdPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 export function isListingId(value: string): boolean {
@@ -22,6 +24,22 @@ export function whatsAppLink(baseUrl: string, headline: string, listingUrl: stri
   // encodeURIComponent uses %20 for spaces; WhatsApp does not decode "+" as a space.
   const text = encodeURIComponent(`مرحباً، أنا مهتم بإعلانك على ديارك: ${headline}\n${listingUrl}`);
   return `https://wa.me${url.pathname}?text=${text}`;
+}
+
+/** A tel: link without the spaces people type, in E.164 when the number is a recognisable mobile. */
+export function contractorTelHref(phone: string): string {
+  return `tel:${normalizePhone(phone) ?? phone.replace(/[^\d+]/g, "")}`;
+}
+
+/**
+ * A wa.me link for a contractor's number with a greeting that names the directory, or null when the
+ * number is not a mobile WhatsApp can reach (normalizePhone rejects Syrian landlines).
+ */
+export function contractorWhatsAppHref(phone: string, name: string): string | null {
+  const e164 = normalizePhone(phone);
+  if (!e164) return null;
+  const text = encodeURIComponent(`مرحباً ${name}، وجدتك في دليل المقاولين على ديارك.`);
+  return `https://wa.me/${e164.slice(1)}?text=${text}`;
 }
 
 /** Formats an E.164 Syrian mobile number for display, e.g. +963 912 345 678. */

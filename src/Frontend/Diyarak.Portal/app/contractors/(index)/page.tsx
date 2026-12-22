@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listContractors, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
+import { contractorTelHref } from "@/lib/contact";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
@@ -76,7 +77,7 @@ export default async function ContractorsPage({
         <div className="contractor-grid">
           {items.map((c) => (
             <div key={c.id} className="panel contractor-card">
-              <h2 className="contractor-name">{c.name}</h2>
+              <h2 className="contractor-name"><Link href={`/contractors/${c.id}`}>{c.name}</Link></h2>
               {ratingMap[c.id] != null && ratingMap[c.id]!.count > 0 && (
                 <p className="agency-rating">
                   <span className="stars" aria-hidden="true">
@@ -91,7 +92,7 @@ export default async function ContractorsPage({
               </p>
               {c.description && <p className="contractor-desc">{c.description}</p>}
               <p className="contractor-phone">
-                <a href={`tel:${c.phone}`} dir="ltr" translate="no">{c.phone}</a>
+                <a href={contractorTelHref(c.phone)} dir="ltr" translate="no">{c.phone}</a>
               </p>
             </div>
           ))}
