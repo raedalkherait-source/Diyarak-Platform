@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the footer jumping while uncached pages load, and add verified agency pages to the sitemap
 - Fix deleting a contractor profile, which left its reviews behind, and remove the reviews already orphaned
 - Add the price per square metre to price reports and `/prices`, and fix `/tools/estimator` and `/compare`, which never loaded their data
 - Fix listing photos in container builds, which pointed at localhost, and the `/my/projects` and `/my/contractor` pages, which never loaded the owner's projects or profile
