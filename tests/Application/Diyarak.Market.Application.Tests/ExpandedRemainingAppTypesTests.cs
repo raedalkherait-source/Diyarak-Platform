@@ -60,15 +60,16 @@ public sealed class ExpandedRemainingAppTypesTests
     // --- ModerationAction ---
 
     [Fact]
-    public void ModerationAction_has_three_members()
+    public void ModerationAction_has_four_members()
     {
-        Assert.Equal(3, Enum.GetValues<ModerationAction>().Length);
+        Assert.Equal(4, Enum.GetValues<ModerationAction>().Length);
     }
 
     [Theory]
     [InlineData(ModerationAction.Suspend, 1)]
     [InlineData(ModerationAction.Reinstate, 2)]
     [InlineData(ModerationAction.DismissReports, 3)]
+    [InlineData(ModerationAction.KeepSuspended, 4)]
     public void ModerationAction_expected_values(ModerationAction action, int expected)
     {
         Assert.Equal(expected, (int)action);

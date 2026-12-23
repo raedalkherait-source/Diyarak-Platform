@@ -141,6 +141,9 @@ public enum ModerationAction
     Suspend = 1,
     Reinstate = 2,
     DismissReports = 3,
+
+    /// <summary>Keeps a suspended listing hidden with a new note, answering any review request (ADR-0093).</summary>
+    KeepSuspended = 4,
 }
 
 /// <summary>Applies a moderator decision to a listing and resolves its open reports.</summary>
@@ -161,7 +164,7 @@ public sealed class ModerateListingUseCase(
         if (listingId == Guid.Empty ||
             moderatorUserId == Guid.Empty ||
             !Enum.IsDefined(action) ||
-            (action == ModerationAction.Suspend &&
+            ((action is ModerationAction.Suspend or ModerationAction.KeepSuspended) &&
              (string.IsNullOrWhiteSpace(note) || note.Trim().Length > MarketListing.MaximumModerationNoteLength)))
         {
             return Result.Failure(ModerationErrors.InvalidRequest);
@@ -195,6 +198,8 @@ public sealed class ModerateListingUseCase(
                 {
                     if (action == ModerationAction.Suspend)
                         listing.Suspend(note!);
+                    else if (action == ModerationAction.KeepSuspended)
+                        listing.KeepSuspended(note!);
                     else
                         listing.Reinstate();
                 }
@@ -216,6 +221,12 @@ public sealed class ModerateListingUseCase(
                         ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listingId, note, ReportCount(open)),
                         token);
                 }
+                else if (action == ModerationAction.KeepSuspended)
+                {
+                    await log.AppendAsync(
+                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingKeptSuspended, ModerationLogSubject.Listing, listingId, note),
+                        token);
+                }
                 else
                 {
                     await log.AppendAsync(
@@ -230,4 +241,48 @@ public sealed class ModerateListingUseCase(
 
     private static string ReportCount(IReadOnlyList<ListingReport> resolved) =>
         string.Create(CultureInfo.InvariantCulture, $"resolvedReports={resolved.Count}");
+}
+
+/// <summary>
+/// The publisher of a suspended listing says it is fixed, which puts it first in the moderators'
+/// suspended list (ADR-0093). Asking again keeps the first request's time.
+/// </summary>
+public sealed class RequestListingReviewUseCase(
+    IMarketListingRepository listings,
+    IMarketTransactionRunner transactionRunner,
+    TimeProvider timeProvider)
+{
+    public async Task<Result> ExecuteAsync(Guid listingId, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (listingId == Guid.Empty || actorUserId == Guid.Empty)
+            return Result.Failure(ModerationErrors.InvalidRequest);
+
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                MarketListing? listing = await listings.FindByIdAsync(listingId, token);
+
+                // Missing and non-owned Listings are indistinguishable (ADR-0023).
+                if (listing is null || listing.PublisherUserId != actorUserId)
+                    return Result.Failure(ModerationErrors.ListingNotFound);
+
+                if (listing.ReviewRequestedAt is not null)
+                    return Result.Success();
+
+                long expectedVersion = listing.Version;
+                try
+                {
+                    listing.RequestReview(timeProvider.GetUtcNow());
+                }
+                catch (InvalidOperationException)
+                {
+                    return Result.Failure(ModerationErrors.InvalidTransition);
+                }
+
+                return await listings.TrySaveAsync(listing, expectedVersion, token)
+                    ? Result.Success()
+                    : Result.Failure(ModerationErrors.ConcurrentModification);
+            },
+            cancellationToken);
+    }
 }

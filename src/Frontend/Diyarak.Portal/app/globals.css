@@ -342,6 +342,7 @@ img { max-width: 100%; display: block; }
 .upload-label input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .publish { display: grid; gap: 8px; }
 .status-suspended { background: var(--danger-soft); color: var(--danger); }
+.status-review { background: var(--info-soft); color: var(--info); }
 .report { margin-block-start: 16px; }
 .report summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .report-form { display: grid; gap: 10px; margin-block-start: 10px; max-width: 420px; }

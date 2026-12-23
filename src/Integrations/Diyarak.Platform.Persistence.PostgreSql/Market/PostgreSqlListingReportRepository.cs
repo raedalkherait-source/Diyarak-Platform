@@ -78,7 +78,11 @@ internal sealed class PostgreSqlListingReportRepository
         List<MarketListingRecord> records = await _context.MarketListings
             .AsNoTracking()
             .Where(listing => listing.Status == (int)status)
-            .OrderBy(listing => listing.Id)
+            // Suspended listings whose publisher asked for a review come first, oldest request
+            // first (ADR-0093). Explicit, because providers disagree on where nulls sort.
+            .OrderBy(listing => listing.ReviewRequestedAt == null)
+            .ThenBy(listing => listing.ReviewRequestedAt)
+            .ThenBy(listing => listing.Id)
             .Skip(skip)
             .Take(take)
             .ToListAsync(cancellationToken);

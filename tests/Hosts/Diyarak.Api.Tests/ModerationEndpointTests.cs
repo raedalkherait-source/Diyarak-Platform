@@ -159,6 +159,56 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Owner_asks_for_a_review_and_the_moderator_keeps_the_listing_suspended_with_a_new_note()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: true);
+        MarketListing other = factory.AddListing(publish: true);
+        HttpClient owner = factory.ClientFor(PublisherId);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+        string request = $"/api/market/listings/{listing.Id}/review-request";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().PostAsync(request, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsync(request, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{listing.Id}/suspend", new { note = "صور مضللة" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{other.Id}/suspend", new { note = "مكرر" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await moderator.PostAsync(request, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync("/api/market/listings/not-a-guid/review-request", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsync(request, null)).StatusCode);
+
+        using (JsonDocument mine = JsonDocument.Parse(await owner.GetStringAsync($"/api/market/listings/{listing.Id}")))
+            Assert.Equal(listing.ReviewRequestedAt, mine.RootElement.GetProperty("reviewRequestedAt").GetDateTimeOffset());
+
+        using (JsonDocument list = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/suspended")))
+        {
+            JsonElement[] items = [.. list.RootElement.GetProperty("items").EnumerateArray()];
+            JsonElement requested = items.Single(item => item.GetProperty("listingId").GetGuid() == listing.Id);
+            Assert.Equal(listing.ReviewRequestedAt, requested.GetProperty("reviewRequestedAt").GetDateTimeOffset());
+            Assert.Equal(JsonValueKind.Null, items.Single(item => item.GetProperty("listingId").GetGuid() == other.Id).GetProperty("reviewRequestedAt").ValueKind);
+        }
+
+        string keep = $"/api/moderation/listings/{listing.Id}/keep-suspended";
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(keep, new { note = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await moderator.PostAsJsonAsync(keep, new { note = " " })).StatusCode);
+        Assert.NotNull(listing.ReviewRequestedAt);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync(keep, new { note = "الصورة الثانية لعقار آخر" })).StatusCode);
+
+        using (JsonDocument mine = JsonDocument.Parse(await owner.GetStringAsync($"/api/market/listings/{listing.Id}")))
+        {
+            Assert.Equal("Suspended", mine.RootElement.GetProperty("status").GetString());
+            Assert.Equal("الصورة الثانية لعقار آخر", mine.RootElement.GetProperty("moderationNote").GetString());
+            Assert.Equal(JsonValueKind.Null, mine.RootElement.GetProperty("reviewRequestedAt").ValueKind);
+        }
+
+        using (JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync($"/api/moderation/listings/{listing.Id}")))
+            Assert.Equal(
+                ["listingKeptSuspended", "listingSuspended"],
+                detail.RootElement.GetProperty("history").EnumerateArray().Select(entry => entry.GetProperty("action").GetString()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task Suspend_without_note_is_rejected()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

@@ -4,7 +4,7 @@ import { logout, logoutEverywhere } from "./actions";
 import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { managementFetch, type ManagementListing } from "@/lib/managementApi";
-import { closureReasonLabels, listingStatusLabels } from "@/lib/status";
+import { ownerListingStatusLabel } from "@/lib/status";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
 
 export const metadata: Metadata = { title: "إعلاناتي", robots: { index: false } };
@@ -107,7 +107,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
             <li key={listing.listingId} className="panel my-item">
               <div>
                 <span className={`status status-${listing.status.toLowerCase()}`}>
-                  {listing.closureReason ? label(closureReasonLabels, listing.closureReason) : label(listingStatusLabels, listing.status)}
+                  {ownerListingStatusLabel(listing)}
                 </span>
                 <h2>
                   <Link href={`/my/listings/${listing.listingId}`}>{listing.headline ?? "إعلان بدون عنوان"}</Link>

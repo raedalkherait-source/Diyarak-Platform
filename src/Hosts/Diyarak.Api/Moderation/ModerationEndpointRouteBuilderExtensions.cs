@@ -28,6 +28,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<ListSuspendedListingsUseCase>();
         services.AddScoped<GetListingForModerationUseCase>();
         services.AddScoped<ModerateListingUseCase>();
+        services.AddScoped<RequestListingReviewUseCase>();
         return services;
     }
 
@@ -57,6 +58,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Suspend a listing").WithName("SuspendListing");
         group.MapPost("/listings/{listingId}/reinstate", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
+        group.MapPost("/listings/{listingId}/keep-suspended", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(listingId, ModerationAction.KeepSuspended, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Keep a suspended listing hidden with a new note").WithName("KeepListingSuspended");
         group.MapPost("/listings/{listingId}/dismiss-reports", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
         group.MapGet("/reviews", ReviewsAsync).WithTags("Moderation").WithSummary("List all reviews, newest first").WithName("ListReviewsForModeration");
@@ -262,7 +265,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             listing.Context?.TransactionIntent.ToString(),
             listing.Price is { } price ? new MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code) : null,
             listing.ModerationNote,
-            listing.ClosureReason?.ToString());
+            listing.ClosureReason?.ToString(),
+            listing.ReviewRequestedAt);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 
@@ -290,7 +294,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         string? TransactionIntent,
         MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse? Price,
         string? ModerationNote,
-        string? ClosureReason);
+        string? ClosureReason,
+        DateTimeOffset? ReviewRequestedAt);
 
     internal sealed record ModerationItemResponse(ModerationListingResponse Listing, IReadOnlyList<ModerationReportResponse> OpenReports);
 

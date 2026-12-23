@@ -25,6 +25,9 @@ internal sealed class MarketListingRecordConfiguration
                     "ck_market_listings_moderation_note",
                     "(status = 5) = (moderation_note IS NOT NULL)");
                 tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_review_requested_at",
+                    "review_requested_at IS NULL OR status = 5");
+                tableBuilder.HasCheckConstraint(
                     "ck_market_listings_first_published_at",
                     "(status = 1) = (first_published_at IS NULL)");
             });
@@ -132,6 +135,10 @@ internal sealed class MarketListingRecordConfiguration
         builder.Property(record => record.ModerationNote)
             .HasColumnName("moderation_note")
             .HasColumnType("text");
+
+        builder.Property(record => record.ReviewRequestedAt)
+            .HasColumnName("review_requested_at")
+            .HasColumnType("timestamp with time zone");
 
         builder.Property(record => record.FirstPublishedAt)
             .HasColumnName("first_published_at")

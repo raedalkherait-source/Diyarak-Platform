@@ -74,6 +74,12 @@ public sealed class Listing : AggregateRoot<Guid>
     /// <summary>Why a moderator suspended the listing; shown to the publisher.</summary>
     public string? ModerationNote { get; private set; }
 
+    /// <summary>
+    /// When the publisher said a suspended listing is fixed and asked moderators to review it again;
+    /// only set while <see cref="ListingStatus.Suspended"/> (ADR-0093).
+    /// </summary>
+    public DateTimeOffset? ReviewRequestedAt { get; private set; }
+
     /// <summary>Publication data and photos can change in every status except <see cref="ListingStatus.Closed"/>.</summary>
     public bool IsEditable => Status != ListingStatus.Closed;
 
@@ -181,11 +187,7 @@ public sealed class Listing : AggregateRoot<Guid>
     /// <summary>Hides a Published or Paused listing by moderator decision.</summary>
     public void Suspend(string note)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(note);
-
-        string trimmed = note.Trim();
-        if (trimmed.Length > MaximumModerationNoteLength)
-            throw new ArgumentException("Moderation note is too long.", nameof(note));
+        string trimmed = NormalizeModerationNote(note);
 
         if (Status is not (ListingStatus.Published or ListingStatus.Paused))
             throw new InvalidOperationException(
@@ -193,6 +195,36 @@ public sealed class Listing : AggregateRoot<Guid>
 
         Status = ListingStatus.Suspended;
         ModerationNote = trimmed;
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>
+    /// The publisher says the problem is fixed. Asking again keeps the first request's time, so it
+    /// cannot move the listing ahead of others waiting for review.
+    /// </summary>
+    public void RequestReview(DateTimeOffset requestedAt)
+    {
+        if (Status != ListingStatus.Suspended)
+            throw new InvalidOperationException(
+                "Only a Suspended listing can be sent for review.");
+
+        ReviewRequestedAt ??= requestedAt;
+    }
+
+    /// <summary>
+    /// A moderator reviewed a suspended listing and keeps it hidden, with a new note telling the
+    /// publisher what is still wrong; any review request is answered.
+    /// </summary>
+    public void KeepSuspended(string note)
+    {
+        string trimmed = NormalizeModerationNote(note);
+
+        if (Status != ListingStatus.Suspended)
+            throw new InvalidOperationException(
+                "Only a Suspended listing can be kept suspended.");
+
+        ModerationNote = trimmed;
+        ReviewRequestedAt = null;
     }
 
     /// <summary>Lifts a moderator suspension and makes the listing public again.</summary>
@@ -204,6 +236,7 @@ public sealed class Listing : AggregateRoot<Guid>
 
         Status = ListingStatus.Published;
         ModerationNote = null;
+        ReviewRequestedAt = null;
     }
 
     /// <summary>Ends a Published, Paused or Suspended listing permanently.</summary>
@@ -224,6 +257,18 @@ public sealed class Listing : AggregateRoot<Guid>
         Status = ListingStatus.Closed;
         ClosureReason = reason;
         ModerationNote = null;
+        ReviewRequestedAt = null;
+    }
+
+    private static string NormalizeModerationNote(string note)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+
+        string trimmed = note.Trim();
+        if (trimmed.Length > MaximumModerationNoteLength)
+            throw new ArgumentException("Moderation note is too long.", nameof(note));
+
+        return trimmed;
     }
 
     private void EnsureEditable()

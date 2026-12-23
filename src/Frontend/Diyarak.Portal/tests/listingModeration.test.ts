@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagementProperty } from "@/lib/listingForm";
-import { moderationFacts, moderationListingHref, moderationPhotoSrc, type ModerationListing } from "@/lib/listingModeration";
+import { awaitingReviewCount, moderationFacts, moderationListingHref, moderationPhotoSrc, type ModerationListing } from "@/lib/listingModeration";
+import { moderationLogActionLabels } from "@/lib/moderation";
 
 const session = vi.hoisted(() => ({ token: "moderator-token" as string | null }));
 vi.mock("@/lib/managementApi", () => ({ apiBaseUrl: () => "http://api.test" }));
@@ -22,6 +23,7 @@ const listing: ModerationListing = {
   price: { isOnRequest: false, amount: 90000, currency: "USD" },
   moderationNote: "صور مضللة",
   closureReason: null,
+  reviewRequestedAt: null,
 };
 
 const property: ManagementProperty = {
@@ -123,5 +125,30 @@ describe("moderation links", () => {
 
   it("open the review page from the reports queue and the suspended list", () => {
     expect(admin.match(/href=\{moderationListingHref\(listing\.listingId\)\}/g)).toHaveLength(2);
+  });
+});
+
+describe("review requests", () => {
+  const review = readFileSync(new URL("../app/admin/listings/[id]/page.tsx", import.meta.url), "utf8");
+  const adminActions = readFileSync(new URL("../app/admin/actions.ts", import.meta.url), "utf8");
+
+  it("counts the suspended listings whose owner asked for a review", () => {
+    expect(awaitingReviewCount([])).toBe(0);
+    expect(awaitingReviewCount([listing, { ...listing, reviewRequestedAt: "2026-12-23T09:00:00Z" }])).toBe(1);
+  });
+
+  it("lets moderators keep a listing suspended only with a new note for the owner", () => {
+    expect(review).toMatch(/name="action" value="keep-suspended"/);
+    expect(review).toMatch(/<input name="note" required maxLength=\{500\} \/>[\s\S]*إبقاء الإعلان موقوفاً/);
+    expect(adminActions).toMatch(/actionsWithNote = new Set\(\["suspend", "keep-suspended"\]\)/);
+    expect(moderationLogActionLabels.listingKeptSuspended).toBe("إبقاء إعلان موقوفاً");
+  });
+
+  it("marks requests with an inline pill, not the cover badge that sits over a photo", () => {
+    const queue = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    for (const page of [queue, review])
+      expect(page).toMatch(/<span className="status status-review">\s*طلب المعلن المراجعة/);
+    expect(css).toMatch(/^\.status-review \{ background: var\(--info-soft\); color: var\(--info\); \}$/m);
   });
 });

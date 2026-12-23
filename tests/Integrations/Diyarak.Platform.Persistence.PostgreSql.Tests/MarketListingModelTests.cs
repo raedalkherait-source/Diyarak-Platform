@@ -39,6 +39,7 @@ public sealed class MarketListingModelTests
             "PriceIsOnRequest",
             "PublisherUserId",
             "PublishingRole",
+            "ReviewRequestedAt",
             "Status",
             "SubjectId",
             "SubjectType",

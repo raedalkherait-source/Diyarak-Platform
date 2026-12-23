@@ -40,6 +40,7 @@ internal static class MarketListingRecordMapper
                 ? (int)closureReason
                 : null,
             ModerationNote = listing.ModerationNote,
+            ReviewRequestedAt = listing.ReviewRequestedAt,
             FirstPublishedAt = listing.PublishedAt,
             ContactAllowCalls = listing.Contact?.AllowCalls,
             ContactAllowWhatsApp = listing.Contact?.AllowWhatsApp,
@@ -108,11 +109,19 @@ internal static class MarketListingRecordMapper
                     "A persisted Suspended Listing must contain a moderation note.");
 
             listing.Suspend(record.ModerationNote);
+
+            if (record.ReviewRequestedAt is { } reviewRequestedAt)
+                listing.RequestReview(reviewRequestedAt);
         }
         else if (record.ModerationNote is not null)
         {
             throw new InvalidOperationException(
                 "Only a persisted Suspended Listing may contain a moderation note.");
+        }
+        else if (record.ReviewRequestedAt is not null)
+        {
+            throw new InvalidOperationException(
+                "Only a persisted Suspended Listing may contain a review request.");
         }
 
         if (status == ListingStatus.Closed)

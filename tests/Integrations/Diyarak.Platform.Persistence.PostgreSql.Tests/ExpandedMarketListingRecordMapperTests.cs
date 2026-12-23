@@ -111,6 +111,31 @@ public sealed class ExpandedMarketListingRecordMapperTests
     }
 
     [Fact]
+    public void Round_trip_preserves_a_review_request()
+    {
+        MarketListing original = CreatePublishedListing();
+        original.Suspend("Violation of terms");
+        var requestedAt = new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
+        original.RequestReview(requestedAt);
+
+        MarketListingRecord record = MarketListingRecordMapper.FromDomain(original);
+        MarketListing restored = MarketListingRecordMapper.ToDomain(record);
+
+        Assert.Equal(requestedAt, record.ReviewRequestedAt);
+        Assert.Equal(requestedAt, restored.ReviewRequestedAt);
+    }
+
+    [Fact]
+    public void ToDomain_rejects_a_review_request_on_a_listing_that_is_not_suspended()
+    {
+        MarketListingRecord record = MarketListingRecordMapper.FromDomain(CreatePublishedListing());
+        record.ReviewRequestedAt = DateTimeOffset.UtcNow;
+
+        Assert.Throws<InvalidOperationException>(() =>
+            MarketListingRecordMapper.ToDomain(record));
+    }
+
+    [Fact]
     public void ToDomain_rejects_non_suspended_with_moderation_note()
     {
         MarketListingRecord record = MarketListingRecordMapper.FromDomain(CreatePublishedListing());

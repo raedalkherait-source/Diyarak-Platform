@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listingStatusLabels, closureReasonLabels } from "@/lib/status";
+import { listingStatusLabels, closureReasonLabels, ownerListingStatusLabel } from "@/lib/status";
 import { reportReasonLabels } from "@/lib/moderation";
 import { label } from "@/lib/labels";
 
@@ -54,5 +54,17 @@ describe("reportReasonLabels", () => {
 
   it("works with the label helper", () => {
     expect(label(reportReasonLabels, "FraudOrScam")).toBe("احتيال أو نصب");
+  });
+});
+
+describe("ownerListingStatusLabel", () => {
+  it("tells the owner a suspended listing is waiting for the review they asked for", () => {
+    expect(ownerListingStatusLabel({ status: "Suspended", closureReason: null, reviewRequestedAt: null })).toBe("موقوف من الإدارة");
+    expect(ownerListingStatusLabel({ status: "Suspended", closureReason: null, reviewRequestedAt: "2026-12-23T09:00:00Z" })).toBe("موقوف · بانتظار المراجعة");
+  });
+
+  it("names why a closed listing ended and falls back to the status label", () => {
+    expect(ownerListingStatusLabel({ status: "Closed", closureReason: "Sold", reviewRequestedAt: null })).toBe("تم البيع");
+    expect(ownerListingStatusLabel({ status: "Paused", closureReason: null })).toBe("متوقف مؤقتاً");
   });
 });

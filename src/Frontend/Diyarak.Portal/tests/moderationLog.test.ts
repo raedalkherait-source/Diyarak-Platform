@@ -20,7 +20,7 @@ describe("moderation log labels", () => {
     const actions = [
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
-      "paymentConfirmed", "paymentRejected", "reviewRemoved",
+      "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
     expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "paymentOrder", "review"]);

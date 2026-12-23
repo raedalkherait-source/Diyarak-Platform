@@ -20,6 +20,7 @@ public interface IListingReportRepository
 
 public interface IListingModerationQuery
 {
+    /// <summary>Listings in a status; listings whose publisher asked for a review come first, oldest request first.</summary>
     public Task<IReadOnlyList<MarketListing>> ListByStatusAsync(
         ListingStatus status,
         int skip,

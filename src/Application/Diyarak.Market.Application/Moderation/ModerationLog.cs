@@ -14,6 +14,7 @@ public enum ModerationLogAction
     PaymentConfirmed = 8,
     PaymentRejected = 9,
     ReviewRemoved = 10,
+    ListingKeptSuspended = 11,
 }
 
 public enum ModerationLogSubject

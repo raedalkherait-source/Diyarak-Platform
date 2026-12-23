@@ -551,6 +551,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("publishing_role");
 
+                    b.Property<DateTimeOffset?>("ReviewRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_requested_at");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -594,6 +598,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                             t.HasCheckConstraint("ck_market_listings_first_published_at", "(status = 1) = (first_published_at IS NULL)");
 
                             t.HasCheckConstraint("ck_market_listings_moderation_note", "(status = 5) = (moderation_note IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_market_listings_review_requested_at", "review_requested_at IS NULL OR status = 5");
                         });
                 });
 
@@ -698,7 +704,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 10");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 11");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 4");
                         });

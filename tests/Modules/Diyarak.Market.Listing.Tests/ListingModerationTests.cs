@@ -28,6 +28,59 @@ public sealed class ListingModerationTests
     }
 
     [Fact]
+    public void Review_request_keeps_its_first_time_until_a_moderator_answers()
+    {
+        Listing listing = CreatePublished();
+        Assert.Throws<InvalidOperationException>(() => listing.RequestReview(Now));
+        listing.Suspend("صور مضللة");
+
+        listing.RequestReview(Now);
+        listing.RequestReview(Now.AddDays(1));
+
+        Assert.Equal(Now, listing.ReviewRequestedAt);
+
+        listing.KeepSuspended("  الصورة الثانية ما زالت لعقار آخر  ");
+
+        Assert.Equal(ListingStatus.Suspended, listing.Status);
+        Assert.Equal("الصورة الثانية ما زالت لعقار آخر", listing.ModerationNote);
+        Assert.Null(listing.ReviewRequestedAt);
+
+        listing.RequestReview(Now.AddDays(2));
+        listing.Reinstate();
+
+        Assert.Null(listing.ReviewRequestedAt);
+        Assert.Throws<InvalidOperationException>(() => listing.KeepSuspended("x"));
+    }
+
+    [Fact]
+    public void Keeping_suspended_requires_a_valid_note()
+    {
+        Listing listing = CreatePublished();
+        listing.Suspend("Duplicate");
+
+        Assert.Throws<ArgumentException>(() => listing.KeepSuspended(" "));
+        Assert.Throws<ArgumentException>(() => listing.KeepSuspended(new string('x', Listing.MaximumModerationNoteLength + 1)));
+        Assert.Equal("Duplicate", listing.ModerationNote);
+    }
+
+    [Fact]
+    public void Closing_or_suspending_again_clears_a_review_request()
+    {
+        Listing closed = CreatePublished();
+        closed.Suspend("Duplicate");
+        closed.RequestReview(Now);
+        closed.Close(ListingClosureReason.Withdrawn);
+        Assert.Null(closed.ReviewRequestedAt);
+
+        Listing resuspended = CreatePublished();
+        resuspended.Suspend("Duplicate");
+        resuspended.RequestReview(Now);
+        resuspended.Reinstate();
+        resuspended.Suspend("احتيال");
+        Assert.Null(resuspended.ReviewRequestedAt);
+    }
+
+    [Fact]
     public void Suspended_listing_can_be_withdrawn_by_owner()
     {
         Listing listing = CreatePublished();
