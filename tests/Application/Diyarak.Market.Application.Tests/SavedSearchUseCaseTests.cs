@@ -107,10 +107,44 @@ public sealed class SavedSearchUseCaseTests
         Assert.Equal((User, 5), Assert.Single(notifier.Sent));
         Assert.All(store.Items.Where(item => item.UserId == User && item.AlertsEnabled), item => Assert.Equal(Now, item.LastAlertedAt));
         Assert.Null(store.Items.Single(item => item.UserId == quietUser).LastAlertedAt);
+        Assert.Equal(Now, store.Checked[quietUser]);
 
         SavedSearchAlertRun second = await useCase.ExecuteAsync(parse, 100);
         Assert.Equal(0, second.AlertsSent);
         Assert.Single(notifier.Sent);
+    }
+
+    [Fact]
+    public async Task Capped_alert_runs_reach_every_user_in_turn()
+    {
+        // Two users with nothing new come first; a capped run used to pick them every time, so the
+        // third user, who has a new listing, was never checked (ADR-0092).
+        var store = new Store();
+        var seen = Now.AddDays(-2);
+        Guid quiet1 = Guid.NewGuid(), quiet2 = Guid.NewGuid(), waiting = Guid.NewGuid();
+        store.Items.Add(new SavedSearch(Guid.NewGuid(), quiet1, "q1", "none", seen, seen, AlertsEnabled: true));
+        store.Items.Add(new SavedSearch(Guid.NewGuid(), quiet2, "q2", "none", seen, seen, AlertsEnabled: true));
+        store.Items.Add(new SavedSearch(Guid.NewGuid(), waiting, "w", "new", seen, seen, AlertsEnabled: true));
+        var listings = new CountingQuery(new Dictionary<string, int> { ["new"] = 1 });
+        var notifier = new Notifier();
+        var time = new FakeTimeProvider(Now);
+        var useCase = new SendSavedSearchAlertsUseCase(store, listings, notifier, time);
+        SavedSearchCriteriaParser parse = query => new PublishedListingSearchCriteria(Property: new PublishedPropertySearchCriteria(Location: new PublishedPropertyLocationSearchCriteria(query, null)));
+
+        SavedSearchAlertRun first = await useCase.ExecuteAsync(parse, 2);
+        Assert.Equal((2, 0), (first.UsersChecked, first.AlertsSent));
+        Assert.Equal(new Dictionary<Guid, DateTimeOffset> { [quiet1] = Now, [quiet2] = Now }, store.Checked);
+        Assert.All(store.Items, item => Assert.Null(item.LastAlertedAt));
+
+        time.Advance(TimeSpan.FromHours(1));
+        SavedSearchAlertRun second = await useCase.ExecuteAsync(parse, 2);
+
+        Assert.Equal((2, 1), (second.UsersChecked, second.AlertsSent));
+        Assert.Equal((waiting, 1), Assert.Single(notifier.Sent));
+        Assert.Equal(Now.AddHours(1), store.Items.Single(item => item.UserId == waiting).LastAlertedAt);
+        // The second slot went to the user checked longest ago, not again to both quiet users.
+        Assert.Equal(Now.AddHours(1), store.Checked[quiet1]);
+        Assert.Equal(Now, store.Checked[quiet2]);
     }
 
     [Fact]
@@ -154,6 +188,9 @@ public sealed class SavedSearchUseCaseTests
     private sealed class Store : ISavedSearchStore
     {
         public List<SavedSearch> Items { get; } = [];
+
+        /// <summary>When each user was last checked by an alert run.</summary>
+        public Dictionary<Guid, DateTimeOffset> Checked { get; } = [];
 
         public Task AddAsync(SavedSearch search, CancellationToken cancellationToken = default)
         {
@@ -200,6 +237,8 @@ public sealed class SavedSearchUseCaseTests
                     .GroupBy(item => item.UserId)
                     .Where(group => group.Max(item => item.LastAlertedAt) is not { } last || last < alertedBefore)
                     .Select(group => group.Key)
+                    .OrderBy(user => Checked.ContainsKey(user))
+                    .ThenBy(user => Checked.GetValueOrDefault(user))
                     .Take(take),
             ]);
 
@@ -211,6 +250,13 @@ public sealed class SavedSearchUseCaseTests
                     Items[index] = Items[index] with { LastAlertedAt = alertedAt };
             }
 
+            Checked[userId] = alertedAt;
+            return Task.CompletedTask;
+        }
+
+        public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default)
+        {
+            Checked[userId] = checkedAt;
             return Task.CompletedTask;
         }
     }

@@ -96,7 +96,11 @@ internal sealed class PostgreSqlSavedSearchStore
             .Where(search => search.AlertsEnabled)
             .GroupBy(search => search.UserId)
             .Where(group => group.Max(search => search.LastAlertedAt) == null || group.Max(search => search.LastAlertedAt) < alertedBefore)
-            .OrderBy(group => group.Key)
+            // Never-checked users first (PostgreSQL sorts nulls last by default), then the least
+            // recently checked, so a capped run cannot keep picking the same users (ADR-0092).
+            .OrderBy(group => group.Max(search => search.LastAlertCheckedAt) != null)
+            .ThenBy(group => group.Max(search => search.LastAlertCheckedAt))
+            .ThenBy(group => group.Key)
             .Select(group => group.Key)
             .Take(take)
             .ToListAsync(cancellationToken);
@@ -106,6 +110,17 @@ internal sealed class PostgreSqlSavedSearchStore
     {
         return _context.MarketSavedSearches
             .Where(search => search.UserId == userId && search.AlertsEnabled)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(search => search.LastAlertedAt, alertedAt), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(search => search.LastAlertedAt, alertedAt)
+                    .SetProperty(search => search.LastAlertCheckedAt, alertedAt),
+                cancellationToken);
+    }
+
+    public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default)
+    {
+        return _context.MarketSavedSearches
+            .Where(search => search.UserId == userId && search.AlertsEnabled)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(search => search.LastAlertCheckedAt, checkedAt), cancellationToken);
     }
 }

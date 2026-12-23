@@ -42,7 +42,20 @@ internal sealed class SavedSearchAlertOptions
     }
 
     internal string Message(int count) =>
-        $"ديارك: {(count >= SavedSearchErrors.NewListingCountCap ? "+99" : count.ToString(System.Globalization.CultureInfo.InvariantCulture))} إعلاناً جديداً يطابق عمليات بحثك المحفوظة.\n{new Uri(PortalUrl!, "/my/searches")}\nلإيقاف التنبيهات افتح الرابط.";
+        $"ديارك: {NewListingsPhrase(count)} عمليات بحثك المحفوظة.\n{new Uri(PortalUrl!, "/my/searches")}\nلإيقاف التنبيهات افتح الرابط.";
+
+    /// <summary>
+    /// The count with the noun and verb forms Arabic uses for it: singular, dual, plural for 3 to 10,
+    /// and the singular accusative from 11, which also reads right for the "+99" cap.
+    /// </summary>
+    internal static string NewListingsPhrase(int count) => count switch
+    {
+        1 => "إعلان جديد واحد يطابق",
+        2 => "إعلانان جديدان يطابقان",
+        >= 3 and <= 10 => $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} إعلانات جديدة تطابق",
+        >= SavedSearchErrors.NewListingCountCap => "+99 إعلاناً جديداً يطابق",
+        _ => $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} إعلاناً جديداً يطابق",
+    };
 }
 
 /// <summary>Sends alerts as SMS through the configured HTTP gateway to the user's verified phone.</summary>

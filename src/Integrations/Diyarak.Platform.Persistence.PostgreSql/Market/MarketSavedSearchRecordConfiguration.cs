@@ -36,6 +36,7 @@ internal sealed class MarketSavedSearchRecordConfiguration
         builder.Property(record => record.LastSeenAt).HasColumnName("last_seen_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.AlertsEnabled).HasColumnName("alerts_enabled").HasColumnType("boolean").HasDefaultValue(false);
         builder.Property(record => record.LastAlertedAt).HasColumnName("last_alerted_at").HasColumnType("timestamp with time zone");
+        builder.Property(record => record.LastAlertCheckedAt).HasColumnName("last_alert_checked_at").HasColumnType("timestamp with time zone");
 
         // Alert runs look up users with alerting searches.
         builder.HasIndex(record => record.UserId)

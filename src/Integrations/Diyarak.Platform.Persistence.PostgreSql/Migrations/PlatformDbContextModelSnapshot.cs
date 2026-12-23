@@ -1081,6 +1081,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("LastAlertCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_alert_checked_at");
+
                     b.Property<DateTimeOffset?>("LastAlertedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_alerted_at");
