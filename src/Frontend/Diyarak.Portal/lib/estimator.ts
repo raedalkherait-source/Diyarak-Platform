@@ -26,10 +26,11 @@ export function parseArea(input: string): number | null {
 }
 
 /**
- * Estimates a value from the governorate report (ADR-0088): the average price per square metre of
- * published listings of the same kind and offer, times the area. Prices are never converted between
- * currencies: US dollars are used when listings in them exist, otherwise the currency with the most
- * listings that state an area.
+ * Estimates a value from the governorate report (ADR-0088): the median price per square metre of
+ * published listings of the same kind and offer, times the area. The median, not the average, so
+ * that one listing with a mistyped price or area cannot skew every estimate (ADR-0095). Prices are
+ * never converted between currencies: US dollars are used when listings in them exist, otherwise
+ * the currency with the most listings that state an area.
  */
 export function estimate(
   entries: PriceReportEntry[],
@@ -44,15 +45,15 @@ export function estimate(
       entry.area === governorate &&
       entry.propertyCategory === category &&
       entry.transactionIntent === intent &&
-      entry.averagePricePerSquareMeter !== null &&
-      entry.averagePricePerSquareMeter > 0,
+      entry.medianPricePerSquareMeter !== null &&
+      entry.medianPricePerSquareMeter > 0,
   );
   const chosen =
     candidates.find((entry) => entry.currency === "USD") ??
     [...candidates].sort((a, b) => b.areaListingCount - a.areaListingCount)[0];
   if (!chosen) return null;
 
-  const perSquareMeter = chosen.averagePricePerSquareMeter!;
+  const perSquareMeter = chosen.medianPricePerSquareMeter!;
   return {
     currency: chosen.currency,
     perSquareMeter,

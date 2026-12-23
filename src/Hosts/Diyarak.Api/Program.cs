@@ -87,6 +87,10 @@ builder.Services.AddOutputCache(options =>
     // Tagged so a new, deleted or moderated review shows at once instead of after a minute.
     options.AddPolicy(MarketReviewEndpointRouteBuilderExtensions.CachePolicy, policy =>
         policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("*").Tag(MarketReviewEndpointRouteBuilderExtensions.CacheTag));
+    // The reports take no query parameters, so an added query string must not skip the cache and
+    // make the API read every priced listing again (ADR-0095).
+    options.AddPolicy(MarketPriceReportEndpointRouteBuilderExtensions.CachePolicy, policy =>
+        policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery(queryKeys: []));
 });
 builder.Services.AddApiVersioningDefaults();
 

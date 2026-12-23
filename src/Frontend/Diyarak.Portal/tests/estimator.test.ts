@@ -11,10 +11,12 @@ function entry(overrides: Partial<PriceReportEntry>): PriceReportEntry {
     propertyCategory: "Apartment",
     listingCount: 10,
     averagePrice: 120_000,
+    medianPrice: 110_000,
     minPrice: 50_000,
     maxPrice: 300_000,
     currency: "USD",
-    averagePricePerSquareMeter: 1166.67,
+    averagePricePerSquareMeter: 1500,
+    medianPricePerSquareMeter: 1166.67,
     areaListingCount: 8,
     ...overrides,
   };
@@ -38,7 +40,7 @@ describe("parseArea", () => {
 });
 
 describe("estimate", () => {
-  it("multiplies the average price per square metre by the area, not the average total price", () => {
+  it("multiplies the median price per square metre by the area, not the average or a total price", () => {
     expect(estimate([entry({})], "Damascus", "Apartment", "Sell", 100)).toEqual({
       currency: "USD",
       perSquareMeter: 1166.67,
@@ -49,27 +51,27 @@ describe("estimate", () => {
 
   it("uses US dollars when listings in them exist, and never mixes currencies", () => {
     const entries = [
-      entry({ currency: "SYP", averagePricePerSquareMeter: 15_000_000, areaListingCount: 40 }),
-      entry({ currency: "USD", averagePricePerSquareMeter: 1000, areaListingCount: 3 }),
+      entry({ currency: "SYP", medianPricePerSquareMeter: 15_000_000, areaListingCount: 40 }),
+      entry({ currency: "USD", medianPricePerSquareMeter: 1000, areaListingCount: 3 }),
     ];
     expect(estimate(entries, "Damascus", "Apartment", "Sell", 50)).toMatchObject({ currency: "USD", total: 50_000 });
   });
 
   it("falls back to the currency with the most listings that state an area", () => {
     const entries = [
-      entry({ currency: "EUR", averagePricePerSquareMeter: 900, areaListingCount: 3 }),
-      entry({ currency: "SYP", averagePricePerSquareMeter: 12_000_000, areaListingCount: 9 }),
+      entry({ currency: "EUR", medianPricePerSquareMeter: 900, areaListingCount: 3 }),
+      entry({ currency: "SYP", medianPricePerSquareMeter: 12_000_000, areaListingCount: 9 }),
     ];
     expect(estimate(entries, "Damascus", "Apartment", "Sell", 10)).toMatchObject({ currency: "SYP", total: 120_000_000 });
   });
 
   it("estimates rent from rent listings only", () => {
-    const entries = [entry({}), entry({ transactionIntent: "Rent", averagePricePerSquareMeter: 4.5, areaListingCount: 5 })];
+    const entries = [entry({}), entry({ transactionIntent: "Rent", medianPricePerSquareMeter: 4.5, areaListingCount: 5 })];
     expect(estimate(entries, "Damascus", "Apartment", "Rent", 120)).toMatchObject({ total: 540, listings: 5 });
   });
 
   it("gives no estimate without a price per square metre, a matching row or a valid area", () => {
-    expect(estimate([entry({ averagePricePerSquareMeter: null })], "Damascus", "Apartment", "Sell", 100)).toBeNull();
+    expect(estimate([entry({ medianPricePerSquareMeter: null })], "Damascus", "Apartment", "Sell", 100)).toBeNull();
     expect(estimate([entry({})], "Aleppo", "Apartment", "Sell", 100)).toBeNull();
     expect(estimate([entry({})], "Damascus", "House", "Sell", 100)).toBeNull();
     expect(estimate([entry({})], "Damascus", "Apartment", "Sell", null)).toBeNull();

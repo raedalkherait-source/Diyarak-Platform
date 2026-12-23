@@ -14,7 +14,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
 
     /// <summary>
     /// Smaller living areas are almost always typing mistakes, and dividing by them would swamp the
-    /// average price per square metre (ADR-0088).
+    /// price per square metre (ADR-0088).
     /// </summary>
     internal const decimal MinimumSquareMeters = 10m;
 
@@ -29,51 +29,32 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
     public async Task<IReadOnlyList<AreaPriceReportEntry>> GetGovernorateReportAsync(
         CancellationToken cancellationToken = default)
     {
-        List<PriceGroup<int?>> groups = await GovernorateGroups().ToListAsync(cancellationToken);
-        return groups
-            .Select(g => ToEntry(((SyrianGovernorate)g.Area!.Value).ToString(), g))
-            .ToArray();
+        List<PriceRow<int>> rows = await GovernorateRows().ToListAsync(cancellationToken);
+        return Summarize(rows, Comparer<int>.Default, area => ((SyrianGovernorate)area).ToString());
     }
 
     public async Task<IReadOnlyList<AreaPriceReportEntry>> GetDistrictReportAsync(
         SyrianGovernorate governorate,
         CancellationToken cancellationToken = default)
     {
-        List<PriceGroup<string?>> groups = await DistrictGroups(governorate).ToListAsync(cancellationToken);
-        return groups.Select(g => ToEntry(g.Area!, g)).ToArray();
+        List<PriceRow<string>> rows = await DistrictRows(governorate).ToListAsync(cancellationToken);
+        return Summarize(rows, StringComparer.Ordinal, area => area);
     }
 
-    internal IQueryable<PriceGroup<int?>> GovernorateGroups() =>
+    internal IQueryable<PriceRow<int>> GovernorateRows() =>
         BaseQuery()
             .Where(pair => pair.Property.Governorate.HasValue)
-            .GroupBy(pair => new
+            .Select(pair => new PriceRow<int>
             {
-                Area = pair.Property.Governorate,
-                pair.Listing.TransactionIntent,
-                pair.Property.Category,
-                pair.Listing.PriceCurrency,
-            })
-            .Where(g => g.Count() >= MinimumListings)
-            .Select(g => new PriceGroup<int?>
-            {
-                Area = g.Key.Area,
-                TransactionIntent = g.Key.TransactionIntent,
-                Category = g.Key.Category,
-                Currency = g.Key.PriceCurrency,
-                Count = g.Count(),
-                Average = g.Average(x => x.Listing.PriceAmount!.Value),
-                Minimum = g.Min(x => x.Listing.PriceAmount!.Value),
-                Maximum = g.Max(x => x.Listing.PriceAmount!.Value),
-                AreaCount = g.Count(x => x.SquareMeters != null),
-                PerSquareMeter = g
-                    .Where(x => x.SquareMeters != null)
-                    .Average(x => (decimal?)(x.Listing.PriceAmount!.Value / x.SquareMeters!.Value)),
-            })
-            .OrderBy(x => x.Area)
-            .ThenBy(x => x.TransactionIntent)
-            .ThenBy(x => x.Category);
+                Area = pair.Property.Governorate!.Value,
+                TransactionIntent = pair.Listing.TransactionIntent!.Value,
+                Category = pair.Property.Category,
+                Currency = pair.Listing.PriceCurrency!,
+                Price = pair.Listing.PriceAmount!.Value,
+                SquareMeters = pair.SquareMeters,
+            });
 
-    internal IQueryable<PriceGroup<string?>> DistrictGroups(SyrianGovernorate governorate)
+    internal IQueryable<PriceRow<string>> DistrictRows(SyrianGovernorate governorate)
     {
         int governorateValue = (int)governorate;
 
@@ -81,49 +62,74 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
             .Where(pair =>
                 pair.Property.Governorate == governorateValue &&
                 pair.Property.District != null)
-            .GroupBy(pair => new
+            .Select(pair => new PriceRow<string>
             {
-                Area = pair.Property.District,
-                pair.Listing.TransactionIntent,
-                pair.Property.Category,
-                pair.Listing.PriceCurrency,
-            })
-            .Where(g => g.Count() >= MinimumListings)
-            .Select(g => new PriceGroup<string?>
-            {
-                Area = g.Key.Area,
-                TransactionIntent = g.Key.TransactionIntent,
-                Category = g.Key.Category,
-                Currency = g.Key.PriceCurrency,
-                Count = g.Count(),
-                Average = g.Average(x => x.Listing.PriceAmount!.Value),
-                Minimum = g.Min(x => x.Listing.PriceAmount!.Value),
-                Maximum = g.Max(x => x.Listing.PriceAmount!.Value),
-                AreaCount = g.Count(x => x.SquareMeters != null),
-                PerSquareMeter = g
-                    .Where(x => x.SquareMeters != null)
-                    .Average(x => (decimal?)(x.Listing.PriceAmount!.Value / x.SquareMeters!.Value)),
-            })
-            .OrderBy(x => x.Area)
-            .ThenBy(x => x.TransactionIntent)
-            .ThenBy(x => x.Category);
+                Area = pair.Property.District!,
+                TransactionIntent = pair.Listing.TransactionIntent!.Value,
+                Category = pair.Property.Category,
+                Currency = pair.Listing.PriceCurrency!,
+                Price = pair.Listing.PriceAmount!.Value,
+                SquareMeters = pair.SquareMeters,
+            });
     }
 
-    private static AreaPriceReportEntry ToEntry<TArea>(string area, PriceGroup<TArea> group) =>
-        new(
+    /// <summary>
+    /// Groups the listings by area, offer type, category and currency, keeps groups of at least
+    /// <see cref="MinimumListings"/>, and computes their figures. EF Core cannot translate a median,
+    /// so every figure is computed here from one row per listing (ADR-0095).
+    /// </summary>
+    internal static IReadOnlyList<AreaPriceReportEntry> Summarize<TArea>(
+        IEnumerable<PriceRow<TArea>> rows,
+        IComparer<TArea> areaOrder,
+        Func<TArea, string> areaName)
+        where TArea : notnull =>
+        [.. rows
+            .GroupBy(row => (row.Area, row.TransactionIntent, row.Category, row.Currency))
+            .Where(group => group.Count() >= MinimumListings)
+            .OrderBy(group => group.Key.Area, areaOrder)
+            .ThenBy(group => group.Key.TransactionIntent)
+            .ThenBy(group => group.Key.Category)
+            .ThenBy(group => group.Key.Currency, StringComparer.Ordinal)
+            .Select(group => ToEntry(areaName(group.Key.Area), group.Key.TransactionIntent, group.Key.Category, group.Key.Currency, [.. group]))];
+
+    /// <summary>The middle value of sorted values, or the mean of the two middle values.</summary>
+    internal static decimal Median(IReadOnlyList<decimal> sorted)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(sorted.Count);
+        int middle = sorted.Count / 2;
+        return sorted.Count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2m;
+    }
+
+    private static AreaPriceReportEntry ToEntry<TArea>(
+        string area,
+        int transactionIntent,
+        int category,
+        string currency,
+        IReadOnlyList<PriceRow<TArea>> group)
+    {
+        decimal[] prices = [.. group.Select(row => row.Price).Order()];
+        decimal[] perSquareMeter = [.. group
+            .Where(row => row.SquareMeters.HasValue)
+            .Select(row => row.Price / row.SquareMeters!.Value)
+            .Order()];
+        bool perSquareMeterKnown = perSquareMeter.Length >= MinimumListings;
+
+        return new AreaPriceReportEntry(
             area,
-            ((TransactionIntent)group.TransactionIntent!.Value).ToString(),
-            ((PropertyCategory)group.Category).ToString(),
-            group.Count,
-            group.Average,
-            group.Average,
-            group.Minimum,
-            group.Maximum,
-            group.Currency!,
-            group.AreaCount >= MinimumListings && group.PerSquareMeter.HasValue
-                ? Math.Round(group.PerSquareMeter.Value, 2, MidpointRounding.AwayFromZero)
-                : null,
-            group.AreaCount);
+            ((TransactionIntent)transactionIntent).ToString(),
+            ((PropertyCategory)category).ToString(),
+            prices.Length,
+            Round(Median(prices)),
+            prices.Average(),
+            prices[0],
+            prices[^1],
+            currency,
+            perSquareMeterKnown ? Round(perSquareMeter.Average()) : null,
+            perSquareMeter.Length,
+            perSquareMeterKnown ? Round(Median(perSquareMeter)) : null);
+    }
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
     private IQueryable<ListingWithProperty> BaseQuery()
     {
@@ -166,18 +172,17 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
             });
     }
 
-    internal sealed class PriceGroup<TArea>
+    /// <summary>One published listing with a price, as the report groups it.</summary>
+    internal sealed class PriceRow<TArea>
     {
         public TArea Area { get; init; } = default!;
-        public int? TransactionIntent { get; init; }
+        public int TransactionIntent { get; init; }
         public int Category { get; init; }
-        public string? Currency { get; init; }
-        public int Count { get; init; }
-        public decimal Average { get; init; }
-        public decimal Minimum { get; init; }
-        public decimal Maximum { get; init; }
-        public int AreaCount { get; init; }
-        public decimal? PerSquareMeter { get; init; }
+        public string Currency { get; init; } = "";
+        public decimal Price { get; init; }
+
+        /// <summary>Living area in square metres; null when unknown or under <see cref="MinimumSquareMeters"/>.</summary>
+        public decimal? SquareMeters { get; init; }
     }
 
     private sealed class ListingWithProperty

@@ -8,11 +8,11 @@ import { jsonForScript } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "أسعار العقارات في سوريا",
-  description: "متوسط أسعار العقارات حسب المحافظة والمنطقة في سوريا — شقق، بيوت، أراضي ومحلات تجارية.",
+  description: "أسعار العقارات حسب المحافظة والمنطقة في سوريا: السعر الوسيط وسعر المتر للشقق والبيوت والأراضي والمحلات التجارية.",
   alternates: { canonical: "/prices" },
   openGraph: {
     title: "أسعار العقارات في سوريا — ديارك",
-    description: "متوسط أسعار العقارات حسب المحافظة والمنطقة في سوريا.",
+    description: "أسعار العقارات حسب المحافظة والمنطقة في سوريا: السعر الوسيط وسعر المتر.",
   },
 };
 
@@ -74,9 +74,10 @@ export default async function PricesPage({
       </h1>
       <p className="notice">
         {isDistrict
-          ? "متوسط الأسعار حسب المنطقة — بناءً على الإعلانات المنشورة حالياً."
-          : "متوسط الأسعار حسب المحافظة — بناءً على الإعلانات المنشورة حالياً. اضغط على المحافظة لعرض التفاصيل حسب المنطقة."}
-        {" "}«سعر المتر» محسوب من الإعلانات التي ذُكرت مساحتها، ويظهر عند توفر 3 منها على الأقل.
+          ? "الأسعار حسب المنطقة — بناءً على الإعلانات المنشورة حالياً."
+          : "الأسعار حسب المحافظة — بناءً على الإعلانات المنشورة حالياً. اضغط على المحافظة لعرض التفاصيل حسب المنطقة."}
+        {" "}«السعر الوسيط»: نصف الإعلانات أرخص منه ونصفها أغلى، فلا يرفعه سعر مبالغ فيه أو خاطئ في إعلان واحد.
+        {" "}«سعر المتر» هو الوسيط أيضاً، محسوب من الإعلانات التي ذُكرت مساحتها، ويظهر عند توفر 3 منها على الأقل.
       </p>
 
       {isDistrict && (
@@ -117,7 +118,7 @@ export default async function PricesPage({
                     <th scope="col">نوع العقار</th>
                     <th scope="col">نوع المعاملة</th>
                     <th scope="col">عدد الإعلانات</th>
-                    <th scope="col">متوسط السعر</th>
+                    <th scope="col">السعر الوسيط</th>
                     <th scope="col">أقل سعر</th>
                     <th scope="col">أعلى سعر</th>
                     <th scope="col">سعر المتر</th>
@@ -130,10 +131,10 @@ export default async function PricesPage({
                       <td>{label(categoryLabels, e.propertyCategory)}</td>
                       <td>{label(transactionIntentLabels, e.transactionIntent)}</td>
                       <td>{fmt.format(e.listingCount)}</td>
-                      <td className="price-avg">{fmt.format(e.averagePrice)}</td>
+                      <td className="price-avg">{fmt.format(e.medianPrice)}</td>
                       <td>{fmt.format(e.minPrice)}</td>
                       <td>{fmt.format(e.maxPrice)}</td>
-                      <td>{e.averagePricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : formatPerSquareMeter(e.averagePricePerSquareMeter)}</td>
+                      <td>{e.medianPricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : formatPerSquareMeter(e.medianPricePerSquareMeter)}</td>
                       <td>{e.currency}</td>
                     </tr>
                   ))}

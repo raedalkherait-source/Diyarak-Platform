@@ -33,8 +33,38 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         Assert.Equal(5, entry.ListingCount);
         Assert.Equal(3, entry.AreaListingCount);
         Assert.Equal(1166.67m, entry.AveragePricePerSquareMeter);
+        Assert.Equal(1000m, entry.MedianPricePerSquareMeter);
         Assert.Equal(308_000m, entry.AveragePrice);
+        Assert.Equal(100_000m, entry.MedianPrice);
+        Assert.Equal((50_000m, 1_000_000m), (entry.MinPrice, entry.MaxPrice));
     }
+
+    [Fact]
+    public async Task One_mistyped_price_moves_the_average_but_not_the_median()
+    {
+        string database = Guid.NewGuid().ToString();
+        await using (PlatformDbContext context = Create(database))
+        {
+            // Four flats at about 1,000 per square metre, and one whose price has two zeros too many.
+            foreach (decimal price in new[] { 95_000m, 100_000m, 105_000m, 110_000m, 10_000_000m })
+                Add(context, SyrianGovernorate.Latakia, "الزراعة", TransactionIntent.Sell, price, 100m, AreaUnit.SquareMeter);
+            await context.SaveChangesAsync();
+        }
+
+        await using PlatformDbContext reader = Create(database);
+        AreaPriceReportEntry entry = Assert.Single(await new PostgreSqlAreaPriceReportQuery(reader).GetGovernorateReportAsync());
+
+        Assert.Equal((2_082_000m, 105_000m), (entry.AveragePrice, entry.MedianPrice));
+        Assert.Equal((20_820m, 1_050m), (entry.AveragePricePerSquareMeter, entry.MedianPricePerSquareMeter));
+    }
+
+    [Theory]
+    [InlineData(new[] { 7.0 }, 7.0)]
+    [InlineData(new[] { 1.0, 2.0, 9.0 }, 2.0)]
+    [InlineData(new[] { 1.0, 2.0, 4.0, 100.0 }, 3.0)]
+    [InlineData(new[] { 1.0, 2.0 }, 1.5)]
+    public void The_median_is_the_middle_value_or_the_mean_of_the_two_middle_values(double[] sorted, double expected) =>
+        Assert.Equal((decimal)expected, PostgreSqlAreaPriceReportQuery.Median([.. sorted.Select(value => (decimal)value)]));
 
     [Fact]
     public async Task Leaves_price_per_square_metre_out_when_too_few_listings_state_an_area()
@@ -56,6 +86,8 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         Assert.Equal(3, governorate.ListingCount);
         Assert.Equal(2, governorate.AreaListingCount);
         Assert.Null(governorate.AveragePricePerSquareMeter);
+        Assert.Null(governorate.MedianPricePerSquareMeter);
+        Assert.Equal(400m, governorate.MedianPrice);
         Assert.Equal(("الجميلية", "Rent"), (district.Area, district.TransactionIntent));
         Assert.Null(district.AveragePricePerSquareMeter);
     }
@@ -77,29 +109,26 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         IReadOnlyList<AreaPriceReportEntry> entries = await new PostgreSqlAreaPriceReportQuery(reader).GetDistrictReportAsync(SyrianGovernorate.Homs);
 
         Assert.Equal(
-            [("الإنشاءات", (decimal?)800m), ("الوعر", 500m)],
-            entries.Select(entry => (entry.Area, entry.AveragePricePerSquareMeter)));
+            [("الإنشاءات", (decimal?)800m, (decimal?)800m), ("الوعر", 500m, 500m)],
+            entries.Select(entry => (entry.Area, entry.AveragePricePerSquareMeter, entry.MedianPricePerSquareMeter)));
     }
 
     [Fact]
-    public void Price_per_square_metre_is_computed_in_one_filtered_average_in_the_database()
+    public void The_database_returns_one_short_row_per_listing_with_the_area_already_in_square_metres()
     {
         using var context = new PlatformDbContext(
             new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql("Host=localhost;Database=diyarak_price_report_query_test").Options);
         var query = new PostgreSqlAreaPriceReportQuery(context);
 
-        string governorateSql = query.GovernorateGroups().ToQueryString();
-        string districtSql = query.DistrictGroups(SyrianGovernorate.Damascus).ToQueryString();
-
-        foreach (string sql in new[] { governorateSql, districtSql })
+        foreach (string sql in new[] { query.GovernorateRows().ToQueryString(), query.DistrictRows(SyrianGovernorate.Damascus).ToQueryString() })
         {
-            // One grouped query: the average divides by the area only for rows the filter keeps.
-            Assert.Contains("avg(l.price_amount / CASE", sql, StringComparison.Ordinal);
-            Assert.Contains(") FILTER (WHERE CASE", sql, StringComparison.Ordinal);
-            Assert.Contains(">= 10.0", sql, StringComparison.Ordinal);
+            // The grouping and the medians happen in memory (ADR-0095); the database filters,
+            // converts the area and sends only the columns the report needs.
+            Assert.DoesNotContain("GROUP BY", sql, StringComparison.Ordinal);
             Assert.Contains("p0.living_area_value * 1000.0", sql, StringComparison.Ordinal);
-            Assert.Contains("HAVING count(*)::int >= 3", sql, StringComparison.Ordinal);
-            Assert.DoesNotContain("LATERAL", sql, StringComparison.Ordinal);
+            Assert.Contains(">= 10.0", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("l.headline", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("p0.street", sql, StringComparison.Ordinal);
         }
     }
 
