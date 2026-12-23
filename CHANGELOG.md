@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add SMS notices to listing owners when moderators suspend, keep suspended or reinstate their listing, sent in a daytime window and off by default (`OwnerNotices:*`) (ADR-0094)
 - Add review requests for suspended listings: owners ask for a review, moderators see requests first and can keep a listing suspended with a new note, and the owner status buttons now refresh the page reliably
 - Fix saved-search alerts never reaching subscribers after the first 200 checked, and use the right Arabic form for the count in the alert message
 - Add a review page for each listing in moderation, showing photos, details and past decisions in any status, so suspended listings can be checked before reinstating
