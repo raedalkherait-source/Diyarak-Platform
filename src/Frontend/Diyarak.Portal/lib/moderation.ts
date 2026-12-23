@@ -11,6 +11,7 @@ export const reportReasonLabels: Record<string, string> = {
 export const moderationLogActionLabels: Record<string, string> = {
   listingSuspended: "إيقاف إعلان",
   listingReinstated: "إعادة نشر إعلان",
+  listingKeptSuspended: "إبقاء إعلان موقوفاً",
   listingReportsDismissed: "رفض بلاغات إعلان",
   agencyVerified: "توثيق مكتب",
   agencyRejected: "رفض توثيق مكتب",

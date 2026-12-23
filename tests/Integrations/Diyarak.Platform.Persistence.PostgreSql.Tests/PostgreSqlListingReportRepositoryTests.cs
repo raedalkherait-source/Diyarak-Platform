@@ -81,6 +81,46 @@ public sealed class PostgreSqlListingReportRepositoryTests
         }
     }
 
+    [Fact]
+    public async Task Suspended_listings_with_a_review_request_come_first_oldest_request_first()
+    {
+        string database = Guid.NewGuid().ToString();
+        MarketListing quiet = CreateSuspended(Guid.Parse("00000000-0000-0000-0000-000000000001"), requestedAt: null);
+        MarketListing later = CreateSuspended(Guid.Parse("00000000-0000-0000-0000-000000000002"), Now.AddHours(2));
+        MarketListing earlier = CreateSuspended(Guid.Parse("00000000-0000-0000-0000-000000000003"), Now);
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            context.MarketListings.AddRange(MarketListingRecordMapper.FromDomain(quiet), MarketListingRecordMapper.FromDomain(later), MarketListingRecordMapper.FromDomain(earlier));
+            await context.SaveChangesAsync();
+        }
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            IReadOnlyList<MarketListing> listed =
+                await new PostgreSqlListingReportRepository(context).ListByStatusAsync(ListingStatus.Suspended, 0, 10);
+
+            Assert.Equal([earlier.Id, later.Id, quiet.Id], listed.Select(listing => listing.Id));
+            Assert.Equal(Now, listed[0].ReviewRequestedAt);
+        }
+    }
+
+    private static MarketListing CreateSuspended(Guid id, DateTimeOffset? requestedAt)
+    {
+        var listing = new MarketListing(
+            id,
+            Guid.NewGuid(),
+            new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
+        listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
+        listing.SetHeadline(new ListingHeadline("Apartment"));
+        listing.SetPrice(ListingPrice.OnRequest());
+        listing.Publish();
+        listing.Suspend("صور مضللة");
+        if (requestedAt is { } at)
+            listing.RequestReview(at);
+        return listing;
+    }
+
     private static PlatformDbContext Create(string database) =>
         new(new DbContextOptionsBuilder<PlatformDbContext>().UseInMemoryDatabase(database).Options);
 }

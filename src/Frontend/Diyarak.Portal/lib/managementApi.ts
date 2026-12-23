@@ -35,6 +35,8 @@ export interface ManagementListing {
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   closureReason: "Sold" | "Rented" | "Withdrawn" | null;
   moderationNote: string | null;
+  /** When the owner asked moderators to review the suspended listing again (ADR-0093). */
+  reviewRequestedAt: string | null;
 }
 
 export interface ManagementPhoto {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeListingStatus, deleteDraft, deletePhoto } from "@/app/my/actions";
+import { deleteDraft, deletePhoto } from "@/app/my/actions";
 import { EditListingForm } from "@/components/EditListingForm";
 import { EditPropertyForm } from "@/components/EditPropertyForm";
 import { ListingStatsPanel } from "@/components/ListingStatsPanel";
@@ -15,7 +15,8 @@ import { mapConfig } from "@/lib/map";
 import { propertyFormValues, type ManagementProperty } from "@/lib/listingForm";
 import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
-import { closureReasonLabels, listingStatusLabels } from "@/lib/status";
+import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
+import { ownerListingStatusLabel } from "@/lib/status";
 
 export const metadata: Metadata = { title: "إدارة الإعلان", robots: { index: false } };
 
@@ -32,7 +33,11 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "delete-failed": ["تعذر حذف المسودة. ربما تغيّرت أو نُشرت؛ حدّث الصفحة وحاول مجدداً.", "form-error"],
   "payment-submitted": ["تم إرسال طلب التمييز. سنفعّله بعد تأكيد وصول المبلغ.", "success"],
   "status-failed": ["تعذر تغيير حالة الإعلان. حدّث الصفحة وحاول مجدداً.", "form-error"],
+  "review-requested": ["تم إرسال طلب المراجعة. سيراجع فريق ديارك الإعلان، وستجد القرار هنا.", "success"],
+  "review-request-failed": ["تعذر إرسال طلب المراجعة. حدّث الصفحة وحاول مجدداً.", "form-error"],
 };
+
+const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function ManageListingPage({ params, searchParams }: Props) {
   const { id } = await params;
@@ -64,7 +69,8 @@ export default async function ManageListingPage({ params, searchParams }: Props)
     editable && value.subject.subjectType === "market.property"
       ? await managementFetch<ManagementProperty>(`/api/market/properties/${value.subject.subjectId}`)
       : null;
-  const status = changeListingStatus.bind(null, id);
+  // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts.
+  const statusAction = ownerStatusFormAction(id);
   const shownNotice = notice ? notices[notice] : undefined;
 
   return (
@@ -74,7 +80,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
 
       <div className="panel">
         <span className={`status status-${value.status.toLowerCase()}`}>
-          {value.closureReason ? label(closureReasonLabels, value.closureReason) : label(listingStatusLabels, value.status)}
+          {ownerListingStatusLabel(value)}
         </span>
         <h1>{value.headline ?? "إعلان بدون عنوان"}</h1>
         <p className="notice">
@@ -104,11 +110,26 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>أوقفت الإدارة هذا الإعلان</h2>
           <p className="form-error" role="alert">{value.moderationNote}</p>
-          <p className="notice">يمكنك تعديل الإعلان لتصحيح المشكلة ثم التواصل مع فريق ديارك، أو سحبه.</p>
-          <form action={status} className="toolbar">
-            <input type="hidden" name="action" value="close" />
-            <button className="button secondary" type="submit" name="reason" value="Withdrawn">سحب الإعلان</button>
-          </form>
+          {value.reviewRequestedAt ? (
+            <p className="notice">
+              أرسلت طلب المراجعة في <time dateTime={value.reviewRequestedAt}>{dateFormat.format(new Date(value.reviewRequestedAt))}</time>.
+              {" "}سيراجع فريق ديارك الإعلان بنسخته الحالية، وستجد القرار هنا. يمكنك متابعة التعديل حتى ذلك الحين.
+            </p>
+          ) : (
+            <p className="notice">صحّح المشكلة بتعديل الإعلان أو صوره، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه. ويمكنك سحب الإعلان بدلاً من ذلك.</p>
+          )}
+          <div className="toolbar">
+            {value.reviewRequestedAt ? null : (
+              <form method="post" action={statusAction}>
+                <input type="hidden" name="action" value="review-request" />
+                <button className="button" type="submit">اطلب المراجعة</button>
+              </form>
+            )}
+            <form method="post" action={statusAction}>
+              <input type="hidden" name="action" value="close" />
+              <button className="button secondary" type="submit" name="reason" value="Withdrawn">سحب الإعلان</button>
+            </form>
+          </div>
         </section>
       ) : null}
 
@@ -117,12 +138,12 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           <h2>حالة الإعلان</h2>
           <div className="toolbar">
             {value.status === "Published" ? (
-              <form action={status}>
+              <form method="post" action={statusAction}>
                 <input type="hidden" name="action" value="pause" />
                 <button className="button secondary" type="submit">إيقاف مؤقت</button>
               </form>
             ) : (
-              <form action={status}>
+              <form method="post" action={statusAction}>
                 <input type="hidden" name="action" value="resume" />
                 <button className="button" type="submit">إعادة التفعيل</button>
               </form>
@@ -131,7 +152,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           <details className="close-listing">
             <summary>إنهاء الإعلان نهائياً…</summary>
             <p className="notice">لن يظهر الإعلان للزوار ولن تتمكن من تعديله بعد الإنهاء.</p>
-            <form action={status} className="toolbar">
+            <form method="post" action={statusAction} className="toolbar">
               <input type="hidden" name="action" value="close" />
               <button className="button" type="submit" name="reason" value={value.context?.transactionIntent === "Sell" ? "Sold" : "Rented"}>
                 {value.context?.transactionIntent === "Sell" ? "تم البيع" : "تم التأجير"}

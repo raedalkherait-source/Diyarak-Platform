@@ -1,0 +1,113 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { ownerStatusCall, ownerStatusFormAction } from "@/lib/ownerListingStatus";
+
+const api = vi.hoisted(() => ({ managementFetch: vi.fn(), token: "owner-token" as string | null }));
+vi.mock("@/lib/managementApi", () => ({ managementFetch: api.managementFetch }));
+vi.mock("@/lib/session", () => ({ getSessionToken: async () => api.token }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
+
+const { GET, POST } = await import("@/app/my/listings/[id]/status/route");
+
+const id = "042ecc0e-8025-4104-948b-3d89c06756ed";
+const origin = "http://localhost:3000";
+
+function post(fields: Record<string, string>, headers: Record<string, string> = { origin }) {
+  return POST(
+    new NextRequest(`${origin}/my/listings/${id}/status`, { method: "POST", body: new URLSearchParams(fields), headers }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+
+describe("owner status calls", () => {
+  it("maps each button to its API call and notices", () => {
+    expect(ownerStatusCall(id, "pause", "")).toEqual({ path: `/api/market/listings/${id}/pause`, json: {}, success: "status-pause", failure: "status-failed" });
+    expect(ownerStatusCall(id, "close", "Sold")?.json).toEqual({ reason: "Sold" });
+    expect(ownerStatusCall(id, "review-request", "")).toEqual({
+      path: `/api/market/listings/${id}/review-request`, json: {}, success: "review-requested", failure: "review-request-failed",
+    });
+  });
+
+  it("refuses unknown actions, closing without a valid reason and invalid ids", () => {
+    expect(ownerStatusCall(id, "publish", "")).toBeNull();
+    expect(ownerStatusCall(id, "close", "")).toBeNull();
+    expect(ownerStatusCall(id, "close", "Lost")).toBeNull();
+    expect(ownerStatusCall("../admin", "pause", "")).toBeNull();
+  });
+});
+
+describe("owner status route", () => {
+  beforeEach(() => {
+    api.managementFetch.mockReset();
+    api.token = "owner-token";
+  });
+
+  it("calls the API and answers 303 to the listing page with the notice", async () => {
+    api.managementFetch.mockResolvedValue({ ok: true, value: null });
+
+    const response = await post({ action: "review-request" });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(`/my/listings/${id}?notice=review-requested`);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(api.managementFetch).toHaveBeenCalledWith(`/api/market/listings/${id}/review-request`, { method: "POST", json: {} });
+  });
+
+  it("shows the failure notice when the API refuses", async () => {
+    api.managementFetch.mockResolvedValue({ ok: false, status: 409, code: "market.moderation.invalid_transition" });
+
+    const response = await post({ action: "close", reason: "Withdrawn" });
+
+    expect(response.headers.get("location")).toBe(`/my/listings/${id}?notice=status-failed`);
+    expect(api.managementFetch).toHaveBeenCalledWith(`/api/market/listings/${id}/close`, { method: "POST", json: { reason: "Withdrawn" } });
+  });
+
+  it("refuses posts from other sites or without an origin, before calling the API", async () => {
+    expect((await post({ action: "pause" }, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await post({ action: "pause" }, {})).status).toBe(403);
+    expect(api.managementFetch).not.toHaveBeenCalled();
+  });
+
+  it("sends signed-out owners and expired sessions to the login page with 303, not a repeated POST", async () => {
+    api.token = null;
+    expect((await post({ action: "pause" })).headers.get("location")).toBe("/login");
+
+    api.token = "expired";
+    api.managementFetch.mockRejectedValue(Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/login?expired=1;307;" }));
+    const response = await post({ action: "pause" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login?expired=1");
+  });
+
+  it("sends the owner back to the listing page when they arrive here after signing in", async () => {
+    const response = await GET(new NextRequest(`${origin}/my/listings/${id}/status`), { params: Promise.resolve({ id }) });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(`/my/listings/${id}`);
+
+    const invalid = await GET(new NextRequest(`${origin}/my/listings/x/status`), { params: Promise.resolve({ id: "x" }) });
+    expect(invalid.headers.get("location")).toBe("/my");
+  });
+
+  it("ignores unknown actions without calling the API", async () => {
+    const response = await post({ action: "delete" });
+
+    expect(response.headers.get("location")).toBe(`/my/listings/${id}?notice=status-failed`);
+    expect(api.managementFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("owner listing page", () => {
+  const page = readFileSync(new URL("../app/my/listings/[id]/page.tsx", import.meta.url), "utf8");
+
+  it("posts every status form to the route instead of a server action", () => {
+    expect(ownerStatusFormAction(id)).toBe(`/my/listings/${id}/status`);
+    expect(page.match(/<form method="post" action=\{statusAction\}/g)).toHaveLength(5);
+    expect(page).not.toMatch(/changeListingStatus|requestListingReview/);
+  });
+
+  it("offers the review request only while no request is waiting", () => {
+    expect(page).toMatch(/\{value\.reviewRequestedAt \? null : \(\s*<form method="post" action=\{statusAction\}>\s*<input type="hidden" name="action" value="review-request" \/>/);
+  });
+});

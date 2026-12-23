@@ -68,6 +68,13 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       {listing.status === "Closed" && listing.closureReason ? (
         <p className="notice">سبب الإغلاق: {label(closureReasonLabels, listing.closureReason)}</p>
       ) : null}
+      {listing.status === "Suspended" && listing.reviewRequestedAt ? (
+        <p>
+          <span className="status status-review">
+            طلب المعلن المراجعة · <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time>
+          </span>
+        </p>
+      ) : null}
       {listing.status === "Suspended" ? (
         <p className="notice">يستطيع المعلن تعديل إعلانه وهو موقوف؛ ما تراه هنا هو نسخته الحالية بعد أي تعديل.</p>
       ) : null}
@@ -147,6 +154,16 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
           <form action={moderate.bind(null, listing.listingId)}>
             <input type="hidden" name="action" value="reinstate" />
             <button className="button" type="submit">إعادة النشر</button>
+          </form>
+        ) : null}
+        {listing.status === "Suspended" ? (
+          <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+            <input type="hidden" name="action" value="keep-suspended" />
+            <label className="field">
+              ما الذي ما زال يحتاج تصحيحاً؟ (يحلّ محل سبب الإيقاف ويظهر للمعلن)
+              <input name="note" required maxLength={500} />
+            </label>
+            <button className="button secondary" type="submit">إبقاء الإعلان موقوفاً</button>
           </form>
         ) : null}
         {openReports.length > 0 ? (

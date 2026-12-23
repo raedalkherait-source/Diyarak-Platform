@@ -100,6 +100,48 @@ public sealed class ModerationUseCaseTests
     }
 
     [Fact]
+    public async Task Owner_review_request_is_answered_by_keeping_the_listing_suspended()
+    {
+        MarketListing listing = Add(publish: true);
+        ModerateListingUseCase moderate = CreateModerate();
+        var request = new RequestListingReviewUseCase(_listings, new StubMarketTransactionRunner(), _timeProvider);
+        Assert.Equal(ModerationErrors.InvalidTransition, (await request.ExecuteAsync(listing.Id, listing.PublisherUserId)).Error);
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "صور مضللة");
+
+        Assert.True((await request.ExecuteAsync(listing.Id, listing.PublisherUserId)).IsSuccess);
+        DateTimeOffset requestedAt = _timeProvider.GetUtcNow();
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+        Assert.True((await request.ExecuteAsync(listing.Id, listing.PublisherUserId)).IsSuccess);
+        Assert.Equal(requestedAt, listing.ReviewRequestedAt);
+        Assert.Equal(2, _listings.Saves); // The suspension and the first request; asking again saves nothing.
+
+        Assert.True((await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.KeepSuspended, "الصورة الثانية لعقار آخر")).IsSuccess);
+
+        Assert.Equal((ListingStatus.Suspended, "الصورة الثانية لعقار آخر", (DateTimeOffset?)null), (listing.Status, listing.ModerationNote, listing.ReviewRequestedAt));
+        Assert.Equal(
+            [(ModerationLogAction.ListingSuspended, "صور مضللة"), (ModerationLogAction.ListingKeptSuspended, "الصورة الثانية لعقار آخر")],
+            _log.Entries.Select(entry => (entry.Action, entry.Note)));
+        Assert.Null(_log.Entries[1].Details);
+    }
+
+    [Fact]
+    public async Task Only_the_owner_can_request_a_review_and_keeping_suspended_needs_a_note()
+    {
+        MarketListing listing = Add(publish: true);
+        ModerateListingUseCase moderate = CreateModerate();
+        var request = new RequestListingReviewUseCase(_listings, new StubMarketTransactionRunner(), _timeProvider);
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "صور مضللة");
+
+        Assert.Equal(ModerationErrors.ListingNotFound, (await request.ExecuteAsync(listing.Id, Guid.NewGuid())).Error);
+        Assert.Equal(ModerationErrors.ListingNotFound, (await request.ExecuteAsync(Guid.NewGuid(), listing.PublisherUserId)).Error);
+        Assert.Equal(ModerationErrors.InvalidRequest, (await request.ExecuteAsync(Guid.Empty, listing.PublisherUserId)).Error);
+        Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.KeepSuspended, " ")).Error);
+        Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(Add(publish: true).Id, Moderator, ModerationAction.KeepSuspended, "x")).Error);
+        Assert.Null(listing.ReviewRequestedAt);
+        Assert.Single(_log.Entries);
+    }
+
+    [Fact]
     public async Task Invalid_moderation_requests_are_rejected()
     {
         MarketListing listing = Add(publish: true);
@@ -143,8 +185,13 @@ public sealed class ModerationUseCaseTests
 
         public Task AddAsync(MarketListing listing, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<bool> TrySaveAsync(MarketListing listing, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(true);
+        public int Saves { get; private set; }
+
+        public Task<bool> TrySaveAsync(MarketListing listing, long expectedVersion, CancellationToken cancellationToken = default)
+        {
+            Saves++;
+            return Task.FromResult(true);
+        }
     }
 
     private sealed class Reports : IListingReportRepository

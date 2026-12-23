@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -74,6 +75,13 @@ public static class MarketListingEndpointRouteBuilderExtensions
             .WithTags("Listings").WithSummary("Close a listing").WithName("CloseListing");
 
         endpoints
+            .MapPost(
+                "/api/market/listings/{listingId}/review-request",
+                RequestReviewAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Ask moderators to review a suspended listing again").WithName("RequestListingReview");
+
+        endpoints
             .MapDelete(
                 "/api/market/listings/{listingId}",
                 DeleteDraftListingAsync)
@@ -109,6 +117,21 @@ public static class MarketListingEndpointRouteBuilderExtensions
         return result.IsSuccess
             ? Results.NoContent()
             : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    /// <summary>The publisher of a suspended listing says it is fixed (ADR-0093).</summary>
+    internal static async Task<IResult> RequestReviewAsync(
+        string listingId,
+        IAuthenticatedActorAccessor actorAccessor,
+        RequestListingReviewUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(listingId, out Guid parsedListingId) || parsedListingId == Guid.Empty)
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.ListingNotFound, httpContext);
+
+        Result result = await useCase.ExecuteAsync(parsedListingId, actorAccessor.GetRequiredUserId(), cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ChangeStatusAsync(
@@ -359,7 +382,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 ? new MarketListingContactOptionsResponse(contact.AllowCalls, contact.AllowWhatsApp)
                 : null,
             listing.ClosureReason?.ToString(),
-            listing.ModerationNote);
+            listing.ModerationNote,
+            listing.ReviewRequestedAt);
     }
 
 
@@ -382,7 +406,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
         DateOnly? AvailableFromDate,
         MarketListingContactOptionsResponse? Contact,
         string? ClosureReason,
-        string? ModerationNote);
+        string? ModerationNote,
+        DateTimeOffset? ReviewRequestedAt);
 
     internal sealed record CloseMarketListingRequest(
         string? Reason);

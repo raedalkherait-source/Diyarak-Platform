@@ -31,6 +31,8 @@ export interface ModerationListing {
   price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
   moderationNote: string | null;
   closureReason: string | null;
+  /** Set while the owner of a suspended listing waits for a review; the API lists these first (ADR-0093). */
+  reviewRequestedAt: string | null;
 }
 
 export interface ModerationReport {
@@ -47,6 +49,11 @@ export interface ModerationListingDetail {
   property: ManagementProperty | null;
   photos: { photoId: string; position: number; url: string }[];
   history: ModerationLogItem[];
+}
+
+/** How many suspended listings wait for the review their owner asked for. */
+export function awaitingReviewCount(listings: readonly Pick<ModerationListing, "reviewRequestedAt">[]): number {
+  return listings.filter((listing) => listing.reviewRequestedAt !== null).length;
 }
 
 /** The moderator's review page for a listing; the public page is gone once a listing is suspended. */

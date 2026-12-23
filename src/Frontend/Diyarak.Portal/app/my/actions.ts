@@ -370,27 +370,6 @@ export async function createPaymentOrder(listingId: string, _state: PaymentFormS
   redirect(`/my/listings/${listingId}?notice=payment-submitted`);
 }
 
-const statusActions = new Set(["pause", "resume", "close"]);
-const closureReasons = new Set(["Sold", "Rented", "Withdrawn"]);
-
-export async function changeListingStatus(listingId: string, form: FormData): Promise<void> {
-  const action = String(form.get("action") ?? "");
-  const reason = String(form.get("reason") ?? "");
-  if (!isListingId(listingId) || !statusActions.has(action)) return;
-  if (action === "close" && !closureReasons.has(reason)) return;
-
-  const result = await managementFetch(`/api/market/listings/${listingId}/${action}`, {
-    method: "POST",
-    json: action === "close" ? { reason } : {},
-  });
-
-  revalidatePath("/my");
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-  redirect(`/my/listings/${listingId}?notice=${result.ok ? `status-${action}` : "status-failed"}`);
-}
-
 export interface BulkImportState {
   status?: "success" | "error";
   message?: string;

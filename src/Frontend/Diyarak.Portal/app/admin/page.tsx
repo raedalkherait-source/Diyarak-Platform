@@ -5,7 +5,7 @@ import type { PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { OwnerAgency } from "@/lib/agency";
 import { formatPrice } from "@/lib/format";
 import { label } from "@/lib/labels";
-import { moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
+import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
 import { listingStatusLabels } from "@/lib/status";
@@ -37,6 +37,7 @@ export default async function AdminPage() {
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
+  const awaitingReview = awaitingReviewCount(suspendedItems);
 
   return (
     <div className="container section narrow">
@@ -131,14 +132,26 @@ export default async function AdminPage() {
 
       <section className="section">
         <h2>الإعلانات الموقوفة ({suspendedItems.length})</h2>
+        {awaitingReview > 0 ? (
+          <p className="notice">{awaitingReview} منها بانتظار المراجعة بطلب من المعلن، وتظهر أولاً بترتيب الطلب.</p>
+        ) : null}
         {suspendedItems.length === 0 ? <div className="empty">لا توجد إعلانات موقوفة.</div> : null}
         <ul className="my-list" role="list">
           {suspendedItems.map((listing) => (
             <li key={listing.listingId} className="panel my-item">
               <div>
+                {listing.reviewRequestedAt ? (
+                  <span className="status status-review">
+                    طلب المعلن المراجعة · <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time>
+                  </span>
+                ) : null}
                 <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
                 <p className="notice">السبب: {listing.moderationNote}</p>
-                <p className="notice">راجع الإعلان بعد تعديل المعلن قبل إعادة نشره.</p>
+                <p className="notice">
+                  {listing.reviewRequestedAt
+                    ? "يقول المعلن إنه صحّح المشكلة. افتح الإعلان وتحقق، ثم أعد نشره أو أبقِه موقوفاً بملاحظة جديدة."
+                    : "راجع الإعلان بعد تعديل المعلن قبل إعادة نشره."}
+                </p>
               </div>
               <form action={moderate.bind(null, listing.listingId)}>
                 <input type="hidden" name="action" value="reinstate" />
