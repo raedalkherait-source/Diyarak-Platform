@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
@@ -86,6 +87,65 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Moderators_review_a_suspended_listing_with_its_property_photos_and_history()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: true);
+        ListingPhoto second = factory.AddPhoto(listing.Id, position: 1);
+        ListingPhoto first = factory.AddPhoto(listing.Id, position: 0);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{listing.Id}/suspend", new { note = "صور مضللة" })).StatusCode);
+
+        using (JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync($"/api/moderation/listings/{listing.Id}")))
+        {
+            JsonElement root = detail.RootElement;
+            Assert.Equal("Suspended", root.GetProperty("listing").GetProperty("status").GetString());
+            Assert.Equal("Apartment", root.GetProperty("property").GetProperty("category").GetString());
+            Assert.Equal("Damascus", root.GetProperty("property").GetProperty("address").GetProperty("city").GetString());
+            Assert.Equal(
+                [first.Id, second.Id],
+                [.. root.GetProperty("photos").EnumerateArray().Select(photo => photo.GetProperty("photoId").GetGuid())]);
+            Assert.Equal(
+                $"/api/moderation/listings/{listing.Id}/photos/{first.Id}/content",
+                root.GetProperty("photos")[0].GetProperty("url").GetString());
+            JsonElement decision = Assert.Single(root.GetProperty("history").EnumerateArray());
+            Assert.Equal("listingSuspended", decision.GetProperty("action").GetString());
+            Assert.Equal("صور مضللة", decision.GetProperty("note").GetString());
+            Assert.Equal(ModeratorPhone, decision.GetProperty("moderatorPhoneNumber").GetString());
+        }
+
+        // The photo of a suspended listing is hidden from the public but open to moderators.
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync($"/api/market/public/listings/{listing.Id}/photos/{first.Id}/content")).StatusCode);
+        HttpResponseMessage photo = await moderator.GetAsync($"/api/moderation/listings/{listing.Id}/photos/{first.Id}/content");
+        Assert.Equal(HttpStatusCode.OK, photo.StatusCode);
+        Assert.Equal("image/jpeg", photo.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("no-store", photo.Headers.CacheControl?.ToString());
+        Assert.Equal(TestApiFactory.PhotoBytes, await photo.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Only_moderators_can_open_a_listing_review_or_its_photos()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: false);
+        ListingPhoto photo = factory.AddPhoto(listing.Id, position: 0);
+        string detailPath = $"/api/moderation/listings/{listing.Id}";
+        string photoPath = $"{detailPath}/photos/{photo.Id}/content";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(detailPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(photoPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync(detailPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync(photoPath)).StatusCode);
+
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+        Assert.Equal(HttpStatusCode.OK, (await moderator.GetAsync(photoPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await moderator.GetAsync($"{detailPath}/photos/{Guid.NewGuid()}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await moderator.GetAsync($"/api/moderation/listings/{Guid.NewGuid()}/photos/{photo.Id}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await moderator.GetAsync($"{detailPath}/photos/not-a-guid/content")).StatusCode);
+    }
+
+    [Fact]
     public async Task Invalid_reports_are_rejected()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
@@ -166,6 +226,9 @@ public sealed class ModerationEndpointTests
     {
         private readonly InMemoryListings _listings = new();
         private readonly InMemoryReports _reports = new();
+        private readonly InMemoryPhotos _photos = new();
+
+        public static byte[] PhotoBytes { get; } = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
         public InMemoryModerationLog Log { get; } = new() { Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone } };
 
@@ -182,6 +245,21 @@ public sealed class ModerationEndpointTests
                 listing.Publish();
             _listings.Items[listing.Id] = listing;
             return listing;
+        }
+
+        public ListingPhoto AddPhoto(Guid listingId, int position)
+        {
+            Guid id = Guid.NewGuid();
+            var photo = new ListingPhoto(
+                id,
+                listingId,
+                ListingPhoto.CreateStorageKey(listingId, id, ListingPhotoFormat.Jpeg),
+                ListingPhotoFormat.Jpeg,
+                PhotoBytes.Length,
+                position,
+                DateTimeOffset.UnixEpoch);
+            _photos.Items.Add(photo);
+            return photo;
         }
 
         protected override IHost CreateHost(IHostBuilder builder)
@@ -214,7 +292,38 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IListingModerationQuery>(_listings);
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
+            services.RemoveAll<IListingPhotoRepository>();
+            services.AddSingleton<IListingPhotoRepository>(_photos);
+            services.RemoveAll<IListingPhotoStorage>();
+            services.AddSingleton<IListingPhotoStorage>(_photos);
         }
+    }
+
+    /// <summary>Photo records and their bytes; every stored key holds <see cref="TestApiFactory.PhotoBytes"/>.</summary>
+    private sealed class InMemoryPhotos : IListingPhotoRepository, IListingPhotoStorage
+    {
+        public List<ListingPhoto> Items { get; } = [];
+
+        public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Items.Where(photo => photo.ListingId == listingId)]);
+
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>> ListByListingsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(
+                listingIds.ToDictionary(id => id, id => (IReadOnlyList<ListingPhoto>)[.. Items.Where(photo => photo.ListingId == id)]));
+
+        public Task<ListingPhoto?> FindAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.FirstOrDefault(photo => photo.ListingId == listingId && photo.Id == photoId));
+
+        public Task<bool> TryAddAsync(ListingPhoto photo, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(Items.Any(photo => photo.StorageKey == key) ? new MemoryStream(TestApiFactory.PhotoBytes) : null);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class SubjectResolver : IExternalIdentityResolver

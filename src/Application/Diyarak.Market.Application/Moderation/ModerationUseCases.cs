@@ -1,7 +1,9 @@
 using System.Globalization;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
+using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Market.Application.Moderation;
 
@@ -94,15 +96,43 @@ public sealed class ListSuspendedListingsUseCase(IListingModerationQuery query)
         query.ListByStatusAsync(ListingStatus.Suspended, 0, 200, cancellationToken);
 }
 
-public sealed class GetListingForModerationUseCase(IMarketListingRepository listings, IListingReportRepository reports)
+/// <summary>Everything a moderator needs to decide on a listing in any status (ADR-0091).</summary>
+/// <param name="Listing">The listing as it is now, including edits made after a suspension.</param>
+/// <param name="Property">The property it advertises, or null if it no longer exists.</param>
+/// <param name="Photos">Its photos in display order.</param>
+/// <param name="OpenReports">Reports not yet resolved.</param>
+/// <param name="History">The latest moderator decisions about it, newest first.</param>
+public sealed record ModerationListingDetail(
+    MarketListing Listing,
+    MarketProperty? Property,
+    IReadOnlyList<ListingPhoto> Photos,
+    IReadOnlyList<ListingReport> OpenReports,
+    IReadOnlyList<ModerationLogItem> History);
+
+public sealed class GetListingForModerationUseCase(
+    IMarketListingRepository listings,
+    IListingReportRepository reports,
+    IMarketPropertyRepository properties,
+    IListingPhotoRepository photos,
+    IModerationLog log)
 {
-    public async Task<Result<ModerationQueueItem>> ExecuteAsync(Guid listingId, CancellationToken cancellationToken = default)
+    public const int HistoryLimit = 20;
+
+    public async Task<Result<ModerationListingDetail>> ExecuteAsync(Guid listingId, CancellationToken cancellationToken = default)
     {
         MarketListing? listing = listingId == Guid.Empty ? null : await listings.FindByIdAsync(listingId, cancellationToken);
+        if (listing is null)
+            return Result.Failure<ModerationListingDetail>(ModerationErrors.ListingNotFound);
 
-        return listing is null
-            ? Result.Failure<ModerationQueueItem>(ModerationErrors.ListingNotFound)
-            : Result.Success(new ModerationQueueItem(listing, await reports.ListOpenByListingAsync(listingId, cancellationToken)));
+        MarketProperty? property = await properties.FindByIdAsync(listing.SubjectReference.SubjectId, cancellationToken);
+        IReadOnlyList<ListingPhoto> listingPhotos = await photos.ListByListingAsync(listingId, cancellationToken);
+
+        return Result.Success(new ModerationListingDetail(
+            listing,
+            property,
+            [.. listingPhotos.OrderBy(photo => photo.Position)],
+            await reports.ListOpenByListingAsync(listingId, cancellationToken),
+            await log.ListForSubjectAsync(ModerationLogSubject.Listing, listingId, HistoryLimit, cancellationToken)));
     }
 }
 

@@ -692,6 +692,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .IsDescending()
                         .HasDatabaseName("ix_market_moderation_log_occurred_at_id");
 
+                    b.HasIndex("SubjectType", "SubjectId", "OccurredAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_market_moderation_log_subject");
+
                     b.ToTable("moderation_log", "market", t =>
                         {
                             t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 10");

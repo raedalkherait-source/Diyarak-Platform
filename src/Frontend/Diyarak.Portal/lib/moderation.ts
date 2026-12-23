@@ -25,7 +25,8 @@ export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "
 
 /** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
-  if (subjectType === "listing") return `/listings/${subjectId}`;
+  // The review page works in every status; a suspended listing's public page is a 404 (ADR-0091).
+  if (subjectType === "listing") return `/admin/listings/${subjectId}`;
   // Moderators land on the agency's moderation page, which links to its public page.
   if (subjectType === "agency") return `/admin/agencies/${subjectId}`;
   return null;

@@ -52,6 +52,18 @@ internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderat
             [.. newestFirst.Skip(skip).Take(take).Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Phones.GetValueOrDefault(entry.ModeratorUserId)))],
             newestFirst.Count > skip + take));
     }
+
+    public Task<IReadOnlyList<Diyarak.Market.Application.Moderation.ModerationLogItem>> ListForSubjectAsync(
+        Diyarak.Market.Application.Moderation.ModerationLogSubject subjectType,
+        Guid subjectId,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Moderation.ModerationLogItem>>(
+            [.. Entries
+                .Where(entry => entry.SubjectType == subjectType && entry.SubjectId == subjectId)
+                .OrderByDescending(entry => entry.OccurredAt).ThenByDescending(entry => entry.Id)
+                .Take(take)
+                .Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Phones.GetValueOrDefault(entry.ModeratorUserId)))]);
 }
 
 internal sealed class PassThroughTransactionRunner : IMarketTransactionRunner

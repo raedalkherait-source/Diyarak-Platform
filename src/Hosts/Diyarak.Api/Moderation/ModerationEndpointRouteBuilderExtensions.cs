@@ -2,6 +2,7 @@ using System.Globalization;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Listing;
 using Microsoft.AspNetCore.OutputCaching;
@@ -51,6 +52,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
+        group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Suspend a listing").WithName("SuspendListing");
         group.MapPost("/listings/{listingId}/reinstate", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -114,15 +116,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(new ModerationLogResponse(
-            [.. result.Value.Items.Select(item => new ModerationLogItemResponse(
-                item.Entry.Id,
-                item.Entry.OccurredAt,
-                item.ModeratorPhoneNumber,
-                item.Entry.Action,
-                item.Entry.SubjectType,
-                item.Entry.SubjectId,
-                item.Entry.Note,
-                item.Entry.Details))],
+            [.. result.Value.Items.Select(ToLogItemResponse)],
             page,
             result.Value.HasMore));
     }
@@ -194,9 +188,49 @@ internal static class ModerationEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsedListingId))
             return ErrorResultMapper.ToProblemResult(ModerationErrors.ListingNotFound, httpContext);
 
-        Result<ModerationQueueItem> result = await useCase.ExecuteAsync(parsedListingId, cancellationToken);
-        return result.IsSuccess ? Results.Ok(ToItemResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        Result<ModerationListingDetail> result = await useCase.ExecuteAsync(parsedListingId, cancellationToken);
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        ModerationListingDetail detail = result.Value;
+        return Results.Ok(new ModerationListingDetailResponse(
+            ToListingResponse(detail.Listing),
+            [.. detail.OpenReports.Select(report => new ModerationReportResponse(report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))],
+            detail.Property is { } property ? MarketPropertyEndpointRouteBuilderExtensions.ToResponse(property) : null,
+            [.. detail.Photos.Select(photo => new ModerationPhotoResponse(
+                photo.Id,
+                photo.Position,
+                $"/api/moderation/listings/{detail.Listing.Id}/photos/{photo.Id}/content"))],
+            [.. detail.History.Select(ToLogItemResponse)]));
     }
+
+    /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
+    internal static async Task<IResult> GetPhotoContentAsync(
+        string listingId,
+        string photoId,
+        GetListingPhotoContentUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(listingId, out Guid parsedListingId) || !Guid.TryParse(photoId, out Guid parsedPhotoId))
+            return ErrorResultMapper.ToProblemResult(ListingPhotoErrors.InvalidIdentifier, httpContext);
+
+        Result<ListingPhotoContent> result = await useCase.ExecuteForModeratorAsync(parsedListingId, parsedPhotoId, cancellationToken);
+        return result.IsSuccess
+            ? Results.Stream(result.Value.Content, result.Value.Photo.Format.ToContentType())
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    private static ModerationLogItemResponse ToLogItemResponse(ModerationLogItem item) =>
+        new(
+            item.Entry.Id,
+            item.Entry.OccurredAt,
+            item.ModeratorPhoneNumber,
+            item.Entry.Action,
+            item.Entry.SubjectType,
+            item.Entry.SubjectId,
+            item.Entry.Note,
+            item.Entry.Details);
 
     internal static async Task<IResult> ModerateAsync(
         string listingId,
@@ -237,6 +271,16 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record SuspendRequest(string? Note);
 
     internal sealed record ModerationReportResponse(Guid ReportId, string Reason, string? Comment, DateTimeOffset CreatedAt);
+
+    /// <summary>The queue item's fields, plus what a moderator needs to review the listing (ADR-0091).</summary>
+    internal sealed record ModerationListingDetailResponse(
+        ModerationListingResponse Listing,
+        IReadOnlyList<ModerationReportResponse> OpenReports,
+        MarketPropertyEndpointRouteBuilderExtensions.MarketPropertyResponse? Property,
+        IReadOnlyList<ModerationPhotoResponse> Photos,
+        IReadOnlyList<ModerationLogItemResponse> History);
+
+    internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 
     internal sealed record ModerationListingResponse(
         Guid ListingId,

@@ -1,0 +1,87 @@
+import { formatArea, formatFloor, formatNumber } from "./format";
+import {
+  categoryLabels,
+  commercialSubtypeLabels,
+  finishingLevelLabels,
+  governorateLabels,
+  label,
+  legalTitleLabels,
+  transactionIntentLabels,
+} from "./labels";
+import type { ManagementProperty } from "./listingForm";
+
+/** One decision from the moderation log, as GET /api/moderation/log returns it. */
+export interface ModerationLogItem {
+  id: string;
+  occurredAt: string;
+  moderatorPhoneNumber: string | null;
+  action: string;
+  subjectType: string;
+  subjectId: string;
+  note: string | null;
+  details: string | null;
+}
+
+export interface ModerationListing {
+  listingId: string;
+  status: string;
+  publisherUserId: string;
+  headline: string | null;
+  transactionIntent: string | null;
+  price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
+  moderationNote: string | null;
+  closureReason: string | null;
+}
+
+export interface ModerationReport {
+  reportId: string;
+  reason: string;
+  comment: string | null;
+  createdAt: string;
+}
+
+/** GET /api/moderation/listings/{id}: the listing as it is now, in any status (ADR-0091). */
+export interface ModerationListingDetail {
+  listing: ModerationListing;
+  openReports: ModerationReport[];
+  property: ManagementProperty | null;
+  photos: { photoId: string; position: number; url: string }[];
+  history: ModerationLogItem[];
+}
+
+/** The moderator's review page for a listing; the public page is gone once a listing is suspended. */
+export function moderationListingHref(listingId: string): string {
+  return `/admin/listings/${listingId}`;
+}
+
+/** Same-origin path of a photo for moderators; it works for every status, unlike the public media path. */
+export function moderationPhotoSrc(listingId: string, photoId: string): string {
+  return `/admin/photo/${encodeURIComponent(listingId)}/${encodeURIComponent(photoId)}`;
+}
+
+function count(value: unknown): string {
+  return typeof value === "number" ? formatNumber(value) : "";
+}
+
+/** The facts a moderator checks against the reports, in the public page's order; empty facts are left out. */
+export function moderationFacts(listing: ModerationListing, property: ManagementProperty | null): Array<[string, string]> {
+  const address = property?.address;
+  const facts: Array<[string, string]> = [
+    ["نوع العرض", label(transactionIntentLabels, listing.transactionIntent)],
+    ["نوع العقار", property ? label(categoryLabels, property.category) : ""],
+    ["النوع التجاري", property ? label(commercialSubtypeLabels, property.commercialSubtype) : ""],
+    ["المحافظة", address ? label(governorateLabels, address.governorate) : ""],
+    ["المدينة والحي", address ? [address.district, address.city].filter(Boolean).join("، ") : ""],
+    ["العنوان", address ? [address.street, address.houseNumber].filter(Boolean).join(" ") : ""],
+    ["المساحة", formatArea(property?.livingArea ?? null)],
+    ["عدد الغرف", count(property?.totalRooms)],
+    ["غرف النوم", count(property?.bedroomCount)],
+    ["الحمامات", count(property?.bathroomCount)],
+    ["الطابق", property ? formatFloor(property.floorNumber, property.buildingFloorCount) : ""],
+    ["الوضع القانوني", property ? label(legalTitleLabels, property.legalTitleType) : ""],
+    ["الإكساء", property ? label(finishingLevelLabels, property.finishingLevel) : ""],
+    ["سنة البناء", typeof property?.constructionYear === "number" ? String(property.constructionYear) : ""],
+    ["مواقف السيارات", count(property?.parkingSpaceCount)],
+  ];
+  return facts.filter(([, value]) => value.length > 0);
+}

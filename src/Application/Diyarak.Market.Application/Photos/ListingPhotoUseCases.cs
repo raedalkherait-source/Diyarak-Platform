@@ -145,7 +145,10 @@ public sealed class DeleteListingPhotoUseCase(
     }
 }
 
-/// <summary>Loads photo content for the Listing owner (any status) or for anyone when Published.</summary>
+/// <summary>
+/// Loads photo content for the Listing owner or a moderator (any status), or for anyone when
+/// Published.
+/// </summary>
 public sealed class GetListingPhotoContentUseCase(
     IMarketListingRepository listings,
     IListingPhotoRepository photos,
@@ -164,11 +167,19 @@ public sealed class GetListingPhotoContentUseCase(
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(listingId, photoId, actorUserId: null, cancellationToken);
 
+    /// <summary>For a moderator reviewing a listing; the caller has checked the moderator role (ADR-0091).</summary>
+    public Task<Result<ListingPhotoContent>> ExecuteForModeratorAsync(
+        Guid listingId,
+        Guid photoId,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(listingId, photoId, actorUserId: null, cancellationToken, anyStatus: true);
+
     private async Task<Result<ListingPhotoContent>> ExecuteAsync(
         Guid listingId,
         Guid photoId,
         Guid? actorUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool anyStatus = false)
     {
         if (listingId == Guid.Empty || photoId == Guid.Empty || actorUserId == Guid.Empty)
             return Result.Failure<ListingPhotoContent>(ListingPhotoErrors.InvalidIdentifier);
@@ -176,9 +187,10 @@ public sealed class GetListingPhotoContentUseCase(
         MarketListing? listing = await listings.FindByIdAsync(listingId, cancellationToken);
 
         bool visible = listing is not null &&
-            (actorUserId is { } actor
-                ? listing.PublisherUserId == actor
-                : listing.IsPubliclyVisible);
+            (anyStatus ||
+             (actorUserId is { } actor
+                 ? listing.PublisherUserId == actor
+                 : listing.IsPubliclyVisible));
 
         if (!visible)
             return Result.Failure<ListingPhotoContent>(ListingPhotoErrors.PhotoNotFound);

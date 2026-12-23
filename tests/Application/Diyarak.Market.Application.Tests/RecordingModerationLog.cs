@@ -16,4 +16,15 @@ internal sealed class RecordingModerationLog : IModerationLog
         Task.FromResult(new ModerationLogPage(
             [.. Entries.AsEnumerable().Reverse().Skip(skip).Take(take).Select(entry => new ModerationLogItem(entry, null))],
             Entries.Count > skip + take));
+
+    public Task<IReadOnlyList<ModerationLogItem>> ListForSubjectAsync(
+        ModerationLogSubject subjectType,
+        Guid subjectId,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ModerationLogItem>>(
+            [.. Entries.AsEnumerable().Reverse()
+                .Where(entry => entry.SubjectType == subjectType && entry.SubjectId == subjectId)
+                .Take(take)
+                .Select(entry => new ModerationLogItem(entry, null))]);
 }

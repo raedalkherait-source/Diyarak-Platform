@@ -24,6 +24,11 @@ internal sealed class MarketModerationLogRecordConfiguration
             .IsDescending(true, true)
             .HasDatabaseName("ix_market_moderation_log_occurred_at_id");
 
+        // A listing's review page reads its own decisions, newest first (ADR-0091).
+        builder.HasIndex(record => new { record.SubjectType, record.SubjectId, record.OccurredAt })
+            .IsDescending(false, false, true)
+            .HasDatabaseName("ix_market_moderation_log_subject");
+
         builder.Property(record => record.Id).HasColumnName("id").HasColumnType("uuid").ValueGeneratedNever();
         builder.Property(record => record.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.ModeratorUserId).HasColumnName("moderator_user_id").HasColumnType("uuid");
