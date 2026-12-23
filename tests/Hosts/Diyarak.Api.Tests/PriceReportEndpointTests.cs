@@ -72,7 +72,7 @@ public sealed class PriceReportEndpointTests
     public async Task Report_entries_carry_the_price_per_square_metre_when_known()
     {
         using var factory = new TestApiFactory();
-        factory.Add(new AreaPriceReportEntry("Damascus", "Sell", "Apartment", 5, 308_000m, 308_000m, 50_000m, 1_000_000m, "USD", 1166.67m, 3));
+        factory.Add(new AreaPriceReportEntry("Damascus", "Sell", "Apartment", 5, 100_000m, 308_000m, 50_000m, 1_000_000m, "USD", 1166.67m, 3, 1000m));
         factory.Add(new AreaPriceReportEntry("Aleppo", "Rent", "Apartment", 3, 400m, 400m, 300m, 500m, "USD", null, 2));
         using HttpClient client = factory.CreateClient();
 
@@ -81,14 +81,35 @@ public sealed class PriceReportEndpointTests
         JsonElement unknown = body.RootElement.GetProperty("entries")[1];
 
         Assert.Equal(1166.67m, known.GetProperty("averagePricePerSquareMeter").GetDecimal());
+        Assert.Equal(1000m, known.GetProperty("medianPricePerSquareMeter").GetDecimal());
+        Assert.Equal((308_000m, 100_000m), (known.GetProperty("averagePrice").GetDecimal(), known.GetProperty("medianPrice").GetDecimal()));
         Assert.Equal(3, known.GetProperty("areaListingCount").GetInt32());
         Assert.Equal(JsonValueKind.Null, unknown.GetProperty("averagePricePerSquareMeter").ValueKind);
+        Assert.Equal(JsonValueKind.Null, unknown.GetProperty("medianPricePerSquareMeter").ValueKind);
         Assert.Equal(2, unknown.GetProperty("areaListingCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_query_string_does_not_skip_the_report_cache()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.CreateClient();
+
+        foreach (string path in new[] { "/api/market/public/price-reports", "/api/market/public/price-reports?a=1", "/api/market/public/price-reports?b=2" })
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+        foreach (string path in new[] { "/api/market/public/price-reports/Homs?x=1", "/api/market/public/price-reports/Homs?x=2" })
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+
+        Assert.Equal((1, 1), (factory.GovernorateCalls, factory.DistrictCalls));
     }
 
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly StubPriceReportQuery _query = new();
+
+        public int GovernorateCalls => _query.GovernorateCalls;
+
+        public int DistrictCalls => _query.DistrictCalls;
 
         public void Add(AreaPriceReportEntry entry) => _query.Entries.Add(entry);
 
@@ -106,12 +127,25 @@ public sealed class PriceReportEndpointTests
 
     private sealed class StubPriceReportQuery : IAreaPriceReportQuery
     {
+        private int _governorateCalls;
+        private int _districtCalls;
+
         public List<AreaPriceReportEntry> Entries { get; } = [];
 
-        public Task<IReadOnlyList<AreaPriceReportEntry>> GetGovernorateReportAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<AreaPriceReportEntry>>(Entries);
+        public int GovernorateCalls => Volatile.Read(ref _governorateCalls);
 
-        public Task<IReadOnlyList<AreaPriceReportEntry>> GetDistrictReportAsync(SyrianGovernorate governorate, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<AreaPriceReportEntry>>(Entries);
+        public int DistrictCalls => Volatile.Read(ref _districtCalls);
+
+        public Task<IReadOnlyList<AreaPriceReportEntry>> GetGovernorateReportAsync(CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _governorateCalls);
+            return Task.FromResult<IReadOnlyList<AreaPriceReportEntry>>(Entries);
+        }
+
+        public Task<IReadOnlyList<AreaPriceReportEntry>> GetDistrictReportAsync(SyrianGovernorate governorate, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _districtCalls);
+            return Task.FromResult<IReadOnlyList<AreaPriceReportEntry>>(Entries);
+        }
     }
 }

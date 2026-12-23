@@ -5,13 +5,16 @@ namespace Diyarak.Api.Market;
 
 public static class MarketPriceReportEndpointRouteBuilderExtensions
 {
+    /// <summary>The output cache policy of the reports: a minute, whatever the query string.</summary>
+    public const string CachePolicy = "PublicPriceReports";
+
     public static IEndpointRouteBuilder MapMarketPriceReportEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/price-reports", GetGovernorateReportAsync).AllowAnonymous().CacheOutput("Public").WithTags("Price Reports").WithSummary("Get governorate-level price report").WithName("GetGovernoratePriceReport");
-        endpoints.MapGet("/api/market/public/price-reports/{governorate}", GetDistrictReportAsync).AllowAnonymous().CacheOutput("Public").WithTags("Price Reports").WithSummary("Get district-level price report").WithName("GetDistrictPriceReport");
+        endpoints.MapGet("/api/market/public/price-reports", GetGovernorateReportAsync).AllowAnonymous().CacheOutput(CachePolicy).WithTags("Price Reports").WithSummary("Get governorate-level price report").WithName("GetGovernoratePriceReport");
+        endpoints.MapGet("/api/market/public/price-reports/{governorate}", GetDistrictReportAsync).AllowAnonymous().CacheOutput(CachePolicy).WithTags("Price Reports").WithSummary("Get district-level price report").WithName("GetDistrictPriceReport");
 
         return endpoints;
     }
@@ -42,10 +45,12 @@ public static class MarketPriceReportEndpointRouteBuilderExtensions
         entry.PropertyCategory,
         entry.ListingCount,
         entry.AveragePrice,
+        entry.MedianPrice,
         entry.MinPrice,
         entry.MaxPrice,
         entry.Currency,
         entry.AveragePricePerSquareMeter,
+        entry.MedianPricePerSquareMeter,
         entry.AreaListingCount);
 
     internal sealed record PriceReportResponse(IReadOnlyList<PriceReportEntryDto> Entries);
@@ -56,9 +61,11 @@ public static class MarketPriceReportEndpointRouteBuilderExtensions
         string PropertyCategory,
         int ListingCount,
         decimal AveragePrice,
+        decimal MedianPrice,
         decimal MinPrice,
         decimal MaxPrice,
         string Currency,
         decimal? AveragePricePerSquareMeter,
+        decimal? MedianPricePerSquareMeter,
         int AreaListingCount);
 }

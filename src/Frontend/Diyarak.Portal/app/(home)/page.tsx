@@ -90,7 +90,7 @@ export default async function HomePage() {
             </Link>
             <Link href="/prices" className="quick-link-card">
               <strong>أسعار العقارات</strong>
-              <span>متوسط الأسعار حسب المحافظة والمنطقة</span>
+              <span>الأسعار حسب المحافظة والمنطقة</span>
             </Link>
           </div>
         </div>

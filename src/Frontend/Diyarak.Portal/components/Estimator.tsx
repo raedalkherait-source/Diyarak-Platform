@@ -18,7 +18,7 @@ function EstimateResult({ title, result }: { title: string; result: Estimate | n
             <dd className="price">{formatAmount(result.total, result.currency)}</dd>
           </div>
           <div>
-            <dt>متوسط سعر المتر المربع</dt>
+            <dt>السعر الوسيط للمتر المربع</dt>
             <dd>{formatAmount(result.perSquareMeter, result.currency)}/م²</dd>
           </div>
           <div>
@@ -78,7 +78,7 @@ export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
         <EstimateResult title="قيمة البيع" result={estimate(entries, governorate, category, "Sell", area)} />
         <EstimateResult title="الإيجار" result={estimate(entries, governorate, category, "Rent", area)} />
         <p className="notice disclaimer">
-          تقدير تقريبي من متوسط سعر المتر في الإعلانات المنشورة حالياً، وليس تقييماً رسمياً. تعتمد القيمة الفعلية على
+          تقدير تقريبي من السعر الوسيط للمتر في الإعلانات المنشورة حالياً، وليس تقييماً رسمياً. تعتمد القيمة الفعلية على
           الموقع الدقيق والإكساء والطابق وعوامل أخرى.{" "}
           <Link href={`/prices?governorate=${governorate}`}>أسعار المناطق في {governorateLabels[governorate]}</Link>
         </p>

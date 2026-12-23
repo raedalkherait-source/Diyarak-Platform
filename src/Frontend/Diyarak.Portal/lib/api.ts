@@ -100,11 +100,15 @@ export interface PriceReportEntry {
   propertyCategory: string;
   listingCount: number;
   averagePrice: number;
+  /** The middle price: half the listings ask less and half more, so one mistyped price barely moves it (ADR-0095). */
+  medianPrice: number;
   minPrice: number;
   maxPrice: number;
   currency: string;
   /** Average of price ÷ living area over listings that state one; null under 3 such listings (ADR-0088). */
   averagePricePerSquareMeter: number | null;
+  /** Median of price ÷ living area over the same listings; null under 3 of them (ADR-0095). */
+  medianPricePerSquareMeter: number | null;
   areaListingCount: number;
 }
 
