@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix saved-search alerts never reaching subscribers after the first 200 checked, and use the right Arabic form for the count in the alert message
 - Add a review page for each listing in moderation, showing photos, details and past decisions in any status, so suspended listings can be checked before reinstating
 - Fix the footer jumping while uncached pages load, and add verified agency pages to the sitemap
 - Fix deleting a contractor profile, which left its reviews behind, and remove the reviews already orphaned
