@@ -42,6 +42,8 @@ public sealed class DependencyInjectionTests : IDisposable
             .Where(t => t.IsClass && !t.IsAbstract && t.Name.EndsWith("UseCase", StringComparison.Ordinal))
             // Registered only when saved-search alerts are enabled; see SavedSearchAlertRegistrationTests.
             .Where(t => t != typeof(Diyarak.Market.Application.SavedSearches.SendSavedSearchAlertsUseCase))
+            // Registered only when owner notices are enabled; see OwnerNoticeRegistrationTests.
+            .Where(t => t != typeof(Diyarak.Market.Application.Moderation.SendOwnerNoticesUseCase))
             .ToList();
 
         Assert.NotEmpty(useCaseTypes);

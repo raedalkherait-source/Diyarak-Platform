@@ -22,7 +22,7 @@ public sealed record AccountErasure(
 
 /// <summary>
 /// Removes, in one atomic step, every row that belongs to or identifies a user: the phone
-/// account, sessions, token mappings, listings with their photos and statistics, properties,
+/// account, sessions, token mappings, listings with their photos, statistics and notices, properties,
 /// favorites, saved searches, reviews and contractor profile. Payment orders are kept for the
 /// accounts but no longer point at the user. Listing reports never recorded the reporter.
 /// </summary>

@@ -113,6 +113,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModerationLog>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModerationLog>(new InMemoryModerationLog());
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox>(new RecordingOwnerNoticeOutbox());
         services.RemoveAll<IListingStatisticsStore>();
         services.AddSingleton<IListingStatisticsStore>(new NullStatisticsStore());
         services.RemoveAll<ISavedSearchAlertNotifier>();

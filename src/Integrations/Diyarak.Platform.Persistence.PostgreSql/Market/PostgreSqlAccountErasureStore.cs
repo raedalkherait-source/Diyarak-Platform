@@ -52,7 +52,7 @@ internal sealed class PostgreSqlAccountErasureStore
         _context.MarketContractors.RemoveRange(contractors);
 
         // Other users' favorites of the deleted listings go too, as do the listings' statistics,
-        // promotion periods and reports: nothing is left for them to point at.
+        // promotion periods, reports and notices to the publisher: nothing is left for them to point at.
         _context.MarketListingFavorites.RemoveRange(
             await _context.MarketListingFavorites
                 .Where(favorite => favorite.UserId == userId || listingIds.Contains(favorite.ListingId))
@@ -68,6 +68,10 @@ internal sealed class PostgreSqlAccountErasureStore
         _context.MarketListingReports.RemoveRange(
             await _context.MarketListingReports
                 .Where(report => listingIds.Contains(report.ListingId))
+                .ToListAsync(cancellationToken));
+        _context.MarketOwnerNotices.RemoveRange(
+            await _context.MarketOwnerNotices
+                .Where(notice => listingIds.Contains(notice.ListingId))
                 .ToListAsync(cancellationToken));
         _context.MarketProperties.RemoveRange(
             await _context.MarketProperties

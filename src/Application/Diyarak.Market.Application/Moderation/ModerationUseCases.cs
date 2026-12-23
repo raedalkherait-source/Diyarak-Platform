@@ -152,6 +152,7 @@ public sealed class ModerateListingUseCase(
     IListingReportRepository reports,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(
@@ -234,10 +235,19 @@ public sealed class ModerateListingUseCase(
                         token);
                 }
 
+                // The publisher hears of the decision later, from the notice worker (ADR-0094).
+                await notices.RecordAsync(listingId, NoticeFor(action), now, token);
                 return Result.Success();
             },
             cancellationToken);
     }
+
+    private static OwnerNoticeKind NoticeFor(ModerationAction action) => action switch
+    {
+        ModerationAction.Suspend => OwnerNoticeKind.ListingSuspended,
+        ModerationAction.KeepSuspended => OwnerNoticeKind.ListingKeptSuspended,
+        _ => OwnerNoticeKind.ListingReinstated,
+    };
 
     private static string ReportCount(IReadOnlyList<ListingReport> resolved) =>
         string.Create(CultureInfo.InvariantCulture, $"resolvedReports={resolved.Count}");

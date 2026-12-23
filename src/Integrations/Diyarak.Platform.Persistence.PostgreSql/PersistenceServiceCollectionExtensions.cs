@@ -154,6 +154,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlModerationLog>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox,
+            PostgreSqlOwnerNoticeOutbox>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Reviews.IReviewModerationQuery,
             PostgreSqlReviewModerationQuery>();
 
