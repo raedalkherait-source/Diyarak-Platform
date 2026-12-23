@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a review page for each listing in moderation, showing photos, details and past decisions in any status, so suspended listings can be checked before reinstating
 - Fix the footer jumping while uncached pages load, and add verified agency pages to the sitemap
 - Fix deleting a contractor profile, which left its reviews behind, and remove the reviews already orphaned
 - Add the price per square metre to price reports and `/prices`, and fix `/tools/estimator` and `/compare`, which never loaded their data
