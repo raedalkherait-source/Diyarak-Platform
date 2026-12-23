@@ -260,6 +260,32 @@ internal sealed class NullStatisticsStore : IListingStatisticsStore
         Task.FromResult<IReadOnlyList<ListingStatisticsTotals>>([]);
 }
 
+/// <summary>Records the decisions moderators make, as the notices they would send (ADR-0094).</summary>
+internal sealed class RecordingOwnerNoticeOutbox : Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox
+{
+    public List<(Guid ListingId, Diyarak.Market.Application.Moderation.OwnerNoticeKind Decision)> Decisions { get; } = [];
+
+    public Task RecordAsync(Guid listingId, Diyarak.Market.Application.Moderation.OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default)
+    {
+        lock (Decisions)
+            Decisions.Add((listingId, decision));
+
+        return Task.CompletedTask;
+    }
+
+    public Task<int> ExpireAsync(DateTimeOffset recordedBefore, DateTimeOffset processedAt, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<IReadOnlyList<Diyarak.Market.Application.Moderation.OwnerNotice>> ListWaitingAsync(int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Moderation.OwnerNotice>>([]);
+
+    public Task<bool> TryCompleteAsync(Diyarak.Market.Application.Moderation.OwnerNotice notice, Diyarak.Market.Application.Moderation.OwnerNoticeOutcome outcome, DateTimeOffset processedAt, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
+
+    public Task SetOutcomeAsync(Guid noticeId, Diyarak.Market.Application.Moderation.OwnerNoticeOutcome outcome, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}
+
 internal sealed class NullAlertNotifier : ISavedSearchAlertNotifier
 {
     public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default) =>

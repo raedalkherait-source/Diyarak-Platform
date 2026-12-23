@@ -15,6 +15,7 @@ public sealed class ModerationUseCaseTests
     private readonly Listings _listings = new();
     private readonly Reports _reports = new();
     private readonly RecordingModerationLog _log = new();
+    private readonly InMemoryOwnerNoticeOutbox _notices = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -82,6 +83,9 @@ public sealed class ModerationUseCaseTests
             [(ModerationLogAction.ListingSuspended, "احتيال مؤكد", "resolvedReports=1"), (ModerationLogAction.ListingReinstated, null, null)],
             _log.Entries.Select(entry => (entry.Action, entry.Note, entry.Details)));
         Assert.All(_log.Entries, entry => Assert.Equal((ModerationLogSubject.Listing, listing.Id, Moderator, _timeProvider.GetUtcNow()), (entry.SubjectType, entry.SubjectId, entry.ModeratorUserId, entry.OccurredAt)));
+
+        // Reinstated before the suspension notice went out: the listing is back as the owner left it.
+        Assert.Empty(_notices.Items);
     }
 
     [Fact]
@@ -97,6 +101,7 @@ public sealed class ModerationUseCaseTests
         Assert.Empty(await new ListModerationQueueUseCase(_listings, _reports).ExecuteAsync());
         ModerationLogEntry entry = Assert.Single(_log.Entries);
         Assert.Equal((ModerationLogAction.ListingReportsDismissed, "resolvedReports=1"), (entry.Action, entry.Details));
+        Assert.Empty(_notices.Items);
     }
 
     [Fact]
@@ -122,6 +127,9 @@ public sealed class ModerationUseCaseTests
             [(ModerationLogAction.ListingSuspended, "صور مضللة"), (ModerationLogAction.ListingKeptSuspended, "الصورة الثانية لعقار آخر")],
             _log.Entries.Select(entry => (entry.Action, entry.Note)));
         Assert.Null(_log.Entries[1].Details);
+
+        // The owner has not heard of the suspension yet, so one suspension notice is still waiting.
+        Assert.Equal((listing.Id, OwnerNoticeKind.ListingSuspended), _notices.Waiting.Select(item => (item.ListingId, item.Kind)).Single());
     }
 
     [Fact]
@@ -152,9 +160,31 @@ public sealed class ModerationUseCaseTests
         Assert.Equal(ModerationErrors.ListingNotFound, (await moderate.ExecuteAsync(Guid.NewGuid(), Moderator, ModerationAction.DismissReports)).Error);
         Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(listing.Id, Guid.Empty, ModerationAction.DismissReports)).Error);
         Assert.Empty(_log.Entries);
+        Assert.Empty(_notices.Items);
     }
 
-    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _timeProvider);
+    [Fact]
+    public async Task Decisions_record_one_waiting_notice_per_listing()
+    {
+        MarketListing listing = Add(publish: true);
+        ModerateListingUseCase moderate = CreateModerate();
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "صور مضللة");
+        DateTimeOffset suspendedAt = _timeProvider.GetUtcNow();
+
+        // The suspension notice went out; later decisions start a new one, and the latest wins.
+        InMemoryOwnerNoticeOutbox.Item sent = Assert.Single(_notices.Items);
+        (sent.ProcessedAt, sent.Outcome) = (suspendedAt, OwnerNoticeOutcome.Sent);
+        _timeProvider.Advance(TimeSpan.FromHours(2));
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.KeepSuspended, "ما زال السعر خاطئاً");
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate);
+
+        InMemoryOwnerNoticeOutbox.Item waiting = Assert.Single(_notices.Waiting);
+        Assert.Equal((listing.Id, OwnerNoticeKind.ListingReinstated, _timeProvider.GetUtcNow()), (waiting.ListingId, waiting.Kind, waiting.RecordedAt));
+        Assert.Equal(2, _notices.Items.Count);
+    }
+
+    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider);
 
     private MarketListing Add(bool publish)
     {

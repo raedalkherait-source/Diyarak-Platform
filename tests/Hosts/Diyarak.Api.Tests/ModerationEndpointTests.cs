@@ -206,6 +206,11 @@ public sealed class ModerationEndpointTests
             Assert.Equal(
                 ["listingKeptSuspended", "listingSuspended"],
                 detail.RootElement.GetProperty("history").EnumerateArray().Select(entry => entry.GetProperty("action").GetString()).Order(StringComparer.Ordinal));
+
+        // Each decision is recorded for the owner's notice; the review request is not a decision.
+        Assert.Equal(
+            [(listing.Id, OwnerNoticeKind.ListingSuspended), (other.Id, OwnerNoticeKind.ListingSuspended), (listing.Id, OwnerNoticeKind.ListingKeptSuspended)],
+            factory.Notices.Decisions);
     }
 
     [Fact]
@@ -282,6 +287,8 @@ public sealed class ModerationEndpointTests
 
         public InMemoryModerationLog Log { get; } = new() { Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone } };
 
+        public RecordingOwnerNoticeOutbox Notices { get; } = new();
+
         public MarketListing AddListing(bool publish)
         {
             var listing = new MarketListing(
@@ -342,6 +349,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IListingModerationQuery>(_listings);
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
+            services.RemoveAll<IOwnerNoticeOutbox>();
+            services.AddSingleton<IOwnerNoticeOutbox>(Notices);
             services.RemoveAll<IListingPhotoRepository>();
             services.AddSingleton<IListingPhotoRepository>(_photos);
             services.RemoveAll<IListingPhotoStorage>();
