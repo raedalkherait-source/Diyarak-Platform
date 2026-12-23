@@ -31,9 +31,17 @@ internal sealed class PostgreSqlAgencyClosureStore
             return false;
 
         _context.MarketAgencies.Remove(agency);
-        _context.MarketAgencyPackages.RemoveRange(
-            await _context.MarketAgencyPackages
-                .Where(package => package.AgencyId == agencyId)
+        List<MarketAgencyPackageRecord> packages = await _context.MarketAgencyPackages
+            .Where(package => package.AgencyId == agencyId)
+            .ToListAsync(cancellationToken);
+        _context.MarketAgencyPackages.RemoveRange(packages);
+
+        // Notices about the agency and its packages (ADR-0096): nothing is left to tell, and they
+        // point at rows that are going.
+        List<Guid> subjectIds = [agencyId, .. packages.Select(package => package.Id)];
+        _context.MarketOwnerNotices.RemoveRange(
+            await _context.MarketOwnerNotices
+                .Where(notice => subjectIds.Contains(notice.SubjectId))
                 .ToListAsync(cancellationToken));
         _context.MarketOffPlanProjects.RemoveRange(
             await _context.MarketOffPlanProjects

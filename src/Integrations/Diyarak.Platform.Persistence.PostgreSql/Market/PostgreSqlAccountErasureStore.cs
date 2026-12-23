@@ -71,7 +71,7 @@ internal sealed class PostgreSqlAccountErasureStore
                 .ToListAsync(cancellationToken));
         _context.MarketOwnerNotices.RemoveRange(
             await _context.MarketOwnerNotices
-                .Where(notice => listingIds.Contains(notice.ListingId))
+                .Where(notice => listingIds.Contains(notice.SubjectId))
                 .ToListAsync(cancellationToken));
         _context.MarketProperties.RemoveRange(
             await _context.MarketProperties

@@ -129,7 +129,7 @@ public sealed class ModerationUseCaseTests
         Assert.Null(_log.Entries[1].Details);
 
         // The owner has not heard of the suspension yet, so one suspension notice is still waiting.
-        Assert.Equal((listing.Id, OwnerNoticeKind.ListingSuspended), _notices.Waiting.Select(item => (item.ListingId, item.Kind)).Single());
+        Assert.Equal((listing.Id, OwnerNoticeKind.ListingSuspended), _notices.Waiting.Select(item => (item.SubjectId, item.Kind)).Single());
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class ModerationUseCaseTests
         await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate);
 
         InMemoryOwnerNoticeOutbox.Item waiting = Assert.Single(_notices.Waiting);
-        Assert.Equal((listing.Id, OwnerNoticeKind.ListingReinstated, _timeProvider.GetUtcNow()), (waiting.ListingId, waiting.Kind, waiting.RecordedAt));
+        Assert.Equal((listing.Id, OwnerNoticeKind.ListingReinstated, _timeProvider.GetUtcNow()), (waiting.SubjectId, waiting.Kind, waiting.RecordedAt));
         Assert.Equal(2, _notices.Items.Count);
     }
 

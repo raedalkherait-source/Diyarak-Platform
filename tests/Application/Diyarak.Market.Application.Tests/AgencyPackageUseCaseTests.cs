@@ -70,8 +70,9 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock);
         Result<AgencyPackage> result = await useCase.ExecuteAsync(agency.Id, Moderator, 50, 90, "Premium package");
 
         Assert.True(result.IsSuccess);
@@ -82,6 +83,7 @@ public sealed class AgencyPackageUseCaseTests
         Assert.Equal((ModerationLogAction.AgencyPackageAssigned, ModerationLogSubject.Agency, agency.Id, Moderator, Now), (entry.Action, entry.SubjectType, entry.SubjectId, entry.ModeratorUserId, entry.OccurredAt));
         Assert.Equal("Premium package", entry.Note);
         Assert.Equal($"packageId={result.Value.Id}; listingQuota=50; durationDays=90", entry.Details);
+        Assert.Equal((result.Value.Id, OwnerNoticeKind.AgencyPackageAssigned, Now), notices.Waiting.Select(item => (item.SubjectId, item.Kind, item.RecordedAt)).Single());
     }
 
     [Fact]
@@ -91,13 +93,15 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock);
         Result<AgencyPackage> result = await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 50, 90, null);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(AgencyPackageErrors.AgencyNotFound, result.Error);
         Assert.Empty(log.Entries);
+        Assert.Empty(notices.Items);
     }
 
     [Fact]
@@ -107,8 +111,9 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock);
         Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Moderator, 50, 90, null)).Error);
         Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 0, 90, null)).Error);
         Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.NewGuid(), Moderator, 50, 0, null)).Error);
@@ -125,11 +130,12 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        var assignUseCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock);
+        var assignUseCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock);
         Result<AgencyPackage> assigned = await assignUseCase.ExecuteAsync(agency.Id, Moderator, 50, 90, null);
 
-        var revokeUseCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock);
+        var revokeUseCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, notices, clock);
         Result result = await revokeUseCase.ExecuteAsync(agency.Id, assigned.Value.Id, Moderator);
         Assert.True(result.IsSuccess);
 
@@ -138,6 +144,34 @@ public sealed class AgencyPackageUseCaseTests
         Assert.True(revoked.IsRevoked);
         Assert.Equal([ModerationLogAction.AgencyPackageAssigned, ModerationLogAction.AgencyPackageRevoked], log.Entries.Select(entry => entry.Action));
         Assert.Equal($"packageId={assigned.Value.Id}", log.Entries[1].Details);
+
+        // Revoked before the owner heard of it: nothing is left to tell (ADR-0096).
+        Assert.Empty(notices.Items);
+    }
+
+    [Fact]
+    public async Task Revoking_a_package_the_owner_was_told_about_records_a_notice_and_an_expired_one_does_not()
+    {
+        Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "Test", null, null, "حلب");
+        var agencies = new InMemoryAgencyRepository();
+        await agencies.TryAddAsync(agency);
+        var packages = new InMemoryPackageRepository();
+        var clock = new FakeTimeProvider(Now);
+        var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var assign = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock);
+        var revoke = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, notices, clock);
+
+        AgencyPackage active = (await assign.ExecuteAsync(agency.Id, Moderator, 50, 90, null)).Value;
+        AgencyPackage expiring = (await assign.ExecuteAsync(agency.Id, Moderator, 20, 1, null)).Value;
+        foreach (InMemoryOwnerNoticeOutbox.Item item in notices.Waiting.ToList())
+            await notices.TryCompleteAsync(new OwnerNotice(item.Id, item.SubjectId, item.Kind, item.RecordedAt), OwnerNoticeOutcome.Sent, Now);
+        clock.Advance(TimeSpan.FromDays(2));
+
+        Assert.True((await revoke.ExecuteAsync(agency.Id, active.Id, Moderator)).IsSuccess);
+        Assert.True((await revoke.ExecuteAsync(agency.Id, expiring.Id, Moderator)).IsSuccess);
+
+        Assert.Equal((active.Id, OwnerNoticeKind.AgencyPackageRevoked), notices.Waiting.Select(item => (item.SubjectId, item.Kind)).Single());
     }
 
     [Fact]
@@ -146,8 +180,9 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        var useCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock);
+        var useCase = new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, notices, clock);
         Assert.Equal(AgencyPackageErrors.PackageNotFound, (await useCase.ExecuteAsync(Guid.NewGuid(), Guid.NewGuid(), Moderator)).Error);
     }
 
@@ -162,10 +197,11 @@ public sealed class AgencyPackageUseCaseTests
         var packages = new InMemoryPackageRepository();
         var clock = new FakeTimeProvider(Now);
         var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
 
-        Result<AgencyPackage> assigned = await new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, clock).ExecuteAsync(owner.Id, Moderator, 50, 90, null);
+        Result<AgencyPackage> assigned = await new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, clock).ExecuteAsync(owner.Id, Moderator, 50, 90, null);
 
-        Result result = await new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, clock).ExecuteAsync(other.Id, assigned.Value.Id, Moderator);
+        Result result = await new RevokeAgencyPackageUseCase(packages, new StubMarketTransactionRunner(), log, notices, clock).ExecuteAsync(other.Id, assigned.Value.Id, Moderator);
 
         Assert.Equal(AgencyPackageErrors.PackageNotFound, result.Error);
         AgencyPackage? stored = await packages.FindByIdAsync(assigned.Value.Id);
@@ -177,7 +213,7 @@ public sealed class AgencyPackageUseCaseTests
     [Fact]
     public async Task Revoke_with_empty_agency_is_invalid()
     {
-        var useCase = new RevokeAgencyPackageUseCase(new InMemoryPackageRepository(), new StubMarketTransactionRunner(), new RecordingModerationLog(), new FakeTimeProvider(Now));
+        var useCase = new RevokeAgencyPackageUseCase(new InMemoryPackageRepository(), new StubMarketTransactionRunner(), new RecordingModerationLog(), new InMemoryOwnerNoticeOutbox(), new FakeTimeProvider(Now));
         Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty, Guid.NewGuid(), Moderator)).Error);
     }
 

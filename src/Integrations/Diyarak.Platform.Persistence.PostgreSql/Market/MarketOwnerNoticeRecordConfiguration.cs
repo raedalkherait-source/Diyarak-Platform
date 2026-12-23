@@ -13,7 +13,7 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 3");
+                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 7");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_owner_notices_outcome",
                     "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
@@ -21,11 +21,12 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
 
         builder.HasKey(record => record.Id).HasName("pk_market_owner_notices");
 
-        // At most one waiting notice per listing: a new decision merges into it (ADR-0094).
-        builder.HasIndex(record => record.ListingId)
+        // At most one waiting notice per listing, agency or package: a new decision merges into it
+        // (ADR-0094, ADR-0096).
+        builder.HasIndex(record => record.SubjectId)
             .IsUnique()
             .HasFilter("processed_at IS NULL")
-            .HasDatabaseName("ux_market_owner_notices_waiting_listing_id");
+            .HasDatabaseName("ux_market_owner_notices_waiting_subject_id");
 
         // The worker reads waiting notices oldest first.
         builder.HasIndex(record => record.RecordedAt)
@@ -33,7 +34,7 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
             .HasDatabaseName("ix_market_owner_notices_waiting_recorded_at");
 
         builder.Property(record => record.Id).HasColumnName("id").HasColumnType("uuid").ValueGeneratedNever();
-        builder.Property(record => record.ListingId).HasColumnName("listing_id").HasColumnType("uuid");
+        builder.Property(record => record.SubjectId).HasColumnName("subject_id").HasColumnType("uuid");
 
         // A decision and the worker can touch the same waiting row: each update checks it is still
         // the notice that was read, so neither overwrites the other.

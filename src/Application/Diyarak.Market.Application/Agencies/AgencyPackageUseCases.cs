@@ -45,6 +45,7 @@ public sealed class AssignAgencyPackageUseCase(
     IAgencyPackageRepository packages,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     public async Task<Result<AgencyPackage>> ExecuteAsync(
@@ -81,6 +82,7 @@ public sealed class AssignAgencyPackageUseCase(
                         now, moderatorUserId, ModerationLogAction.AgencyPackageAssigned, ModerationLogSubject.Agency, agencyId, note,
                         string.Create(CultureInfo.InvariantCulture, $"packageId={package.Id}; listingQuota={listingQuota}; durationDays={durationDays}")),
                     token);
+                await notices.RecordAsync(package.Id, OwnerNoticeKind.AgencyPackageAssigned, now, token);
                 return Result.Success(package);
             },
             cancellationToken);
@@ -92,6 +94,7 @@ public sealed class RevokeAgencyPackageUseCase(
     IAgencyPackageRepository packages,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -111,6 +114,7 @@ public sealed class RevokeAgencyPackageUseCase(
                     return Result.Failure(AgencyPackageErrors.PackageNotFound);
 
                 DateTimeOffset now = timeProvider.GetUtcNow();
+                bool wasActive = package.IsActive(now);
                 try
                 {
                     package.Revoke(now);
@@ -128,6 +132,11 @@ public sealed class RevokeAgencyPackageUseCase(
                         now, moderatorUserId, ModerationLogAction.AgencyPackageRevoked, ModerationLogSubject.Agency, agencyId,
                         details: string.Create(CultureInfo.InvariantCulture, $"packageId={package.Id}")),
                     token);
+
+                // Revoking an expired package changes nothing for the owner, so there is nothing to tell.
+                if (wasActive)
+                    await notices.RecordAsync(package.Id, OwnerNoticeKind.AgencyPackageRevoked, now, token);
+
                 return Result.Success();
             },
             cancellationToken);

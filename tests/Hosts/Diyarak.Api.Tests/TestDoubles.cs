@@ -260,15 +260,15 @@ internal sealed class NullStatisticsStore : IListingStatisticsStore
         Task.FromResult<IReadOnlyList<ListingStatisticsTotals>>([]);
 }
 
-/// <summary>Records the decisions moderators make, as the notices they would send (ADR-0094).</summary>
+/// <summary>Records the decisions moderators make, as the notices they would send (ADR-0094, ADR-0096).</summary>
 internal sealed class RecordingOwnerNoticeOutbox : Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox
 {
-    public List<(Guid ListingId, Diyarak.Market.Application.Moderation.OwnerNoticeKind Decision)> Decisions { get; } = [];
+    public List<(Guid SubjectId, Diyarak.Market.Application.Moderation.OwnerNoticeKind Decision)> Decisions { get; } = [];
 
-    public Task RecordAsync(Guid listingId, Diyarak.Market.Application.Moderation.OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default)
+    public Task RecordAsync(Guid subjectId, Diyarak.Market.Application.Moderation.OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default)
     {
         lock (Decisions)
-            Decisions.Add((listingId, decision));
+            Decisions.Add((subjectId, decision));
 
         return Task.CompletedTask;
     }

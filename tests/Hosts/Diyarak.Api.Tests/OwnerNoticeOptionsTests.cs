@@ -72,6 +72,19 @@ public sealed class OwnerNoticeOptionsTests
         Assert.Equal([firstLine, "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed"], lines);
     }
 
+    [Theory]
+    [InlineData(OwnerNoticeKind.AgencyVerified, "ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
+    public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
+    {
+        // The id is the agency's or the package's; neither page needs it, as each shows the owner's own agency.
+        string[] lines = Valid().Message(kind, ListingId).Split('\n');
+
+        Assert.Equal([firstLine, link], lines);
+    }
+
     [Fact]
     public void Unknown_kinds_have_no_message() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid().Message((OwnerNoticeKind)9, ListingId));

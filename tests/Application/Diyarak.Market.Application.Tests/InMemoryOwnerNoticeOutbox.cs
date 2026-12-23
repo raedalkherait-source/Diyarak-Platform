@@ -12,9 +12,9 @@ internal sealed class InMemoryOwnerNoticeOutbox : IOwnerNoticeOutbox
 
     public IEnumerable<Item> Waiting => Items.Where(item => item.ProcessedAt is null);
 
-    public Task RecordAsync(Guid listingId, OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default)
+    public Task RecordAsync(Guid subjectId, OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default)
     {
-        Item? waiting = Waiting.SingleOrDefault(item => item.ListingId == listingId);
+        Item? waiting = Waiting.SingleOrDefault(item => item.SubjectId == subjectId);
         OwnerNoticeKind? merged = OwnerNoticeRules.Merge(waiting?.Kind, decision);
 
         if (merged is null)
@@ -24,7 +24,7 @@ internal sealed class InMemoryOwnerNoticeOutbox : IOwnerNoticeOutbox
         }
         else if (waiting is null)
         {
-            Items.Add(new Item { Id = Guid.NewGuid(), ListingId = listingId, Kind = merged.Value, RecordedAt = recordedAt });
+            Items.Add(new Item { Id = Guid.NewGuid(), SubjectId = subjectId, Kind = merged.Value, RecordedAt = recordedAt });
         }
         else if (waiting.Kind != merged.Value)
         {
@@ -47,7 +47,7 @@ internal sealed class InMemoryOwnerNoticeOutbox : IOwnerNoticeOutbox
     public Task<IReadOnlyList<OwnerNotice>> ListWaitingAsync(int take, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<OwnerNotice>>(
             [.. Waiting.OrderBy(item => item.RecordedAt).ThenBy(item => item.Id).Take(take)
-                .Select(item => new OwnerNotice(item.Id, item.ListingId, item.Kind, item.RecordedAt))]);
+                .Select(item => new OwnerNotice(item.Id, item.SubjectId, item.Kind, item.RecordedAt))]);
 
     public Task<bool> TryCompleteAsync(OwnerNotice notice, OwnerNoticeOutcome outcome, DateTimeOffset processedAt, CancellationToken cancellationToken = default)
     {
@@ -73,7 +73,7 @@ internal sealed class InMemoryOwnerNoticeOutbox : IOwnerNoticeOutbox
     {
         public Guid Id { get; init; }
 
-        public Guid ListingId { get; init; }
+        public Guid SubjectId { get; init; }
 
         public OwnerNoticeKind Kind { get; set; }
 

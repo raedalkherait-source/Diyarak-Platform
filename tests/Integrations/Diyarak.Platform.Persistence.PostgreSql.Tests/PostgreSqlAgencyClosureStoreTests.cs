@@ -10,7 +10,7 @@ public sealed class PostgreSqlAgencyClosureStoreTests
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Close_removes_the_agency_with_its_packages_projects_and_reviews_only()
+    public async Task Close_removes_the_agency_with_its_packages_projects_reviews_and_notices_only()
     {
         string database = Guid.NewGuid().ToString();
         Guid owner = Guid.NewGuid();
@@ -25,6 +25,7 @@ public sealed class PostgreSqlAgencyClosureStoreTests
             Seed(context, kept, Guid.NewGuid());
             context.MarketReviews.Add(Review(contractor, ReviewSubjectType.Contractor));
             context.MarketListings.Add(new MarketListingRecord { Id = listing, PublisherUserId = owner, SubjectId = Guid.NewGuid(), SubjectType = "Property", Status = 1, Version = 1 });
+            context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = listing, Kind = 1, RecordedAt = Now });
             await context.SaveChangesAsync();
         }
 
@@ -41,8 +42,16 @@ public sealed class PostgreSqlAgencyClosureStoreTests
             Assert.Contains(kept, reviewed);
             Assert.Contains(contractor, reviewed);
 
-            // Listings belong to the owner, not the agency.
+            // Listings belong to the owner, not the agency, and so do notices about them.
             Assert.Equal([listing], await context.MarketListings.Select(row => row.Id).ToListAsync());
+
+            // The kept agency's two notices, about it and its package, and the listing's (ADR-0096).
+            Guid keptPackage = await context.MarketAgencyPackages.Select(row => row.Id).SingleAsync();
+            List<Guid> noticed = await context.MarketOwnerNotices.Select(row => row.SubjectId).ToListAsync();
+            Assert.Equal(3, noticed.Count);
+            Assert.Contains(kept, noticed);
+            Assert.Contains(keptPackage, noticed);
+            Assert.Contains(listing, noticed);
         }
     }
 
@@ -69,6 +78,7 @@ public sealed class PostgreSqlAgencyClosureStoreTests
             Assert.Equal(1, await context.MarketAgencyPackages.CountAsync());
             Assert.Equal(1, await context.MarketOffPlanProjects.CountAsync());
             Assert.Equal(1, await context.MarketReviews.CountAsync());
+            Assert.Equal(2, await context.MarketOwnerNotices.CountAsync());
         }
     }
 
@@ -82,8 +92,11 @@ public sealed class PostgreSqlAgencyClosureStoreTests
 
     private static void Seed(PlatformDbContext context, Guid agencyId, Guid ownerUserId)
     {
+        Guid packageId = Guid.NewGuid();
         context.MarketAgencies.Add(new MarketAgencyRecord { Id = agencyId, OwnerUserId = ownerUserId, Version = 3, Name = "مكتب", City = "دمشق" });
-        context.MarketAgencyPackages.Add(new MarketAgencyPackageRecord { Id = Guid.NewGuid(), AgencyId = agencyId, ListingQuota = 50, CreatedAt = Now, ExpiresAt = Now.AddDays(30) });
+        context.MarketAgencyPackages.Add(new MarketAgencyPackageRecord { Id = packageId, AgencyId = agencyId, ListingQuota = 50, CreatedAt = Now, ExpiresAt = Now.AddDays(30) });
+        context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = agencyId, Kind = 4, RecordedAt = Now });
+        context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = packageId, Kind = 6, RecordedAt = Now });
         context.MarketOffPlanProjects.Add(new MarketOffPlanProjectRecord { Id = Guid.NewGuid(), AgencyId = agencyId, Version = 1, Name = "مشروع", Governorate = "Damascus", District = "المزة", TotalUnits = 10, CreatedAt = Now });
         context.MarketReviews.Add(Review(agencyId, ReviewSubjectType.Agency));
     }

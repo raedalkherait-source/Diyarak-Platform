@@ -35,6 +35,7 @@ public sealed class AgencyPackageModerationEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.False(factory.Package(packageOfA.Id).IsRevoked);
         Assert.Empty(factory.Log.Entries);
+        Assert.Empty(factory.Notices.Decisions);
     }
 
     [Fact]
@@ -52,6 +53,9 @@ public sealed class AgencyPackageModerationEndpointTests
 
         ModerationLogEntry entry = Assert.Single(factory.Log.Entries);
         Assert.Equal((ModerationLogAction.AgencyPackageRevoked, agencyA.Id, ModeratorId), (entry.Action, entry.SubjectId, entry.ModeratorUserId));
+
+        // The owner is told about the package, not the agency (ADR-0096).
+        Assert.Equal([(packageOfA.Id, OwnerNoticeKind.AgencyPackageRevoked)], factory.Notices.Decisions);
     }
 
     [Fact]
@@ -98,6 +102,8 @@ public sealed class AgencyPackageModerationEndpointTests
 
         public InMemoryModerationLog Log { get; } = new();
 
+        public RecordingOwnerNoticeOutbox Notices { get; } = new();
+
         protected override IHost CreateHost(IHostBuilder builder)
         {
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
@@ -122,6 +128,8 @@ public sealed class AgencyPackageModerationEndpointTests
             services.AddSingleton<IPublisherPhoneLookup>(new Phones());
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
+            services.RemoveAll<IOwnerNoticeOutbox>();
+            services.AddSingleton<IOwnerNoticeOutbox>(Notices);
         }
     }
 

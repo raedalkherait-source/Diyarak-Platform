@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.OwnerNotices;
 
-/// <summary>Configuration section <c>OwnerNotices</c> (ADR-0094).</summary>
+/// <summary>Configuration section <c>OwnerNotices</c> (ADR-0094, ADR-0096).</summary>
 internal sealed class OwnerNoticeOptions
 {
     public const string SectionName = "OwnerNotices";
@@ -45,43 +45,52 @@ internal sealed class OwnerNoticeOptions
     }
 
     /// <summary>
-    /// The message for a decision, with a link to the owner's listing page, which shows the note and
-    /// the review request button. The note itself is not sent: it can be long, and the page has it.
+    /// The message for a decision, with a link to the owner's page that shows it: the listing page,
+    /// with the note and the review request button; the agency page, with the verification status and
+    /// any rejection reason; or the listings page, with the active package and quota. Notes are not
+    /// sent: they can be long, and the page has them.
     /// </summary>
-    internal string Message(OwnerNoticeKind kind, Guid listingId)
+    internal string Message(OwnerNoticeKind kind, Guid subjectId)
     {
-        string text = kind switch
+        (string text, string path) = kind switch
         {
-            OwnerNoticeKind.ListingSuspended => "ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:",
-            OwnerNoticeKind.ListingKeptSuspended => "ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:",
-            OwnerNoticeKind.ListingReinstated => "ديارك: راجعت الإدارة إعلانك وأعادت نشره.",
+            OwnerNoticeKind.ListingSuspended => ("ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:", ListingPath(subjectId)),
+            OwnerNoticeKind.ListingKeptSuspended => ("ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:", ListingPath(subjectId)),
+            OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(subjectId)),
+            OwnerNoticeKind.AgencyVerified => ("ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "/my/agency"),
+            OwnerNoticeKind.AgencyRejected => ("ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "/my/agency"),
+            OwnerNoticeKind.AgencyPackageAssigned => ("ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "/my"),
+            OwnerNoticeKind.AgencyPackageRevoked => ("ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "/my"),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
 
-        return $"{text}\n{new Uri(PortalUrl!, string.Create(CultureInfo.InvariantCulture, $"/my/listings/{listingId:D}"))}";
+        return $"{text}\n{new Uri(PortalUrl!, path)}";
     }
+
+    private static string ListingPath(Guid listingId) =>
+        string.Create(CultureInfo.InvariantCulture, $"/my/listings/{listingId:D}");
 }
 
-/// <summary>Sends notices as SMS through the configured HTTP gateway to the publisher's verified phone.</summary>
+/// <summary>Sends notices as SMS through the configured HTTP gateway to the owner's verified phone.</summary>
 internal sealed partial class SmsOwnerNoticeNotifier(
     IPublisherPhoneLookup phones,
     HttpSmsGatewayOtpSender gateway,
     OwnerNoticeOptions options,
     ILogger<SmsOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid publisherUserId, Guid listingId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(publisherUserId, cancellationToken);
+        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        await gateway.SendTextAsync(phone, options.Message(kind, listingId), cancellationToken);
-        LogSent(logger, kind, listingId);
+        await gateway.SendTextAsync(phone, options.Message(kind, subjectId), cancellationToken);
+        LogSent(logger, kind, subjectId);
         return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notice {Kind} sent for listing {ListingId}.")]
-    private static partial void LogSent(ILogger logger, OwnerNoticeKind kind, Guid listingId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notice {Kind} sent about {SubjectId}.")]
+    private static partial void LogSent(ILogger logger, OwnerNoticeKind kind, Guid subjectId);
 }
 
 /// <summary>Development stand-in: writes the notice to the log instead of sending an SMS.</summary>
@@ -90,13 +99,13 @@ internal sealed partial class LogOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid publisherUserId, Guid listingId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(publisherUserId, cancellationToken);
+        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        LogNotice(logger, phone.Value, options.Message(kind, listingId));
+        LogNotice(logger, phone.Value, options.Message(kind, subjectId));
         return true;
     }
 

@@ -30,7 +30,36 @@ public sealed class PostgreSqlOwnerNoticeOutboxTests
         {
             // The suspension absorbed keeping it suspended; reinstating cancelled the other suspension.
             MarketOwnerNoticeRecord waiting = Assert.Single(await context.MarketOwnerNotices.ToListAsync());
-            Assert.Equal((listing, (int)OwnerNoticeKind.ListingSuspended, Now, (int?)null), (waiting.ListingId, waiting.Kind, waiting.RecordedAt, waiting.Outcome));
+            Assert.Equal((listing, (int)OwnerNoticeKind.ListingSuspended, Now, (int?)null), (waiting.SubjectId, waiting.Kind, waiting.RecordedAt, waiting.Outcome));
+        }
+    }
+
+    [Fact]
+    public async Task Agency_and_package_notices_wait_beside_listing_notices_and_a_revoke_cancels_an_unsent_assignment()
+    {
+        string database = Guid.NewGuid().ToString();
+        Guid listing = Guid.NewGuid();
+        Guid agency = Guid.NewGuid();
+        Guid assignedThenRevoked = Guid.NewGuid();
+        Guid assigned = Guid.NewGuid();
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            var outbox = new PostgreSqlOwnerNoticeOutbox(context);
+            await outbox.RecordAsync(listing, OwnerNoticeKind.ListingSuspended, Now);
+            await outbox.RecordAsync(agency, OwnerNoticeKind.AgencyVerified, Now.AddMinutes(1));
+            await outbox.RecordAsync(assignedThenRevoked, OwnerNoticeKind.AgencyPackageAssigned, Now.AddMinutes(2));
+            await outbox.RecordAsync(assigned, OwnerNoticeKind.AgencyPackageAssigned, Now.AddMinutes(3));
+            await outbox.RecordAsync(assignedThenRevoked, OwnerNoticeKind.AgencyPackageRevoked, Now.AddMinutes(4));
+        }
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            Assert.Equal(
+                [new OwnerNotice(Guid.Empty, listing, OwnerNoticeKind.ListingSuspended, Now),
+                 new OwnerNotice(Guid.Empty, agency, OwnerNoticeKind.AgencyVerified, Now.AddMinutes(1)),
+                 new OwnerNotice(Guid.Empty, assigned, OwnerNoticeKind.AgencyPackageAssigned, Now.AddMinutes(3))],
+                (await new PostgreSqlOwnerNoticeOutbox(context).ListWaitingAsync(10)).Select(notice => notice with { Id = Guid.Empty }));
         }
     }
 
@@ -52,24 +81,24 @@ public sealed class PostgreSqlOwnerNoticeOutboxTests
         {
             var outbox = new PostgreSqlOwnerNoticeOutbox(context);
             IReadOnlyList<OwnerNotice> waiting = await outbox.ListWaitingAsync(10);
-            Assert.Equal([older, newer], waiting.Select(notice => notice.ListingId));
-            Assert.Equal([older], (await outbox.ListWaitingAsync(1)).Select(notice => notice.ListingId));
+            Assert.Equal([older, newer], waiting.Select(notice => notice.SubjectId));
+            Assert.Equal([older], (await outbox.ListWaitingAsync(1)).Select(notice => notice.SubjectId));
 
             Assert.True(await outbox.TryCompleteAsync(waiting[0], OwnerNoticeOutcome.Sent, Now.AddMinutes(10)));
             Assert.False(await outbox.TryCompleteAsync(waiting[0], OwnerNoticeOutcome.Sent, Now.AddMinutes(11)));
             await outbox.SetOutcomeAsync(waiting[0].Id, OwnerNoticeOutcome.Unreachable);
 
-            Assert.Equal([newer], (await outbox.ListWaitingAsync(10)).Select(notice => notice.ListingId));
+            Assert.Equal([newer], (await outbox.ListWaitingAsync(10)).Select(notice => notice.SubjectId));
         }
 
         await using (PlatformDbContext context = Create(database))
         {
-            MarketOwnerNoticeRecord done = await context.MarketOwnerNotices.SingleAsync(record => record.ListingId == older);
+            MarketOwnerNoticeRecord done = await context.MarketOwnerNotices.SingleAsync(record => record.SubjectId == older);
             Assert.Equal((Now.AddMinutes(10), (int?)OwnerNoticeOutcome.Unreachable), (done.ProcessedAt, done.Outcome));
 
             // A later decision on the same listing starts a new notice.
             await new PostgreSqlOwnerNoticeOutbox(context).RecordAsync(older, OwnerNoticeKind.ListingReinstated, Now.AddMinutes(20));
-            Assert.Equal(2, await context.MarketOwnerNotices.CountAsync(record => record.ListingId == older));
+            Assert.Equal(2, await context.MarketOwnerNotices.CountAsync(record => record.SubjectId == older));
         }
     }
 
@@ -136,12 +165,12 @@ public sealed class PostgreSqlOwnerNoticeOutboxTests
             await outbox.RecordAsync(recent, OwnerNoticeKind.ListingSuspended, Now.AddDays(-1));
             Assert.Equal(1, await outbox.ExpireAsync(Now.AddDays(-3), Now));
             Assert.Equal(0, await outbox.ExpireAsync(Now.AddDays(-3), Now));
-            Assert.Equal([recent], (await outbox.ListWaitingAsync(10)).Select(notice => notice.ListingId));
+            Assert.Equal([recent], (await outbox.ListWaitingAsync(10)).Select(notice => notice.SubjectId));
         }
 
         await using (PlatformDbContext context = Create(database))
         {
-            MarketOwnerNoticeRecord expired = await context.MarketOwnerNotices.SingleAsync(record => record.ListingId == old);
+            MarketOwnerNoticeRecord expired = await context.MarketOwnerNotices.SingleAsync(record => record.SubjectId == old);
             Assert.Equal((Now, (int?)OwnerNoticeOutcome.Expired), (expired.ProcessedAt, expired.Outcome));
         }
     }
