@@ -206,7 +206,7 @@ public static class MarketPropertyEndpointRouteBuilderExtensions
             out pageSize);
 
 
-    private static MarketPropertyResponse ToResponse(
+    internal static MarketPropertyResponse ToResponse(
         MarketProperty property)
     {
         ArgumentNullException.ThrowIfNull(property);

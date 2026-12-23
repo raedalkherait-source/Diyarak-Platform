@@ -63,6 +63,34 @@ public sealed class PostgreSqlModerationLogTests
         Assert.Equal([Now], last.Items.Select(item => item.Entry.OccurredAt));
     }
 
+    [Fact]
+    public async Task Subject_history_lists_only_that_subjects_latest_entries_newest_first()
+    {
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        Guid moderator = Guid.NewGuid();
+        context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = "+963911000001", UserId = moderator, CreatedAt = Now });
+        await context.SaveChangesAsync();
+
+        var log = new PostgreSqlModerationLog(context);
+        Guid listing = Guid.NewGuid();
+        await log.AppendAsync(ModerationLogEntries.Create(Now, moderator, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listing, "صور مضللة"));
+        await log.AppendAsync(ModerationLogEntries.Create(Now.AddMinutes(1), moderator, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, Guid.NewGuid()));
+        // Same identifier, different kind of subject: not part of the listing's history.
+        await log.AppendAsync(ModerationLogEntries.Create(Now.AddMinutes(2), moderator, ModerationLogAction.AgencyVerified, ModerationLogSubject.Agency, listing));
+        await log.AppendAsync(ModerationLogEntries.Create(Now.AddMinutes(3), moderator, ModerationLogAction.ListingReinstated, ModerationLogSubject.Listing, listing));
+        await log.AppendAsync(ModerationLogEntries.Create(Now.AddMinutes(4), moderator, ModerationLogAction.ListingReportsDismissed, ModerationLogSubject.Listing, listing));
+
+        IReadOnlyList<ModerationLogItem> history = await log.ListForSubjectAsync(ModerationLogSubject.Listing, listing, 10);
+        IReadOnlyList<ModerationLogItem> latest = await log.ListForSubjectAsync(ModerationLogSubject.Listing, listing, 2);
+
+        Assert.Equal(
+            [ModerationLogAction.ListingReportsDismissed, ModerationLogAction.ListingReinstated, ModerationLogAction.ListingSuspended],
+            history.Select(item => item.Entry.Action));
+        Assert.All(history, item => Assert.Equal("+963911000001", item.ModeratorPhoneNumber));
+        Assert.Equal("صور مضللة", history[^1].Entry.Note);
+        Assert.Equal([Now.AddMinutes(4), Now.AddMinutes(3)], latest.Select(item => item.Entry.OccurredAt));
+    }
+
     private static PlatformDbContext Create(string database) =>
         new(new DbContextOptionsBuilder<PlatformDbContext>().UseInMemoryDatabase(database).Options);
 }

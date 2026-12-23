@@ -5,25 +5,16 @@ import type { PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { OwnerAgency } from "@/lib/agency";
 import { formatPrice } from "@/lib/format";
 import { label } from "@/lib/labels";
+import { moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
 import { listingStatusLabels } from "@/lib/status";
 
 export const metadata: Metadata = { title: "المراجعة", robots: { index: false } };
 
-interface ModerationListing {
-  listingId: string;
-  status: string;
-  publisherUserId: string;
-  headline: string | null;
-  transactionIntent: string | null;
-  price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
-  moderationNote: string | null;
-}
-
 interface QueueItem {
   listing: ModerationListing;
-  openReports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
+  openReports: ModerationReport[];
 }
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
@@ -105,13 +96,7 @@ export default async function AdminPage() {
             <li key={listing.listingId} className="panel moderation-item">
               <div>
                 <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
-                <h3>
-                  {listing.status === "Published" ? (
-                    <Link href={`/listings/${listing.listingId}`} target="_blank" rel="noopener noreferrer">{listing.headline ?? "بدون عنوان"}</Link>
-                  ) : (
-                    listing.headline ?? "بدون عنوان"
-                  )}
-                </h3>
+                <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
                 <p className="notice">{listing.price ? formatPrice(listing.price) : ""}</p>
                 <ul className="report-list" role="list">
                   {openReports.map((report) => (
@@ -151,8 +136,9 @@ export default async function AdminPage() {
           {suspendedItems.map((listing) => (
             <li key={listing.listingId} className="panel my-item">
               <div>
-                <h3>{listing.headline ?? "بدون عنوان"}</h3>
+                <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
                 <p className="notice">السبب: {listing.moderationNote}</p>
+                <p className="notice">راجع الإعلان بعد تعديل المعلن قبل إعادة نشره.</p>
               </div>
               <form action={moderate.bind(null, listing.listingId)}>
                 <input type="hidden" name="action" value="reinstate" />

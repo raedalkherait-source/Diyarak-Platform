@@ -77,6 +77,13 @@ public interface IModerationLog
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The latest entries about one listing, agency, payment order or review, newest first.</summary>
+    public Task<IReadOnlyList<ModerationLogItem>> ListForSubjectAsync(
+        ModerationLogSubject subjectType,
+        Guid subjectId,
+        int take,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Builds log entries with a fresh id and truncated text, so a long note never fails a decision.</summary>

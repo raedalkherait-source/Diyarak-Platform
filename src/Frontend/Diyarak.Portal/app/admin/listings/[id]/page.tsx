@@ -1,0 +1,189 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { moderate } from "../../actions";
+import { isListingId } from "@/lib/contact";
+import { formatPrice } from "@/lib/format";
+import { featureLabels, label } from "@/lib/labels";
+import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
+import { managementFetch } from "@/lib/managementApi";
+import { moderationLogActionLabels, reportReasonLabels } from "@/lib/moderation";
+import { closureReasonLabels, listingStatusLabels } from "@/lib/status";
+
+export const metadata: Metadata = { title: "مراجعة إعلان", robots: { index: false } };
+
+type Props = { params: Promise<{ id: string }> };
+
+const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
+
+/**
+ * Everything a moderator needs to decide on one listing in any status (ADR-0091). A suspended
+ * listing has no public page, so this is where a moderator checks the owner's fixes before
+ * reinstating it.
+ */
+export default async function ListingReviewPage({ params }: Props) {
+  const { id } = await params;
+  if (!isListingId(id)) notFound();
+
+  const result = await managementFetch<ModerationListingDetail>(`/api/moderation/listings/${id}`, { allowForbidden: true });
+  if (!result.ok && result.status === 403) {
+    return (
+      <div className="container section">
+        <div className="empty">هذه الصفحة مخصصة لفريق المراجعة فقط.</div>
+      </div>
+    );
+  }
+  if (!result.ok && result.status === 404) notFound();
+
+  return (
+    <div className="container section narrow">
+      <p className="notice"><Link href="/admin">→ العودة إلى المراجعة</Link></p>
+      {!result.ok ? (
+        <div className="form-error" role="alert">تعذّر تحميل الإعلان. حاول مرة أخرى بعد قليل.</div>
+      ) : (
+        <ListingReview detail={result.value} />
+      )}
+    </div>
+  );
+}
+
+function ListingReview({ detail }: { detail: ModerationListingDetail }) {
+  const { listing, property, photos, openReports, history } = detail;
+  const facts = moderationFacts(listing, property);
+  const canSuspend = listing.status === "Published" || listing.status === "Paused";
+
+  return (
+    <>
+      <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
+      <h1>{listing.headline ?? "بدون عنوان"}</h1>
+      <p className="notice">
+        {listing.price ? formatPrice(listing.price) : "بدون سعر"}
+        {listing.status === "Published" ? (
+          <> · <Link href={`/listings/${listing.listingId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link></>
+        ) : null}
+      </p>
+      {listing.status === "Suspended" && listing.moderationNote ? (
+        <p className="moderation-log-note">سبب الإيقاف: {listing.moderationNote}</p>
+      ) : null}
+      {listing.status === "Closed" && listing.closureReason ? (
+        <p className="notice">سبب الإغلاق: {label(closureReasonLabels, listing.closureReason)}</p>
+      ) : null}
+      {listing.status === "Suspended" ? (
+        <p className="notice">يستطيع المعلن تعديل إعلانه وهو موقوف؛ ما تراه هنا هو نسخته الحالية بعد أي تعديل.</p>
+      ) : null}
+
+      <section className="panel">
+        <h2>الصور ({photos.length})</h2>
+        {photos.length === 0 ? (
+          <p className="notice">لا توجد صور.</p>
+        ) : (
+          <ul className="photo-grid" role="list">
+            {photos.map((photo, index) => (
+              <li key={photo.photoId}>
+                {/* Opens the full photo in a new tab, to check details the thumbnail crops. */}
+                <a href={moderationPhotoSrc(listing.listingId, photo.photoId)} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={moderationPhotoSrc(listing.listingId, photo.photoId)} alt={`الصورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                </a>
+                {index === 0 ? <span className="badge">الغلاف</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>تفاصيل العقار</h2>
+        {property === null ? <p className="notice">العقار المرتبط بهذا الإعلان غير موجود.</p> : null}
+        {facts.length > 0 ? (
+          <dl className="facts-table">
+            {facts.map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {property && property.features.length > 0 ? (
+          <ul className="chips spaced-top" role="list">
+            {property.features.map((feature) => (
+              <li key={feature}>{label(featureLabels, feature)}</li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="panel">
+        <h2>البلاغات المفتوحة ({openReports.length})</h2>
+        {openReports.length === 0 ? (
+          <p className="notice">لا توجد بلاغات مفتوحة.</p>
+        ) : (
+          <ul className="report-list" role="list">
+            {openReports.map((report) => (
+              <li key={report.reportId}>
+                <strong>{label(reportReasonLabels, report.reason)}</strong>
+                <span className="notice"> · <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time></span>
+                {report.comment ? <p>{report.comment}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel moderation-actions">
+        <h2>القرار</h2>
+        {canSuspend ? (
+          <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+            <input type="hidden" name="action" value="suspend" />
+            <label className="field">
+              سبب الإيقاف (يظهر للمعلن)
+              <input name="note" required maxLength={500} />
+            </label>
+            <button className="button" type="submit">إيقاف الإعلان</button>
+          </form>
+        ) : null}
+        {listing.status === "Suspended" ? (
+          <form action={moderate.bind(null, listing.listingId)}>
+            <input type="hidden" name="action" value="reinstate" />
+            <button className="button" type="submit">إعادة النشر</button>
+          </form>
+        ) : null}
+        {openReports.length > 0 ? (
+          <form action={moderate.bind(null, listing.listingId)}>
+            <input type="hidden" name="action" value="dismiss-reports" />
+            <button className="button secondary" type="submit">رفض البلاغات</button>
+          </form>
+        ) : null}
+        {!canSuspend && listing.status !== "Suspended" && openReports.length === 0 ? (
+          <p className="notice">لا يوجد قرار متاح لإعلان بهذه الحالة.</p>
+        ) : null}
+      </section>
+
+      <section className="panel">
+        <h2>سجل القرارات</h2>
+        {history.length === 0 ? (
+          <p className="notice">لم يُتخذ أي قرار بشأن هذا الإعلان بعد.</p>
+        ) : (
+          <ol className="report-list" role="list">
+            {history.map((item) => (
+              <li key={item.id}>
+                <strong>{label(moderationLogActionLabels, item.action)}</strong>
+                <span className="notice">
+                  {" · "}<time dateTime={item.occurredAt}>{dateFormat.format(new Date(item.occurredAt))}</time>
+                  {" · "}
+                  {item.moderatorPhoneNumber ? (
+                    <>بواسطة <bdi dir="ltr" translate="no">{item.moderatorPhoneNumber}</bdi></>
+                  ) : (
+                    "بواسطة حساب محذوف"
+                  )}
+                </span>
+                {item.note ? <p>{item.note}</p> : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </>
+  );
+}

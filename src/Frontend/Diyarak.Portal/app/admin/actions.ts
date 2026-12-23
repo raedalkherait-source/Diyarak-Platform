@@ -20,6 +20,7 @@ export async function moderate(listingId: string, form: FormData): Promise<void>
   });
 
   revalidatePath("/admin");
+  revalidatePath(`/admin/listings/${listingId}`);
   revalidatePath(`/listings/${listingId}`);
 }
 

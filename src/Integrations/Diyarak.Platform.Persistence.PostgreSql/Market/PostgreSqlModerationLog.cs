@@ -48,13 +48,41 @@ internal sealed class PostgreSqlModerationLog
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
-        // One extra row tells whether an older page exists. A moderator has one phone account;
-        // a deleted account leaves the entry without a phone number.
-        var rows = await _context.MarketModerationLog.AsNoTracking()
-            .OrderByDescending(record => record.OccurredAt)
-            .ThenByDescending(record => record.Id)
-            .Skip(skip)
-            .Take(take + 1)
+        // One extra row tells whether an older page exists.
+        List<ModerationLogItem> rows = await ReadAsync(
+            _context.MarketModerationLog.AsNoTracking()
+                .OrderByDescending(record => record.OccurredAt)
+                .ThenByDescending(record => record.Id)
+                .Skip(skip)
+                .Take(take + 1),
+            cancellationToken);
+
+        return new ModerationLogPage([.. rows.Take(take)], rows.Count > take);
+    }
+
+    public async Task<IReadOnlyList<ModerationLogItem>> ListForSubjectAsync(
+        ModerationLogSubject subjectType,
+        Guid subjectId,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+
+        return await ReadAsync(
+            _context.MarketModerationLog.AsNoTracking()
+                .Where(record => record.SubjectType == (int)subjectType && record.SubjectId == subjectId)
+                .OrderByDescending(record => record.OccurredAt)
+                .ThenByDescending(record => record.Id)
+                .Take(take),
+            cancellationToken);
+    }
+
+    // A moderator has one phone account; a deleted account leaves the entry without a phone number.
+    private async Task<List<ModerationLogItem>> ReadAsync(
+        IQueryable<MarketModerationLogRecord> records,
+        CancellationToken cancellationToken)
+    {
+        var rows = await records
             .Select(record => new
             {
                 Record = record,
@@ -66,18 +94,16 @@ internal sealed class PostgreSqlModerationLog
             })
             .ToListAsync(cancellationToken);
 
-        return new ModerationLogPage(
-            [.. rows.Take(take).Select(row => new ModerationLogItem(
-                new ModerationLogEntry(
-                    row.Record.Id,
-                    row.Record.OccurredAt,
-                    row.Record.ModeratorUserId,
-                    (ModerationLogAction)row.Record.Action,
-                    (ModerationLogSubject)row.Record.SubjectType,
-                    row.Record.SubjectId,
-                    row.Record.Note,
-                    row.Record.Details),
-                row.Phone))],
-            rows.Count > take);
+        return [.. rows.Select(row => new ModerationLogItem(
+            new ModerationLogEntry(
+                row.Record.Id,
+                row.Record.OccurredAt,
+                row.Record.ModeratorUserId,
+                (ModerationLogAction)row.Record.Action,
+                (ModerationLogSubject)row.Record.SubjectType,
+                row.Record.SubjectId,
+                row.Record.Note,
+                row.Record.Details),
+            row.Phone))];
     }
 }
