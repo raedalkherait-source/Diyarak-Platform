@@ -1,4 +1,6 @@
+using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Listing;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +14,8 @@ public sealed class OwnerNoticeTests
     private static readonly TimeSpan MaximumAge = TimeSpan.FromHours(72);
 
     private readonly Listings _listings = new();
+    private readonly Agencies _agencies = new();
+    private readonly Packages _packages = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero));
@@ -25,6 +29,11 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingKeptSuspended)]
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingReinstated, OwnerNoticeKind.ListingReinstated)]
     [InlineData(OwnerNoticeKind.ListingReinstated, OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingSuspended)]
+    [InlineData(null, OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyVerified)]
+    [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyVerified)]
+    [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyRejected, OwnerNoticeKind.AgencyRejected)]
+    [InlineData(null, OwnerNoticeKind.AgencyPackageRevoked, OwnerNoticeKind.AgencyPackageRevoked)]
+    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked, null)]
     public void A_new_decision_merges_into_the_waiting_notice(OwnerNoticeKind? waiting, OwnerNoticeKind decision, OwnerNoticeKind? expected) =>
         Assert.Equal(expected, OwnerNoticeRules.Merge(waiting, decision));
 
@@ -39,6 +48,82 @@ public sealed class OwnerNoticeTests
     public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, ListingStatus status, bool expected) =>
         Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status));
 
+    [Theory]
+    [InlineData(OwnerNoticeKind.AgencyVerified, AgencyVerificationStatus.Verified, true)]
+    [InlineData(OwnerNoticeKind.AgencyRejected, AgencyVerificationStatus.Rejected, true)]
+    [InlineData(OwnerNoticeKind.AgencyVerified, AgencyVerificationStatus.None, false)]
+    [InlineData(OwnerNoticeKind.AgencyRejected, AgencyVerificationStatus.Pending, false)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, AgencyVerificationStatus.Verified, false)]
+    public void A_notice_applies_only_while_the_agency_is_in_the_state_it_describes(OwnerNoticeKind kind, AgencyVerificationStatus status, bool expected) =>
+        Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status));
+
+    [Fact]
+    public void A_notice_applies_only_while_the_package_is_in_the_state_it_describes()
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        AgencyPackage active = AgencyPackage.Create(Guid.NewGuid(), Guid.NewGuid(), 50, now.AddDays(30), null, now.AddDays(-1));
+        AgencyPackage revoked = AgencyPackage.Create(Guid.NewGuid(), Guid.NewGuid(), 50, now.AddDays(30), null, now.AddDays(-1));
+        revoked.Revoke(now);
+        AgencyPackage expired = AgencyPackage.Create(Guid.NewGuid(), Guid.NewGuid(), 50, now.AddDays(1), null, now.AddDays(-1));
+
+        Assert.True(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageAssigned, active, now));
+        Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageAssigned, revoked, now));
+        Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageAssigned, expired, now.AddDays(2)));
+        Assert.True(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageRevoked, revoked, now));
+        Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageRevoked, active, now));
+    }
+
+    [Theory]
+    [InlineData(OwnerNoticeKind.ListingSuspended, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeSubject.Agency)]
+    [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeSubject.Agency)]
+    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeSubject.AgencyPackage)]
+    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, OwnerNoticeSubject.AgencyPackage)]
+    public void The_kind_says_what_the_notice_is_about(OwnerNoticeKind kind, OwnerNoticeSubject subject) =>
+        Assert.Equal(subject, OwnerNoticeRules.SubjectOf(kind));
+
+    [Fact]
+    public void A_decision_never_merges_with_a_notice_about_another_kind_of_subject() =>
+        Assert.Throws<ArgumentException>(() => OwnerNoticeRules.Merge(OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.AgencyVerified));
+
+    [Fact]
+    public async Task Agency_and_package_notices_go_to_the_agency_owner()
+    {
+        Agency verified = AddAgency(verify: true);
+        AgencyPackage package = AddPackage(verified);
+        await _outbox.RecordAsync(verified.Id, OwnerNoticeKind.AgencyVerified, _timeProvider.GetUtcNow());
+        _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        await _outbox.RecordAsync(package.Id, OwnerNoticeKind.AgencyPackageAssigned, _timeProvider.GetUtcNow());
+
+        Assert.Equal(new OwnerNoticeRun(2, 0, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal(
+            [(verified.OwnerUserId, verified.Id, OwnerNoticeKind.AgencyVerified), (verified.OwnerUserId, package.Id, OwnerNoticeKind.AgencyPackageAssigned)],
+            _notifier.Sent);
+    }
+
+    [Fact]
+    public async Task Agency_and_package_notices_that_no_longer_apply_are_not_sent()
+    {
+        // Rejected, but the owner fixed the number and asked again before the run.
+        Agency askedAgain = AddAgency(verify: false);
+        askedAgain.Reject("الرقم غير صحيح");
+        await _outbox.RecordAsync(askedAgain.Id, OwnerNoticeKind.AgencyRejected, _timeProvider.GetUtcNow());
+        askedAgain.RequestVerification("DM-2");
+
+        // A package of an agency that closed meanwhile, and one that expired before the run.
+        Agency closed = AddAgency(verify: true);
+        AgencyPackage orphan = AddPackage(closed);
+        await _outbox.RecordAsync(orphan.Id, OwnerNoticeKind.AgencyPackageAssigned, _timeProvider.GetUtcNow());
+        _agencies.Items.Remove(closed.Id);
+        AgencyPackage shortLived = AddPackage(AddAgency(verify: true), days: 1);
+        await _outbox.RecordAsync(shortLived.Id, OwnerNoticeKind.AgencyPackageAssigned, _timeProvider.GetUtcNow());
+        _timeProvider.Advance(TimeSpan.FromHours(25));
+
+        Assert.Equal(new OwnerNoticeRun(0, 0, 3, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Empty(_notifier.Sent);
+    }
+
     [Fact]
     public async Task Waiting_notices_go_to_the_publisher_oldest_first_and_are_marked_before_sending()
     {
@@ -47,7 +132,7 @@ public sealed class OwnerNoticeTests
         await Record(second, OwnerNoticeKind.ListingSuspended);
         _timeProvider.Advance(TimeSpan.FromMinutes(5));
         await Record(first, OwnerNoticeKind.ListingSuspended);
-        _notifier.OnNotify = listingId => Assert.Equal(OwnerNoticeOutcome.Sent, _outbox.Items.Single(item => item.ListingId == listingId).Outcome);
+        _notifier.OnNotify = listingId => Assert.Equal(OwnerNoticeOutcome.Sent, _outbox.Items.Single(item => item.SubjectId == listingId).Outcome);
 
         OwnerNoticeRun run = await CreateSend().ExecuteAsync(10, MaximumAge);
 
@@ -111,8 +196,8 @@ public sealed class OwnerNoticeTests
         await Record(recent, OwnerNoticeKind.ListingSuspended);
 
         Assert.Equal(new OwnerNoticeRun(1, 0, 0, 1), await CreateSend().ExecuteAsync(10, MaximumAge));
-        Assert.Equal(recent.Id, Assert.Single(_notifier.Sent).ListingId);
-        Assert.Equal(OwnerNoticeOutcome.Expired, _outbox.Items.Single(item => item.ListingId == old.Id).Outcome);
+        Assert.Equal(recent.Id, Assert.Single(_notifier.Sent).SubjectId);
+        Assert.Equal(OwnerNoticeOutcome.Expired, _outbox.Items.Single(item => item.SubjectId == old.Id).Outcome);
     }
 
     [Fact]
@@ -141,7 +226,26 @@ public sealed class OwnerNoticeTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _notifier, _timeProvider);
+
+    private Agency AddAgency(bool verify)
+    {
+        Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب الشام", null, "Damascus", "دمشق");
+        agency.RequestVerification("DM-1");
+        if (verify)
+            agency.Verify(_timeProvider.GetUtcNow());
+
+        _agencies.Items[agency.Id] = agency;
+        return agency;
+    }
+
+    private AgencyPackage AddPackage(Agency agency, int days = 30)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 50, now.AddDays(days), null, now);
+        _packages.Items[package.Id] = package;
+        return package;
+    }
 
     private Task Record(MarketListing listing, OwnerNoticeKind kind) => _outbox.RecordAsync(listing.Id, kind, _timeProvider.GetUtcNow());
 
@@ -162,17 +266,17 @@ public sealed class OwnerNoticeTests
 
     private sealed class RecordingNotifier : IOwnerNoticeNotifier
     {
-        public List<(Guid PublisherUserId, Guid ListingId, OwnerNoticeKind Kind)> Sent { get; } = [];
+        public List<(Guid OwnerUserId, Guid SubjectId, OwnerNoticeKind Kind)> Sent { get; } = [];
 
         public bool Reachable { get; set; } = true;
 
         public Action<Guid>? OnNotify { get; set; }
 
-        public Task<bool> NotifyAsync(Guid publisherUserId, Guid listingId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+        public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
         {
-            OnNotify?.Invoke(listingId);
+            OnNotify?.Invoke(subjectId);
             if (Reachable)
-                Sent.Add((publisherUserId, listingId, kind));
+                Sent.Add((ownerUserId, subjectId, kind));
 
             return Task.FromResult(Reachable);
         }
@@ -191,5 +295,43 @@ public sealed class OwnerNoticeTests
         public Task AddAsync(MarketListing listing, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<bool> TrySaveAsync(MarketListing listing, long expectedVersion, CancellationToken cancellationToken = default) => Task.FromResult(true);
+    }
+
+    /// <summary>Agencies by id; only lookups by id are used by the worker.</summary>
+    private sealed class Agencies : IAgencyRepository
+    {
+        public Dictionary<Guid, Agency> Items { get; } = [];
+
+        public Task<Agency?> FindByIdAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.GetValueOrDefault(agencyId));
+
+        public Task<Agency?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, Agency>> FindByOwnersAsync(IReadOnlyCollection<Guid> ownerUserIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, Agency>> FindByIdsAsync(IReadOnlyCollection<Guid> agencyIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Agency>> ListByStatusAsync(AgencyVerificationStatus status, int take, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> TryAddAsync(Agency agency, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> TrySaveAsync(Agency agency, long expectedVersion, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    /// <summary>Packages by id; only lookups by id are used by the worker.</summary>
+    private sealed class Packages : IAgencyPackageRepository
+    {
+        public Dictionary<Guid, AgencyPackage> Items { get; } = [];
+
+        public Task<AgencyPackage?> FindByIdAsync(Guid packageId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.GetValueOrDefault(packageId));
+
+        public Task<AgencyPackage?> FindActiveByAgencyAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

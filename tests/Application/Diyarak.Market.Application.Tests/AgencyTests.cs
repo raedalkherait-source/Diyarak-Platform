@@ -92,7 +92,8 @@ public sealed class AgencyTests
         Agency agency = Agency.Create(Guid.NewGuid(), Owner, "مكتب حمص", null, "Homs", "حمص");
         repository.Items.Add(agency);
         var log = new RecordingModerationLog();
-        var decide = new DecideAgencyVerificationUseCase(repository, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecideAgencyVerificationUseCase(repository, new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
 
         Assert.Equal(AgencyErrors.InvalidTransition, (await decide.ExecuteAsync(agency.Id, Moderator, AgencyVerificationDecision.Verify, null)).Error);
 
@@ -107,6 +108,24 @@ public sealed class AgencyTests
         ModerationLogEntry entry = Assert.Single(log.Entries);
         Assert.Equal((ModerationLogAction.AgencyVerified, ModerationLogSubject.Agency, agency.Id, Moderator), (entry.Action, entry.SubjectType, entry.SubjectId, entry.ModeratorUserId));
         Assert.Equal(AgencyErrors.InvalidRequest, (await decide.ExecuteAsync(agency.Id, Guid.Empty, AgencyVerificationDecision.Verify, null)).Error);
+
+        // The owner is told, once, about the decision that succeeded (ADR-0096).
+        Assert.Equal((agency.Id, OwnerNoticeKind.AgencyVerified, Now), notices.Items.Select(item => (item.SubjectId, item.Kind, item.RecordedAt)).Single());
+    }
+
+    [Fact]
+    public async Task Rejecting_an_agency_records_a_notice_for_its_owner()
+    {
+        var repository = new Repository();
+        Agency agency = Agency.Create(Guid.NewGuid(), Owner, "مكتب حماة", null, "Hama", "حماة");
+        agency.RequestVerification("HM-7");
+        repository.Items.Add(agency);
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecideAgencyVerificationUseCase(repository, new StubMarketTransactionRunner(), new RecordingModerationLog(), notices, new FakeTimeProvider(Now));
+
+        Assert.True((await decide.ExecuteAsync(agency.Id, Moderator, AgencyVerificationDecision.Reject, "السجل غير مقروء")).IsSuccess);
+
+        Assert.Equal((agency.Id, OwnerNoticeKind.AgencyRejected), notices.Waiting.Select(item => (item.SubjectId, item.Kind)).Single());
     }
 
     private static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);

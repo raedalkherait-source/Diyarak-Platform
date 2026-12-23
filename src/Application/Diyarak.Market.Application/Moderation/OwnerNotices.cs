@@ -1,14 +1,32 @@
+using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Market.Application.Moderation;
 
-/// <summary>What a notice tells the publisher about a moderator's decision on their listing (ADR-0094).</summary>
+/// <summary>
+/// What a notice tells an owner about a moderator's decision: on their listing (ADR-0094), or on
+/// their agency's verification or packages (ADR-0096). The kind also says what the notice's subject
+/// is (<see cref="OwnerNoticeRules.SubjectOf"/>).
+/// </summary>
 public enum OwnerNoticeKind
 {
     ListingSuspended = 1,
     ListingKeptSuspended = 2,
     ListingReinstated = 3,
+    AgencyVerified = 4,
+    AgencyRejected = 5,
+    AgencyPackageAssigned = 6,
+    AgencyPackageRevoked = 7,
+}
+
+/// <summary>What a notice is about; its subject id is the id of that listing, agency or package.</summary>
+public enum OwnerNoticeSubject
+{
+    Listing = 1,
+    Agency = 2,
+    AgencyPackage = 3,
 }
 
 /// <summary>How a notice was handled.</summary>
@@ -17,36 +35,52 @@ public enum OwnerNoticeOutcome
     /// <summary>Handed to the notifier; marked before sending, so a crash never sends it twice.</summary>
     Sent = 1,
 
-    /// <summary>The publisher has no verified phone.</summary>
+    /// <summary>The owner has no verified phone.</summary>
     Unreachable = 2,
 
-    /// <summary>The listing changed since the decision, so the message would be wrong.</summary>
+    /// <summary>The subject changed since the decision, so the message would be wrong.</summary>
     Outdated = 3,
 
     /// <summary>Waited longer than the maximum age, e.g. while notices were turned off.</summary>
     Expired = 4,
 }
 
-/// <summary>A notice waiting to be sent.</summary>
-public sealed record OwnerNotice(Guid Id, Guid ListingId, OwnerNoticeKind Kind, DateTimeOffset RecordedAt);
+/// <summary>A notice waiting to be sent, about the listing, agency or package <see cref="SubjectId"/>.</summary>
+public sealed record OwnerNotice(Guid Id, Guid SubjectId, OwnerNoticeKind Kind, DateTimeOffset RecordedAt);
 
 public static class OwnerNoticeRules
 {
+    public static OwnerNoticeSubject SubjectOf(OwnerNoticeKind kind) => kind switch
+    {
+        OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended or OwnerNoticeKind.ListingReinstated => OwnerNoticeSubject.Listing,
+        OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
+        OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked => OwnerNoticeSubject.AgencyPackage,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
     /// <summary>
-    /// The notice to keep waiting for a listing after a new decision, given the notice already waiting
+    /// The notice to keep waiting for a subject after a new decision, given the notice already waiting
     /// (if any); <c>null</c> means nothing is left to tell. The latest decision wins, except:
     /// <list type="bullet">
     /// <item>A waiting suspension absorbs keeping the listing suspended: the publisher has not heard of
     /// the suspension yet, and the listing page shows the latest note.</item>
     /// <item>Reinstating cancels a waiting suspension: the listing is back as the publisher left it.</item>
+    /// <item>Revoking a package cancels its waiting assignment: the owner never had it (ADR-0096).</item>
     /// </list>
     /// </summary>
-    public static OwnerNoticeKind? Merge(OwnerNoticeKind? waiting, OwnerNoticeKind decision) => (waiting, decision) switch
+    public static OwnerNoticeKind? Merge(OwnerNoticeKind? waiting, OwnerNoticeKind decision)
     {
-        (OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingKeptSuspended) => OwnerNoticeKind.ListingSuspended,
-        (OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingReinstated) => null,
-        _ => decision,
-    };
+        if (waiting is { } kind && SubjectOf(kind) != SubjectOf(decision))
+            throw new ArgumentException("A decision merges only with a notice about the same kind of subject.", nameof(decision));
+
+        return (waiting, decision) switch
+        {
+            (OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingKeptSuspended) => OwnerNoticeKind.ListingSuspended,
+            (OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingReinstated) => null,
+            (OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked) => null,
+            _ => decision,
+        };
+    }
 
     /// <summary>Whether the listing is still in the state the notice describes.</summary>
     public static bool StillApplies(OwnerNoticeKind kind, ListingStatus status) => kind switch
@@ -55,16 +89,40 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.ListingReinstated => status == ListingStatus.Published,
         _ => false,
     };
+
+    /// <summary>
+    /// Whether the agency is still in the state the notice describes: an agency renamed after being
+    /// verified, or one that asked again after a rejection, no longer is.
+    /// </summary>
+    public static bool StillApplies(OwnerNoticeKind kind, AgencyVerificationStatus status) => kind switch
+    {
+        OwnerNoticeKind.AgencyVerified => status == AgencyVerificationStatus.Verified,
+        OwnerNoticeKind.AgencyRejected => status == AgencyVerificationStatus.Rejected,
+        _ => false,
+    };
+
+    /// <summary>Whether the package is still in the state the notice describes.</summary>
+    public static bool StillApplies(OwnerNoticeKind kind, AgencyPackage package, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        return kind switch
+        {
+            OwnerNoticeKind.AgencyPackageAssigned => package.IsActive(now),
+            OwnerNoticeKind.AgencyPackageRevoked => package.IsRevoked,
+            _ => false,
+        };
+    }
 }
 
-/// <summary>Notices for publishers, recorded with the decision and sent later by a worker (ADR-0094).</summary>
+/// <summary>Notices for owners, recorded with the decision and sent later by a worker (ADR-0094).</summary>
 public interface IOwnerNoticeOutbox
 {
     /// <summary>
-    /// Records a decision for the listing's publisher, merged with the notice already waiting for that
-    /// listing (<see cref="OwnerNoticeRules.Merge"/>). Callers run it inside the decision's transaction.
+    /// Records a decision on a listing, agency or package for its owner, merged with the notice already
+    /// waiting for that subject (<see cref="OwnerNoticeRules.Merge"/>). Callers run it inside the
+    /// decision's transaction.
     /// </summary>
-    public Task RecordAsync(Guid listingId, OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default);
+    public Task RecordAsync(Guid subjectId, OwnerNoticeKind decision, DateTimeOffset recordedAt, CancellationToken cancellationToken = default);
 
     /// <summary>Marks every notice recorded before <paramref name="recordedBefore"/> as expired; returns how many.</summary>
     public Task<int> ExpireAsync(DateTimeOffset recordedBefore, DateTimeOffset processedAt, CancellationToken cancellationToken = default);
@@ -82,11 +140,11 @@ public interface IOwnerNoticeOutbox
     public Task SetOutcomeAsync(Guid noticeId, OwnerNoticeOutcome outcome, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Delivers one notice to a publisher; implemented by the host (SMS, or a log in development).</summary>
+/// <summary>Delivers one notice to an owner; implemented by the host (SMS, or a log in development).</summary>
 public interface IOwnerNoticeNotifier
 {
-    /// <returns><c>false</c> when the publisher cannot be reached (no verified phone).</returns>
-    public Task<bool> NotifyAsync(Guid publisherUserId, Guid listingId, OwnerNoticeKind kind, CancellationToken cancellationToken = default);
+    /// <returns><c>false</c> when the owner cannot be reached (no verified phone).</returns>
+    public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default);
 }
 
 public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int Expired);
@@ -95,6 +153,8 @@ public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int
 public sealed class SendOwnerNoticesUseCase(
     IOwnerNoticeOutbox outbox,
     IMarketListingRepository listings,
+    IAgencyRepository agencies,
+    IAgencyPackageRepository packages,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -112,8 +172,8 @@ public sealed class SendOwnerNoticesUseCase(
 
         foreach (OwnerNotice notice in await outbox.ListWaitingAsync(maximumNotices, cancellationToken))
         {
-            MarketListing? listing = await listings.FindByIdAsync(notice.ListingId, cancellationToken);
-            if (listing is null || !OwnerNoticeRules.StillApplies(notice.Kind, listing.Status))
+            Guid? ownerUserId = await FindOwnerIfStillAppliesAsync(notice, now, cancellationToken);
+            if (ownerUserId is null)
             {
                 if (await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Outdated, now, cancellationToken))
                     outdated++;
@@ -125,7 +185,7 @@ public sealed class SendOwnerNoticesUseCase(
             if (!await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Sent, now, cancellationToken))
                 continue;
 
-            if (await notifier.NotifyAsync(listing.PublisherUserId, listing.Id, notice.Kind, cancellationToken))
+            if (await notifier.NotifyAsync(ownerUserId.Value, notice.SubjectId, notice.Kind, cancellationToken))
             {
                 sent++;
             }
@@ -137,5 +197,31 @@ public sealed class SendOwnerNoticesUseCase(
         }
 
         return new OwnerNoticeRun(sent, unreachable, outdated, expired);
+    }
+
+    /// <summary>
+    /// The user to tell: the listing's publisher, or the owner of the agency; <c>null</c> when the
+    /// subject is gone or no longer in the state the notice describes.
+    /// </summary>
+    private async Task<Guid?> FindOwnerIfStillAppliesAsync(OwnerNotice notice, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        switch (OwnerNoticeRules.SubjectOf(notice.Kind))
+        {
+            case OwnerNoticeSubject.Listing:
+                MarketListing? listing = await listings.FindByIdAsync(notice.SubjectId, cancellationToken);
+                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing.Status) ? listing.PublisherUserId : null;
+
+            case OwnerNoticeSubject.Agency:
+                Agency? agency = await agencies.FindByIdAsync(notice.SubjectId, cancellationToken);
+                return agency is not null && OwnerNoticeRules.StillApplies(notice.Kind, agency.VerificationStatus) ? agency.OwnerUserId : null;
+
+            default:
+                AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);
+                if (package is null || !OwnerNoticeRules.StillApplies(notice.Kind, package, now))
+                    return null;
+
+                Agency? owner = await agencies.FindByIdAsync(package.AgencyId, cancellationToken);
+                return owner?.OwnerUserId;
+        }
     }
 }

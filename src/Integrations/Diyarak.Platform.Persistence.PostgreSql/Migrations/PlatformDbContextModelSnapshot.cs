@@ -802,10 +802,6 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("kind");
 
-                    b.Property<Guid>("ListingId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("listing_id");
-
                     b.Property<int?>("Outcome")
                         .HasColumnType("integer")
                         .HasColumnName("outcome");
@@ -819,21 +815,25 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("recorded_at");
 
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
                     b.HasKey("Id")
                         .HasName("pk_market_owner_notices");
-
-                    b.HasIndex("ListingId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_market_owner_notices_waiting_listing_id")
-                        .HasFilter("processed_at IS NULL");
 
                     b.HasIndex("RecordedAt")
                         .HasDatabaseName("ix_market_owner_notices_waiting_recorded_at")
                         .HasFilter("processed_at IS NULL");
 
+                    b.HasIndex("SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_market_owner_notices_waiting_subject_id")
+                        .HasFilter("processed_at IS NULL");
+
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 3");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 7");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

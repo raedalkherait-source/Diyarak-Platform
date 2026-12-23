@@ -144,6 +144,7 @@ public sealed class DecideAgencyVerificationUseCase(
     IAgencyRepository agencies,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     public async Task<Result<Agency>> ExecuteAsync(
@@ -193,6 +194,11 @@ public sealed class DecideAgencyVerificationUseCase(
                         ModerationLogSubject.Agency,
                         agency.Id,
                         decision == AgencyVerificationDecision.Reject ? note : null),
+                    token);
+                await notices.RecordAsync(
+                    agency.Id,
+                    decision == AgencyVerificationDecision.Verify ? OwnerNoticeKind.AgencyVerified : OwnerNoticeKind.AgencyRejected,
+                    now,
                     token);
                 return Result.Success(agency);
             },

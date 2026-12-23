@@ -4,7 +4,8 @@ internal sealed class MarketOwnerNoticeRecord
 {
     public Guid Id { get; set; }
 
-    public Guid ListingId { get; set; }
+    /// <summary>The listing, agency or package the notice is about; its kind says which.</summary>
+    public Guid SubjectId { get; set; }
 
     public int Kind { get; set; }
 
