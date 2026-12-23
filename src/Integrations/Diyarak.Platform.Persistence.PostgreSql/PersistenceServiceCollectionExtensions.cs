@@ -56,6 +56,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlUserSessionRepository>();
 
         services.AddScoped<
+            ISignInDataRetentionStore,
+            PostgreSqlSignInDataRetentionStore>();
+
+        services.AddScoped<
             IMarketListingRepository,
             PostgreSqlMarketListingRepository>();
 
