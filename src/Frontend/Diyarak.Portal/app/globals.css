@@ -552,6 +552,11 @@ img { max-width: 100%; display: block; }
 .skip-link { position: absolute; top: -100%; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); padding: 8px 16px; border-radius: 0 0 8px 8px; z-index: 1000; font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 0; }
 #main-content:focus { outline: none; }
+/* At least as tall as the screen, so the footer starts below the fold whether the page is still
+   loading or done. When a page's data is not cached, the loading skeleton streams first and the
+   content replaces it; a footer in view would be pushed down or pulled up (layout shift). svh,
+   not dvh, so the height does not change as the phone's address bar shows and hides. */
+#main-content { min-height: 100vh; min-height: 100svh; }
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
