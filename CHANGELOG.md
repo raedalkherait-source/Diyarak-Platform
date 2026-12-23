@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add SMS notices to agency owners when moderators verify or reject their agency or assign or revoke a package, using the owner notice settings (`OwnerNotices:*`) (ADR-0096)
 - Add median prices to price reports and base the value estimator on the median price per square metre, so one mistyped price no longer skews them (ADR-0095)
 - Add SMS notices to listing owners when moderators suspend, keep suspended or reinstate their listing, sent in a daytime window and off by default (`OwnerNotices:*`) (ADR-0094)
 - Add review requests for suspended listings: owners ask for a review, moderators see requests first and can keep a listing suspended with a new note, and the owner status buttons now refresh the page reliably
