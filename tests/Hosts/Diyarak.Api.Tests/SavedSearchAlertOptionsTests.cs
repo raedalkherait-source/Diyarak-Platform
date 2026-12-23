@@ -93,6 +93,19 @@ public sealed class SavedSearchAlertOptionsTests
         Assert.Contains("/my/searches", message);
     }
 
+    [Theory]
+    [InlineData(1, "ديارك: إعلان جديد واحد يطابق عمليات بحثك المحفوظة.")]
+    [InlineData(2, "ديارك: إعلانان جديدان يطابقان عمليات بحثك المحفوظة.")]
+    [InlineData(3, "ديارك: 3 إعلانات جديدة تطابق عمليات بحثك المحفوظة.")]
+    [InlineData(10, "ديارك: 10 إعلانات جديدة تطابق عمليات بحثك المحفوظة.")]
+    [InlineData(11, "ديارك: 11 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
+    [InlineData(98, "ديارك: 98 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
+    [InlineData(99, "ديارك: +99 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
+    public void Message_uses_the_arabic_form_for_each_count(int count, string firstLine)
+    {
+        Assert.Equal(firstLine, Valid().Message(count).Split('\n')[0]);
+    }
+
     [Fact]
     public void Message_caps_at_99_plus()
     {

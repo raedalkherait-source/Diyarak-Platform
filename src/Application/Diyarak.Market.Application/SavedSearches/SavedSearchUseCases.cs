@@ -42,11 +42,17 @@ public interface ISavedSearchStore
     /// <returns><c>false</c> when the search does not exist or belongs to someone else.</returns>
     public Task<bool> SetAlertsAsync(Guid userId, Guid searchId, bool enabled, CancellationToken cancellationToken = default);
 
-    /// <summary>Users with at least one alerting search who were not alerted after <paramref name="alertedBefore"/>.</summary>
+    /// <summary>
+    /// Users with at least one alerting search who were not alerted after <paramref name="alertedBefore"/>,
+    /// least recently checked first, so a capped run reaches every user in turn (ADR-0092).
+    /// </summary>
     public Task<IReadOnlyList<Guid>> ListUsersDueForAlertsAsync(DateTimeOffset alertedBefore, int take, CancellationToken cancellationToken = default);
 
-    /// <summary>Stamps every alerting search of the user, so the next alert counts from now.</summary>
+    /// <summary>Stamps every alerting search of the user, so the next alert counts from now; also counts as a check.</summary>
     public Task MarkAlertedAsync(Guid userId, DateTimeOffset alertedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>Records that a run checked the user and found nothing to send, which moves them to the back of the queue.</summary>
+    public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Turns a stored query into search criteria; owned by the API, which defines the query format.</summary>
@@ -255,7 +261,12 @@ public sealed class SendSavedSearchAlertsUseCase(
             }
 
             if (total == 0)
+            {
+                // Without this stamp, users with nothing new would fill every capped run and the
+                // users after them would never be checked (ADR-0092).
+                await store.MarkAlertCheckedAsync(userId, now, cancellationToken);
                 continue;
+            }
 
             // Stamp first: a crash after sending must not lead to a second message.
             await store.MarkAlertedAsync(userId, now, cancellationToken);

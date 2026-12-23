@@ -17,4 +17,7 @@ internal sealed class MarketSavedSearchRecord
     public bool AlertsEnabled { get; set; }
 
     public DateTimeOffset? LastAlertedAt { get; set; }
+
+    /// <summary>When an alert run last checked this user, whether or not it sent anything.</summary>
+    public DateTimeOffset? LastAlertCheckedAt { get; set; }
 }
