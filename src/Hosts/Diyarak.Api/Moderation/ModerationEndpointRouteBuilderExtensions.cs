@@ -57,6 +57,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.RequireAuthorization(ModeratorPolicy);
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
+        group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator").WithName("CheckModeratorAccess");
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
@@ -183,6 +184,16 @@ internal static class ModerationEndpointRouteBuilderExtensions
     {
         IReadOnlyList<ModerationQueueItem> items = await useCase.ExecuteAsync(cancellationToken);
         return Results.Ok(new ModerationQueueResponse([.. items.Select(ToItemResponse)]));
+    }
+
+    /// <summary>
+    /// Answers 204 to moderators; the group's policy answers 403 to everyone else. The portal asks
+    /// it to link moderators to the review panel without loading any queue (ADR-0105).
+    /// </summary>
+    internal static IResult Access(HttpContext httpContext)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.NoContent();
     }
 
     internal static async Task<IResult> LogAsync(
