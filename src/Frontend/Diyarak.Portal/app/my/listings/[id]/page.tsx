@@ -18,6 +18,7 @@ import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labe
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
 import { photoFormAction } from "@/lib/photoOrder";
+import { photoGridSizes, previewSources } from "@/lib/photoPreview";
 import { ownerListingStatusLabel } from "@/lib/status";
 
 export const metadata: Metadata = { title: "إدارة الإعلان", robots: { index: false } };
@@ -209,7 +210,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
               <li key={photo.photoId}>
                 <div className="photo-frame">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/my/photo/${id}/${photo.photoId}`} alt={`صورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                  <img {...previewSources(`/my/photo/${id}/${photo.photoId}`)} sizes={photoGridSizes} alt={`صورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
                   {index === 0 ? <span className="badge">الغلاف</span> : null}
                   {editable ? (
                     <form method="post" action={photosAction}>
