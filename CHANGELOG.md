@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add an optional fallback SMS provider, and fix SMS failures answering with HTTP 500 and sending a code up to 4 times (ADR-0106)
 - Add a link to the review panel for moderators on their account page, which now loads its data at once (ADR-0105)
 - Fix uploads accepting photos with too many pixels, which strained image resizing (ADR-0104)
 - Fix owner and moderator listing pages loading every photo whole, by showing small previews (ADR-0103)
