@@ -8,6 +8,7 @@ import { featureLabels, label } from "@/lib/labels";
 import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogActionLabels, reportReasonLabels } from "@/lib/moderation";
+import { photoGridSizes, previewSources } from "@/lib/photoPreview";
 import { closureReasonLabels, listingStatusLabels } from "@/lib/status";
 
 export const metadata: Metadata = { title: "مراجعة إعلان", robots: { index: false } };
@@ -90,7 +91,7 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
                 {/* Opens the full photo in a new tab, to check details the thumbnail crops. */}
                 <a href={moderationPhotoSrc(listing.listingId, photo.photoId)} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={moderationPhotoSrc(listing.listingId, photo.photoId)} alt={`الصورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                  <img {...previewSources(moderationPhotoSrc(listing.listingId, photo.photoId))} sizes={photoGridSizes} alt={`الصورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
                 </a>
                 {index === 0 ? <span className="badge">الغلاف</span> : null}
               </li>
