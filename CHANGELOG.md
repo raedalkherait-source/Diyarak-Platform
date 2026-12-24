@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix owner and admin pages often not showing a saved change, by removing their loading skeletons (ADR-0101)
 - Fix the listing page's edit, property, upload, payment and publish forms staying on "saving" on published listings (ADR-0100)
 - Add photo reordering and cover choice for listings, and fix uploads refused after deleting early photos (ADR-0099)
 - Add a signed-in devices list in settings, with sign-out for each device (ADR-0098)
