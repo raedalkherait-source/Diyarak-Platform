@@ -1,6 +1,6 @@
 using System.Globalization;
+using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.Moderation;
-using Diyarak.Platform.Messaging.Http;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.OwnerNotices;
@@ -74,7 +74,7 @@ internal sealed class OwnerNoticeOptions
 /// <summary>Sends notices as SMS through the configured HTTP gateway to the owner's verified phone.</summary>
 internal sealed partial class SmsOwnerNoticeNotifier(
     IPublisherPhoneLookup phones,
-    HttpSmsGatewayOtpSender gateway,
+    SmsGateway gateway,
     OwnerNoticeOptions options,
     ILogger<SmsOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
@@ -178,7 +178,7 @@ internal static class OwnerNoticeServiceCollectionExtensions
             return services;
         }
 
-        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(HttpSmsGatewayOtpSender));
+        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmsGateway));
         if (gatewayConfigured)
             services.AddScoped<IOwnerNoticeNotifier, SmsOwnerNoticeNotifier>();
         else if (environment.IsDevelopment())

@@ -1,6 +1,6 @@
 using Diyarak.Api.Market;
+using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.SavedSearches;
-using Diyarak.Platform.Messaging.Http;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.SavedSearchAlerts;
@@ -61,7 +61,7 @@ internal sealed class SavedSearchAlertOptions
 /// <summary>Sends alerts as SMS through the configured HTTP gateway to the user's verified phone.</summary>
 internal sealed partial class SmsSavedSearchAlertNotifier(
     IPublisherPhoneLookup phones,
-    HttpSmsGatewayOtpSender gateway,
+    SmsGateway gateway,
     SavedSearchAlertOptions options,
     ILogger<SmsSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
@@ -164,7 +164,7 @@ internal static class SavedSearchAlertServiceCollectionExtensions
             return services;
         }
 
-        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(HttpSmsGatewayOtpSender));
+        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmsGateway));
         if (gatewayConfigured)
             services.AddScoped<ISavedSearchAlertNotifier, SmsSavedSearchAlertNotifier>();
         else if (environment.IsDevelopment())

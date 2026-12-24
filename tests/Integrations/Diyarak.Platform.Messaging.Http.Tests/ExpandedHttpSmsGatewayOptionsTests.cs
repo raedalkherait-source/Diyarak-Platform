@@ -17,6 +17,30 @@ public sealed class ExpandedHttpSmsGatewayOptionsTests
     }
 
     [Fact]
+    public void Validation_names_the_section_it_is_given()
+    {
+        HttpSmsGatewayOptions options = new()
+        {
+            Endpoint = new Uri("http://backup-sms.example.test/send"),
+            Parameters = new() { ["to"] = "{phone}", ["body"] = "{message}" },
+        };
+
+        InvalidOperationException fallback = Assert.Throws<InvalidOperationException>(
+            () => options.Validate(allowInsecureHttp: false, "Messaging:Sms:HttpFallback"));
+        Assert.Equal("Messaging:Sms:HttpFallback:Endpoint must use HTTPS.", fallback.Message);
+
+        InvalidOperationException primary = Assert.Throws<InvalidOperationException>(() => options.Validate(allowInsecureHttp: false));
+        Assert.Equal("Messaging:Sms:Http:Endpoint must use HTTPS.", primary.Message);
+    }
+
+    [Fact]
+    public void Text_support_follows_the_message_placeholder()
+    {
+        Assert.True(Valid().SupportsText);
+        Assert.False(new HttpSmsGatewayOptions { Parameters = new() { ["to"] = "{phone}", ["otp"] = "{code}" } }.SupportsText);
+    }
+
+    [Fact]
     public void DefaultMessageTemplate_contains_code_placeholder()
     {
         Assert.Contains("{code}", HttpSmsGatewayOptions.DefaultMessageTemplate);

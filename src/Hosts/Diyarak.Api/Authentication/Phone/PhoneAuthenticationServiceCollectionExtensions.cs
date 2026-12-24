@@ -1,5 +1,5 @@
+using Diyarak.Api.Messaging;
 using Diyarak.Platform.Identity.Application;
-using Diyarak.Platform.Messaging.Http;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -40,16 +40,8 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         if (settings.OtpSender == PhoneAuthenticationOptions.HttpGatewaySender)
         {
-            HttpSmsGatewayOptions gateway =
-                configuration.GetSection(HttpSmsGatewayOptions.SectionName).Get<HttpSmsGatewayOptions>()
-                ?? new HttpSmsGatewayOptions();
-            gateway.Validate(allowInsecureHttp: environment.IsDevelopment());
-
-            services.AddSingleton(gateway);
-            // The concrete client is also used for saved-search alerts (ADR-0070).
-            services.AddHttpClient<HttpSmsGatewayOtpSender>()
-                .AddStandardResilienceHandler();
-            services.AddTransient<IOtpSender>(provider => provider.GetRequiredService<HttpSmsGatewayOtpSender>());
+            // The gateway also sends saved-search alerts (ADR-0070) and owner notices (ADR-0094).
+            services.AddSmsGateway(configuration, environment);
         }
         else
         {
