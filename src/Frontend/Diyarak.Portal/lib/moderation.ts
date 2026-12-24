@@ -7,6 +7,15 @@ export const reportReasonLabels: Record<string, string> = {
   Other: "سبب آخر",
 };
 
+/** Why a visitor reports a review; keys are the API's ReviewReportReason names. */
+export const reviewReportReasonLabels: Record<string, string> = {
+  Abusive: "إساءة أو شتائم",
+  PersonalInformation: "معلومات شخصية مثل رقم هاتف",
+  Fake: "تقييم وهمي أو ليس من عميل",
+  Advertising: "إعلان أو رسائل مزعجة",
+  Other: "سبب آخر",
+};
+
 /** Arabic labels for the moderation log actions (API values are camelCase). */
 export const moderationLogActionLabels: Record<string, string> = {
   listingSuspended: "إيقاف إعلان",
@@ -20,6 +29,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   paymentConfirmed: "تأكيد دفعة",
   paymentRejected: "رفض دفعة",
   reviewRemoved: "حذف تقييم",
+  reviewReportsDismissed: "رفض بلاغات تقييم",
 };
 
 export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review";

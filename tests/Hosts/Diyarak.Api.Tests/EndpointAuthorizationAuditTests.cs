@@ -22,6 +22,7 @@ public sealed class EndpointAuthorizationAuditTests : IDisposable
             "/api/auth/phone/refresh",
             "/api/market/public/listings/{listingId}/views",
             "/api/market/public/listings/{listingId}/reports",
+            "/api/market/public/reviews/{reviewId}/reports",
         ];
 
         using IServiceScope scope = _factory.Services.CreateScope();

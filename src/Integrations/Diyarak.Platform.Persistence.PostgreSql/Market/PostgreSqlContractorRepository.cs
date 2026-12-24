@@ -85,10 +85,10 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
             return false;
 
         context.MarketContractors.Remove(record);
-        context.MarketReviews.RemoveRange(
-            await context.MarketReviews
-                .Where(review => review.SubjectType == (int)ReviewSubjectType.Contractor && review.SubjectId == id)
-                .ToListAsync(cancellationToken));
+        await context.RemoveReviewsAsync(
+            context.MarketReviews
+                .Where(review => review.SubjectType == (int)ReviewSubjectType.Contractor && review.SubjectId == id),
+            cancellationToken);
 
         try
         {

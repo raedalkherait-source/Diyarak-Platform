@@ -8,6 +8,7 @@ import { label } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
+import { reportedCountText } from "@/lib/reviewReports";
 import { listingStatusLabels } from "@/lib/status";
 
 export const metadata: Metadata = { title: "المراجعة", robots: { index: false } };
@@ -34,6 +35,7 @@ export default async function AdminPage() {
   const agencies = await managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true });
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
   const payments = await managementFetch<{ items: PaymentOrderView[] }>("/api/moderation/payments", { allowForbidden: true });
+  const reportedReviews = await managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true });
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
@@ -43,7 +45,12 @@ export default async function AdminPage() {
     <div className="container section narrow">
       <h1>مراجعة الإعلانات</h1>
       <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
-      <p className="notice"><Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.</p>
+      <p className="notice">
+        <Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.
+        {reportedReviews.ok && reportedReviews.value.items.length > 0 ? (
+          <strong> {reportedCountText(reportedReviews.value.items.length, reportedReviews.value.hasMore)}</strong>
+        ) : null}
+      </p>
       <p className="notice"><Link href="/admin/agencies">المكاتب والباقات ←</Link> البحث عن مكتب وإضافة باقة أو إلغاؤها.</p>
 
       <section>

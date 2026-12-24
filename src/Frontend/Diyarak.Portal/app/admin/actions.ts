@@ -110,3 +110,16 @@ export async function removeReview(reviewId: string, form: FormData): Promise<vo
   // Ratings show on agency pages, contractor cards and listings of agencies.
   revalidateTag(publicListingsTag);
 }
+
+/** Keeps a reported review and dismisses its reports (ADR-0102). The review stays public as it was. */
+export async function dismissReviewReports(reviewId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) return;
+
+  await managementFetch(`/api/moderation/reviews/${reviewId}/dismiss-reports`, {
+    method: "POST",
+    allowForbidden: true,
+  });
+
+  revalidatePath("/admin/reviews");
+  revalidatePath("/admin");
+}

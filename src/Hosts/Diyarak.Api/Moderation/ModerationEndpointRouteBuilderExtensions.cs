@@ -32,14 +32,21 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return services;
     }
 
-    /// <summary>Anonymous reporting of a public listing; mapped regardless of authentication.</summary>
-    internal static IEndpointRouteBuilder MapPublicListingReportEndpoints(this IEndpointRouteBuilder endpoints)
+    /// <summary>Anonymous reporting of a public listing or a review; mapped regardless of authentication.</summary>
+    internal static IEndpointRouteBuilder MapPublicReportEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints
             .MapPost("/api/market/public/listings/{listingId}/reports", ReportAsync)
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy)
             .WithTags("Moderation").WithSummary("Report a listing").WithName("ReportListing");
+
+        // Shares the per-client report limit with listings.
+        endpoints
+            .MapPost("/api/market/public/reviews/{reviewId}/reports", ReportReviewAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy)
+            .WithTags("Moderation").WithSummary("Report a review").WithName("ReportReview");
 
         return endpoints;
     }
@@ -64,6 +71,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
         group.MapGet("/reviews", ReviewsAsync).WithTags("Moderation").WithSummary("List all reviews, newest first").WithName("ListReviewsForModeration");
         group.MapPost("/reviews/{reviewId}/remove", RemoveReviewAsync).WithTags("Moderation").WithSummary("Remove an abusive review").WithName("RemoveReview");
+        group.MapGet("/reviews/reported", ReportedReviewsAsync).WithTags("Moderation").WithSummary("List reported reviews, longest waiting first").WithName("ListReportedReviews");
+        group.MapPost("/reviews/{reviewId}/dismiss-reports", DismissReviewReportsAsync).WithTags("Moderation").WithSummary("Keep a reported review and dismiss its reports").WithName("DismissReviewReports");
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
         return endpoints;
@@ -94,6 +103,80 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 result.Error,
                 httpContext,
                 result.Error == ModerationErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
+    }
+
+    internal static async Task<IResult> ReportReviewAsync(
+        string reviewId,
+        ReportRequest? request,
+        ReportReviewUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Guid.TryParse(reviewId, out Guid parsedReviewId) ||
+            request is null ||
+            !Enum.TryParse(request.Reason, ignoreCase: false, out ReviewReportReason reason) ||
+            !Enum.IsDefined(reason))
+        {
+            return ErrorResultMapper.ToProblemResult(ReviewReportErrors.InvalidRequest, httpContext);
+        }
+
+        Result<Guid> result = await useCase.ExecuteAsync(parsedReviewId, reason, request.Comment, cancellationToken);
+
+        return result.IsSuccess
+            ? Results.Accepted(value: new ReportResponse(result.Value))
+            : ErrorResultMapper.ToProblemResult(
+                result.Error,
+                httpContext,
+                result.Error == ReviewReportErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
+    }
+
+    internal static async Task<IResult> ReportedReviewsAsync(
+        ListReportedReviewsUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        string? pageValue = httpContext.Request.Query["page"];
+        int page = 1;
+        if (!string.IsNullOrEmpty(pageValue) && !int.TryParse(pageValue, NumberStyles.None, CultureInfo.InvariantCulture, out page))
+            return ErrorResultMapper.ToProblemResult(ReviewModerationErrors.InvalidRequest, httpContext);
+
+        Result<ReportedReviewPage> result = await useCase.ExecuteAsync(page, cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        return Results.Ok(new ReportedReviewsResponse(
+            [.. result.Value.Items.Select(item => new ReportedReviewResponse(
+                item.Review.Review.Id,
+                item.Review.Review.SubjectType,
+                item.Review.Review.SubjectId,
+                item.Review.SubjectName,
+                item.Review.Review.Rating,
+                item.Review.Review.Comment,
+                item.Review.Review.CreatedAt,
+                item.ReportCount,
+                [.. item.LatestReports.Select(report => new ModerationReportResponse(report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
+            page,
+            result.Value.HasMore));
+    }
+
+    internal static async Task<IResult> DismissReviewReportsAsync(
+        string reviewId,
+        IAuthenticatedActorAccessor actor,
+        DismissReviewReportsUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Guid.TryParse(reviewId, out Guid parsedReviewId))
+            return ErrorResultMapper.ToProblemResult(ReviewErrors.NotFound, httpContext);
+
+        Result result = await useCase.ExecuteAsync(parsedReviewId, actor.GetRequiredUserId(), cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> QueueAsync(ListModerationQueueUseCase useCase, CancellationToken cancellationToken)
@@ -325,6 +408,19 @@ internal static class ModerationEndpointRouteBuilderExtensions
         DateTimeOffset CreatedAt);
 
     internal sealed record ModerationReviewsResponse(IReadOnlyList<ModerationReviewResponse> Items, int Page, bool HasMore);
+
+    internal sealed record ReportedReviewResponse(
+        Guid ReviewId,
+        ReviewSubjectType SubjectType,
+        Guid SubjectId,
+        string? SubjectName,
+        int Rating,
+        string? Comment,
+        DateTimeOffset CreatedAt,
+        int ReportCount,
+        IReadOnlyList<ModerationReportResponse> Reports);
+
+    internal sealed record ReportedReviewsResponse(IReadOnlyList<ReportedReviewResponse> Items, int Page, bool HasMore);
 
     internal sealed record ModerationLogResponse(IReadOnlyList<ModerationLogItemResponse> Items, int Page, bool HasMore);
 }

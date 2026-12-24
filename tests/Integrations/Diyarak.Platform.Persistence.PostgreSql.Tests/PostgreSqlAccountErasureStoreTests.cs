@@ -28,6 +28,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
             // Another user's favorite and review of the deleted user's listing and contractor profile.
             context.MarketListingFavorites.Add(new MarketListingFavoriteRecord { UserId = other, ListingId = mine.ListingId, CreatedAt = Now });
             context.MarketReviews.Add(Review(other, mine.ContractorId));
+            ReviewReportSeeding.ReportEveryReview(context);
             await context.SaveChangesAsync();
         }
 
@@ -58,6 +59,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
             List<MarketReviewRecord> reviews = await context.MarketReviews.ToListAsync();
             Assert.Equal([other], reviews.Select(row => row.AuthorUserId));
             Assert.DoesNotContain(reviews, row => row.SubjectId == mine.ContractorId);
+            await ReviewReportSeeding.AssertReportsMatchReviewsAsync(context);
 
             // Payment orders stay for the accounts, but no longer point at the deleted user.
             List<MarketPaymentOrderRecord> orders = await context.MarketPaymentOrders.OrderBy(row => row.Amount).ToListAsync();

@@ -26,6 +26,7 @@ public sealed class PostgreSqlAgencyClosureStoreTests
             context.MarketReviews.Add(Review(contractor, ReviewSubjectType.Contractor));
             context.MarketListings.Add(new MarketListingRecord { Id = listing, PublisherUserId = owner, SubjectId = Guid.NewGuid(), SubjectType = "Property", Status = 1, Version = 1 });
             context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = listing, Kind = 1, RecordedAt = Now });
+            ReviewReportSeeding.ReportEveryReview(context);
             await context.SaveChangesAsync();
         }
 
@@ -41,6 +42,7 @@ public sealed class PostgreSqlAgencyClosureStoreTests
             Assert.Equal(2, reviewed.Count);
             Assert.Contains(kept, reviewed);
             Assert.Contains(contractor, reviewed);
+            await ReviewReportSeeding.AssertReportsMatchReviewsAsync(context);
 
             // Listings belong to the owner, not the agency, and so do notices about them.
             Assert.Equal([listing], await context.MarketListings.Select(row => row.Id).ToListAsync());

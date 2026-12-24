@@ -2,6 +2,8 @@
 
 import { useState, useActionState } from "react";
 import { submitReview, type ReviewFormState } from "@/app/my/actions";
+import { ReportForm } from "@/components/ReportForm";
+import { reviewReportReasonLabels } from "@/lib/moderation";
 
 function StarRating({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
   return (
@@ -87,6 +89,12 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
               <time className="review-time" dateTime={review.createdAt}>
                 {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
               </time>
+              <ReportForm
+                url={`/api/review-report/${review.id}`}
+                reasons={reviewReportReasonLabels}
+                summary="الإبلاغ عن هذا التقييم"
+                className="report review-report"
+              />
             </li>
           ))}
         </ul>

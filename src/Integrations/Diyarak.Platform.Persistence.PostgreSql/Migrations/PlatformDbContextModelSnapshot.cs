@@ -714,7 +714,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 11");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 12");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 4");
                         });
@@ -1126,6 +1126,42 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("reviews", "market", t =>
                         {
                             t.HasCheckConstraint("ck_market_reviews_rating", "rating BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewReportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_review_reports");
+
+                    b.HasIndex("ReviewId", "CreatedAt")
+                        .HasDatabaseName("ix_market_review_reports_review_id_created_at");
+
+                    b.ToTable("review_reports", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_review_reports_comment_length", "comment IS NULL OR char_length(comment) <= 500");
+
+                            t.HasCheckConstraint("ck_market_review_reports_reason", "reason BETWEEN 1 AND 5");
                         });
                 });
 
