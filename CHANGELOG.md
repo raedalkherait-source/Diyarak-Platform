@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add photo reordering and cover choice for listings, and fix uploads refused after deleting early photos (ADR-0099)
 - Add a signed-in devices list in settings, with sign-out for each device (ADR-0098)
 - Add hourly deletion of sign-in codes a day after they were requested and of sessions a day after they expired or were signed out, on by default (`SignInDataCleanup:*`) (ADR-0097)
 - Add SMS notices to agency owners when moderators verify or reject their agency or assign or revoke a package, using the owner notice settings (`OwnerNotices:*`) (ADR-0096)
