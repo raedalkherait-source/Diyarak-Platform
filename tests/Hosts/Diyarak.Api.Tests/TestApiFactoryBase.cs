@@ -113,6 +113,11 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IListingFavoriteStore>(new NullFavoriteStore());
         services.RemoveAll<IMarketTransactionRunner>();
         services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
+        var moderators = new InMemoryModerators();
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IModeratorRepository>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IModeratorRepository>(moderators);
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory>(moderators);
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModerationLog>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModerationLog>(new InMemoryModerationLog());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox>();

@@ -21,7 +21,15 @@ interface QueueItem {
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function AdminPage() {
-  const queue = await managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true });
+  // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
+  const [queue, suspended, agencies, payments, reportedReviews, access] = await Promise.all([
+    managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
+    managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
+    managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true }),
+    managementFetch<{ items: PaymentOrderView[] }>("/api/moderation/payments", { allowForbidden: true }),
+    managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true }),
+    managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
+  ]);
 
   if (!queue.ok && queue.status === 403) {
     return (
@@ -31,11 +39,7 @@ export default async function AdminPage() {
     );
   }
 
-  const suspended = await managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true });
-  const agencies = await managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true });
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
-  const payments = await managementFetch<{ items: PaymentOrderView[] }>("/api/moderation/payments", { allowForbidden: true });
-  const reportedReviews = await managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true });
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
@@ -52,6 +56,9 @@ export default async function AdminPage() {
         ) : null}
       </p>
       <p className="notice"><Link href="/admin/agencies">المكاتب والباقات ←</Link> البحث عن مكتب وإضافة باقة أو إلغاؤها.</p>
+      {access.ok && access.value.administrator ? (
+        <p className="notice"><Link href="/admin/moderators">المشرفون ←</Link> إضافة مشرف برقم هاتفه أو إزالته.</p>
+      ) : null}
 
       <section>
         <h2>مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>

@@ -22,7 +22,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
     managementFetch<QuotaInfo>("/api/market/quota"),
     managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>("/api/market/saved-searches"),
     // 204 for moderators, 403 for everyone else.
-    managementFetch<null>("/api/moderation/access", { allowForbidden: true }),
+    managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
   ]);
   const listings = result.ok ? result.value.items : [];
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));

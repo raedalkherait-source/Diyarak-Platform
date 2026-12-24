@@ -36,6 +36,10 @@ const messages: Record<string, string> = {
   "market.offplan.invalid_transition": "لا يمكن تنفيذ هذا الآن. ألغِ نشر المشروع قبل حذفه.",
   "market.offplan.not_an_agency": "المشاريع على المخطط متاحة للمكاتب العقارية فقط.",
   "market.offplan.not_found": "لم نجد المشروع. حدّث الصفحة.",
+  "moderation.moderator.invalid_request": "رقم الهاتف غير صالح. اكتبه مثل 0933123456 أو +963933123456.",
+  "moderation.moderator.account_not_found": "لم يسجّل أحد الدخول إلى ديارك بهذا الرقم بعد. اطلب من صاحبه تسجيل الدخول مرة ثم أضفه.",
+  "moderation.moderator.already_moderator": "صاحب هذا الرقم مشرف أصلاً.",
+  "moderation.moderator.not_found": "لم يعد هذا الحساب مشرفاً. حدّث الصفحة.",
   confirm_required: "أكّد الحذف بوضع علامة في المربع أولاً.",
 };
 
