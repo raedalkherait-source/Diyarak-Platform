@@ -1,16 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
-import { publishListing, type ActionResult } from "@/app/my/actions";
+import { useFormPost } from "@/lib/formClient";
+import { listingFormUrl, publishFailed, type PublishState } from "@/lib/listingFormStates";
 
 export function PublishButton({ listingId, version, photoCount }: { listingId: string; version: number; photoCount: number }) {
-  const [state, action, pending] = useActionState<ActionResult, FormData>(
-    (previous) => publishListing(listingId, version, previous),
-    { ok: false },
-  );
+  const { state, pending, onSubmit } = useFormPost<PublishState>(listingFormUrl(listingId, "publish"), publishFailed);
 
   return (
-    <form action={action} className="publish">
+    <form onSubmit={onSubmit} className="publish">
+      <input type="hidden" name="version" value={version} />
       {photoCount === 0 ? <p className="notice">ننصح بإضافة صورة واحدة على الأقل قبل النشر.</p> : null}
       <p className="notice">يمكنك تعديل الإعلان وصوره بعد النشر، أو إيقافه مؤقتاً في أي وقت.</p>
       <button className="button" type="submit" disabled={pending}>

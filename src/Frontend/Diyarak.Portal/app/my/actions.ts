@@ -4,13 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { publicListingsTag } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
-import {
-  parseListingEditForm,
-  parseListingForm,
-  parsePropertyEditForm,
-  type FormValues,
-  type ManagementProperty,
-} from "@/lib/listingForm";
+import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost } from "@/lib/managementApi";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
@@ -59,46 +53,6 @@ export async function createListing(_state: CreateListingState, form: FormData):
 
   revalidatePath("/my");
   redirect(`/my/listings/${listingId}?notice=${notice}`);
-}
-
-export interface ActionResult {
-  ok: boolean;
-  error?: string;
-}
-
-export async function uploadPhoto(listingId: string, form: FormData): Promise<ActionResult> {
-  if (!isListingId(listingId)) return { ok: false, error: errorMessage(null, 404) };
-
-  const file = form.get("photo");
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "اختر صورة." };
-  if (file.size > 10 * 1024 * 1024) return { ok: false, error: errorMessage("market.listing_photo.too_large") };
-
-  const result = await managementFetch(`/api/market/listings/${listingId}/photos`, {
-    method: "POST",
-    body: Buffer.from(await file.arrayBuffer()),
-    contentType: "application/octet-stream",
-  });
-
-  if (!result.ok) return { ok: false, error: errorMessage(result.code, result.status) };
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-  return { ok: true };
-}
-
-export async function publishListing(listingId: string, version: number, _state: ActionResult): Promise<ActionResult> {
-  if (!isListingId(listingId)) return { ok: false, error: errorMessage(null, 404) };
-
-  const result = await managementFetch(`/api/market/listings/${listingId}/publish`, {
-    method: "POST",
-    json: { version },
-  });
-
-  if (!result.ok) return { ok: false, error: errorMessage(result.code, result.status) };
-  revalidatePath("/my");
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-  return { ok: true };
 }
 
 export async function logout(): Promise<void> {
@@ -158,82 +112,6 @@ export async function deleteAccount(_state: DeleteAccountState, form: FormData):
   await clearSession();
   revalidateTag(publicListingsTag);
   redirect("/login?accountDeleted=1");
-}
-
-export interface EditListingState {
-  ok?: boolean;
-  errors?: Record<string, string>;
-  formError?: string;
-  values?: FormValues;
-}
-
-export async function updateListing(
-  listingId: string,
-  version: number,
-  _state: EditListingState,
-  form: FormData,
-): Promise<EditListingState> {
-  if (!isListingId(listingId)) return { formError: errorMessage(null, 404) };
-
-  const parsed = parseListingEditForm(form);
-  if (!parsed.ok) return { errors: parsed.errors, values: parsed.values };
-
-  // contact: null clears the options when both boxes are unticked.
-  const result = await managementFetch(`/api/market/listings/${listingId}`, {
-    method: "PATCH",
-    json: { version, ...parsed.edit },
-  });
-
-  if (!result.ok) return { formError: errorMessage(result.code, result.status), values: parsed.values };
-
-  revalidatePath("/my");
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-  redirect(`/my/listings/${listingId}?notice=updated`);
-}
-
-export interface EditPropertyState {
-  errors?: Record<string, string>;
-  formError?: string;
-  values?: FormValues;
-}
-
-const propertyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Updates the property behind a listing. The stored property is re-read so fields the portal does
- * not show are preserved; {@link version} is the version the form was rendered from, so edits made
- * elsewhere in the meantime are reported instead of overwritten.
- */
-export async function updateProperty(
-  listingId: string,
-  propertyId: string,
-  version: number,
-  _state: EditPropertyState,
-  form: FormData,
-): Promise<EditPropertyState> {
-  if (!isListingId(listingId) || !propertyIdPattern.test(propertyId)) return { formError: errorMessage(null, 404) };
-
-  const current = await managementFetch<ManagementProperty>(`/api/market/properties/${propertyId}`);
-  if (!current.ok) return { formError: errorMessage(current.code, current.status) };
-
-  const parsed = parsePropertyEditForm(form, current.value);
-  if (!parsed.ok) return { errors: parsed.errors, values: parsed.values };
-  if (current.value.version !== version)
-    return { formError: errorMessage("market.property.concurrent_modification"), values: parsed.values };
-
-  const result = await managementFetch(`/api/market/properties/${propertyId}`, {
-    method: "PUT",
-    json: parsed.replacement,
-  });
-  if (!result.ok) return { formError: errorMessage(result.code, result.status), values: parsed.values };
-
-  revalidatePath("/my");
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-  redirect(`/my/listings/${listingId}?notice=property-updated`);
 }
 
 /** Permanently deletes a draft listing (with its photos and, if unused, its property). */
@@ -356,32 +234,6 @@ export async function requestAgencyVerification(version: number, _state: AgencyF
 
   revalidatePath("/my/agency");
   redirect("/my/agency?notice=requested");
-}
-
-export interface PaymentFormState {
-  status?: "error";
-  message?: string;
-}
-
-const paymentMessages: Record<string, string> = {
-  "market.payment.invalid_request": "تحقق من رقم العملية (بين 3 و 60 حرفاً).",
-  "market.payment.not_offered": "طريقة الدفع أو الباقة غير متاحة حالياً.",
-  "market.payment.listing_not_published": "يمكن تمييز الإعلانات المنشورة فقط.",
-  "market.payment.pending_exists": "لديك طلب دفع قيد المراجعة لهذا الإعلان.",
-};
-
-/** Submits a manual payment (bank transfer or mobile wallet) for a featured period. */
-export async function createPaymentOrder(listingId: string, _state: PaymentFormState, form: FormData): Promise<PaymentFormState> {
-  if (!isListingId(listingId)) return { status: "error", message: errorMessage(null, 404) };
-  const product = String(form.get("product") ?? "");
-  const method = String(form.get("method") ?? "");
-  const reference = String(form.get("reference") ?? "").trim();
-
-  const result = await managementFetch("/api/market/payments/orders", { method: "POST", json: { listingId, product, method, reference } });
-  if (!result.ok) return { status: "error", message: paymentMessages[result.code ?? ""] ?? errorMessage(result.code, result.status) };
-
-  revalidatePath(`/my/listings/${listingId}`);
-  redirect(`/my/listings/${listingId}?notice=payment-submitted`);
 }
 
 export interface BulkImportState {

@@ -1,9 +1,14 @@
 import type { NextRequest } from "next/server";
+import { isListingId } from "@/lib/contact";
+import { isLocation, type FormReply } from "@/lib/formReply";
+import { getSessionToken } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 
 /**
- * Helpers for the owner's plain form posts on the listing page (ADR-0093, ADR-0099). Each is answered
- * with 303, so the browser loads the result as a new page instead of applying a refreshed page in place.
+ * Helpers for the owner's form posts on the listing page (ADR-0093, ADR-0099, ADR-0100). Buttons are
+ * plain form posts answered with 303; forms that show errors beside their fields post with fetch and
+ * get JSON. Either way the browser then loads the result as a new page instead of applying a
+ * refreshed page in place, which Next.js often never finished on published listings.
  */
 
 export const noStore = { "Cache-Control": "no-store" };
@@ -24,4 +29,58 @@ export function redirectTarget(error: unknown): string | null {
   if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT;")) return null;
   const target = digest.split(";").slice(2, -2).join(";");
   return target.startsWith("/") && !target.startsWith("//") ? target : null;
+}
+
+/** The listing page, or the owner's listings when the id is not one. */
+export function listingPage(listingId: string, notice: string | null = null): string {
+  if (!isListingId(listingId)) return "/my";
+  return `/my/listings/${listingId}${notice ? `?notice=${notice}` : ""}`;
+}
+
+/**
+ * Runs one of the listing page's forms (ADR-0100). A fetch post asking for JSON gets the form's state
+ * to show, or { location } to load next. A plain post (sent before the page's script was ready) is
+ * answered with 303: to that location, or back to the listing page with a notice.
+ */
+export async function handleFormPost<State extends object>(
+  request: NextRequest,
+  listingId: string,
+  failed: State,
+  run: (form: FormData) => Promise<FormReply<State>>,
+): Promise<Response> {
+  if (!isSameSiteFormPost(request)) return new Response(null, { status: 403, headers: noStore });
+
+  const asJson = (request.headers.get("accept") ?? "").includes("application/json");
+  const answer = (reply: FormReply<State>) =>
+    asJson
+      ? Response.json(reply, { headers: noStore })
+      : seeOther(isLocation(reply) ? reply.location : listingPage(listingId, "form-failed"));
+
+  if (!isListingId(listingId)) return answer({ location: "/my" });
+  if (!(await getSessionToken())) return answer({ location: `/login?next=${encodeURIComponent(listingPage(listingId))}` });
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return answer(failed);
+  }
+
+  try {
+    return answer(await run(form));
+  } catch (error) {
+    // An expired session makes managementFetch redirect to the login page.
+    const target = redirectTarget(error);
+    if (target) return answer({ location: target });
+    throw error;
+  }
+}
+
+/**
+ * A signed-out post is sent to the login page with the form's path as its next page; after signing
+ * in the owner comes back with a GET, which opens the listing page again.
+ */
+export async function backToListing(_request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response> {
+  const { id } = await context.params;
+  return seeOther(listingPage(id));
 }

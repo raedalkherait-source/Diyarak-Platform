@@ -15,6 +15,7 @@ const messages: Record<string, string> = {
   "market.listing_status.invalid_transition": "لا يمكن تنفيذ هذا التغيير على حالة الإعلان الحالية.",
   "market.listing_status.concurrent_modification": "تغيّر الإعلان في مكان آخر. حدّث الصفحة وحاول مجدداً.",
   "market.listing.cannot_publish": "أكمل بيانات الإعلان (نوع العرض، العنوان، السعر) قبل النشر.",
+  "market.listing.quota_exceeded": "وصلت إلى حد الإعلانات النشطة في باقتك. أنهِ إعلاناً منشوراً أو اشترك في باقة أكبر.",
   "market.listing.contact_phone_not_verified": "يجب تسجيل الدخول برقم هاتف موثّق لتفعيل التواصل.",
   "market.listing_photo.too_large": "حجم الصورة أكبر من 10 ميغابايت.",
   "market.listing_photo.unsupported_format": "الصيغ المدعومة: JPEG و PNG و WebP.",

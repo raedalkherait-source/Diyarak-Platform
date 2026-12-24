@@ -29,6 +29,8 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "contact-unverified": ["تم حفظ الإعلان، لكن لم نتمكن من تفعيل التواصل لأن حسابك بلا رقم موثّق.", "form-error"],
   updated: ["تم حفظ التعديلات.", "success"],
   "property-updated": ["تم حفظ تفاصيل العقار.", "success"],
+  published: ["تم نشر الإعلان. يظهر الآن للزوار في نتائج البحث.", "success"],
+  "form-failed": ["تعذّر الحفظ لأن الصفحة لم تكتمل بعد. حاول مجدداً.", "form-error"],
   "status-pause": ["تم إيقاف الإعلان مؤقتاً. لن يظهر للزوار حتى تعيد تفعيله.", "success"],
   "status-resume": ["عاد الإعلان للظهور للزوار.", "success"],
   "status-close": ["تم إنهاء الإعلان. شكراً لاستخدامك ديارك.", "success"],
