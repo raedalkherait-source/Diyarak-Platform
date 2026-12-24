@@ -30,9 +30,11 @@ export const moderationLogActionLabels: Record<string, string> = {
   paymentRejected: "رفض دفعة",
   reviewRemoved: "حذف تقييم",
   reviewReportsDismissed: "رفض بلاغات تقييم",
+  moderatorAdded: "إضافة مشرف",
+  moderatorRemoved: "إزالة مشرف",
 };
 
-export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review";
+export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator";
 
 /** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
@@ -48,6 +50,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
   agency: "المكتب",
   paymentOrder: "طلب الدفع",
   review: "التقييم",
+  moderator: "المشرف",
 };
 
 const detailLabels: Record<string, string> = {

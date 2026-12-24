@@ -100,6 +100,11 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.UserSessions
                 .Where(session => session.UserId == userId)
                 .ToListAsync(cancellationToken));
+        // A moderator role ends with the account (ADR-0107).
+        _context.MarketModerators.RemoveRange(
+            await _context.MarketModerators
+                .Where(moderator => moderator.UserId == userId)
+                .ToListAsync(cancellationToken));
         _context.ExternalIdentityMappings.RemoveRange(
             await _context.ExternalIdentityMappings
                 .Where(mapping => mapping.UserId == userId)

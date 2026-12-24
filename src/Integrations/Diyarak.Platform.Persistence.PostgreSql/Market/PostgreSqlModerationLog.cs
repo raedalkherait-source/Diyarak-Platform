@@ -91,6 +91,14 @@ internal sealed class PostgreSqlModerationLog
                     .OrderBy(account => account.CreatedAt)
                     .Select(account => account.PhoneNumber)
                     .FirstOrDefault(),
+                // Read here rather than stored, so deleting that account removes the number from the log too.
+                SubjectPhone = record.SubjectType == (int)ModerationLogSubject.Moderator
+                    ? _context.PhoneAccounts
+                        .Where(account => account.UserId == record.SubjectId)
+                        .OrderBy(account => account.CreatedAt)
+                        .Select(account => account.PhoneNumber)
+                        .FirstOrDefault()
+                    : null,
             })
             .ToListAsync(cancellationToken);
 
@@ -104,6 +112,7 @@ internal sealed class PostgreSqlModerationLog
                 row.Record.SubjectId,
                 row.Record.Note,
                 row.Record.Details),
-            row.Phone))];
+            row.Phone,
+            row.SubjectPhone))];
     }
 }

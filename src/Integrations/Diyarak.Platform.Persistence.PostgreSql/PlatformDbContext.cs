@@ -65,6 +65,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketModerationLogRecord> MarketModerationLog =>
         Set<MarketModerationLogRecord>();
 
+    internal DbSet<MarketModeratorRecord> MarketModerators =>
+        Set<MarketModeratorRecord>();
+
     internal DbSet<MarketOwnerNoticeRecord> MarketOwnerNotices =>
         Set<MarketOwnerNoticeRecord>();
 
@@ -134,6 +137,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketModerationLogRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketModeratorRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketOwnerNoticeRecordConfiguration());

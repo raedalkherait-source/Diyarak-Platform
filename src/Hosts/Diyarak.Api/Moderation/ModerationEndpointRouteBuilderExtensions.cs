@@ -16,12 +16,19 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal static IServiceCollection AddModeration(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton(ModeratorOptions.Load(configuration));
+        ModeratorOptions moderators = ModeratorOptions.Load(configuration);
+        services.AddSingleton(moderators);
+        services.AddSingleton<IConfiguredModerators>(moderators);
+        services.AddScoped<ModeratorRoleResolver>();
         services.AddScoped<IAuthorizationHandler, ModeratorAuthorizationHandler>();
+        services.AddScoped<IAuthorizationHandler, AdministratorAuthorizationHandler>();
         services.AddAuthorizationBuilder()
             .AddPolicy(
                 ModeratorPolicy,
-                policy => policy.RequireAuthenticatedUser().AddRequirements(new ModeratorRequirement()));
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new ModeratorRequirement()))
+            .AddPolicy(
+                ModeratorManagementEndpoints.AdministratorPolicy,
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new AdministratorRequirement()));
 
         services.AddScoped<ReportListingUseCase>();
         services.AddScoped<ListModerationQueueUseCase>();
@@ -57,7 +64,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.RequireAuthorization(ModeratorPolicy);
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
-        group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator").WithName("CheckModeratorAccess");
+        group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator, and whether an administrator").WithName("CheckModeratorAccess");
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
@@ -76,6 +83,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapPost("/reviews/{reviewId}/dismiss-reports", DismissReviewReportsAsync).WithTags("Moderation").WithSummary("Keep a reported review and dismiss its reports").WithName("DismissReviewReports");
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
+        endpoints.MapModeratorManagementEndpoints();
         return endpoints;
     }
 
@@ -187,13 +195,15 @@ internal static class ModerationEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// Answers 204 to moderators; the group's policy answers 403 to everyone else. The portal asks
-    /// it to link moderators to the review panel without loading any queue (ADR-0105).
+    /// Tells moderators whether they are also administrators; the group's policy answers 403 to
+    /// everyone else. The portal asks it to link moderators to the review panel (ADR-0105) and
+    /// administrators to moderator management (ADR-0107), without loading any queue.
     /// </summary>
     internal static IResult Access(HttpContext httpContext)
     {
         httpContext.Response.Headers.CacheControl = "no-store";
-        return Results.NoContent();
+        bool administrator = httpContext.Features.Get<ModeratorRoleFeature>()?.IsAdministrator ?? false;
+        return Results.Ok(new ModeratorAccessResponse(administrator));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -327,7 +337,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             item.Entry.SubjectType,
             item.Entry.SubjectId,
             item.Entry.Note,
-            item.Entry.Details);
+            item.Entry.Details,
+            item.SubjectPhoneNumber);
 
     internal static async Task<IResult> ModerateAsync(
         string listingId,
@@ -397,6 +408,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal sealed record ModerationListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items);
 
+    internal sealed record ModeratorAccessResponse(bool Administrator);
+
     internal sealed record ModerationLogItemResponse(
         Guid Id,
         DateTimeOffset OccurredAt,
@@ -405,7 +418,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         ModerationLogSubject SubjectType,
         Guid SubjectId,
         string? Note,
-        string? Details);
+        string? Details,
+        string? SubjectPhoneNumber);
 
     internal sealed record RemoveReviewRequest(string? Note);
 

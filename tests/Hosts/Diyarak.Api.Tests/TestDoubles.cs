@@ -49,7 +49,10 @@ internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderat
     {
         List<Diyarak.Market.Application.Moderation.ModerationLogEntry> newestFirst = [.. Entries.OrderByDescending(entry => entry.OccurredAt).ThenByDescending(entry => entry.Id)];
         return Task.FromResult(new Diyarak.Market.Application.Moderation.ModerationLogPage(
-            [.. newestFirst.Skip(skip).Take(take).Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Phones.GetValueOrDefault(entry.ModeratorUserId)))],
+            [.. newestFirst.Skip(skip).Take(take).Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(
+                entry,
+                Phones.GetValueOrDefault(entry.ModeratorUserId),
+                entry.SubjectType == Diyarak.Market.Application.Moderation.ModerationLogSubject.Moderator ? Phones.GetValueOrDefault(entry.SubjectId) : null))],
             newestFirst.Count > skip + take));
     }
 
@@ -328,4 +331,46 @@ internal sealed class NullPhoneLookup : IPublisherPhoneLookup
 {
     public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult<PhoneNumber?>(null);
+}
+
+/// <summary>Moderators added from the panel, and the accounts that signed in with each phone number.</summary>
+internal sealed class InMemoryModerators
+    : Diyarak.Market.Application.Moderation.IModeratorRepository, Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory
+{
+    private readonly List<Diyarak.Market.Application.Moderation.Moderator> _stored = [];
+
+    public Dictionary<string, Guid> Accounts { get; } = [];
+
+    public Task<Guid?> FindUserIdAsync(PhoneNumber phoneNumber, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Accounts.TryGetValue(phoneNumber.Value, out Guid id) ? id : (Guid?)null);
+
+    public Task<bool> IsModeratorAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        lock (_stored)
+            return Task.FromResult(_stored.Exists(moderator => moderator.UserId == userId));
+    }
+
+    public Task<IReadOnlyList<Diyarak.Market.Application.Moderation.ModeratorItem>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_stored)
+        {
+            return Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Moderation.ModeratorItem>>(
+                [.. _stored.Select(moderator => new Diyarak.Market.Application.Moderation.ModeratorItem(
+                    moderator,
+                    Accounts.FirstOrDefault(pair => pair.Value == moderator.UserId).Key))]);
+        }
+    }
+
+    public Task AddAsync(Diyarak.Market.Application.Moderation.Moderator moderator, CancellationToken cancellationToken = default)
+    {
+        lock (_stored)
+            _stored.Add(moderator);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        lock (_stored)
+            return Task.FromResult(_stored.RemoveAll(moderator => moderator.UserId == userId) > 0);
+    }
 }

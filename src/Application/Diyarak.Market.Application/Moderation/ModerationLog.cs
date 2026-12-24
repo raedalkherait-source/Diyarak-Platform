@@ -16,6 +16,8 @@ public enum ModerationLogAction
     ReviewRemoved = 10,
     ListingKeptSuspended = 11,
     ReviewReportsDismissed = 12,
+    ModeratorAdded = 13,
+    ModeratorRemoved = 14,
 }
 
 public enum ModerationLogSubject
@@ -24,6 +26,9 @@ public enum ModerationLogSubject
     Agency = 2,
     PaymentOrder = 3,
     Review = 4,
+
+    /// <summary>A moderator added from the panel; the subject id is their user id (ADR-0107).</summary>
+    Moderator = 5,
 }
 
 /// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>
@@ -56,9 +61,14 @@ public sealed record ModerationLogEntry(
 
 /// <param name="Entry">The recorded decision.</param>
 /// <param name="ModeratorPhoneNumber">The moderator's phone number, or null once their account is deleted.</param>
+/// <param name="SubjectPhoneNumber">
+/// For a <see cref="ModerationLogSubject.Moderator"/> subject, that moderator's phone number, or null
+/// once their account is deleted. Read when listing, never stored in the entry.
+/// </param>
 public sealed record ModerationLogItem(
     ModerationLogEntry Entry,
-    string? ModeratorPhoneNumber);
+    string? ModeratorPhoneNumber,
+    string? SubjectPhoneNumber = null);
 
 /// <param name="Items">Entries on this page, newest first.</param>
 /// <param name="HasMore">Whether an older page exists.</param>

@@ -27,6 +27,8 @@ public sealed class ModerationEndpointTests
     private static readonly Guid ModeratorId = Guid.Parse("10000000-0000-0000-0000-00000000000a");
     private static readonly Guid PublisherId = Guid.Parse("10000000-0000-0000-0000-00000000000b");
     private const string ModeratorPhone = "+963911000111";
+    private static readonly Guid AddedModeratorId = Guid.Parse("10000000-0000-0000-0000-00000000000c");
+    private const string AddedModeratorPhone = "+963933000333";
 
     [Fact]
     public async Task Only_configured_moderators_can_open_the_queue()
@@ -50,7 +52,7 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
-    public async Task Access_answers_no_content_to_moderators_only()
+    public async Task Access_answers_moderators_only_and_tells_administrators_apart()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
 
@@ -58,9 +60,14 @@ public sealed class ModerationEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/access")).StatusCode);
 
         HttpResponseMessage allowed = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/access");
-        Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.Equal("no-store", allowed.Headers.CacheControl?.ToString());
-        Assert.Empty(await allowed.Content.ReadAsByteArrayAsync());
+        Assert.True((await allowed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("administrator").GetBoolean());
+
+        await factory.Moderators.AddAsync(new Moderator(AddedModeratorId, DateTimeOffset.UtcNow, ModeratorId));
+        HttpResponseMessage added = await factory.ClientFor(AddedModeratorId).GetAsync("/api/moderation/access");
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        Assert.False((await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("administrator").GetBoolean());
 
         using var nobody = new TestApiFactory([]);
         Assert.Equal(HttpStatusCode.Forbidden, (await nobody.ClientFor(ModeratorId).GetAsync("/api/moderation/access")).StatusCode);
@@ -243,6 +250,66 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Administrators_add_and_remove_moderators_and_access_follows_at_once()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        HttpClient administrator = factory.ClientFor(ModeratorId);
+        HttpClient member = factory.ClientFor(AddedModeratorId);
+        const string Moderators = "/api/moderation/moderators/";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(Moderators)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync(Moderators)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/moderation/queue")).StatusCode);
+
+        HttpResponseMessage added = await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = AddedModeratorPhone });
+        Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+        Assert.Equal("no-store", added.Headers.CacheControl?.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/moderation/queue")).StatusCode);
+
+        // Added moderators moderate but do not manage moderators.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(Moderators)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync(Moderators, new { phoneNumber = "+963922000222" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.DeleteAsync($"{Moderators}{AddedModeratorId}")).StatusCode);
+
+        HttpResponseMessage listed = await administrator.GetAsync(Moderators);
+        Assert.Equal("no-store", listed.Headers.CacheControl?.ToString());
+        JsonElement list = await listed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(ModeratorPhone, Assert.Single(list.GetProperty("configured").EnumerateArray()).GetString());
+        JsonElement item = Assert.Single(list.GetProperty("added").EnumerateArray());
+        Assert.Equal(AddedModeratorId, item.GetProperty("userId").GetGuid());
+        Assert.Equal(AddedModeratorPhone, item.GetProperty("phoneNumber").GetString());
+
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = AddedModeratorPhone }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = ModeratorPhone }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = "+963955000555" }), HttpStatusCode.NotFound, "moderation.moderator.account_not_found");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = "0933000333" }), HttpStatusCode.BadRequest, "moderation.moderator.invalid_request");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync($"{Moderators}{AddedModeratorId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/moderation/queue")).StatusCode);
+        await AssertProblemAsync(await administrator.DeleteAsync($"{Moderators}{AddedModeratorId}"), HttpStatusCode.NotFound, "moderation.moderator.not_found");
+        await AssertProblemAsync(await administrator.DeleteAsync($"{Moderators}{ModeratorId}"), HttpStatusCode.NotFound, "moderation.moderator.not_found");
+        await AssertProblemAsync(await administrator.DeleteAsync($"{Moderators}not-a-guid"), HttpStatusCode.NotFound, "moderation.moderator.not_found");
+        Assert.Equal(HttpStatusCode.OK, (await administrator.GetAsync("/api/moderation/queue")).StatusCode);
+
+        using JsonDocument log = JsonDocument.Parse(await administrator.GetStringAsync("/api/moderation/log"));
+        JsonElement[] entries = [.. log.RootElement.GetProperty("items").EnumerateArray()];
+        Assert.Equal(["moderatorRemoved", "moderatorAdded"], entries.Select(entry => entry.GetProperty("action").GetString()));
+        Assert.All(entries, entry =>
+        {
+            Assert.Equal("moderator", entry.GetProperty("subjectType").GetString());
+            Assert.Equal(AddedModeratorId, entry.GetProperty("subjectId").GetGuid());
+            Assert.Equal(AddedModeratorPhone, entry.GetProperty("subjectPhoneNumber").GetString());
+            Assert.Equal(ModeratorPhone, entry.GetProperty("moderatorPhoneNumber").GetString());
+        });
+    }
+
+    private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal(code, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Decisions_are_recorded_in_the_moderation_log_only_moderators_can_read()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
@@ -302,7 +369,15 @@ public sealed class ModerationEndpointTests
 
         public static byte[] PhotoBytes { get; } = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
-        public InMemoryModerationLog Log { get; } = new() { Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone } };
+        public InMemoryModerationLog Log { get; } = new()
+        {
+            Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone, [AddedModeratorId] = AddedModeratorPhone },
+        };
+
+        public InMemoryModerators Moderators { get; } = new()
+        {
+            Accounts = { [ModeratorPhone] = ModeratorId, [AddedModeratorPhone] = AddedModeratorId, ["+963922000222"] = PublisherId },
+        };
 
         public RecordingOwnerNoticeOutbox Notices { get; } = new();
 
@@ -366,6 +441,10 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IListingModerationQuery>(_listings);
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
+            services.RemoveAll<IModeratorRepository>();
+            services.AddSingleton<IModeratorRepository>(Moderators);
+            services.RemoveAll<IVerifiedPhoneDirectory>();
+            services.AddSingleton<IVerifiedPhoneDirectory>(Moderators);
             services.RemoveAll<IOwnerNoticeOutbox>();
             services.AddSingleton<IOwnerNoticeOutbox>(Notices);
             services.RemoveAll<IListingPhotoRepository>();
@@ -416,6 +495,7 @@ public sealed class ModerationEndpointTests
         public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult<PhoneNumber?>(
                 userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone)
+                : userId == AddedModeratorId ? PhoneNumber.Create(AddedModeratorPhone)
                 : userId == PublisherId ? PhoneNumber.Create("+963922000222")
                 : null);
     }

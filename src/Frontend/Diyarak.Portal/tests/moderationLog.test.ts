@@ -21,10 +21,10 @@ describe("moderation log labels", () => {
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
-      "reviewReportsDismissed",
+      "reviewReportsDismissed", "moderatorAdded", "moderatorRemoved",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
-    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "paymentOrder", "review"]);
+    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "moderator", "paymentOrder", "review"]);
     for (const value of [...Object.values(moderationLogActionLabels), ...Object.values(moderationLogSubjectLabels)])
       expect(value.trim().length).toBeGreaterThan(0);
   });
@@ -34,6 +34,7 @@ describe("moderation log labels", () => {
     expect(moderationLogSubjectHref("agency", "abc")).toBe("/admin/agencies/abc");
     expect(moderationLogSubjectHref("paymentOrder", "abc")).toBeNull();
     expect(moderationLogSubjectHref("review", "abc")).toBeNull();
+    expect(moderationLogSubjectHref("moderator", "abc")).toBeNull();
   });
 });
 
