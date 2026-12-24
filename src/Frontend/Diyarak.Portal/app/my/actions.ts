@@ -135,12 +135,15 @@ const saveSearchMessages: Record<string, string> = {
   "market.saved_search.limit_reached": "وصلت إلى الحد الأقصى (20 بحثاً محفوظاً). احذف بعضها أولاً.",
 };
 
-/** Saves the current search filters under a name. */
+/**
+ * Saves the current search filters under a name. Nothing is revalidated: /my/searches is rendered
+ * for each request, and revalidating would make Next.js re-render the search page in place, which
+ * can leave it stuck (ADR-0101).
+ */
 export async function saveSearch(query: string, name: string, _state: SaveSearchState): Promise<SaveSearchState> {
   const result = await managementFetch("/api/market/saved-searches", { method: "POST", json: { name, query } });
   if (!result.ok) return { status: "error", message: saveSearchMessages[result.code ?? ""] ?? errorMessage(result.code, result.status) };
 
-  revalidatePath("/my/searches");
   return { status: "saved", message: "تم حفظ البحث. ستجد عدد الإعلانات الجديدة في «عمليات البحث المحفوظة»." };
 }
 
