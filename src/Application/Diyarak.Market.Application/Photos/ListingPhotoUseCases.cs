@@ -8,6 +8,7 @@ public sealed class UploadListingPhotoUseCase(
     IMarketListingRepository listings,
     IListingPhotoRepository photos,
     IListingPhotoStorage storage,
+    IMarketTransactionRunner transactionRunner,
     TimeProvider timeProvider)
 {
     public async Task<Result<ListingPhoto>> ExecuteAsync(
@@ -50,7 +51,16 @@ public sealed class UploadListingPhotoUseCase(
         int position = existing.Count == 0 ? 0 : existing.Max(photo => photo.Position) + 1;
 
         if (position >= ListingPhoto.MaximumPhotosPerListing)
-            return Result.Failure<ListingPhoto>(ListingPhotoErrors.LimitReached);
+        {
+            // Deletions before ADR-0099 left gaps: close them so the photo fits after the others.
+            Result compacted = await ListingPhotoOrder.ApplyAsync(
+                photos, transactionRunner, listingId, [.. existing.Select(photo => photo.Id)], cancellationToken);
+
+            if (!compacted.IsSuccess)
+                return Result.Failure<ListingPhoto>(ListingPhotoErrors.ConcurrentModification);
+
+            position = existing.Count;
+        }
 
         var photo = new ListingPhoto(
             photoId,
@@ -117,7 +127,8 @@ public sealed class ListListingPhotosUseCase(
 public sealed class DeleteListingPhotoUseCase(
     IMarketListingRepository listings,
     IListingPhotoRepository photos,
-    IListingPhotoStorage storage)
+    IListingPhotoStorage storage,
+    IMarketTransactionRunner transactionRunner)
 {
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -141,8 +152,68 @@ public sealed class DeleteListingPhotoUseCase(
 
         await photos.DeleteAsync(photo, cancellationToken);
         await storage.DeleteAsync(photo.StorageKey, cancellationToken);
+
+        // Close the gap so the next photo becomes the cover and positions stay contiguous. If a
+        // change elsewhere wins the race, the gap stays until the next reorder or upload.
+        IReadOnlyList<ListingPhoto> remaining = await photos.ListByListingAsync(listingId, cancellationToken);
+
+        if (remaining.Where((candidate, index) => candidate.Position != index).Any())
+        {
+            await ListingPhotoOrder.ApplyAsync(
+                photos, transactionRunner, listingId, [.. remaining.Select(candidate => candidate.Id)], cancellationToken);
+        }
+
         return Result.Success();
     }
+}
+
+/// <summary>Puts a Listing's photos in the owner's order; the first becomes the cover (ADR-0099).</summary>
+public sealed class ReorderListingPhotosUseCase(
+    IMarketListingRepository listings,
+    IListingPhotoRepository photos,
+    IMarketTransactionRunner transactionRunner)
+{
+    /// <param name="listingId">The Listing whose photos are reordered.</param>
+    /// <param name="actorUserId">The signed-in user; only the publisher may reorder.</param>
+    /// <param name="photoIds">Every photo of the Listing, once each, in the new order.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    public async Task<Result> ExecuteAsync(
+        Guid listingId,
+        Guid actorUserId,
+        IReadOnlyList<Guid>? photoIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (photoIds is null ||
+            photoIds.Count == 0 ||
+            photoIds.Count > ListingPhoto.MaximumPhotosPerListing ||
+            photoIds.Contains(Guid.Empty) ||
+            photoIds.Distinct().Count() != photoIds.Count)
+        {
+            return Result.Failure(ListingPhotoErrors.InvalidOrder);
+        }
+
+        Result<MarketListing> owned = await ListingPhotoAccess.LoadOwnedEditableAsync(
+            listings, listingId, actorUserId, cancellationToken);
+
+        return owned.IsSuccess
+            ? await ListingPhotoOrder.ApplyAsync(photos, transactionRunner, listingId, photoIds, cancellationToken)
+            : Result.Failure(owned.Error);
+    }
+}
+
+internal static class ListingPhotoOrder
+{
+    internal static Task<Result> ApplyAsync(
+        IListingPhotoRepository photos,
+        IMarketTransactionRunner transactionRunner,
+        Guid listingId,
+        IReadOnlyList<Guid> photoIds,
+        CancellationToken cancellationToken) =>
+        transactionRunner.ExecuteAsync(
+            async token => await photos.TryReorderAsync(listingId, photoIds, token)
+                ? Result.Success()
+                : Result.Failure(ListingPhotoErrors.OrderOutdated),
+            cancellationToken);
 }
 
 /// <summary>

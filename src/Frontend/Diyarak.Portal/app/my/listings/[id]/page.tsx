@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteDraft, deletePhoto } from "@/app/my/actions";
+import { deleteDraft } from "@/app/my/actions";
 import { EditListingForm } from "@/components/EditListingForm";
 import { EditPropertyForm } from "@/components/EditPropertyForm";
 import { ListingStatsPanel } from "@/components/ListingStatsPanel";
@@ -9,6 +9,7 @@ import { FeatureListingPanel, type PaymentCatalog, type PaymentOrderView } from 
 import type { ListingStatistics } from "@/lib/statistics";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { PublishButton } from "@/components/PublishButton";
+import { ScrollToHash } from "@/components/ScrollToHash";
 import { isListingId } from "@/lib/contact";
 import { formatPrice } from "@/lib/format";
 import { mapConfig } from "@/lib/map";
@@ -16,6 +17,7 @@ import { propertyFormValues, type ManagementProperty } from "@/lib/listingForm";
 import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
+import { photoFormAction } from "@/lib/photoOrder";
 import { ownerListingStatusLabel } from "@/lib/status";
 
 export const metadata: Metadata = { title: "إدارة الإعلان", robots: { index: false } };
@@ -35,6 +37,12 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "status-failed": ["تعذر تغيير حالة الإعلان. حدّث الصفحة وحاول مجدداً.", "form-error"],
   "review-requested": ["تم إرسال طلب المراجعة. سيراجع فريق ديارك الإعلان، وستجد القرار هنا.", "success"],
   "review-request-failed": ["تعذر إرسال طلب المراجعة. حدّث الصفحة وحاول مجدداً.", "form-error"],
+};
+
+/** Shown in the photos section, where the photo buttons return to (ADR-0099). */
+const photoNotices: Record<string, string> = {
+  "photo-outdated": "تغيّرت الصور في مكان آخر، فعرضنا ترتيبها الحالي. حاول مجدداً.",
+  "photo-failed": "تعذّر تعديل الصور. حاول مرة أخرى بعد قليل.",
 };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
@@ -69,9 +77,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
     editable && value.subject.subjectType === "market.property"
       ? await managementFetch<ManagementProperty>(`/api/market/properties/${value.subject.subjectId}`)
       : null;
-  // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts.
+  // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts and photos/route.ts.
   const statusAction = ownerStatusFormAction(id);
+  const photosAction = photoFormAction(id);
   const shownNotice = notice ? notices[notice] : undefined;
+  const photoNotice = notice ? photoNotices[notice] : undefined;
 
   return (
     <div className="container section narrow">
@@ -184,18 +194,40 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         </section>
       ) : null}
 
-      <section className="panel">
+      <section className="panel" id="photos" tabIndex={-1}>
+        <ScrollToHash id="photos" />
         <h2>الصور ({items.length})</h2>
+        {photoNotice ? <p className="form-error" role="alert">{photoNotice}</p> : null}
+        {items.length > 1 && editable ? (
+          <p className="notice">الصورة الأولى هي الغلاف الذي يظهر في نتائج البحث. غيّر الترتيب بالأزرار تحت كل صورة.</p>
+        ) : null}
         {items.length > 0 ? (
           <ul className="photo-grid" role="list">
-            {items.map((photo) => (
+            {items.map((photo, index) => (
               <li key={photo.photoId}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/my/photo/${id}/${photo.photoId}`} alt={`صورة ${photo.position + 1}`} width={280} height={187} loading="lazy" decoding="async" />
-                {photo.position === 0 ? <span className="badge">الغلاف</span> : null}
-                {editable ? (
-                  <form action={deletePhoto.bind(null, id, photo.photoId)}>
-                    <button className="photo-delete" type="submit" aria-label={`حذف الصورة ${photo.position + 1}`}>×</button>
+                <div className="photo-frame">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/my/photo/${id}/${photo.photoId}`} alt={`صورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                  {index === 0 ? <span className="badge">الغلاف</span> : null}
+                  {editable ? (
+                    <form method="post" action={photosAction}>
+                      <input type="hidden" name="photo" value={photo.photoId} />
+                      <button className="photo-delete" type="submit" name="action" value="delete" aria-label={`حذف الصورة ${index + 1}`}>×</button>
+                    </form>
+                  ) : null}
+                </div>
+                {editable && items.length > 1 ? (
+                  <form className="photo-order" method="post" action={photosAction}>
+                    <input type="hidden" name="photo" value={photo.photoId} />
+                    {index > 0 ? (
+                      <button type="submit" name="action" value="earlier" aria-label={`تقديم الصورة ${index + 1}`} title="تقديم">→</button>
+                    ) : <span />}
+                    {index > 0 ? (
+                      <button type="submit" name="action" value="cover" aria-label={`اجعل الصورة ${index + 1} الغلاف`}>اجعلها الغلاف</button>
+                    ) : null}
+                    {index < items.length - 1 ? (
+                      <button type="submit" name="action" value="later" aria-label={`تأخير الصورة ${index + 1}`} title="تأخير">←</button>
+                    ) : <span />}
                   </form>
                 ) : null}
               </li>

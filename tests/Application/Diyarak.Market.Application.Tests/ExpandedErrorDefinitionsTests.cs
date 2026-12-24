@@ -82,12 +82,12 @@ public sealed class ExpandedErrorDefinitionsTests
     }
 
     [Fact]
-    public void ListingPhotoErrors_has_10_errors()
+    public void ListingPhotoErrors_has_12_errors()
     {
         int count = typeof(ListingPhotoErrors)
             .GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Count(p => p.PropertyType == typeof(Error));
-        Assert.Equal(10, count);
+        Assert.Equal(12, count);
     }
 
     [Fact]
@@ -124,6 +124,18 @@ public sealed class ExpandedErrorDefinitionsTests
     public void ListingPhotoErrors_UnsupportedFormat_is_validation()
     {
         Assert.Equal(ErrorType.Validation, ListingPhotoErrors.UnsupportedFormat.Type);
+    }
+
+    [Fact]
+    public void ListingPhotoErrors_InvalidOrder_is_validation()
+    {
+        Assert.Equal(ErrorType.Validation, ListingPhotoErrors.InvalidOrder.Type);
+    }
+
+    [Fact]
+    public void ListingPhotoErrors_OrderOutdated_is_conflict()
+    {
+        Assert.Equal(ErrorType.Conflict, ListingPhotoErrors.OrderOutdated.Type);
     }
 
     [Fact]

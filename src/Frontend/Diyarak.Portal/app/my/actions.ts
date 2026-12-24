@@ -86,14 +86,6 @@ export async function uploadPhoto(listingId: string, form: FormData): Promise<Ac
   return { ok: true };
 }
 
-export async function deletePhoto(listingId: string, photoId: string): Promise<void> {
-  if (!isListingId(listingId) || !isListingId(photoId)) return;
-  await managementFetch(`/api/market/listings/${listingId}/photos/${photoId}`, { method: "DELETE" });
-  revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
-}
-
 export async function publishListing(listingId: string, version: number, _state: ActionResult): Promise<ActionResult> {
   if (!isListingId(listingId)) return { ok: false, error: errorMessage(null, 404) };
 

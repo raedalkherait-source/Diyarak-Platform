@@ -16,6 +16,7 @@ public sealed class ListingPhotoUseCaseTests
     private readonly FakeListingRepository _listings = new();
     private readonly FakePhotoRepository _photos = new();
     private readonly FakePhotoStorage _storage = new();
+    private readonly StubMarketTransactionRunner _transactions = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -125,7 +126,7 @@ public sealed class ListingPhotoUseCaseTests
     {
         MarketListing listing = AddListing(published: false);
         ListingPhoto photo = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value;
-        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, _storage);
+        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, _storage, _transactions);
 
         Assert.Equal(
             ListingPhotoErrors.ListingNotFound,
@@ -138,6 +139,98 @@ public sealed class ListingPhotoUseCaseTests
         Assert.Equal(
             ListingPhotoErrors.PhotoNotFound,
             (await useCase.ExecuteAsync(listing.Id, photo.Id, Owner)).Error);
+    }
+
+    [Fact]
+    public async Task Reorder_makes_the_chosen_photo_the_cover_and_numbers_the_rest_in_order()
+    {
+        MarketListing listing = AddListing(published: true);
+        Guid first = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value.Id;
+        Guid second = (await UploadAsync(listing.Id, Owner, Fixture("text-exif.png"))).Value.Id;
+        Guid third = (await UploadAsync(listing.Id, Owner, Fixture("exif-xmp.webp"))).Value.Id;
+
+        Result result = await ReorderAsync(listing.Id, Owner, [third, first, second]);
+
+        Assert.True(result.IsSuccess);
+        IReadOnlyList<ListingPhoto> photos = await _photos.ListByListingAsync(listing.Id);
+        Assert.Equal([third, first, second], photos.Select(photo => photo.Id));
+        Assert.Equal([0, 1, 2], photos.Select(photo => photo.Position));
+        Assert.Equal(1, _transactions.CallCount);
+    }
+
+    [Fact]
+    public async Task Reorder_accepts_only_every_photo_once_from_the_owner_of_an_open_listing()
+    {
+        MarketListing listing = AddListing(published: true);
+        Guid first = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value.Id;
+        Guid second = (await UploadAsync(listing.Id, Owner, Fixture("text-exif.png"))).Value.Id;
+
+        Assert.Equal(ListingPhotoErrors.InvalidOrder, (await ReorderAsync(listing.Id, Owner, null)).Error);
+        Assert.Equal(ListingPhotoErrors.InvalidOrder, (await ReorderAsync(listing.Id, Owner, [])).Error);
+        Assert.Equal(ListingPhotoErrors.InvalidOrder, (await ReorderAsync(listing.Id, Owner, [second, second])).Error);
+        Assert.Equal(ListingPhotoErrors.InvalidOrder, (await ReorderAsync(listing.Id, Owner, [second, Guid.Empty])).Error);
+        Assert.Equal(
+            ListingPhotoErrors.InvalidOrder,
+            (await ReorderAsync(listing.Id, Owner, [.. Enumerable.Range(0, 31).Select(_ => Guid.NewGuid())])).Error);
+        Assert.Equal(0, _photos.ReorderCount);
+
+        // A photo added or deleted in another tab makes the shown order outdated.
+        Assert.Equal(ListingPhotoErrors.OrderOutdated, (await ReorderAsync(listing.Id, Owner, [second])).Error);
+        Assert.Equal(ListingPhotoErrors.OrderOutdated, (await ReorderAsync(listing.Id, Owner, [second, Guid.NewGuid()])).Error);
+        _photos.RejectNextReorder = true;
+        Assert.Equal(ListingPhotoErrors.OrderOutdated, (await ReorderAsync(listing.Id, Owner, [second, first])).Error);
+
+        Assert.Equal(ListingPhotoErrors.ListingNotFound, (await ReorderAsync(listing.Id, Stranger, [second, first])).Error);
+        listing.Close(ListingClosureReason.Sold);
+        Assert.Equal(ListingPhotoErrors.ListingNotEditable, (await ReorderAsync(listing.Id, Owner, [second, first])).Error);
+
+        Assert.Equal([first, second], (await _photos.ListByListingAsync(listing.Id)).Select(photo => photo.Id));
+    }
+
+    [Fact]
+    public async Task Delete_closes_the_gap_so_the_next_photo_becomes_the_cover()
+    {
+        MarketListing listing = AddListing(published: false);
+        Guid cover = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value.Id;
+        Guid second = (await UploadAsync(listing.Id, Owner, Fixture("text-exif.png"))).Value.Id;
+        Guid last = (await UploadAsync(listing.Id, Owner, Fixture("exif-xmp.webp"))).Value.Id;
+        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, _storage, _transactions);
+
+        Assert.True((await useCase.ExecuteAsync(listing.Id, cover, Owner)).IsSuccess);
+
+        IReadOnlyList<ListingPhoto> photos = await _photos.ListByListingAsync(listing.Id);
+        Assert.Equal([second, last], photos.Select(photo => photo.Id));
+        Assert.Equal([0, 1], photos.Select(photo => photo.Position));
+
+        // Deleting the last photo leaves no gap, so nothing is renumbered.
+        int reorders = _photos.ReorderCount;
+        Assert.True((await useCase.ExecuteAsync(listing.Id, last, Owner)).IsSuccess);
+        Assert.Equal(reorders, _photos.ReorderCount);
+    }
+
+    [Fact]
+    public async Task Upload_closes_gaps_left_by_earlier_deletions_instead_of_refusing()
+    {
+        MarketListing listing = AddListing(published: false);
+        ListingPhoto[] legacy =
+        [
+            new(Guid.NewGuid(), listing.Id, "listings/a.jpg", ListingPhotoFormat.Jpeg, 100, 28, _timeProvider.GetUtcNow()),
+            new(Guid.NewGuid(), listing.Id, "listings/b.jpg", ListingPhotoFormat.Jpeg, 100, 29, _timeProvider.GetUtcNow()),
+        ];
+        _photos.Photos.AddRange(legacy);
+
+        _photos.RejectNextReorder = true;
+        Assert.Equal(
+            ListingPhotoErrors.ConcurrentModification,
+            (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Error);
+        Assert.Empty(_storage.Objects);
+
+        Result<ListingPhoto> uploaded = await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"));
+
+        Assert.True(uploaded.IsSuccess);
+        IReadOnlyList<ListingPhoto> photos = await _photos.ListByListingAsync(listing.Id);
+        Assert.Equal([legacy[0].Id, legacy[1].Id, uploaded.Value.Id], photos.Select(photo => photo.Id));
+        Assert.Equal([0, 1, 2], photos.Select(photo => photo.Position));
     }
 
     [Fact]
@@ -200,8 +293,11 @@ public sealed class ListingPhotoUseCaseTests
     }
 
     private Task<Result<ListingPhoto>> UploadAsync(Guid listingId, Guid actor, byte[] content) =>
-        new UploadListingPhotoUseCase(_listings, _photos, _storage, _timeProvider)
+        new UploadListingPhotoUseCase(_listings, _photos, _storage, _transactions, _timeProvider)
             .ExecuteAsync(listingId, actor, new MemoryStream(content));
+
+    private Task<Result> ReorderAsync(Guid listingId, Guid actor, IReadOnlyList<Guid>? photoIds) =>
+        new ReorderListingPhotosUseCase(_listings, _photos, _transactions).ExecuteAsync(listingId, actor, photoIds);
 
     private MarketListing AddListing(bool published)
     {
@@ -251,6 +347,10 @@ public sealed class ListingPhotoUseCaseTests
 
         public bool RejectNextAdd { get; set; }
 
+        public bool RejectNextReorder { get; set; }
+
+        public int ReorderCount { get; private set; }
+
         public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Photos.Where(photo => photo.ListingId == listingId).OrderBy(photo => photo.Position)]);
 
@@ -280,6 +380,29 @@ public sealed class ListingPhotoUseCaseTests
         {
             Photos.Remove(photo);
             return Task.CompletedTask;
+        }
+
+        public Task<bool> TryReorderAsync(Guid listingId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default)
+        {
+            ReorderCount++;
+            List<ListingPhoto> current = [.. Photos.Where(photo => photo.ListingId == listingId)];
+
+            if (RejectNextReorder)
+            {
+                RejectNextReorder = false;
+                return Task.FromResult(false);
+            }
+
+            if (current.Count != photoIds.Count || !current.Select(photo => photo.Id).ToHashSet().SetEquals(photoIds))
+                return Task.FromResult(false);
+
+            Photos.RemoveAll(photo => photo.ListingId == listingId);
+            Photos.AddRange(photoIds.Select((id, index) =>
+            {
+                ListingPhoto photo = current.Single(candidate => candidate.Id == id);
+                return new ListingPhoto(photo.Id, photo.ListingId, photo.StorageKey, photo.Format, photo.SizeBytes, index, photo.UploadedAt);
+            }));
+            return Task.FromResult(true);
         }
     }
 

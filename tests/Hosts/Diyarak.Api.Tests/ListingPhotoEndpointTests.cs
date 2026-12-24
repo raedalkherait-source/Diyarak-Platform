@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Diyarak.Market.Application;
@@ -81,6 +82,65 @@ public sealed class ListingPhotoEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.False(File.Exists(storedFile));
         Assert.Empty(factory.Photos.Photos);
+    }
+
+    [Fact]
+    public async Task Owner_reorders_photos_and_deleting_the_cover_promotes_the_next_one()
+    {
+        using var factory = new TestApiFactory(_storageRoot);
+        MarketListing listing = factory.AddListing(published: true);
+        using HttpClient owner = factory.CreateClientFor(Owner);
+        Guid first = await UploadIdAsync(owner, listing.Id, "exif-gps.jpg", "image/jpeg");
+        Guid second = await UploadIdAsync(owner, listing.Id, "text-exif.png", "image/png");
+        Guid third = await UploadIdAsync(owner, listing.Id, "exif-xmp.webp", "image/webp");
+        string orderUrl = $"/api/market/listings/{listing.Id}/photos/order";
+
+        HttpResponseMessage reordered = await owner.PutAsJsonAsync(orderUrl, new { photoIds = new[] { third, first, second } });
+
+        Assert.Equal(HttpStatusCode.NoContent, reordered.StatusCode);
+        Assert.Equal([(third, 0), (first, 1), (second, 2)], await ListAsync(owner, listing.Id));
+
+        HttpResponseMessage deleted = await owner.DeleteAsync($"/api/market/listings/{listing.Id}/photos/{third}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal([(first, 0), (second, 1)], await ListAsync(owner, listing.Id));
+
+        HttpResponseMessage duplicated = await owner.PutAsJsonAsync(orderUrl, new { photoIds = new[] { first, first } });
+        Assert.Equal(HttpStatusCode.BadRequest, duplicated.StatusCode);
+        await AssertProblemCodeAsync(duplicated, ListingPhotoErrors.InvalidOrder.Code);
+
+        HttpResponseMessage empty = await owner.PutAsJsonAsync(orderUrl, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        await AssertProblemCodeAsync(empty, ListingPhotoErrors.InvalidOrder.Code);
+
+        HttpResponseMessage outdated = await owner.PutAsJsonAsync(orderUrl, new { photoIds = new[] { second, third, first } });
+        Assert.Equal(HttpStatusCode.Conflict, outdated.StatusCode);
+        await AssertProblemCodeAsync(outdated, ListingPhotoErrors.OrderOutdated.Code);
+
+        using HttpClient stranger = factory.CreateClientFor(Stranger);
+        HttpResponseMessage concealed = await stranger.PutAsJsonAsync(orderUrl, new { photoIds = new[] { second, first } });
+        Assert.Equal(HttpStatusCode.NotFound, concealed.StatusCode);
+
+        listing.Close(ListingClosureReason.Sold);
+        HttpResponseMessage locked = await owner.PutAsJsonAsync(orderUrl, new { photoIds = new[] { second, first } });
+        Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+        await AssertProblemCodeAsync(locked, ListingPhotoErrors.ListingNotEditable.Code);
+
+        Assert.Equal([(first, 0), (second, 1)], await ListAsync(owner, listing.Id));
+    }
+
+    private static async Task<Guid> UploadIdAsync(HttpClient client, Guid listingId, string fixture, string contentType)
+    {
+        HttpResponseMessage uploaded = await UploadAsync(client, listingId, Fixture(fixture), contentType);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        using JsonDocument created = JsonDocument.Parse(await uploaded.Content.ReadAsStringAsync());
+        return created.RootElement.GetProperty("photoId").GetGuid();
+    }
+
+    private static async Task<(Guid PhotoId, int Position)[]> ListAsync(HttpClient client, Guid listingId)
+    {
+        using JsonDocument listed = JsonDocument.Parse(await client.GetStringAsync($"/api/market/listings/{listingId}/photos"));
+        return [.. listed.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => (item.GetProperty("photoId").GetGuid(), item.GetProperty("position").GetInt32()))];
     }
 
     [Fact]
@@ -307,7 +367,7 @@ public sealed class ListingPhotoEndpointTests : IDisposable
         public List<ListingPhoto> Photos { get; } = [];
 
         public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Photos.Where(p => p.ListingId == listingId)]);
+            Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Photos.Where(p => p.ListingId == listingId).OrderBy(p => p.Position)]);
 
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>> ListByListingsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(new Dictionary<Guid, IReadOnlyList<ListingPhoto>>());
@@ -325,6 +385,22 @@ public sealed class ListingPhotoEndpointTests : IDisposable
         {
             Photos.Remove(photo);
             return Task.CompletedTask;
+        }
+
+        public Task<bool> TryReorderAsync(Guid listingId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default)
+        {
+            List<ListingPhoto> current = [.. Photos.Where(photo => photo.ListingId == listingId)];
+
+            if (current.Count != photoIds.Count || !current.Select(photo => photo.Id).ToHashSet().SetEquals(photoIds))
+                return Task.FromResult(false);
+
+            Photos.RemoveAll(photo => photo.ListingId == listingId);
+            Photos.AddRange(photoIds.Select((id, index) =>
+            {
+                ListingPhoto photo = current.Single(candidate => candidate.Id == id);
+                return new ListingPhoto(photo.Id, photo.ListingId, photo.StorageKey, photo.Format, photo.SizeBytes, index, photo.UploadedAt);
+            }));
+            return Task.FromResult(true);
         }
     }
 

@@ -7,6 +7,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 internal sealed class PostgreSqlListingPhotoRepository
     : IListingPhotoRepository
 {
+    /// <summary>Positions a reorder may use for a moment: the saved range, then as many again to park photos in.</summary>
+    internal const int PositionLimitDuringReorder = 2 * ListingPhoto.MaximumPhotosPerListing;
+
     private const string UniqueViolationSqlState = "23505";
 
     private readonly PlatformDbContext _context;
@@ -122,6 +125,63 @@ internal sealed class PostgreSqlListingPhotoRepository
 
         _context.MarketListingPhotos.Remove(record);
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> TryReorderAsync(
+        Guid listingId,
+        IReadOnlyList<Guid> photoIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(photoIds);
+
+        List<MarketListingPhotoRecord> records =
+            await _context.MarketListingPhotos
+                .Where(photo => photo.ListingId == listingId)
+                .ToListAsync(cancellationToken);
+
+        if (records.Count != photoIds.Count || !records.Select(record => record.Id).ToHashSet().SetEquals(photoIds))
+        {
+            Detach(records);
+            return false;
+        }
+
+        Dictionary<Guid, MarketListingPhotoRecord> byId = records.ToDictionary(record => record.Id);
+
+        if (photoIds.Select((id, index) => byId[id].Position == index).All(inPlace => inPlace))
+            return true;
+
+        try
+        {
+            // Two steps, so that no photo ever takes a position another one still holds.
+            for (int index = 0; index < photoIds.Count; index++)
+                byId[photoIds[index]].Position = ListingPhoto.MaximumPhotosPerListing + index;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            for (int index = 0; index < photoIds.Count; index++)
+                byId[photoIds[index]].Position = index;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A photo was deleted meanwhile.
+            Detach(records);
+            return false;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is Npgsql.PostgresException { SqlState: UniqueViolationSqlState })
+        {
+            Detach(records);
+            return false;
+        }
+    }
+
+    private void Detach(IEnumerable<MarketListingPhotoRecord> records)
+    {
+        foreach (MarketListingPhotoRecord record in records)
+            _context.Entry(record).State = EntityState.Detached;
     }
 
     private static ListingPhoto ToDomain(MarketListingPhotoRecord record) =>

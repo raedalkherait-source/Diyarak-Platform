@@ -15,9 +15,11 @@ internal sealed class MarketListingPhotoRecordConfiguration
             "market",
             tableBuilder =>
             {
+                // Saved positions are 0-29. A reorder parks photos at 30-59 for a moment inside its
+                // transaction, so the unique position index never sees two photos swap (ADR-0099).
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listing_photos_position_range",
-                    $"position >= 0 AND position < {ListingPhoto.MaximumPhotosPerListing}");
+                    $"position >= 0 AND position < {PostgreSqlListingPhotoRepository.PositionLimitDuringReorder}");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listing_photos_size_range",
                     $"size_bytes > 0 AND size_bytes <= {ListingPhoto.MaximumSizeBytes}");

@@ -36,6 +36,11 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             .RequireMappedUserManagement()
             .WithTags("Photos").WithSummary("Delete a listing photo").WithName("DeleteListingPhoto");
 
+        endpoints
+            .MapPut("/api/market/listings/{listingId}/photos/order", ReorderAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Photos").WithSummary("Reorder listing photos; the first is the cover").WithName("ReorderListingPhotos");
+
         return endpoints;
     }
 
@@ -125,6 +130,28 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             parsedListingId,
             parsedPhotoId,
             GetActor(actorAccessor),
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Results.NoContent()
+            : ToProblem(result.Error, httpContext);
+    }
+
+    internal static async Task<IResult> ReorderAsync(
+        string listingId,
+        ReorderListingPhotosRequest? request,
+        IAuthenticatedActorAccessor actorAccessor,
+        ReorderListingPhotosUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseId(listingId, out Guid parsedListingId))
+            return ToProblem(ListingPhotoErrors.InvalidIdentifier, httpContext);
+
+        Result result = await useCase.ExecuteAsync(
+            parsedListingId,
+            GetActor(actorAccessor),
+            request?.PhotoIds,
             cancellationToken);
 
         return result.IsSuccess
@@ -248,6 +275,10 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         long SizeBytes,
         DateTimeOffset UploadedAt,
         string Url);
+
+    /// <param name="PhotoIds">Every photo of the Listing, once each, in the new order; the first is the cover.</param>
+    internal sealed record ReorderListingPhotosRequest(
+        IReadOnlyList<Guid>? PhotoIds);
 
     internal sealed record ListingPhotoCollectionResponse(
         IReadOnlyList<ListingPhotoResponse> Items);

@@ -463,7 +463,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("listing_photos", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_listing_photos_position_range", "position >= 0 AND position < 30");
+                            t.HasCheckConstraint("ck_market_listing_photos_position_range", "position >= 0 AND position < 60");
 
                             t.HasCheckConstraint("ck_market_listing_photos_size_range", "size_bytes > 0 AND size_bytes <= 10485760");
                         });

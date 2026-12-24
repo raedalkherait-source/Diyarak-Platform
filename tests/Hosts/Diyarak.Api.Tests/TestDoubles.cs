@@ -123,6 +123,9 @@ internal sealed class EmptyListingPhotoRepository : IListingPhotoRepository
 
     public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
+
+    public Task<bool> TryReorderAsync(Guid listingId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 }
 
 internal sealed class EmptyAgencyRepository : IAgencyRepository
