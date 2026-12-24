@@ -82,12 +82,12 @@ public sealed class ExpandedErrorDefinitionsTests
     }
 
     [Fact]
-    public void ListingPhotoErrors_has_12_errors()
+    public void ListingPhotoErrors_has_13_errors()
     {
         int count = typeof(ListingPhotoErrors)
             .GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Count(p => p.PropertyType == typeof(Error));
-        Assert.Equal(12, count);
+        Assert.Equal(13, count);
     }
 
     [Fact]

@@ -12,6 +12,21 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
 
     public const int MaximumPhotosPerListing = 30;
 
+    /// <summary>
+    /// Most pixels a JPEG or WebP photo may have. Resizing decodes these formats at a fraction of
+    /// their size, so even this many cost little memory (ADR-0104).
+    /// </summary>
+    public const long MaximumPixels = 50_000_000;
+
+    /// <summary>
+    /// Most pixels a PNG photo may have (4000 × 3000). Resizing decodes PNG whole, at about 3 bytes
+    /// a pixel, and a PNG of a few hundred kilobytes can hold hundreds of megapixels (ADR-0104).
+    /// </summary>
+    public const long MaximumPngPixels = 12_000_000;
+
+    public static long MaximumPixelsFor(ListingPhotoFormat format) =>
+        format == ListingPhotoFormat.Png ? MaximumPngPixels : MaximumPixels;
+
     public ListingPhoto(
         Guid id,
         Guid listingId,

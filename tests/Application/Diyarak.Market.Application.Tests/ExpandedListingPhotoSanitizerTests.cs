@@ -149,7 +149,7 @@ public sealed class ExpandedListingPhotoSanitizerTests
     {
         var values = Enum.GetValues<ListingPhotoSanitizeStatus>();
         Assert.Equal(values.Length, values.Distinct().Count());
-        Assert.Equal(3, values.Length);
+        Assert.Equal(4, values.Length);
     }
 
     private static byte[] BuildTiff(bool bigEndian, ushort orientation)
