@@ -98,6 +98,39 @@ public sealed class PostgreSqlUserSessionRepositoryTests
         }
     }
 
+    [Fact]
+    public async Task Devices_round_trip_and_active_sessions_are_listed_most_recently_used_first()
+    {
+        string database = Guid.NewGuid().ToString();
+        Guid user = Guid.NewGuid();
+        var phone = new SessionDevice(SessionBrowser.Chrome, SessionPlatform.Android);
+        UserSession older = UserSession.Start(Guid.NewGuid(), user, "a", Now.AddDays(-2), phone);
+        UserSession recent = UserSession.Start(Guid.NewGuid(), user, "b", Now.AddDays(-1));
+        UserSession signedOut = UserSession.Start(Guid.NewGuid(), user, "c", Now.AddHours(-1), phone);
+        signedOut.Revoke(Now.AddMinutes(-30));
+        UserSession expired = UserSession.Start(Guid.NewGuid(), user, "d", Now - UserSession.IdleLifetime - TimeSpan.FromMinutes(1));
+        UserSession others = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "e", Now);
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            var repository = new PostgreSqlUserSessionRepository(context);
+            foreach (UserSession session in new[] { older, recent, signedOut, expired, others })
+                await repository.AddAsync(session);
+            await context.SaveChangesAsync();
+        }
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            var repository = new PostgreSqlUserSessionRepository(context);
+            Assert.Equal(phone, (await repository.FindAsync(older.Id))!.Device);
+            Assert.Null((await repository.FindAsync(recent.Id))!.Device);
+
+            IReadOnlyList<UserSession> active = await repository.ListActiveAsync(user, Now);
+            Assert.Equal(new[] { recent.Id, older.Id }, active.Select(session => session.Id));
+            Assert.Equal(phone, active[1].Device);
+        }
+    }
+
     private static PlatformDbContext Create(string database) =>
         new(new DbContextOptionsBuilder<PlatformDbContext>().UseInMemoryDatabase(database).Options);
 }

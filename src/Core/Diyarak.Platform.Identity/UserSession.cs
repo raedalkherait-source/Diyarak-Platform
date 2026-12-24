@@ -37,7 +37,8 @@ public sealed class UserSession : AggregateRoot<Guid>
         DateTimeOffset createdAt,
         DateTimeOffset lastRotatedAt,
         DateTimeOffset expiresAt,
-        DateTimeOffset? revokedAt)
+        DateTimeOffset? revokedAt,
+        SessionDevice? device)
         : base(id)
     {
         if (id == Guid.Empty)
@@ -55,6 +56,7 @@ public sealed class UserSession : AggregateRoot<Guid>
         LastRotatedAt = lastRotatedAt;
         ExpiresAt = expiresAt;
         RevokedAt = revokedAt;
+        Device = device;
     }
 
     public Guid UserId { get; }
@@ -71,8 +73,11 @@ public sealed class UserSession : AggregateRoot<Guid>
 
     public DateTimeOffset? RevokedAt { get; private set; }
 
-    public static UserSession Start(Guid id, Guid userId, string tokenHash, DateTimeOffset now) =>
-        new(id, userId, tokenHash, null, now, now, now + IdleLifetime, null);
+    /// <summary>The browser and system the session was signed in from; unknown for older sessions.</summary>
+    public SessionDevice? Device { get; }
+
+    public static UserSession Start(Guid id, Guid userId, string tokenHash, DateTimeOffset now, SessionDevice? device = null) =>
+        new(id, userId, tokenHash, null, now, now, now + IdleLifetime, null, device);
 
     public static UserSession Restore(
         Guid id,
@@ -82,8 +87,9 @@ public sealed class UserSession : AggregateRoot<Guid>
         DateTimeOffset createdAt,
         DateTimeOffset lastRotatedAt,
         DateTimeOffset expiresAt,
-        DateTimeOffset? revokedAt) =>
-        new(id, userId, currentTokenHash, previousTokenHash, createdAt, lastRotatedAt, expiresAt, revokedAt);
+        DateTimeOffset? revokedAt,
+        SessionDevice? device = null) =>
+        new(id, userId, currentTokenHash, previousTokenHash, createdAt, lastRotatedAt, expiresAt, revokedAt, device);
 
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
 

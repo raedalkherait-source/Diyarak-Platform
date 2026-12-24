@@ -22,8 +22,14 @@ internal sealed class FakeTokenIssuer : IAccessTokenIssuer
 {
     public string Issuer => "https://auth.diyarak.test";
 
-    public IssuedAccessToken Issue(Guid userId) =>
-        new($"token-for-{userId:N}", new DateTimeOffset(2026, 11, 20, 11, 0, 0, TimeSpan.Zero));
+    /// <summary>The session of each issued token, in order.</summary>
+    public List<Guid?> SessionIds { get; } = [];
+
+    public IssuedAccessToken Issue(Guid userId, Guid? sessionId = null)
+    {
+        SessionIds.Add(sessionId);
+        return new($"token-for-{userId:N}", new DateTimeOffset(2026, 11, 20, 11, 0, 0, TimeSpan.Zero));
+    }
 }
 
 /// <summary>
@@ -49,7 +55,7 @@ internal sealed class InMemoryIdentityStore
     public Task<UserSession?> FindAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(
             Sessions.TryGetValue(sessionId, out UserSession? session)
-                ? UserSession.Restore(session.Id, session.UserId, session.CurrentTokenHash, session.PreviousTokenHash, session.CreatedAt, session.LastRotatedAt, session.ExpiresAt, session.RevokedAt)
+                ? UserSession.Restore(session.Id, session.UserId, session.CurrentTokenHash, session.PreviousTokenHash, session.CreatedAt, session.LastRotatedAt, session.ExpiresAt, session.RevokedAt, session.Device)
                 : null);
 
     public Task UpdateAsync(UserSession session, CancellationToken cancellationToken = default)
@@ -64,6 +70,12 @@ internal sealed class InMemoryIdentityStore
             session.Revoke(now);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<UserSession>> ListActiveAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<UserSession>>(
+            [.. Sessions.Values
+                .Where(session => session.UserId == userId && session.IsActive(now))
+                .OrderByDescending(session => session.LastRotatedAt)]);
 
     private readonly List<PhoneVerificationChallenge> _stagedChallenges = [];
     private readonly List<(PhoneAccount Account, ExternalIdentity Identity)> _stagedAccounts = [];

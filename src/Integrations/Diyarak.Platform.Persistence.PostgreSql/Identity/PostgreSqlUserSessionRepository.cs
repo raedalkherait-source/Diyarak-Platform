@@ -37,7 +37,8 @@ internal sealed class PostgreSqlUserSessionRepository : IUserSessionRepository
                 record.CreatedAt,
                 record.LastRotatedAt,
                 record.ExpiresAt,
-                record.RevokedAt);
+                record.RevokedAt,
+                DeviceOf(record));
     }
 
     public Task UpdateAsync(UserSession session, CancellationToken cancellationToken = default)
@@ -64,6 +65,29 @@ internal sealed class PostgreSqlUserSessionRepository : IUserSessionRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<UserSession>> ListActiveAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        List<UserSessionRecord> active = await _context.UserSessions
+            .AsNoTracking()
+            .Where(session => session.UserId == userId && session.RevokedAt == null && session.ExpiresAt > now)
+            .OrderByDescending(session => session.LastRotatedAt)
+            .ToListAsync(cancellationToken);
+
+        return [.. active.Select(record => UserSession.Restore(
+            record.Id,
+            record.UserId,
+            record.CurrentTokenHash,
+            record.PreviousTokenHash,
+            record.CreatedAt,
+            record.LastRotatedAt,
+            record.ExpiresAt,
+            record.RevokedAt,
+            DeviceOf(record)))];
+    }
+
+    private static SessionDevice? DeviceOf(UserSessionRecord record) =>
+        record is { Browser: { } browser, Platform: { } platform } ? new SessionDevice(browser, platform) : null;
+
     private static UserSessionRecord ToRecord(UserSession session) =>
         new()
         {
@@ -75,5 +99,7 @@ internal sealed class PostgreSqlUserSessionRepository : IUserSessionRepository
             LastRotatedAt = session.LastRotatedAt,
             ExpiresAt = session.ExpiresAt,
             RevokedAt = session.RevokedAt,
+            Browser = session.Device?.Browser,
+            Platform = session.Device?.Platform,
         };
 }

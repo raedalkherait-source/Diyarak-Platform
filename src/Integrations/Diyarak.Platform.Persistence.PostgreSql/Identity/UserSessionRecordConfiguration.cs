@@ -10,9 +10,15 @@ internal sealed class UserSessionRecordConfiguration : IEntityTypeConfiguration<
         builder.ToTable(
             "user_sessions",
             "identity",
-            tableBuilder => tableBuilder.HasCheckConstraint(
-                "ck_user_sessions_user_id_non_empty",
-                "user_id <> '00000000-0000-0000-0000-000000000000'::uuid"));
+            tableBuilder =>
+            {
+                tableBuilder.HasCheckConstraint(
+                    "ck_user_sessions_user_id_non_empty",
+                    "user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                tableBuilder.HasCheckConstraint(
+                    "ck_user_sessions_device",
+                    "(browser IS NULL AND platform IS NULL) OR (browser IS NOT NULL AND platform IS NOT NULL AND browser BETWEEN 0 AND 6 AND platform BETWEEN 0 AND 6)");
+            });
 
         builder.HasKey(record => record.Id).HasName("pk_user_sessions");
         builder.HasIndex(record => record.UserId).HasDatabaseName("ix_user_sessions_user_id");
@@ -28,5 +34,7 @@ internal sealed class UserSessionRecordConfiguration : IEntityTypeConfiguration<
         builder.Property(record => record.LastRotatedAt).HasColumnName("last_rotated_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.RevokedAt).HasColumnName("revoked_at").HasColumnType("timestamp with time zone");
+        builder.Property(record => record.Browser).HasColumnName("browser").HasColumnType("smallint").HasConversion<short?>();
+        builder.Property(record => record.Platform).HasColumnName("platform").HasColumnType("smallint").HasConversion<short?>();
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
+using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 
 namespace Diyarak.Api.Authentication.Phone;
@@ -43,8 +44,66 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
             .RequireMappedUserManagement()
             .WithTags("Authentication").WithSummary("Logout all sessions").WithName("LogoutAll");
 
+        endpoints
+            .MapGet(SessionsPath, ListSessionsAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Authentication").WithSummary("List my signed-in devices").WithName("ListSessions");
+
+        endpoints
+            .MapDelete(SessionsPath + "/{sessionId:guid}", RevokeSessionAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Authentication").WithSummary("Sign out one of my devices").WithName("RevokeSession");
+
         return endpoints;
     }
+
+    internal const string SessionsPath = "/api/auth/sessions";
+
+    /// <summary>Lists the caller's active sessions; the one their access token belongs to is marked current (ADR-0098).</summary>
+    internal static async Task<IResult> ListSessionsAsync(
+        IAuthenticatedActorAccessor actorAccessor,
+        ListMySessionsUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        IReadOnlyList<MySession> sessions = await useCase.ExecuteAsync(
+            RequireUserId(actorAccessor),
+            CurrentSessionId(httpContext),
+            cancellationToken);
+
+        return Results.Ok(new SessionListResponse([.. sessions.Select(session => new SessionResponse(
+            session.Id,
+            session.SignedInAt,
+            session.LastUsedAt,
+            session.ExpiresAt,
+            session.Device?.Browser,
+            session.Device?.Platform,
+            session.IsCurrent))]));
+    }
+
+    /// <summary>Signs out one of the caller's devices. Another user's session is reported as not found.</summary>
+    internal static async Task<IResult> RevokeSessionAsync(
+        Guid sessionId,
+        IAuthenticatedActorAccessor actorAccessor,
+        RevokeMySessionUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(RequireUserId(actorAccessor), sessionId, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    private static Guid RequireUserId(IAuthenticatedActorAccessor actorAccessor) =>
+        actorAccessor.UserId is { } userId && userId != Guid.Empty
+            ? userId
+            : throw new InvalidOperationException("The mapped-user policy succeeded without a user identifier.");
+
+    // Tokens issued before ADR-0098, or by an external identity provider, name no session.
+    private static Guid? CurrentSessionId(HttpContext httpContext) =>
+        Guid.TryParse(httpContext.User.FindFirst(JwtAccessTokenIssuer.SessionIdClaim)?.Value, out Guid sessionId)
+            ? sessionId
+            : null;
 
     internal static async Task<IResult> RefreshAsync(
         JsonElement request,
@@ -92,10 +151,7 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         RevokeAllSessionsUseCase useCase,
         CancellationToken cancellationToken)
     {
-        if (actorAccessor.UserId is not { } userId || userId == Guid.Empty)
-            throw new InvalidOperationException("The mapped-user policy succeeded without a user identifier.");
-
-        await useCase.ExecuteAsync(userId, cancellationToken);
+        await useCase.ExecuteAsync(RequireUserId(actorAccessor), cancellationToken);
         return Results.NoContent();
     }
 
@@ -125,9 +181,11 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
     {
         httpContext.Response.Headers.CacheControl = "no-store";
 
+        // Reduced to the browser family and system before it is stored (ADR-0098).
         Result<PhoneSignInResult> result = await useCase.ExecuteAsync(
             ReadString(request, "phoneNumber"),
             ReadString(request, "code"),
+            httpContext.Request.Headers.UserAgent.ToString(),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -174,6 +232,17 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         bool IsNewUser,
         string? RefreshToken,
         DateTimeOffset? RefreshTokenExpiresAt);
+
+    internal sealed record SessionListResponse(IReadOnlyList<SessionResponse> Items);
+
+    internal sealed record SessionResponse(
+        Guid Id,
+        DateTimeOffset SignedInAt,
+        DateTimeOffset LastUsedAt,
+        DateTimeOffset ExpiresAt,
+        SessionBrowser? Browser,
+        SessionPlatform? Platform,
+        bool IsCurrent);
 
     internal sealed record SessionTokensResponse(
         string AccessToken,

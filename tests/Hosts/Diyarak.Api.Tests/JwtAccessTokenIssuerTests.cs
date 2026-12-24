@@ -82,6 +82,19 @@ public sealed class JwtAccessTokenIssuerTests
     }
 
     [Fact]
+    public void A_token_names_its_session_only_when_it_has_one()
+    {
+        var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FakeTimeProvider(Now));
+        Guid sessionId = Guid.NewGuid();
+
+        JsonWebToken withSession = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(Guid.NewGuid(), sessionId).Value);
+        JsonWebToken withoutSession = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(Guid.NewGuid()).Value);
+
+        Assert.Equal(sessionId.ToString("D"), withSession.GetClaim(JwtAccessTokenIssuer.SessionIdClaim).Value);
+        Assert.False(withoutSession.TryGetClaim(JwtAccessTokenIssuer.SessionIdClaim, out _));
+    }
+
+    [Fact]
     public void Issue_rejects_empty_user_id()
     {
         var issuer = new JwtAccessTokenIssuer(LoadOptions(), new FakeTimeProvider(Now));

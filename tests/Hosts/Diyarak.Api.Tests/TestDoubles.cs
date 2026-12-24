@@ -302,7 +302,7 @@ internal sealed class NullAccessTokenIssuer : IAccessTokenIssuer
 {
     public string Issuer => "test";
 
-    public IssuedAccessToken Issue(Guid userId) =>
+    public IssuedAccessToken Issue(Guid userId, Guid? sessionId = null) =>
         new("test-token", DateTimeOffset.UtcNow.AddMinutes(5));
 }
 

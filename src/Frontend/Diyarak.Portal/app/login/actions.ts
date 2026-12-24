@@ -27,10 +27,11 @@ export async function requestCode(_state: LoginState, form: FormData): Promise<L
 
 export async function verifyCode(state: LoginState, form: FormData): Promise<LoginState> {
   const code = String(form.get("code") ?? "").replace(/\s/g, "");
-  const result = await publicPost<SessionTokens>("/api/auth/phone/verify", {
-    phoneNumber: state.phone,
-    code,
-  });
+  const result = await publicPost<SessionTokens>(
+    "/api/auth/phone/verify",
+    { phoneNumber: state.phone, code },
+    { forwardUserAgent: true },
+  );
 
   if (!result.ok) return { ...state, error: errorMessage(result.code, result.status) };
 

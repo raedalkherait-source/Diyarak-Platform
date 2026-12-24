@@ -43,6 +43,7 @@ public sealed class VerifyPhoneUseCase
     public async Task<Result<PhoneSignInResult>> ExecuteAsync(
         string? phoneNumber,
         string? code,
+        string? userAgent = null,
         CancellationToken cancellationToken = default)
     {
         if (!PhoneNumber.TryCreate(phoneNumber, out PhoneNumber? phone))
@@ -100,9 +101,9 @@ public sealed class VerifyPhoneUseCase
         }
 
         // The session is committed together with the consumed challenge and any new account.
-        IssuedRefreshToken? refreshToken = _sessions is null
+        (IssuedRefreshToken Token, Guid SessionId)? session = _sessions is null
             ? null
-            : await UserSessions.StartAsync(_sessions, account.UserId, now, cancellationToken);
+            : await UserSessions.StartAsync(_sessions, account.UserId, now, SessionDevice.FromUserAgent(userAgent), cancellationToken);
 
         if (!await _unitOfWork.SaveChangesAsync(cancellationToken))
         {
@@ -114,7 +115,7 @@ public sealed class VerifyPhoneUseCase
             new PhoneSignInResult(
                 account.UserId,
                 isNewUser,
-                _tokenIssuer.Issue(account.UserId),
-                refreshToken));
+                _tokenIssuer.Issue(account.UserId, session?.SessionId),
+                session?.Token));
     }
 }

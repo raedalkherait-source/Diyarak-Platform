@@ -38,7 +38,9 @@ public interface IAccessTokenIssuer
     /// <summary>The <c>iss</c> value written into issued tokens.</summary>
     public string Issuer { get; }
 
-    public IssuedAccessToken Issue(Guid userId);
+    /// <param name="userId">The signed-in user, written as the <c>sub</c> claim.</param>
+    /// <param name="sessionId">The session the token belongs to, written as the <c>sid</c> claim (ADR-0098).</param>
+    public IssuedAccessToken Issue(Guid userId, Guid? sessionId = null);
 }
 
 public sealed record IssuedAccessToken(

@@ -14,6 +14,7 @@ import {
 import { managementFetch, publicPost } from "@/lib/managementApi";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
+import { isSessionId } from "@/lib/devices";
 
 export interface CreateListingState {
   errors?: Record<string, string>;
@@ -119,6 +120,27 @@ export async function logoutEverywhere(): Promise<void> {
   await managementFetch("/api/auth/session/logout-all", { method: "POST", json: {} });
   await clearSession();
   redirect("/login?signedOut=all");
+}
+
+export interface SignOutDeviceState {
+  error?: string;
+}
+
+/** Signs one of the user's other devices out (ADR-0098). A device that already ended just disappears from the list. */
+export async function signOutDevice(sessionId: string, _state: SignOutDeviceState, _form: FormData): Promise<SignOutDeviceState> {
+  if (!isSessionId(sessionId)) return { error: "حدّث الصفحة وحاول مجدداً." };
+
+  const result = await managementFetch(`/api/auth/sessions/${sessionId}`, { method: "DELETE" });
+  if (!result.ok && result.status !== 404) {
+    return {
+      error: result.code === "identity.session.stale"
+        ? "استُخدم هذا الجهاز للتو. حاول مرة أخرى."
+        : errorMessage(result.code, result.status),
+    };
+  }
+
+  revalidatePath("/my/settings");
+  return {};
 }
 
 export interface DeleteAccountState {

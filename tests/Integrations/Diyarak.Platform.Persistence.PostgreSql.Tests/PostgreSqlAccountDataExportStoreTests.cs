@@ -4,6 +4,7 @@ using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
 using Diyarak.Platform.Domain.Primitives;
+using Diyarak.Platform.Identity;
 using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
@@ -43,7 +44,9 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Assert.Equal(Now, export.GeneratedAt);
         Assert.Equal(user, export.UserId);
         Assert.Equal(["+963911111111"], export.PhoneAccounts.Select(account => account.PhoneNumber));
-        Assert.Equal(Now.AddDays(30), Assert.Single(export.Sessions).ExpiresAt);
+        ExportedSession session = Assert.Single(export.Sessions);
+        Assert.Equal(Now.AddDays(30), session.ExpiresAt);
+        Assert.Equal(("Chrome", "Android"), (session.Browser, session.Platform));
 
         ExportedProperty property = Assert.Single(export.Properties);
         Assert.Equal(mine.PropertyId, property.Id);
@@ -154,7 +157,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Guid orderId = Guid.NewGuid();
 
         context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = phoneNumber, UserId = userId, CreatedAt = Now });
-        context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30) });
+        context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30), Browser = SessionBrowser.Chrome, Platform = SessionPlatform.Android });
         context.MarketProperties.Add(new MarketPropertyRecord
         {
             Id = propertyId,
