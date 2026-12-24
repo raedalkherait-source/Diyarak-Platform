@@ -81,12 +81,12 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.MarketSavedSearches
                 .Where(search => search.UserId == userId)
                 .ToListAsync(cancellationToken));
-        _context.MarketReviews.RemoveRange(
-            await _context.MarketReviews
+        await _context.RemoveReviewsAsync(
+            _context.MarketReviews
                 .Where(review =>
                     review.AuthorUserId == userId ||
-                    (review.SubjectType == (int)ReviewSubjectType.Contractor && contractorIds.Contains(review.SubjectId)))
-                .ToListAsync(cancellationToken));
+                    (review.SubjectType == (int)ReviewSubjectType.Contractor && contractorIds.Contains(review.SubjectId))),
+            cancellationToken);
 
         // Payment orders are accounting records: they stay, but no longer identify the payer.
         foreach (MarketPaymentOrderRecord order in await _context.MarketPaymentOrders

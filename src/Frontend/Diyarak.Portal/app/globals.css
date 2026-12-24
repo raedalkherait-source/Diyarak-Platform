@@ -464,7 +464,7 @@ img { max-width: 100%; display: block; }
 /* Print */
 @media print {
   .site-header, .site-footer, .share-buttons, .search-history, .quick-links,
-  .favorite-button, .report-listing, .contact-button, .pagination,
+  .favorite-button, .report-listing, .report, .contact-button, .pagination,
   .breadcrumbs, .mobile-only, .desktop-only aside, .skip-link,
   .noscript-banner, .compare-bar, .compare-toggle, .currency-toggle, .theme-toggle,
   .filters, .save-search-form, .notification-center,
@@ -761,6 +761,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .review-card { padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
 .review-comment { margin-top: 0.25rem; white-space: pre-line; }
 .review-time { font-size: 0.75rem; color: var(--muted); }
+.review-report { margin-block-start: 6px; }
+.review-report summary { font-size: 0.8rem; }
+.review-report-count { margin: 12px 0 0; }
+.review-report-actions { display: grid; gap: 12px; align-content: start; }
 .star.interactive { cursor: pointer; font-size: 1.5rem; }
 
 /* Recently viewed */

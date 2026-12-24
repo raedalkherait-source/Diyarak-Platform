@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { isListingId } from "@/lib/contact";
 import { isLocation, type FormReply } from "@/lib/formReply";
 import { getSessionToken } from "@/lib/session";
-import { siteUrl } from "@/lib/site";
+import { isSiteOrigin } from "@/lib/site";
 
 /**
  * Helpers for the owner's form posts on the listing page (ADR-0093, ADR-0099, ADR-0100). Buttons are
@@ -16,7 +16,7 @@ export const noStore = { "Cache-Control": "no-store" };
 /** A form post always carries Origin; one that is missing or from another site is refused. */
 export function isSameSiteFormPost(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  return origin !== null && (origin === request.nextUrl.origin || origin === new URL(siteUrl()).origin);
+  return origin !== null && isSiteOrigin(request, origin);
 }
 
 export function seeOther(location: string): Response {

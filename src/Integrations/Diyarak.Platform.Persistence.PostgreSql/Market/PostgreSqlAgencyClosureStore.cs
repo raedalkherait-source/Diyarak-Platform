@@ -47,10 +47,10 @@ internal sealed class PostgreSqlAgencyClosureStore
             await _context.MarketOffPlanProjects
                 .Where(project => project.AgencyId == agencyId)
                 .ToListAsync(cancellationToken));
-        _context.MarketReviews.RemoveRange(
-            await _context.MarketReviews
-                .Where(review => review.SubjectType == (int)ReviewSubjectType.Agency && review.SubjectId == agencyId)
-                .ToListAsync(cancellationToken));
+        await _context.RemoveReviewsAsync(
+            _context.MarketReviews
+                .Where(review => review.SubjectType == (int)ReviewSubjectType.Agency && review.SubjectId == agencyId),
+            cancellationToken);
 
         try
         {

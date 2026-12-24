@@ -3,6 +3,14 @@ export function siteUrl(): string {
   return (process.env.PORTAL_PUBLIC_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
+/**
+ * Whether an Origin header is this site. Behind the reverse proxy, Next.js sees its own address
+ * (http://localhost:3000) as the request's origin, so the public address counts too (ADR-0102).
+ */
+export function isSiteOrigin(request: { nextUrl: URL }, origin: string): boolean {
+  return origin === request.nextUrl.origin || origin === new URL(siteUrl()).origin;
+}
+
 /** Escapes JSON for safe embedding inside a <script> element. */
 export function jsonForScript(value: unknown): string {
   return JSON.stringify(value)

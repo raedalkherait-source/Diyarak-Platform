@@ -230,6 +230,21 @@ internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerati
         Task.CompletedTask;
 }
 
+internal sealed class EmptyReviewReportRepository : IReviewReportRepository
+{
+    public Task AddAsync(ReviewReport report, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<int> CountRecentAsync(Guid reviewId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<int> DeleteByReviewAsync(Guid reviewId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<ReportedReviewPage> ListReportedAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReportedReviewPage([], false));
+}
+
 internal sealed class NullFavoriteStore : IListingFavoriteStore
 {
     public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>

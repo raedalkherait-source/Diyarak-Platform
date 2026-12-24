@@ -21,6 +21,7 @@ describe("moderation log labels", () => {
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
+      "reviewReportsDismissed",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
     expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "paymentOrder", "review"]);

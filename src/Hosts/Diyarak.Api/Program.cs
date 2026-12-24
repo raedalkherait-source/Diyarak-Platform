@@ -320,7 +320,7 @@ app.MapPublicMarketListingPhotoEndpoints();
 app.MapPublicListingContactEndpoints();
 app.MapPublicListingViewEndpoints();
 app.MapPublicAgencyEndpoints();
-app.MapPublicListingReportEndpoints();
+app.MapPublicReportEndpoints();
 
 if (phoneAuthentication.Enabled)
 {

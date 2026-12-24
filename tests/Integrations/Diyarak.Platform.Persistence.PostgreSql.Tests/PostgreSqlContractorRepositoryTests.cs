@@ -25,6 +25,7 @@ public sealed class PostgreSqlContractorRepositoryTests
             context.MarketReviews.Add(Review(kept, ReviewSubjectType.Contractor));
             // An agency review that happens to carry the same id is about something else.
             context.MarketReviews.Add(Review(deleted, ReviewSubjectType.Agency));
+            ReviewReportSeeding.ReportEveryReview(context);
             await context.SaveChangesAsync();
         }
 
@@ -40,6 +41,7 @@ public sealed class PostgreSqlContractorRepositoryTests
             Assert.Equal(2, reviews.Count);
             Assert.Contains(new { SubjectId = kept, SubjectType = (int)ReviewSubjectType.Contractor }, reviews);
             Assert.Contains(new { SubjectId = deleted, SubjectType = (int)ReviewSubjectType.Agency }, reviews);
+            await ReviewReportSeeding.AssertReportsMatchReviewsAsync(context);
         }
     }
 
