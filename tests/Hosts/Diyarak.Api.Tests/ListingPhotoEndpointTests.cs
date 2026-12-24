@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -157,6 +158,14 @@ public sealed class ListingPhotoEndpointTests : IDisposable
         byte[] oversized = new byte[ListingPhoto.MaximumSizeBytes + 1];
         HttpResponseMessage large = await UploadAsync(client, listing.Id, oversized, "image/jpeg");
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, large.StatusCode);
+
+        // A 40 x 24 PNG whose header declares 16000 x 10000 pixels (ADR-0104).
+        byte[] png = Fixture("text-exif.png");
+        BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(16), 16_000);
+        BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(20), 10_000);
+        HttpResponseMessage huge = await UploadAsync(client, listing.Id, png, "image/png");
+        Assert.Equal(HttpStatusCode.BadRequest, huge.StatusCode);
+        await AssertProblemCodeAsync(huge, ListingPhotoErrors.TooManyPixels.Code);
 
         Assert.False(Directory.Exists(Path.Combine(_storageRoot, "listings")));
     }

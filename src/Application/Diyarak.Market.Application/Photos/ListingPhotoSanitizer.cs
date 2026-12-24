@@ -7,13 +7,17 @@ internal enum ListingPhotoSanitizeStatus
 {
     Sanitized = 1,
     UnsupportedFormat = 2,
-    Malformed = 3
+    Malformed = 3,
+    TooManyPixels = 4
 }
 
 /// <summary>
 /// Detects JPEG, PNG and WebP by their signatures and removes embedded metadata (EXIF including
 /// GPS location, XMP, IPTC, comments and text chunks) without re-encoding pixels. For JPEG the
 /// EXIF orientation is preserved in a minimal EXIF segment so phone photos keep displaying upright.
+/// It also reads the width and height from the frame header (JPEG), IHDR (PNG) or VP8X, VP8 or
+/// VP8L chunk (WebP), and refuses photos with more pixels than
+/// <see cref="ListingPhoto.MaximumPixelsFor"/> allows (ADR-0104).
 /// </summary>
 internal static class ListingPhotoSanitizer
 {
@@ -29,37 +33,58 @@ internal static class ListingPhotoSanitizer
         output = [];
         format = default;
 
+        bool sanitized;
+        ImageSize size;
+
         if (input.Length >= 3 && input[0] == 0xFF && input[1] == 0xD8 && input[2] == 0xFF)
         {
             format = ListingPhotoFormat.Jpeg;
-            return Result(TrySanitizeJpeg(input, out output));
+            sanitized = TrySanitizeJpeg(input, out output, out size);
         }
-
-        if (input.StartsWith(PngSignature))
+        else if (input.StartsWith(PngSignature))
         {
             format = ListingPhotoFormat.Png;
-            return Result(TrySanitizePng(input, out output));
+            sanitized = TrySanitizePng(input, out output, out size);
         }
-
-        if (input.Length >= 12 &&
+        else if (input.Length >= 12 &&
             input[..4].SequenceEqual("RIFF"u8) &&
             input.Slice(8, 4).SequenceEqual("WEBP"u8))
         {
             format = ListingPhotoFormat.Webp;
-            return Result(TrySanitizeWebp(input, out output));
+            sanitized = TrySanitizeWebp(input, out output, out size);
+        }
+        else
+        {
+            return ListingPhotoSanitizeStatus.UnsupportedFormat;
         }
 
-        return ListingPhotoSanitizeStatus.UnsupportedFormat;
+        if (!sanitized || size.Width == 0 || size.Height == 0)
+        {
+            output = [];
+            return ListingPhotoSanitizeStatus.Malformed;
+        }
+
+        if (size.Pixels > ListingPhoto.MaximumPixelsFor(format))
+        {
+            output = [];
+            return ListingPhotoSanitizeStatus.TooManyPixels;
+        }
+
+        return ListingPhotoSanitizeStatus.Sanitized;
     }
 
-    private static ListingPhotoSanitizeStatus Result(bool sanitized) =>
-        sanitized ? ListingPhotoSanitizeStatus.Sanitized : ListingPhotoSanitizeStatus.Malformed;
+    /// <summary>The width and height an image declares in its headers; zero when not found.</summary>
+    internal readonly record struct ImageSize(uint Width, uint Height)
+    {
+        public long Pixels => (long)Width * Height;
+    }
 
     // ---------------------------------------------------------------- JPEG
 
-    private static bool TrySanitizeJpeg(ReadOnlySpan<byte> input, out byte[] output)
+    private static bool TrySanitizeJpeg(ReadOnlySpan<byte> input, out byte[] output, out ImageSize size)
     {
         output = [];
+        size = default;
         using var buffer = new MemoryStream(input.Length);
         buffer.Write(input[..2]); // SOI
 
@@ -91,6 +116,17 @@ internal static class ListingPhotoSanitizer
 
             if (marker == 0xE1 && payload.StartsWith(ExifHeader))
                 orientation ??= ReadExifOrientation(payload[ExifHeader.Length..]);
+
+            // Start of frame (every SOFn except DHT C4, JPG C8 and DAC CC): precision, height, width.
+            if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC && size == default)
+            {
+                if (payload.Length < 5)
+                    return false;
+
+                size = new ImageSize(
+                    BinaryPrimitives.ReadUInt16BigEndian(payload[3..]),
+                    BinaryPrimitives.ReadUInt16BigEndian(payload[1..]));
+            }
 
             bool keep = marker switch
             {
@@ -202,9 +238,10 @@ internal static class ListingPhotoSanitizer
 
     // ---------------------------------------------------------------- PNG
 
-    private static bool TrySanitizePng(ReadOnlySpan<byte> input, out byte[] output)
+    private static bool TrySanitizePng(ReadOnlySpan<byte> input, out byte[] output, out ImageSize size)
     {
         output = [];
+        size = default;
         using var buffer = new MemoryStream(input.Length);
         buffer.Write(PngSignature);
 
@@ -223,6 +260,16 @@ internal static class ListingPhotoSanitizer
 
             if (!sawHeader && !type.SequenceEqual("IHDR"u8))
                 return false;
+
+            if (!sawHeader)
+            {
+                if (length < 8)
+                    return false;
+
+                size = new ImageSize(
+                    BinaryPrimitives.ReadUInt32BigEndian(chunk[8..]),
+                    BinaryPrimitives.ReadUInt32BigEndian(chunk[12..]));
+            }
 
             sawHeader = true;
 
@@ -250,9 +297,11 @@ internal static class ListingPhotoSanitizer
 
     // ---------------------------------------------------------------- WebP
 
-    private static bool TrySanitizeWebp(ReadOnlySpan<byte> input, out byte[] output)
+    private static bool TrySanitizeWebp(ReadOnlySpan<byte> input, out byte[] output, out ImageSize imageSize)
     {
         output = [];
+        imageSize = default;
+        ImageSize canvas = default;
 
         uint riffSize = BinaryPrimitives.ReadUInt32LittleEndian(input.Slice(4, 4));
 
@@ -282,6 +331,9 @@ internal static class ListingPhotoSanitizer
             if (fourCc.SequenceEqual("VP8 "u8) || fourCc.SequenceEqual("VP8L"u8) || fourCc.SequenceEqual("ANIM"u8))
                 sawImage = true;
 
+            if (imageSize == default && !TryReadWebpFrameSize(fourCc, chunk[8..], ref imageSize))
+                return false;
+
             if (fourCc.SequenceEqual("EXIF"u8) || fourCc.SequenceEqual("XMP "u8))
             {
                 offset += chunkLength;
@@ -292,6 +344,9 @@ internal static class ListingPhotoSanitizer
             {
                 if (size < 10)
                     return false;
+
+                // Canvas width and height minus one, 24 bits each, little-endian.
+                canvas = new ImageSize(ReadUInt24(chunk[12..]) + 1, ReadUInt24(chunk[15..]) + 1);
 
                 byte[] extended = chunk.ToArray();
                 extended[8] &= unchecked((byte)~0x0C); // clear EXIF (0x08) and XMP (0x04) flags
@@ -308,6 +363,10 @@ internal static class ListingPhotoSanitizer
         if (!sawImage)
             return false;
 
+        // An extended file declares its canvas; frames cannot be larger.
+        if (canvas != default)
+            imageSize = canvas;
+
         byte[] content = chunks.ToArray();
         output = new byte[12 + content.Length];
         "RIFF"u8.CopyTo(output);
@@ -316,4 +375,36 @@ internal static class ListingPhotoSanitizer
         content.CopyTo(output.AsSpan(12));
         return true;
     }
+
+    /// <summary>
+    /// Reads the size of a lossy (VP8) or lossless (VP8L) frame. Returns false when such a chunk is
+    /// too short or lacks its signature; other chunks leave the size unchanged.
+    /// </summary>
+    private static bool TryReadWebpFrameSize(ReadOnlySpan<byte> fourCc, ReadOnlySpan<byte> payload, ref ImageSize size)
+    {
+        if (fourCc.SequenceEqual("VP8 "u8))
+        {
+            // Frame tag (3 bytes), start code 9D 01 2A, then 14-bit width and height.
+            if (payload.Length < 10 || payload[3] != 0x9D || payload[4] != 0x01 || payload[5] != 0x2A)
+                return false;
+
+            size = new ImageSize(
+                (uint)(BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]) & 0x3FFF),
+                (uint)(BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) & 0x3FFF));
+        }
+        else if (fourCc.SequenceEqual("VP8L"u8))
+        {
+            // Signature 2F, then width and height minus one, 14 bits each.
+            if (payload.Length < 5 || payload[0] != 0x2F)
+                return false;
+
+            uint bits = BinaryPrimitives.ReadUInt32LittleEndian(payload[1..]);
+            size = new ImageSize((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1);
+        }
+
+        return true;
+    }
+
+    private static uint ReadUInt24(ReadOnlySpan<byte> span) =>
+        (uint)(span[0] | (span[1] << 8) | (span[2] << 16));
 }

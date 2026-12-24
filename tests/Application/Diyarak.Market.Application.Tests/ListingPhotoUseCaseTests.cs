@@ -85,6 +85,9 @@ public sealed class ListingPhotoUseCaseTests
         Assert.Equal(
             ListingPhotoErrors.Empty,
             (await UploadAsync(listing.Id, Owner, [])).Error);
+        Assert.Equal(
+            ListingPhotoErrors.TooManyPixels,
+            (await UploadAsync(listing.Id, Owner, ListingPhotoPixelLimitTests.WithSize("png", 4000, 3001))).Error);
 
         byte[] oversized = new byte[ListingPhoto.MaximumSizeBytes + 1];
         Fixture("exif-gps.jpg").CopyTo(oversized, 0);

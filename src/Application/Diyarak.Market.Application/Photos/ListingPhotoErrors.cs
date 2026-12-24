@@ -60,6 +60,11 @@ public static class ListingPhotoErrors
             "market.listing_photo.unsupported_format",
             "Only JPEG, PNG and WebP photos are supported.");
 
+    public static Error TooManyPixels { get; } =
+        Error.Validation(
+            "market.listing_photo.too_many_pixels",
+            $"A photo can have at most {ListingPhoto.MaximumPixels / 1_000_000} megapixels, and a PNG at most {ListingPhoto.MaximumPngPixels / 1_000_000}.");
+
     public static Error InvalidImage { get; } =
         Error.Validation(
             "market.listing_photo.invalid_image",

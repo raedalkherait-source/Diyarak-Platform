@@ -20,6 +20,7 @@ const messages: Record<string, string> = {
   "market.listing_photo.too_large": "حجم الصورة أكبر من 10 ميغابايت.",
   "market.listing_photo.unsupported_format": "الصيغ المدعومة: JPEG و PNG و WebP.",
   "market.listing_photo.invalid_image": "الملف ليس صورة صالحة.",
+  "market.listing_photo.too_many_pixels": "أبعاد الصورة كبيرة جداً: حتى 50 ميغابكسل، و12 ميغابكسل لصور PNG. صغّرها أو احفظها بصيغة JPEG.",
   "market.listing_photo.limit_reached": "وصلت إلى الحد الأقصى (30 صورة).",
   "market.listing_photo.listing_not_editable": "لا يمكن تعديل صور إعلان منتهٍ.",
   "market.listing_photo.concurrent_modification": "حدث تعارض أثناء الرفع. حاول مجدداً.",

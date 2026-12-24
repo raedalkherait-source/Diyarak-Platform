@@ -45,6 +45,8 @@ public sealed class UploadListingPhotoUseCase(
                 return Result.Failure<ListingPhoto>(ListingPhotoErrors.UnsupportedFormat);
             case ListingPhotoSanitizeStatus.Malformed:
                 return Result.Failure<ListingPhoto>(ListingPhotoErrors.InvalidImage);
+            case ListingPhotoSanitizeStatus.TooManyPixels:
+                return Result.Failure<ListingPhoto>(ListingPhotoErrors.TooManyPixels);
         }
 
         Guid photoId = Guid.NewGuid();

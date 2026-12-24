@@ -35,4 +35,11 @@ describe("errorMessage", () => {
   it("prefers known code over status", () => {
     expect(errorMessage("market.listing_photo.too_large", 400)).toBe("حجم الصورة أكبر من 10 ميغابايت.");
   });
+
+  it("explains a photo with too many pixels and how to fix it (ADR-0104)", () => {
+    const message = errorMessage("market.listing_photo.too_many_pixels", 400);
+    expect(message).toContain("50 ميغابكسل");
+    expect(message).toContain("12 ميغابكسل لصور PNG");
+    expect(message).toContain("JPEG");
+  });
 });
