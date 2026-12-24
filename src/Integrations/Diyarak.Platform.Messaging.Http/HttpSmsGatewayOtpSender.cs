@@ -28,8 +28,7 @@ public sealed class HttpSmsGatewayOtpSender : IOtpSender
     /// Whether the gateway can deliver arbitrary text: its parameters must use <c>{message}</c>
     /// (some OTP-only APIs take just the code).
     /// </summary>
-    public bool SupportsText =>
-        _options.Parameters.Values.Any(value => value.Contains("{message}", StringComparison.Ordinal));
+    public bool SupportsText => _options.SupportsText;
 
     public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
     {

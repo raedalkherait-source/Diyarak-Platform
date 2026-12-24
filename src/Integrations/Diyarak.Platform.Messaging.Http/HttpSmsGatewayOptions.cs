@@ -55,29 +55,44 @@ public sealed class HttpSmsGatewayOptions
 
     public int TimeoutSeconds { get; init; } = 10;
 
+    /// <summary>
+    /// Whether the provider can deliver arbitrary text: its parameters must use <c>{message}</c>
+    /// (some OTP-only APIs take just the code).
+    /// </summary>
+    public bool SupportsText =>
+        Parameters.Values.Any(value => value.Contains("{message}", StringComparison.Ordinal));
+
     /// <summary>Throws <see cref="InvalidOperationException"/> describing the first invalid setting.</summary>
-    public void Validate(bool allowInsecureHttp)
+    public void Validate(bool allowInsecureHttp) => Validate(allowInsecureHttp, SectionName);
+
+    /// <summary>
+    /// Throws <see cref="InvalidOperationException"/> describing the first invalid setting, named
+    /// under <paramref name="sectionName"/> (the fallback provider has its own section, ADR-0106).
+    /// </summary>
+    public void Validate(bool allowInsecureHttp, string sectionName)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sectionName);
+
         if (Endpoint is null || !Endpoint.IsAbsoluteUri)
-            throw new InvalidOperationException($"{SectionName}:Endpoint must be an absolute URL.");
+            throw new InvalidOperationException($"{sectionName}:Endpoint must be an absolute URL.");
 
         if (Endpoint.Scheme != Uri.UriSchemeHttps && !(allowInsecureHttp && Endpoint.Scheme == Uri.UriSchemeHttp))
-            throw new InvalidOperationException($"{SectionName}:Endpoint must use HTTPS.");
+            throw new InvalidOperationException($"{sectionName}:Endpoint must use HTTPS.");
 
         if (!string.Equals(Method, "GET", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(Method, "POST", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"{SectionName}:Method must be GET or POST.");
+            throw new InvalidOperationException($"{sectionName}:Method must be GET or POST.");
         }
 
         if (!Enum.IsDefined(Encoding))
-            throw new InvalidOperationException($"{SectionName}:Encoding must be Query, Form or Json.");
+            throw new InvalidOperationException($"{sectionName}:Encoding must be Query, Form or Json.");
 
         if (string.Equals(Method, "GET", StringComparison.OrdinalIgnoreCase) && Encoding != HttpSmsGatewayEncoding.Query)
-            throw new InvalidOperationException($"{SectionName}: GET requests must use Query encoding.");
+            throw new InvalidOperationException($"{sectionName}: GET requests must use Query encoding.");
 
         if (Parameters.Count == 0)
-            throw new InvalidOperationException($"{SectionName}:Parameters must describe at least the recipient and message.");
+            throw new InvalidOperationException($"{sectionName}:Parameters must describe at least the recipient and message.");
 
         bool referencesPhone = Parameters.Values.Concat(Headers.Values).Any(
             value => value.Contains("{phone", StringComparison.Ordinal));
@@ -85,34 +100,34 @@ public sealed class HttpSmsGatewayOptions
             value => value.Contains("{message}", StringComparison.Ordinal) || value.Contains("{code}", StringComparison.Ordinal));
 
         if (!referencesPhone || !referencesMessage)
-            throw new InvalidOperationException($"{SectionName}:Parameters must reference a phone placeholder and {{message}} or {{code}}.");
+            throw new InvalidOperationException($"{sectionName}:Parameters must reference a phone placeholder and {{message}} or {{code}}.");
 
         if (!MessageTemplate.Contains("{code}", StringComparison.Ordinal))
-            throw new InvalidOperationException($"{SectionName}:MessageTemplate must contain {{code}}.");
+            throw new InvalidOperationException($"{sectionName}:MessageTemplate must contain {{code}}.");
 
         bool usesApiKey = Parameters.Values.Concat(Headers.Values).Any(value => value.Contains("{apiKey}", StringComparison.Ordinal));
         if (usesApiKey && string.IsNullOrWhiteSpace(ApiKey))
-            throw new InvalidOperationException($"{SectionName}:ApiKey is referenced but not configured.");
+            throw new InvalidOperationException($"{sectionName}:ApiKey is referenced but not configured.");
 
         if (!string.IsNullOrEmpty(BasicAuthUsername))
         {
             if (string.IsNullOrWhiteSpace(ApiKey))
-                throw new InvalidOperationException($"{SectionName}:ApiKey is required with BasicAuthUsername.");
+                throw new InvalidOperationException($"{sectionName}:ApiKey is required with BasicAuthUsername.");
 
             if (BasicAuthUsername.Contains(':', StringComparison.Ordinal) || BasicAuthUsername.Any(char.IsControl))
-                throw new InvalidOperationException($"{SectionName}:BasicAuthUsername contains an invalid character.");
+                throw new InvalidOperationException($"{sectionName}:BasicAuthUsername contains an invalid character.");
 
             if (Headers.Keys.Any(name => string.Equals(name, "Authorization", StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException($"{SectionName}: use either BasicAuthUsername or an Authorization header, not both.");
+                throw new InvalidOperationException($"{sectionName}: use either BasicAuthUsername or an Authorization header, not both.");
         }
 
         foreach ((string name, string value) in Headers)
         {
             if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) || value.Any(character => character is '\r' or '\n'))
-                throw new InvalidOperationException($"{SectionName}:Headers contains an invalid header.");
+                throw new InvalidOperationException($"{sectionName}:Headers contains an invalid header.");
         }
 
         if (TimeoutSeconds is < 1 or > 60)
-            throw new InvalidOperationException($"{SectionName}:TimeoutSeconds must be between 1 and 60.");
+            throw new InvalidOperationException($"{sectionName}:TimeoutSeconds must be between 1 and 60.");
     }
 }

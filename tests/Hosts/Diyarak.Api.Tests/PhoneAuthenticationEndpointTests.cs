@@ -16,6 +16,7 @@ using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -398,7 +399,7 @@ public sealed class PhoneAuthenticationEndpointTests
 
         using HttpClient client = factory.CreateClient();
 
-        Assert.IsType<Diyarak.Platform.Messaging.Http.HttpSmsGatewayOtpSender>(
+        Assert.IsType<Diyarak.Api.Messaging.SmsGateway>(
             factory.Services.CreateScope().ServiceProvider.GetRequiredService<IOtpSender>());
     }
 
@@ -414,6 +415,88 @@ public sealed class PhoneAuthenticationEndpointTests
             replaceSender: false);
 
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+    }
+
+    [Fact]
+    public async Task Failing_provider_answers_503_to_every_request_and_is_asked_once_per_code()
+    {
+        // Before ADR-0106 each code was sent up to 4 times, and a burst opened the resilience
+        // circuit, whose exception escaped as HTTP 500.
+        var primary = new FakeSmsProvider(HttpStatusCode.InternalServerError);
+        using var factory = new TestApiFactory(
+            otpSender: "HttpGateway",
+            otpPermitLimit: 1000,
+            extraSettings: GatewaySettings("https://sms.example.test/send"),
+            replaceSender: false);
+        using WebApplicationFactory<Program> app = WithProviders(factory, ("Messaging:Sms:Http", primary));
+        using HttpClient client = app.CreateClient();
+
+        HttpResponseMessage[] responses = await Task.WhenAll(
+            Enumerable.Range(0, 40).Select(
+                index => client.PostAsJsonAsync("/api/auth/phone/request", new { phoneNumber = $"+96393{index:D7}" })));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode));
+        await AssertProblemCodeAsync(responses[^1], PhoneAuthenticationErrors.DeliveryFailed.Code);
+        Assert.Equal(40, primary.Hits);
+    }
+
+    [Fact]
+    public async Task Fallback_provider_delivers_codes_while_the_primary_rests()
+    {
+        var primary = new FakeSmsProvider(HttpStatusCode.InternalServerError);
+        var fallback = new FakeSmsProvider(HttpStatusCode.OK);
+        using var factory = new TestApiFactory(
+            environment: "Production",
+            otpSender: "HttpGateway",
+            otpPermitLimit: 1000,
+            extraSettings: WithFallback(GatewaySettings("https://sms.example.test/send"), "https://backup-sms.example.test/send"),
+            replaceSender: false);
+        using WebApplicationFactory<Program> app = WithProviders(factory, ("Messaging:Sms:Http", primary), ("Messaging:Sms:HttpFallback", fallback));
+        using HttpClient client = app.CreateClient();
+
+        Assert.Equal(
+            ["Messaging:Sms:Http", "Messaging:Sms:HttpFallback"],
+            app.Services.GetRequiredService<Diyarak.Api.Messaging.SmsGateway>().Sections);
+
+        for (int index = 0; index < 5; index++)
+        {
+            HttpResponseMessage response = await client.PostAsJsonAsync("/api/auth/phone/request", new { phoneNumber = $"+96394{index:D7}" });
+            Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        }
+
+        Assert.Equal((1, 5), (primary.Hits, fallback.Hits));
+    }
+
+    [Fact]
+    public void Unsafe_fallback_provider_fails_at_startup_naming_its_section()
+    {
+        using var factory = new TestApiFactory(
+            environment: "Production",
+            otpSender: "HttpGateway",
+            extraSettings: WithFallback(GatewaySettings("https://sms.example.test/send"), "http://backup-sms.example.test/send"),
+            replaceSender: false);
+
+        Exception failure = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("Messaging:Sms:HttpFallback:Endpoint must use HTTPS.", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    private static WebApplicationFactory<Program> WithProviders(
+        TestApiFactory factory,
+        params (string Section, FakeSmsProvider Handler)[] providers) =>
+        factory.WithWebHostBuilder(
+            builder => builder.ConfigureServices(
+                services =>
+                {
+                    foreach ((string section, FakeSmsProvider handler) in providers)
+                        services.AddHttpClient($"sms:{section}").ConfigurePrimaryHttpMessageHandler(() => handler);
+                }));
+
+    private static Dictionary<string, string?> WithFallback(Dictionary<string, string?> settings, string endpoint)
+    {
+        foreach ((string key, string? value) in GatewaySettings(endpoint))
+            settings[key.Replace("Messaging:Sms:Http:", "Messaging:Sms:HttpFallback:", StringComparison.Ordinal)] = value;
+
+        return settings;
     }
 
     private static Dictionary<string, string?> GatewaySettings(string endpoint) => new()
