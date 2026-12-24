@@ -14,7 +14,10 @@ internal sealed class JwtAccessTokenIssuer(
 
     public string Issuer => options.Issuer;
 
-    public IssuedAccessToken Issue(Guid userId)
+    /// <summary>Claim naming the session a token was issued for, so the API can tell the current device (ADR-0098).</summary>
+    internal const string SessionIdClaim = "sid";
+
+    public IssuedAccessToken Issue(Guid userId, Guid? sessionId = null)
     {
         if (userId == Guid.Empty)
         {
@@ -26,6 +29,14 @@ internal sealed class JwtAccessTokenIssuer(
         DateTimeOffset now = timeProvider.GetUtcNow();
         DateTimeOffset expiresAt = now.Add(options.AccessTokenLifetime);
 
+        List<Claim> claims =
+        [
+            new Claim(JwtRegisteredClaimNames.Sub, userId.ToString("D")),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
+        ];
+        if (sessionId is { } id)
+            claims.Add(new Claim(SessionIdClaim, id.ToString("D")));
+
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = options.Issuer,
@@ -34,11 +45,7 @@ internal sealed class JwtAccessTokenIssuer(
             NotBefore = now.UtcDateTime,
             Expires = expiresAt.UtcDateTime,
             TokenType = "at+jwt",
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, userId.ToString("D")),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
-            ]),
+            Subject = new ClaimsIdentity(claims),
             SigningCredentials = new SigningCredentials(
                 CreateSigningKey(options),
                 SecurityAlgorithms.HmacSha256),

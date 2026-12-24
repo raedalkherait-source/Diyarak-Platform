@@ -48,11 +48,15 @@ public sealed record ExportedPhoneAccount(
 /// <param name="LastRotatedAt">When the session last refreshed its token.</param>
 /// <param name="ExpiresAt">When the session stops being usable.</param>
 /// <param name="RevokedAt">When the session was signed out, if it was.</param>
+/// <param name="Browser">Browser family it was signed in from, e.g. Chrome (ADR-0098); null when unknown.</param>
+/// <param name="Platform">Operating system it was signed in from, e.g. Android; null when unknown.</param>
 public sealed record ExportedSession(
     DateTimeOffset CreatedAt,
     DateTimeOffset LastRotatedAt,
     DateTimeOffset ExpiresAt,
-    DateTimeOffset? RevokedAt);
+    DateTimeOffset? RevokedAt,
+    string? Browser = null,
+    string? Platform = null);
 
 /// <param name="Value">The measured area.</param>
 /// <param name="Unit">The unit of <paramref name="Value"/>.</param>

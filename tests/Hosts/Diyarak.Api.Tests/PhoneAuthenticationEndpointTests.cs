@@ -157,6 +157,80 @@ public sealed class PhoneAuthenticationEndpointTests
     }
 
     [Fact]
+    public async Task Signed_in_devices_are_listed_and_one_can_be_signed_out()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.CreateClient();
+        const string AndroidChrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+        const string WindowsEdge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.DeleteAsync($"/api/auth/sessions/{Guid.NewGuid()}")).StatusCode);
+
+        (string phoneAccess, string phoneRefresh) = await SignInAsync(client, factory, Phone, AndroidChrome);
+        (string laptopAccess, string laptopRefresh) = await SignInAsync(client, factory, Phone, WindowsEdge);
+        string phoneSession = new JsonWebTokenHandler().ReadJsonWebToken(phoneAccess).GetClaim("sid").Value;
+        Assert.StartsWith(Guid.Parse(phoneSession).ToString("N") + ".", phoneRefresh, StringComparison.Ordinal);
+
+        using (HttpResponseMessage listed = await SendAsync(client, HttpMethod.Get, "/api/auth/sessions", phoneAccess))
+        {
+            Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+            Assert.Equal("no-store", listed.Headers.CacheControl?.ToString());
+            using JsonDocument body = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+            JsonElement[] items = [.. body.RootElement.GetProperty("items").EnumerateArray()];
+            Assert.Equal(2, items.Length);
+            JsonElement phone = items.Single(item => item.GetProperty("id").GetString() == phoneSession);
+            Assert.True(phone.GetProperty("isCurrent").GetBoolean());
+            Assert.Equal(("chrome", "android"), (phone.GetProperty("browser").GetString(), phone.GetProperty("platform").GetString()));
+            JsonElement laptop = items.Single(item => item.GetProperty("id").GetString() != phoneSession);
+            Assert.False(laptop.GetProperty("isCurrent").GetBoolean());
+            Assert.Equal(("edge", "windows"), (laptop.GetProperty("browser").GetString(), laptop.GetProperty("platform").GetString()));
+        }
+
+        string laptopSession = new JsonWebTokenHandler().ReadJsonWebToken(laptopAccess).GetClaim("sid").Value;
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Delete, $"/api/auth/sessions/{laptopSession}", phoneAccess)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/session/refresh", new { refreshToken = laptopRefresh })).StatusCode);
+
+        HttpResponseMessage again = await SendAsync(client, HttpMethod.Delete, $"/api/auth/sessions/{laptopSession}", phoneAccess);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        await AssertProblemCodeAsync(again, SessionErrors.NotFound.Code);
+
+        // Someone else cannot sign this phone out, and learns nothing about the session.
+        (string otherAccess, _) = await SignInAsync(client, factory, "+963923456789", userAgent: null);
+        HttpResponseMessage foreign = await SendAsync(client, HttpMethod.Delete, $"/api/auth/sessions/{phoneSession}", otherAccess);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/session/refresh", new { refreshToken = phoneRefresh })).StatusCode);
+
+        using HttpResponseMessage others = await SendAsync(client, HttpMethod.Get, "/api/auth/sessions", otherAccess);
+        using JsonDocument otherBody = JsonDocument.Parse(await others.Content.ReadAsStringAsync());
+        JsonElement only = Assert.Single(otherBody.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, only.GetProperty("browser").ValueKind);
+    }
+
+    private static async Task<(string Access, string Refresh)> SignInAsync(HttpClient client, TestApiFactory factory, string phone, string? userAgent)
+    {
+        await client.PostAsJsonAsync("/api/auth/phone/request", new { phoneNumber = phone });
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/verify")
+        {
+            Content = JsonContent.Create(new { phoneNumber = phone, code = factory.Sender.Sent[^1].Code }),
+        };
+        if (userAgent is not null)
+            request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+
+        using HttpResponseMessage verified = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        using JsonDocument body = JsonDocument.Parse(await verified.Content.ReadAsStringAsync());
+        return (body.RootElement.GetProperty("accessToken").GetString()!, body.RootElement.GetProperty("refreshToken").GetString()!);
+    }
+
+    private static Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, string accessToken)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client.SendAsync(request);
+    }
+
+    [Fact]
     public async Task Wrong_code_returns_400_with_stable_error_code()
     {
         using var factory = new TestApiFactory();
@@ -573,7 +647,7 @@ public sealed class PhoneAuthenticationEndpointTests
             {
                 return Task.FromResult(
                     _sessions.TryGetValue(sessionId, out UserSession? s)
-                        ? UserSession.Restore(s.Id, s.UserId, s.CurrentTokenHash, s.PreviousTokenHash, s.CreatedAt, s.LastRotatedAt, s.ExpiresAt, s.RevokedAt)
+                        ? UserSession.Restore(s.Id, s.UserId, s.CurrentTokenHash, s.PreviousTokenHash, s.CreatedAt, s.LastRotatedAt, s.ExpiresAt, s.RevokedAt, s.Device)
                         : null);
             }
         }
@@ -590,6 +664,17 @@ public sealed class PhoneAuthenticationEndpointTests
             }
 
             return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<UserSession>> ListActiveAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken = default)
+        {
+            lock (_gate)
+            {
+                return Task.FromResult<IReadOnlyList<UserSession>>(
+                    [.. _sessions.Values
+                        .Where(session => session.UserId == userId && session.IsActive(now))
+                        .OrderByDescending(session => session.LastRotatedAt)]);
+            }
         }
 
         private readonly Lock _gate = new();
@@ -676,7 +761,7 @@ public sealed class PhoneAuthenticationEndpointTests
     {
         public string Issuer => PhoneIssuer;
 
-        public IssuedAccessToken Issue(Guid userId)
+        public IssuedAccessToken Issue(Guid userId, Guid? sessionId = null)
         {
             DateTimeOffset expires = DateTimeOffset.UtcNow.AddMinutes(5);
             string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
@@ -687,7 +772,10 @@ public sealed class PhoneAuthenticationEndpointTests
                 NotBefore = DateTime.UtcNow,
                 Expires = expires.UtcDateTime,
                 TokenType = "at+jwt",
-                Subject = new ClaimsIdentity([new Claim("sub", userId.ToString("D"))]),
+                Subject = new ClaimsIdentity(
+                    sessionId is { } sid
+                        ? [new Claim("sub", userId.ToString("D")), new Claim("sid", sid.ToString("D"))]
+                        : [new Claim("sub", userId.ToString("D"))]),
                 SigningCredentials = new SigningCredentials(
                     new SymmetricSecurityKey(Convert.FromBase64String(PhoneSigningKey)),
                     SecurityAlgorithms.HmacSha256),

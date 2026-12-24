@@ -129,6 +129,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<short?>("Browser")
+                        .HasColumnType("smallint")
+                        .HasColumnName("browser");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -146,6 +150,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.Property<DateTimeOffset>("LastRotatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_rotated_at");
+
+                    b.Property<short?>("Platform")
+                        .HasColumnType("smallint")
+                        .HasColumnName("platform");
 
                     b.Property<string>("PreviousTokenHash")
                         .HasColumnType("text")
@@ -167,6 +175,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("user_sessions", "identity", t =>
                         {
+                            t.HasCheckConstraint("ck_user_sessions_device", "(browser IS NULL AND platform IS NULL) OR (browser IS NOT NULL AND platform IS NOT NULL AND browser BETWEEN 0 AND 6 AND platform BETWEEN 0 AND 6)");
+
                             t.HasCheckConstraint("ck_user_sessions_user_id_non_empty", "user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         });
                 });

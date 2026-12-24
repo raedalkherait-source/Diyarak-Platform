@@ -1,3 +1,5 @@
+using Diyarak.Platform.Identity;
+
 namespace Diyarak.Platform.Persistence.PostgreSql.Identity;
 
 internal sealed class UserSessionRecord
@@ -17,4 +19,10 @@ internal sealed class UserSessionRecord
     public DateTimeOffset ExpiresAt { get; set; }
 
     public DateTimeOffset? RevokedAt { get; set; }
+
+    /// <summary>Browser family the session was signed in from; null for sessions older than ADR-0098.</summary>
+    public SessionBrowser? Browser { get; set; }
+
+    /// <summary>Operating system the session was signed in from; null with <see cref="Browser"/>.</summary>
+    public SessionPlatform? Platform { get; set; }
 }

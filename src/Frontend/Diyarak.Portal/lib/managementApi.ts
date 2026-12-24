@@ -101,13 +101,22 @@ export async function managementFetch<T>(
   return { ok: true, value: (text ? JSON.parse(text) : null) as T };
 }
 
-/** Anonymous call used by the sign-in flow. */
-export async function publicPost<T>(path: string, json: unknown): Promise<ApiResult<T>> {
+/**
+ * Anonymous call used by the sign-in flow. With `forwardUserAgent` the visitor's browser
+ * User-Agent is sent instead of the server's, so the API can name the device (ADR-0098).
+ */
+export async function publicPost<T>(path: string, json: unknown, options: { forwardUserAgent?: boolean } = {}): Promise<ApiResult<T>> {
+  const userAgent = options.forwardUserAgent ? (await headers()).get("user-agent") : null;
   const response = await tryFetch(
     `${apiUrl}${path}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...(await forwardedHeaders()) },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(await forwardedHeaders()),
+        ...(userAgent ? { "User-Agent": userAgent } : {}),
+      },
       body: JSON.stringify(json),
       cache: "no-store",
     },
