@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a signed-in devices list in settings, with sign-out for each device (ADR-0098)
 - Add hourly deletion of sign-in codes a day after they were requested and of sessions a day after they expired or were signed out, on by default (`SignInDataCleanup:*`) (ADR-0097)
 - Add SMS notices to agency owners when moderators verify or reject their agency or assign or revoke a package, using the owner notice settings (`OwnerNotices:*`) (ADR-0096)
 - Add median prices to price reports and base the value estimator on the median price per square metre, so one mistyped price no longer skews them (ADR-0095)
