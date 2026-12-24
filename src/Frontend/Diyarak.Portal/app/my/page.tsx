@@ -15,18 +15,19 @@ type QuotaInfo = { quota: number; activeListings: number; remaining: number; act
 
 export default async function MyListingsPage({ searchParams }: Props) {
   const { notice } = await searchParams;
-  const result = await managementFetch<{ items: ManagementListing[]; hasMore: boolean }>("/api/market/listings?pageSize=100");
+  // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
+  const [result, totals, quotaResult, savedSearches, moderation] = await Promise.all([
+    managementFetch<{ items: ManagementListing[]; hasMore: boolean }>("/api/market/listings?pageSize=100"),
+    managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
+    managementFetch<QuotaInfo>("/api/market/quota"),
+    managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>("/api/market/saved-searches"),
+    // 204 for moderators, 403 for everyone else.
+    managementFetch<null>("/api/moderation/access", { allowForbidden: true }),
+  ]);
   const listings = result.ok ? result.value.items : [];
-  const totals = await managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>(
-    "/api/market/listings/statistics?days=30",
-  );
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
-  const quotaResult = await managementFetch<QuotaInfo>("/api/market/quota");
   const quota = quotaResult.ok ? quotaResult.value : null;
-
-  const savedSearches = await managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>(
-    "/api/market/saved-searches",
-  );
+  const isModerator = moderation.ok;
   const notifications: Notification[] = [];
   if (savedSearches.ok) {
     for (const s of savedSearches.value.items) {
@@ -56,6 +57,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
           <Link className="button secondary" href="/my/import">استيراد CSV</Link>
           <Link className="button secondary" href="/my/projects">مشاريع على المخطط</Link>
           <Link className="button secondary" href="/my/contractor">ملف المقاول</Link>
+          {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة</Link> : null}
           <Link className="button secondary" href="/my/settings">⚙ الإعدادات</Link>
           <form action={logout}>
             <button className="button secondary" type="submit">تسجيل الخروج</button>

@@ -50,6 +50,23 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Access_answers_no_content_to_moderators_only()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/access")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/access")).StatusCode);
+
+        HttpResponseMessage allowed = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/access");
+        Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
+        Assert.Equal("no-store", allowed.Headers.CacheControl?.ToString());
+        Assert.Empty(await allowed.Content.ReadAsByteArrayAsync());
+
+        using var nobody = new TestApiFactory([]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nobody.ClientFor(ModeratorId).GetAsync("/api/moderation/access")).StatusCode);
+    }
+
+    [Fact]
     public async Task Report_then_suspend_hides_listing_and_reinstate_restores_it()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
