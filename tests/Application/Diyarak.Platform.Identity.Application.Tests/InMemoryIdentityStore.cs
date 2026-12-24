@@ -33,7 +33,8 @@ internal sealed class InMemoryIdentityStore
     : IPhoneVerificationChallengeRepository,
       IPhoneAccountRepository,
       IIdentityUnitOfWork,
-      IUserSessionRepository
+      IUserSessionRepository,
+      ISignInDataRetentionStore
 {
     private readonly List<UserSession> _stagedSessions = [];
 
@@ -108,6 +109,25 @@ internal sealed class InMemoryIdentityStore
     {
         _stagedAccounts.Add((account, tokenIdentity));
         return Task.CompletedTask;
+    }
+
+    public Task<int> DeleteChallengesIssuedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Delete(Challenges, challenge => challenge.IssuedAt < cutoff, limit));
+
+    public Task<int> DeleteSessionsEndedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Delete(Sessions, session => session.ExpiresAt < cutoff || session.RevokedAt < cutoff, limit));
+
+    /// <summary>Number of deletions each retention call made, in order.</summary>
+    public List<int> RetentionBatches { get; } = [];
+
+    private int Delete<T>(Dictionary<Guid, T> rows, Func<T, bool> stale, int limit)
+    {
+        Guid[] ids = [.. rows.Where(row => stale(row.Value)).Select(row => row.Key).Take(limit)];
+        foreach (Guid id in ids)
+            rows.Remove(id);
+
+        RetentionBatches.Add(ids.Length);
+        return ids.Length;
     }
 
     public Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default)

@@ -148,6 +148,7 @@ builder.Services.AddPayments();
 // After phone authentication, which registers the SMS gateway the alerts reuse.
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
+builder.Services.AddSignInDataCleanup(builder.Configuration);
 
 builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IListingPhotoStorage>(
