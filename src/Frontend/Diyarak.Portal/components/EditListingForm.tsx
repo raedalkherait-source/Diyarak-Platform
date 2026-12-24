@@ -1,17 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { updateListing, type EditListingState } from "@/app/my/actions";
+import { useState } from "react";
 import { Options } from "@/components/Options";
+import { useFormPost } from "@/lib/formClient";
+import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/listingFormStates";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import type { ManagementListing } from "@/lib/managementApi";
 
 /** Edits offer, headline, price and contact of a Draft, Published or Paused listing. */
 export function EditListingForm({ listing }: { listing: ManagementListing }) {
-  const [state, action, pending] = useActionState<EditListingState, FormData>(
-    (previous, form) => updateListing(listing.listingId, listing.version, previous, form),
-    {},
-  );
+  const { state, pending, onSubmit } = useFormPost<ListingFormState>(listingFormUrl(listing.listingId, "edit"), listingFormFailed);
 
   const submitted = state.values;
   const value = (name: string, fallback: string) =>
@@ -24,7 +22,8 @@ export function EditListingForm({ listing }: { listing: ManagementListing }) {
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
   return (
-    <form action={action} className="listing-form" noValidate>
+    <form onSubmit={onSubmit} className="listing-form" noValidate>
+      <input type="hidden" name="version" value={listing.version} />
       {state.formError ? <p className="form-error" role="alert">{state.formError}</p> : null}
       <div className="form-grid">
         <label className="field">

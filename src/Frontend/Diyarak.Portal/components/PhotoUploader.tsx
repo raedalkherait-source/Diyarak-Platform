@@ -1,13 +1,33 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { uploadPhoto } from "@/app/my/actions";
+import { useEffect, useState } from "react";
+import { loadPage, postForm } from "@/lib/formClient";
+import { isLocation } from "@/lib/formReply";
+import { listingFormUrl, photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
+import { photosPage } from "@/lib/photoOrder";
 
+/** Where the refusals of the last uploads wait while the page loads afresh to show the new photos. */
+const failuresKey = (listingId: string) => `diyarak.photo-upload-failures.${listingId}`;
+
+/**
+ * Uploads the chosen photos one by one, then loads the page afresh at the photos (ADR-0100): as a
+ * server action and a refresh in place, the new photos often never appeared on published listings.
+ */
 export function PhotoUploader({ listingId, remaining }: { listingId: string; remaining: number }) {
-  const router = useRouter();
   const [progress, setProgress] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(failuresKey(listingId));
+      if (saved === null) return;
+      window.sessionStorage.removeItem(failuresKey(listingId));
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed)) setErrors(parsed.filter((item): item is string => typeof item === "string"));
+    } catch {
+      // No storage (private mode, ...): the refusals are not shown again.
+    }
+  }, [listingId]);
 
   async function onChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []).slice(0, remaining);
@@ -15,17 +35,33 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     if (files.length === 0) return;
 
     const failures: string[] = [];
+    let uploaded = 0;
     for (const [index, file] of files.entries()) {
       setProgress(`جارٍ رفع الصورة ${index + 1} من ${files.length}…`);
       const form = new FormData();
       form.set("photo", file);
-      const result = await uploadPhoto(listingId, form);
-      if (!result.ok) failures.push(`${file.name}: ${result.error}`);
+      const reply = (await postForm<PhotoUploadState>(listingFormUrl(listingId, "photos/upload"), form)) ?? photoUploadFailed;
+      if (isLocation(reply)) {
+        // Signed out meanwhile.
+        loadPage(reply.location);
+        return;
+      }
+      if (reply.ok) uploaded += 1;
+      else failures.push(`${file.name}: ${reply.error ?? photoUploadFailed.error}`);
     }
 
-    setProgress(null);
-    setErrors(failures);
-    router.refresh();
+    if (uploaded === 0) {
+      setProgress(null);
+      setErrors(failures);
+      return;
+    }
+
+    try {
+      if (failures.length > 0) window.sessionStorage.setItem(failuresKey(listingId), JSON.stringify(failures));
+    } catch {
+      // No storage: the page still shows the new photos.
+    }
+    loadPage(photosPage(listingId));
   }
 
   if (remaining <= 0) return <p className="notice">وصلت إلى الحد الأقصى من الصور.</p>;

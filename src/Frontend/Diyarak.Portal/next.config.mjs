@@ -15,7 +15,11 @@ const nextConfig = {
     minimumCacheTTL: 31536000,
   },
   experimental: {
-    // Photo uploads go through a server action, one file per call (API limit: 10 MB).
+    // Photo uploads post one file per request to a route handler (API limit: 10 MB, ADR-0100).
+    // Requests pass through the middleware, which keeps only the first 10 MiB of a body unless
+    // told otherwise, and a 10 MiB photo is a little more than that as a form post.
+    middlewareClientMaxBodySize: "11mb",
+    // The bulk CSV import is still a server action.
     serverActions: { bodySizeLimit: "11mb" },
   },
   // No rewrites(): they are fixed when the image is built, and the container build has no

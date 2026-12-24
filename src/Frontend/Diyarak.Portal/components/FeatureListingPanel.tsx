@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { createPaymentOrder, type PaymentFormState } from "@/app/my/actions";
+import { useState } from "react";
+import { useFormPost } from "@/lib/formClient";
+import { listingFormUrl, paymentFailed, type PaymentFormState } from "@/lib/listingFormStates";
 
 export interface PaymentCatalog {
   products: { product: string; days: number; amount: number; currency: string }[];
@@ -42,10 +43,7 @@ export function FeatureListingPanel({
   featuredUntil: string | null;
   orders: PaymentOrderView[];
 }) {
-  const [state, action, pending] = useActionState<PaymentFormState, FormData>(
-    (previous, form) => createPaymentOrder(listingId, previous, form),
-    {},
-  );
+  const { state, pending, onSubmit } = useFormPost<PaymentFormState>(listingFormUrl(listingId, "payment"), paymentFailed);
   const [method, setMethod] = useState(catalog.methods[0]?.method ?? "");
   const instructions = catalog.methods.find((item) => item.method === method)?.instructions;
   const pendingOrder = orders.find((order) => order.status === "Pending");
@@ -66,7 +64,7 @@ export function FeatureListingPanel({
           {methodLabels[pendingOrder.method] ?? pendingOrder.method} · رقم العملية <bdi>{pendingOrder.reference}</bdi>. سيُفعّل التمييز بعد تأكيد وصول المبلغ.
         </p>
       ) : (
-        <form action={action} className="listing-form" noValidate>
+        <form onSubmit={onSubmit} className="listing-form" noValidate>
           {lastRejected?.decisionNote ? <p className="form-error" role="alert">رُفض الطلب السابق: {lastRejected.decisionNote}</p> : null}
           {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
           <div className="intent-tabs" role="radiogroup" aria-label="مدة التمييز">
