@@ -54,7 +54,10 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
 
     public long SizeBytes { get; }
 
-    /// <summary>Zero-based display order; position <c>0</c> is the cover photo.</summary>
+    /// <summary>
+    /// Zero-based display order; the first photo is the cover. Reordering and deleting keep
+    /// positions contiguous from <c>0</c> (ADR-0099).
+    /// </summary>
     public int Position { get; }
 
     public DateTimeOffset UploadedAt { get; }

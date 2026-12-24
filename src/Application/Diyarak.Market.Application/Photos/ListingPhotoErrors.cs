@@ -35,6 +35,16 @@ public static class ListingPhotoErrors
             "market.listing_photo.concurrent_modification",
             "Another photo was added at the same time. Try again.");
 
+    public static Error InvalidOrder { get; } =
+        Error.Validation(
+            "market.listing_photo.invalid_order",
+            $"The order must list each photo of the Listing once, at most {ListingPhoto.MaximumPhotosPerListing} photos.");
+
+    public static Error OrderOutdated { get; } =
+        Error.Conflict(
+            "market.listing_photo.order_outdated",
+            "The photos changed since they were loaded. Reload them and try again.");
+
     public static Error Empty { get; } =
         Error.Validation(
             "market.listing_photo.empty",

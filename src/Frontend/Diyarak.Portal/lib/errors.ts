@@ -22,6 +22,8 @@ const messages: Record<string, string> = {
   "market.listing_photo.limit_reached": "وصلت إلى الحد الأقصى (30 صورة).",
   "market.listing_photo.listing_not_editable": "لا يمكن تعديل صور إعلان منتهٍ.",
   "market.listing_photo.concurrent_modification": "حدث تعارض أثناء الرفع. حاول مجدداً.",
+  "market.listing_photo.invalid_order": "تعذّر تغيير ترتيب الصور. حدّث الصفحة وحاول مجدداً.",
+  "market.listing_photo.order_outdated": "تغيّرت الصور في مكان آخر. حدّث الصفحة وحاول مجدداً.",
   "market.contractor.already_exists": "لديك ملف مقاول بالفعل. عدّله من هذه الصفحة.",
   "market.contractor.cannot_delete_published": "ألغِ نشر الملف قبل حذفه.",
   "market.contractor.concurrent_modification": "تغيّر الملف في مكان آخر. حدّث الصفحة وحاول مجدداً.",

@@ -25,6 +25,19 @@ public interface IListingPhotoRepository
     public Task DeleteAsync(
         ListingPhoto photo,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives the Listing's photos the positions <c>0</c> to <c>n - 1</c> in the order of
+    /// <paramref name="photoIds"/> (ADR-0099). Run it inside a transaction.
+    /// </summary>
+    /// <returns>
+    /// <c>false</c> when the Listing's photos are no longer exactly <paramref name="photoIds"/>,
+    /// or one of them was changed or deleted meanwhile; nothing is saved then.
+    /// </returns>
+    public Task<bool> TryReorderAsync(
+        Guid listingId,
+        IReadOnlyList<Guid> photoIds,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Stores photo binaries by opaque key (local disk, S3-compatible object storage, ...).</summary>

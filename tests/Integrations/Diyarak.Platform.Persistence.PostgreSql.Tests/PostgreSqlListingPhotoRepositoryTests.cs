@@ -2,6 +2,7 @@ using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -78,7 +79,94 @@ public sealed class PostgreSqlListingPhotoRepositoryTests
                 index.Properties.Single().Name == nameof(MarketListingPhotoRecord.StorageKey));
         Assert.Contains(
             entity.GetCheckConstraints(),
-            constraint => constraint.Name == "ck_market_listing_photos_position_range");
+            constraint => constraint.Name == "ck_market_listing_photos_position_range" &&
+                constraint.Sql == $"position >= 0 AND position < {2 * ListingPhoto.MaximumPhotosPerListing}");
+    }
+
+    [Fact]
+    public async Task Reorder_numbers_the_photos_in_the_given_order_and_refuses_an_outdated_one()
+    {
+        string database = Guid.NewGuid().ToString();
+        Guid listingId = Guid.NewGuid();
+        Guid other = Guid.NewGuid();
+        ListingPhoto[] photos = [CreatePhoto(listingId, 0, ListingPhotoFormat.Jpeg), CreatePhoto(listingId, 3, ListingPhotoFormat.Png), CreatePhoto(listingId, 7, ListingPhotoFormat.Webp)];
+        ListingPhoto unrelated = CreatePhoto(other, 0, ListingPhotoFormat.Jpeg);
+
+        await using (PlatformDbContext context = CreateContext(database))
+        {
+            var repository = new PostgreSqlListingPhotoRepository(context);
+            foreach (ListingPhoto photo in photos.Append(unrelated))
+                Assert.True(await repository.TryAddAsync(photo));
+        }
+
+        await using (PlatformDbContext context = CreateContext(database))
+        {
+            var repository = new PostgreSqlListingPhotoRepository(context);
+
+            Assert.True(await repository.TryReorderAsync(listingId, [photos[2].Id, photos[0].Id, photos[1].Id]));
+            Assert.False(await repository.TryReorderAsync(listingId, [photos[0].Id, photos[1].Id]));
+            Assert.False(await repository.TryReorderAsync(listingId, [photos[0].Id, photos[1].Id, unrelated.Id]));
+            Assert.True(await repository.TryReorderAsync(other, [unrelated.Id]));
+        }
+
+        await using (PlatformDbContext context = CreateContext(database))
+        {
+            var repository = new PostgreSqlListingPhotoRepository(context);
+            IReadOnlyList<ListingPhoto> reordered = await repository.ListByListingAsync(listingId);
+
+            Assert.Equal([photos[2].Id, photos[0].Id, photos[1].Id], reordered.Select(photo => photo.Id));
+            Assert.Equal([0, 1, 2], reordered.Select(photo => photo.Position));
+            Assert.Equal(0, Assert.Single(await repository.ListByListingAsync(other)).Position);
+        }
+    }
+
+    [Fact]
+    public async Task Reorder_saves_nothing_when_a_photo_was_deleted_meanwhile()
+    {
+        string database = Guid.NewGuid().ToString();
+        Guid listingId = Guid.NewGuid();
+        ListingPhoto first = CreatePhoto(listingId, 0, ListingPhotoFormat.Jpeg);
+        ListingPhoto second = CreatePhoto(listingId, 1, ListingPhotoFormat.Png);
+
+        await using (PlatformDbContext seed = CreateContext(database))
+        {
+            var repository = new PostgreSqlListingPhotoRepository(seed);
+            Assert.True(await repository.TryAddAsync(first));
+            Assert.True(await repository.TryAddAsync(second));
+        }
+
+        // Another request deletes a photo after the reorder loaded them and before it saves.
+        await using var context = new PlatformDbContext(
+            new DbContextOptionsBuilder<PlatformDbContext>()
+                .UseInMemoryDatabase(database)
+                .AddInterceptors(new DeleteBeforeFirstSave(database, first))
+                .Options);
+
+        Assert.False(await new PostgreSqlListingPhotoRepository(context).TryReorderAsync(listingId, [second.Id, first.Id]));
+        Assert.Empty(context.ChangeTracker.Entries());
+
+        await using PlatformDbContext check = CreateContext(database);
+        Assert.Equal(1, Assert.Single(await new PostgreSqlListingPhotoRepository(check).ListByListingAsync(listingId)).Position);
+    }
+
+    private sealed class DeleteBeforeFirstSave(string database, ListingPhoto photo) : SaveChangesInterceptor
+    {
+        private bool _deleted;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_deleted)
+            {
+                _deleted = true;
+                await using PlatformDbContext other = CreateContext(database);
+                await new PostgreSqlListingPhotoRepository(other).DeleteAsync(photo, cancellationToken);
+            }
+
+            return result;
+        }
     }
 
     [Fact]

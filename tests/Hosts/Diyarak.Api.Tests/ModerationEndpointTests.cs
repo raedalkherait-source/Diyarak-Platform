@@ -377,6 +377,9 @@ public sealed class ModerationEndpointTests
 
         public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        public Task<bool> TryReorderAsync(Guid listingId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
         public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>

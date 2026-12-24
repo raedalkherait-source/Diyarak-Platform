@@ -86,7 +86,7 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
         ) : (
           <ul className="photo-grid" role="list">
             {photos.map((photo, index) => (
-              <li key={photo.photoId}>
+              <li key={photo.photoId} className="photo-frame">
                 {/* Opens the full photo in a new tab, to check details the thumbnail crops. */}
                 <a href={moderationPhotoSrc(listing.listingId, photo.photoId)} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

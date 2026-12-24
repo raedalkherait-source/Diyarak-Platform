@@ -4,10 +4,8 @@ import { publicListingsTag } from "@/lib/api";
 import { isListingId } from "@/lib/contact";
 import { managementFetch } from "@/lib/managementApi";
 import { ownerStatusCall } from "@/lib/ownerListingStatus";
+import { isSameSiteFormPost, noStore, redirectTarget, seeOther } from "@/lib/formPost";
 import { getSessionToken } from "@/lib/session";
-import { siteUrl } from "@/lib/site";
-
-const noStore = { "Cache-Control": "no-store" };
 
 /**
  * The owner's status buttons on the listing page: pause, resume, close and ask for a review
@@ -18,10 +16,7 @@ const noStore = { "Cache-Control": "no-store" };
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
 
-  // A form post always carries Origin; anything from another site is refused.
-  const origin = request.headers.get("origin");
-  if (!origin || (origin !== request.nextUrl.origin && origin !== new URL(siteUrl()).origin))
-    return new Response(null, { status: 403, headers: noStore });
+  if (!isSameSiteFormPost(request)) return new Response(null, { status: 403, headers: noStore });
 
   if (!(await getSessionToken())) return seeOther("/login");
 
@@ -59,16 +54,4 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
   return seeOther(isListingId(id) ? `/my/listings/${id}` : "/my");
-}
-
-function seeOther(location: string): Response {
-  return new Response(null, { status: 303, headers: { Location: location, ...noStore } });
-}
-
-/** The path a Next.js redirect() was heading to; only same-site paths. */
-function redirectTarget(error: unknown): string | null {
-  const digest = typeof error === "object" && error !== null && "digest" in error ? error.digest : null;
-  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT;")) return null;
-  const target = digest.split(";").slice(2, -2).join(";");
-  return target.startsWith("/") && !target.startsWith("//") ? target : null;
 }

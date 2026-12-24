@@ -186,6 +186,9 @@ public sealed class ListingFavoriteUseCaseTests
 
         public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public Task<bool> TryReorderAsync(Guid listingId, IReadOnlyList<Guid> photoIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
     }
 
     private sealed class Listings(MarketListing listing) : IMarketListingRepository
