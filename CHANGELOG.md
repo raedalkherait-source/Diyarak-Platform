@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix uploads accepting photos with too many pixels, which strained image resizing (ADR-0104)
 - Fix owner and moderator listing pages loading every photo whole, by showing small previews (ADR-0103)
 - Add reporting reviews to moderators, and fix listing reports being refused behind the proxy (ADR-0102)
 - Fix owner and admin pages often not showing a saved change, by removing their loading skeletons (ADR-0101)
