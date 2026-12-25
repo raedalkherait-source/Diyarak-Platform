@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add optional pausing of listings nobody confirms, after asking their publishers by SMS a week before (ADR-0110)
 - Add withdrawing a listing from review, and tell publishers before they publish that it will be reviewed (ADR-0109)
 - Add optional review before publication, so moderators approve or reject the first listings of new publishers (ADR-0108)
 - Add moderator management from the review panel for administrators (ADR-0107)
