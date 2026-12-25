@@ -8,7 +8,6 @@ const redirect = vi.fn((url: string) => {
 
 vi.mock("@/lib/managementApi", () => ({ managementFetch, publicPost: vi.fn() }));
 vi.mock("@/lib/session", () => ({ clearSession, getRefreshToken: vi.fn() }));
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 

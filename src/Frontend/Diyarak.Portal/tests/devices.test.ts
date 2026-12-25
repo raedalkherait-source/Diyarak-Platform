@@ -6,7 +6,6 @@ const publicPost = vi.fn();
 
 vi.mock("@/lib/managementApi", () => ({ managementFetch, publicPost }));
 vi.mock("@/lib/session", () => ({ clearSession: vi.fn(), getRefreshToken: vi.fn(), setSessionTokens: vi.fn() }));
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath, revalidateTag: vi.fn() }));
 

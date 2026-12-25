@@ -81,6 +81,8 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddJsonDefaults();
 builder.Services.AddRequestDecompressionDefaults();
 builder.Services.AddResponseCompressionDefaults();
+// Listings, agencies, contractors and projects are not cached: an answer from before one was sold,
+// hidden or deleted would outlive it (ADR-0111).
 builder.Services.AddOutputCache(options =>
 {
     options.AddPolicy("Public", policy =>

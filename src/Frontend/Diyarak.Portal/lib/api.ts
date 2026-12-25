@@ -3,40 +3,40 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { nearestForwardedFor } from "./contact";
 import type { PublicAgencyProfile } from "./agency";
+import { publicAnswer } from "./publicCache";
 import type { PublicListing, PublicListingPage } from "./types";
-import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
+import { ApiUnavailableError, fetchTextWithDeadline, timeoutFrom } from "./resilience";
 
 export { ApiUnavailableError, orNull, orUnavailable, unavailable } from "./resilience";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
 
-/** Cache tag of every public listing response; invalidated when listings change or a saved search opens. */
-export const publicListingsTag = "public-listings";
-
 /** Public pages give up on the API after this long and show a friendly "unavailable" state. */
 const timeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 8000);
 
 async function getJson<T>(path: string): Promise<T | null> {
-  let response: Response;
   // Forward the visitor address so the API's per-client rate limit does not treat every
   // server-rendered page as coming from the portal itself (requires ReverseProxy:KnownProxies).
+  // Reading it also keeps these pages rendered per request, never at build time.
   const requestHeaders: Record<string, string> = { Accept: "application/json" };
   const client = nearestForwardedFor((await headers()).get("x-forwarded-for"));
   if (client) requestHeaders["X-Forwarded-For"] = client;
 
-  response = await fetchWithDeadline(
-    `${apiUrl}${path}`,
-    { headers: requestHeaders, next: { revalidate: 30, tags: [publicListingsTag] } },
-    timeoutMs,
-  );
+  const body = await publicAnswer(path, () => readApi(path, requestHeaders));
+  // Parsed for each caller, so no page can change what the next one gets.
+  return body === null ? null : (JSON.parse(body) as T);
+}
 
-  if (response.status === 404 || response.status === 400) return null;
-  if (!response.ok) {
-    const failure = new ApiUnavailableError(`Diyarak API returned ${response.status} for ${path}`);
+/** The body of a 200 answer, or null when the API has no such item. */
+async function readApi(path: string, requestHeaders: Record<string, string>): Promise<string | null> {
+  const { status, body } = await fetchTextWithDeadline(`${apiUrl}${path}`, { headers: requestHeaders, cache: "no-store" }, timeoutMs);
+  if (status === 404 || status === 400) return null;
+  if (status !== 200) {
+    const failure = new ApiUnavailableError(`Diyarak API returned ${status} for ${path}`);
     console.error(failure.message);
     throw failure;
   }
-  return (await response.json()) as T;
+  return body;
 }
 
 export function searchListings(query: URLSearchParams): Promise<PublicListingPage | null> {

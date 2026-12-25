@@ -1,9 +1,9 @@
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
-import { publicListingsTag } from "@/lib/api";
 import { isListingId } from "@/lib/contact";
 import { managementFetch } from "@/lib/managementApi";
 import { ownerStatusCall } from "@/lib/ownerListingStatus";
+import { refreshPublicPages } from "@/lib/publicCache";
 import { isSameSiteFormPost, noStore, redirectTarget, seeOther } from "@/lib/formPost";
 import { getSessionToken } from "@/lib/session";
 
@@ -42,8 +42,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   revalidatePath("/my");
   revalidatePath(`/my/listings/${id}`);
-  revalidatePath(`/listings/${id}`);
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   return seeOther(`/my/listings/${id}?notice=${ok ? call.success : call.failure}`);
 }
 

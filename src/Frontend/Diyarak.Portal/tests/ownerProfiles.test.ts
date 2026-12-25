@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const managementFetch = vi.fn();
 const revalidatePath = vi.fn();
+const revalidateTag = vi.fn();
 
 class Redirect extends Error {
   constructor(readonly location: string) {
@@ -13,8 +14,7 @@ class Redirect extends Error {
 
 vi.mock("@/lib/managementApi", () => ({ managementFetch, publicPost: vi.fn() }));
 vi.mock("@/lib/session", () => ({ clearSession: vi.fn(), getRefreshToken: vi.fn() }));
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
-vi.mock("next/cache", () => ({ revalidatePath, revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath, revalidateTag }));
 vi.mock("next/navigation", () => ({
   redirect: (location: string) => {
     throw new Redirect(location);
@@ -41,6 +41,7 @@ async function redirectOf(action: Promise<unknown>): Promise<string> {
 beforeEach(() => {
   managementFetch.mockReset();
   revalidatePath.mockReset();
+  revalidateTag.mockReset();
 });
 
 describe("off-plan project actions", () => {
@@ -57,7 +58,8 @@ describe("off-plan project actions", () => {
     managementFetch.mockResolvedValue({ ok: true, value: null });
 
     expect(await redirectOf(actions.toggleOffPlanPublish(id, 2, true))).toBe("/my/projects?notice=published");
-    expect(revalidatePath.mock.calls.map(([path]) => path)).toEqual(["/my/projects", "/projects", `/projects/${id}`]);
+    expect(revalidatePath).toHaveBeenCalledWith("/my/projects");
+    expect(revalidateTag).toHaveBeenCalledWith("public-pages");
   });
 
   it("deletes only after the box is ticked", async () => {
@@ -112,7 +114,7 @@ describe("contractor profile actions", () => {
     await actions.updateContractor(id, {}, form({ version: "5", name: "ورشة", governorate: "Damascus", phone: "0944111222" }));
 
     expect(managementFetch.mock.calls[0]?.[1]?.json).toMatchObject({ version: 5, name: "ورشة" });
-    expect(revalidatePath.mock.calls.map(([path]) => path)).toContain(`/contractors/${id}`);
+    expect(revalidateTag).toHaveBeenCalledWith("public-pages");
   });
 });
 

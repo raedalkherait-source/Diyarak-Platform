@@ -1,10 +1,10 @@
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
-import { publicListingsTag } from "@/lib/api";
 import { isListingId } from "@/lib/contact";
 import { isSameSiteFormPost, noStore, redirectTarget, seeOther } from "@/lib/formPost";
 import { managementFetch, type ManagementPhoto } from "@/lib/managementApi";
 import { isPhotoMove, movedOrder, photosPage, type PhotoMove } from "@/lib/photoOrder";
+import { refreshPublicPages } from "@/lib/publicCache";
 import { getSessionToken } from "@/lib/session";
 
 /**
@@ -87,6 +87,5 @@ async function deletePhoto(listingId: string, photoId: string): Promise<string |
 /** The cover shows on the public page and in search results. */
 function photosChanged(listingId: string): void {
   revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }

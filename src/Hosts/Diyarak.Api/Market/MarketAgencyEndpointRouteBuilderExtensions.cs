@@ -12,7 +12,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     public static IEndpointRouteBuilder MapPublicAgencyEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        endpoints.MapGet("/api/market/public/agencies/{agencyId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Agencies").WithSummary("Get a public agency profile").WithName("GetPublicAgency");
+        endpoints.MapGet("/api/market/public/agencies/{agencyId}", GetPublicAsync).AllowAnonymous().WithTags("Agencies").WithSummary("Get a public agency profile").WithName("GetPublicAgency");
         return endpoints;
     }
 

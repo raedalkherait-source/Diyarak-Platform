@@ -7,7 +7,6 @@ const managementFetch = vi.fn();
 const revalidatePath = vi.fn();
 
 vi.mock("@/lib/managementApi", () => ({ managementFetch }));
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 vi.mock("next/cache", () => ({ revalidatePath, revalidateTag: vi.fn() }));
 
 const { assignPackage, revokePackage } = await import("@/app/admin/actions");

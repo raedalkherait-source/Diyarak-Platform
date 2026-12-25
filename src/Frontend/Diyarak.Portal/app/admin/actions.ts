@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
-import { publicListingsTag } from "@/lib/api";
+import { revalidatePath } from "next/cache";
 import { isListingId } from "@/lib/contact";
 import { managementFetch } from "@/lib/managementApi";
+import { refreshPublicPages } from "@/lib/publicCache";
 
 const actions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports", "approve", "reject"]);
 const actionsWithNote = new Set(["suspend", "keep-suspended", "reject"]);
@@ -22,9 +22,8 @@ export async function moderate(listingId: string, form: FormData): Promise<void>
 
   revalidatePath("/admin");
   revalidatePath(`/admin/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
   // Approving, suspending and reinstating add a listing to search results or take it out.
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }
 
 const agencyDecisions = new Set(["verify", "reject"]);
@@ -42,9 +41,8 @@ export async function decideAgency(agencyId: string, form: FormData): Promise<vo
   });
 
   revalidatePath("/admin");
-  revalidatePath(`/agencies/${agencyId}`);
   // The badge appears on every listing of the agency.
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }
 
 const paymentDecisions = new Set(["confirm", "reject"]);
@@ -63,7 +61,7 @@ export async function decidePayment(orderId: string, form: FormData): Promise<vo
 
   revalidatePath("/admin");
   // A confirmed payment changes search order and badges.
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }
 
 export async function assignPackage(agencyId: string, form: FormData): Promise<void> {
@@ -110,7 +108,7 @@ export async function removeReview(reviewId: string, form: FormData): Promise<vo
 
   revalidatePath("/admin/reviews");
   // Ratings show on agency pages, contractor cards and listings of agencies.
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }
 
 /** Keeps a reported review and dismisses its reports (ADR-0102). The review stays public as it was. */
