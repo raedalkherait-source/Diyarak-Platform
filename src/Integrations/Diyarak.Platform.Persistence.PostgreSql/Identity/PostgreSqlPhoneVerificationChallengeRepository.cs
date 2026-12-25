@@ -88,6 +88,7 @@ internal sealed class PostgreSqlPhoneVerificationChallengeRepository
             ExpiresAt = challenge.ExpiresAt,
             FailedAttempts = challenge.FailedAttempts,
             ConsumedAt = challenge.ConsumedAt,
+            DeliveryFailed = challenge.DeliveryFailed,
         };
 
     private static PhoneVerificationChallenge ToDomain(
@@ -99,5 +100,6 @@ internal sealed class PostgreSqlPhoneVerificationChallengeRepository
             record.IssuedAt,
             record.ExpiresAt,
             record.FailedAttempts,
-            record.ConsumedAt);
+            record.ConsumedAt,
+            record.DeliveryFailed);
 }

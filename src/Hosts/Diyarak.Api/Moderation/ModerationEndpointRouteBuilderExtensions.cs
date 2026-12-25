@@ -226,7 +226,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
             status.PhotoBackupAt,
             status.Space?.FreeBytes,
             status.Space?.TotalBytes,
-            status.StuckPhotoFiles));
+            status.StuckPhotoFiles,
+            status.SignInCodes.FailedPhones,
+            status.SignInCodes.UnusedPhones));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -408,7 +410,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
         DateTimeOffset? PhotoBackupAt,
         long? FreeBytes,
         long? TotalBytes,
-        int StuckPhotoFiles);
+        int StuckPhotoFiles,
+        int FailedCodePhones,
+        int UnusedCodePhones);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 
