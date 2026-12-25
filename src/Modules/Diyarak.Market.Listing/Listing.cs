@@ -214,6 +214,20 @@ public sealed class Listing : AggregateRoot<Guid>
         ReviewRequestedAt = null;
     }
 
+    /// <summary>
+    /// The publisher takes back a listing waiting for review (ADR-0109). It returns to Draft, where it
+    /// can be edited, sent again or deleted.
+    /// </summary>
+    public void WithdrawFromReview()
+    {
+        if (Status != ListingStatus.PendingReview)
+            throw new InvalidOperationException(
+                "Only a listing waiting for review can be withdrawn from review.");
+
+        Status = ListingStatus.Draft;
+        ReviewRequestedAt = null;
+    }
+
     /// <summary>Hides a Published listing temporarily.</summary>
     public void Pause()
     {

@@ -89,12 +89,16 @@ public static class OwnerNoticeRules
         };
     }
 
-    /// <summary>Whether the listing is still in the state the notice describes.</summary>
-    public static bool StillApplies(OwnerNoticeKind kind, ListingStatus status) => kind switch
+    /// <summary>
+    /// Whether the listing is still in the state the notice describes. A rejection applies only while
+    /// the draft still carries the moderator's note: a draft sent again and then withdrawn from review
+    /// (ADR-0109) no longer does.
+    /// </summary>
+    public static bool StillApplies(OwnerNoticeKind kind, ListingStatus status, bool hasModerationNote) => kind switch
     {
         OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended => status == ListingStatus.Suspended,
         OwnerNoticeKind.ListingReinstated or OwnerNoticeKind.ListingApproved => status == ListingStatus.Published,
-        OwnerNoticeKind.ListingRejected => status == ListingStatus.Draft,
+        OwnerNoticeKind.ListingRejected => status == ListingStatus.Draft && hasModerationNote,
         _ => false,
     };
 
@@ -217,7 +221,7 @@ public sealed class SendOwnerNoticesUseCase(
         {
             case OwnerNoticeSubject.Listing:
                 MarketListing? listing = await listings.FindByIdAsync(notice.SubjectId, cancellationToken);
-                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing.Status) ? listing.PublisherUserId : null;
+                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing.Status, listing.ModerationNote is not null) ? listing.PublisherUserId : null;
 
             case OwnerNoticeSubject.Agency:
                 Agency? agency = await agencies.FindByIdAsync(notice.SubjectId, cancellationToken);

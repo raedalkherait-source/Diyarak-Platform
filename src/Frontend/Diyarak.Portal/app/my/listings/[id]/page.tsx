@@ -41,6 +41,8 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "status-failed": ["تعذر تغيير حالة الإعلان. حدّث الصفحة وحاول مجدداً.", "form-error"],
   "review-requested": ["تم إرسال طلب المراجعة. سيراجع فريق ديارك الإعلان، وستجد القرار هنا.", "success"],
   "review-request-failed": ["تعذر إرسال طلب المراجعة. حدّث الصفحة وحاول مجدداً.", "form-error"],
+  withdrawn: ["سحبت الإعلان من المراجعة وعاد مسودة. يمكنك تعديله ثم إرساله مجدداً، أو حذفه.", "success"],
+  "withdraw-failed": ["تعذر سحب الإعلان من المراجعة. ربما راجعه فريق ديارك للتو، وحالته الحالية ظاهرة في هذه الصفحة.", "form-error"],
 };
 
 /** Shown in the photos section, where the photo buttons return to (ADR-0099). */
@@ -59,9 +61,14 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   const listing = await managementFetch<ManagementListing>(`/api/market/listings/${id}`);
   if (!listing.ok) notFound();
 
-  const photos = await managementFetch<{ items: ManagementPhoto[] }>(`/api/market/listings/${id}/photos`);
-  const items = photos.ok ? photos.value.items : [];
   const value = listing.value;
+  // A draft's publish button says beforehand whether it publishes or sends for review (ADR-0109).
+  const [photos, review] = await Promise.all([
+    managementFetch<{ items: ManagementPhoto[] }>(`/api/market/listings/${id}/photos`),
+    value.status === "Draft" ? managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication") : null,
+  ]);
+  const items = photos.ok ? photos.value.items : [];
+  const reviewBeforePublication = review?.ok === true && review.value.required === true;
   const editable = value.status !== "Closed";
 
   const stats =
@@ -151,7 +158,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>لم توافق الإدارة على نشر هذا الإعلان</h2>
           <p className="form-error" role="alert">{value.moderationNote}</p>
-          <p className="notice">صحّح ذلك بتعديل الإعلان أو صوره، ثم انشره مرة أخرى من قسم «النشر» أسفل الصفحة ليراجعه فريق ديارك.</p>
+          <p className="notice">
+            {reviewBeforePublication
+              ? "صحّح ذلك بتعديل الإعلان أو صوره، ثم أرسله مرة أخرى من قسم «النشر» أسفل الصفحة ليراجعه فريق ديارك."
+              : "صحّح ذلك بتعديل الإعلان أو صوره، ثم انشره من قسم «النشر» أسفل الصفحة."}
+          </p>
         </section>
       ) : null}
 
@@ -165,6 +176,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
             يراجع فريق ديارك الإعلانات قبل نشرها، وسيظهر للزوار فور الموافقة عليه. ستصلك رسالة بالقرار، ويمكنك متابعة التعديل
             حتى ذلك الحين؛ سيراجع الفريق نسخته الحالية.
           </p>
+          <p className="notice">إذا لم تعد تريد نشره الآن، اسحبه من المراجعة ليعود مسودة، ثم احذفه أو أرسله لاحقاً.</p>
+          <form method="post" action={statusAction}>
+            <input type="hidden" name="action" value="withdraw" />
+            <button className="button secondary" type="submit">سحب من المراجعة</button>
+          </form>
         </section>
       ) : null}
 
@@ -267,7 +283,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {value.status === "Draft" ? (
         <section className="panel">
           <h2>النشر</h2>
-          <PublishButton listingId={id} version={value.version} photoCount={items.length} />
+          <PublishButton listingId={id} version={value.version} photoCount={items.length} reviewBeforePublication={reviewBeforePublication} />
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
             <p className="notice">ستُحذف المسودة وصورها وتفاصيل العقار نهائياً، ولا يمكن التراجع عن ذلك.</p>

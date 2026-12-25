@@ -3,16 +3,37 @@
 import { useFormPost } from "@/lib/formClient";
 import { listingFormUrl, publishFailed, type PublishState } from "@/lib/listingFormStates";
 
-export function PublishButton({ listingId, version, photoCount }: { listingId: string; version: number; photoCount: number }) {
+/**
+ * The draft's publish button. When the API says this publisher's drafts wait for a moderator
+ * (ADR-0108), it says so before it is pressed (ADR-0109); the 202 reply still leads to the
+ * "submitted" notice if the setting changes in between.
+ */
+export function PublishButton({
+  listingId,
+  version,
+  photoCount,
+  reviewBeforePublication,
+}: {
+  listingId: string;
+  version: number;
+  photoCount: number;
+  reviewBeforePublication: boolean;
+}) {
   const { state, pending, onSubmit } = useFormPost<PublishState>(listingFormUrl(listingId, "publish"), publishFailed);
 
   return (
     <form onSubmit={onSubmit} className="publish">
       <input type="hidden" name="version" value={version} />
       {photoCount === 0 ? <p className="notice">ننصح بإضافة صورة واحدة على الأقل قبل النشر.</p> : null}
+      {reviewBeforePublication ? (
+        <p className="notice">
+          سيراجع فريق ديارك هذا الإعلان قبل نشره، ويظهر للزوار بعد الموافقة عليه. ستصلك رسالة بالقرار، ويمكنك تعديله
+          أثناء المراجعة أو سحبه منها.
+        </p>
+      ) : null}
       <p className="notice">يمكنك تعديل الإعلان وصوره بعد النشر، أو إيقافه مؤقتاً في أي وقت.</p>
       <button className="button" type="submit" disabled={pending}>
-        {pending ? "جارٍ النشر…" : "نشر الإعلان"}
+        {reviewBeforePublication ? (pending ? "جارٍ الإرسال…" : "إرسال للمراجعة") : pending ? "جارٍ النشر…" : "نشر الإعلان"}
       </button>
       {state.error ? <p className="form-error" role="alert">{state.error}</p> : null}
     </form>

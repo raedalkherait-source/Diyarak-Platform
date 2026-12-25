@@ -40,20 +40,21 @@ public sealed class OwnerNoticeTests
         Assert.Equal(expected, OwnerNoticeRules.Merge(waiting, decision));
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Suspended, true)]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Suspended, true)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Published, true)]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Closed, false)]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Published, false)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Paused, false)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Suspended, false)]
-    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Published, true)]
-    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Paused, false)]
-    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, true)]
-    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.PendingReview, false)]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.PendingReview, false)]
-    public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, ListingStatus status, bool expected) =>
-        Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status));
+    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Suspended, true, true)]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Suspended, true, true)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Published, false, true)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Closed, false, false)]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Published, false, false)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Paused, false, false)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Suspended, true, false)]
+    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Published, false, true)]
+    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Paused, false, false)]
+    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, true, true)]
+    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, false, false)]
+    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.PendingReview, false, false)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.PendingReview, false, false)]
+    public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, ListingStatus status, bool hasModerationNote, bool expected) =>
+        Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status, hasModerationNote));
 
     [Theory]
     [InlineData(OwnerNoticeKind.AgencyVerified, AgencyVerificationStatus.Verified, true)]
@@ -185,6 +186,22 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
+    public async Task A_rejection_is_not_sent_once_the_draft_was_sent_again_and_withdrawn_from_review()
+    {
+        MarketListing stillRejected = AddRejected();
+        await Record(stillRejected, OwnerNoticeKind.ListingRejected);
+        MarketListing withdrawn = AddRejected();
+        await Record(withdrawn, OwnerNoticeKind.ListingRejected);
+        withdrawn.SubmitForReview(_timeProvider.GetUtcNow());
+        withdrawn.WithdrawFromReview();
+
+        OwnerNoticeRun run = await CreateSend().ExecuteAsync(10, MaximumAge);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 1, 0), run);
+        Assert.Equal((stillRejected.PublisherUserId, stillRejected.Id, OwnerNoticeKind.ListingRejected), Assert.Single(_notifier.Sent));
+    }
+
+    [Fact]
     public async Task Publishers_without_a_verified_phone_are_recorded_as_unreachable()
     {
         MarketListing listing = AddSuspended();
@@ -260,6 +277,24 @@ public sealed class OwnerNoticeTests
 
     private MarketListing AddSuspended()
     {
+        MarketListing listing = CreateReadyDraft();
+        listing.Publish();
+        listing.Suspend("صور مضللة");
+        _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private MarketListing AddRejected()
+    {
+        MarketListing listing = CreateReadyDraft();
+        listing.SubmitForReview(_timeProvider.GetUtcNow());
+        listing.Reject("الصور لعقار آخر");
+        _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private static MarketListing CreateReadyDraft()
+    {
         var listing = new MarketListing(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -267,9 +302,6 @@ public sealed class OwnerNoticeTests
         listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
         listing.SetHeadline(new ListingHeadline("Apartment"));
         listing.SetPrice(ListingPrice.OnRequest());
-        listing.Publish();
-        listing.Suspend("صور مضللة");
-        _listings.Items[listing.Id] = listing;
         return listing;
     }
 

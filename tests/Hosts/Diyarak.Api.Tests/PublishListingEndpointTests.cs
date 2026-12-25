@@ -1027,6 +1027,65 @@ public sealed class PublishListingEndpointTests
         Assert.Same(listing, factory.ListingRepository.SavedListing);
     }
 
+    [Theory]
+    [InlineData("Off", false, false)]
+    [InlineData("NewPublishers", false, true)]
+    [InlineData("NewPublishers", true, false)]
+    [InlineData("All", true, true)]
+    public async Task Publishers_can_check_whether_publishing_waits_for_review(
+        string mode,
+        bool publishedBefore,
+        bool expected)
+    {
+        using var factory = new TestApiFactory(
+            Guid.NewGuid(),
+            reviewBeforePublication: mode);
+        factory.PublicationHistory.HasPublished = publishedBefore;
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        HttpResponseMessage response = await client.GetAsync("/api/market/listings/review-before-publication");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(expected, body.RootElement.GetProperty("required").GetBoolean());
+        Assert.Equal(0, factory.ListingRepository.FindCallCount);
+    }
+
+    [Fact]
+    public async Task Checking_review_before_publication_requires_signing_in()
+    {
+        using var factory = new TestApiFactory(Guid.NewGuid(), reviewBeforePublication: "All");
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync("/api/market/listings/review-before-publication");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Owner_can_withdraw_a_listing_from_review_back_to_draft()
+    {
+        MarketListing listing = CreateReadyListing();
+        listing.SubmitForReview(DateTimeOffset.UnixEpoch);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing);
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        HttpResponseMessage withdrawn = await client.PostAsync($"/api/market/listings/{listing.Id}/withdraw", null);
+
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+        Assert.Null(listing.ReviewRequestedAt);
+        using (JsonDocument body = JsonDocument.Parse(await withdrawn.Content.ReadAsStringAsync()))
+            Assert.Equal(listing.Version + 1, body.RootElement.GetProperty("version").GetInt64());
+
+        HttpResponseMessage again = await client.PostAsync($"/api/market/listings/{listing.Id}/withdraw", null);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        await AssertProblemCodeAsync(again, ChangeListingStatusErrors.InvalidTransition.Code);
+    }
+
     [Fact]
     public void An_unknown_review_mode_stops_the_api_at_startup()
     {

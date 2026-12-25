@@ -8,8 +8,8 @@ import { isSameSiteFormPost, noStore, redirectTarget, seeOther } from "@/lib/for
 import { getSessionToken } from "@/lib/session";
 
 /**
- * The owner's status buttons on the listing page: pause, resume, close and ask for a review
- * (ADR-0093). They are plain form posts answered with 303, so the browser loads the result as a new
+ * The owner's status buttons on the listing page: pause, resume, close, ask for a review (ADR-0093)
+ * and withdraw from review before publication (ADR-0109). They are plain form posts answered with 303, so the browser loads the result as a new
  * page. As server actions, the browser often never applied the refreshed page: the change was
  * saved, but the buttons and badge stayed as they were until a reload.
  */

@@ -214,6 +214,45 @@ public sealed class ListingModerationTests
         Assert.Throws<InvalidOperationException>(() => CreatePublished().SubmitForReview(Now));
     }
 
+    [Fact]
+    public void A_publisher_can_withdraw_a_listing_from_review_and_send_it_again()
+    {
+        Listing listing = CreateReadyDraft();
+        listing.SubmitForReview(Now);
+
+        listing.WithdrawFromReview();
+
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+        Assert.Null(listing.ReviewRequestedAt);
+        Assert.Null(listing.ModerationNote);
+        Assert.Null(listing.PublishedAt);
+        Assert.Throws<InvalidOperationException>(() => listing.Approve(Now));
+        Assert.Throws<InvalidOperationException>(() => listing.Reject("x"));
+
+        listing.SubmitForReview(Now.AddDays(1));
+
+        Assert.Equal(ListingStatus.PendingReview, listing.Status);
+        Assert.Equal(Now.AddDays(1), listing.ReviewRequestedAt);
+    }
+
+    [Fact]
+    public void Only_a_listing_waiting_for_review_can_be_withdrawn_from_review()
+    {
+        Listing draft = CreateReadyDraft();
+        Assert.Throws<InvalidOperationException>(draft.WithdrawFromReview);
+        Assert.Equal(ListingStatus.Draft, draft.Status);
+
+        Listing published = CreatePublished();
+        Assert.Throws<InvalidOperationException>(published.WithdrawFromReview);
+        Assert.Equal(ListingStatus.Published, published.Status);
+
+        Listing rejected = CreateReadyDraft();
+        rejected.SubmitForReview(Now);
+        rejected.Reject("الصور لعقار آخر");
+        Assert.Throws<InvalidOperationException>(rejected.WithdrawFromReview);
+        Assert.Equal("الصور لعقار آخر", rejected.ModerationNote);
+    }
+
     private static Listing CreatePublished()
     {
         Listing listing = CreateReadyDraft();
