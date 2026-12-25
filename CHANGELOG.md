@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add limits on what sign-in codes can cost: ten a day per number, and a pause for new numbers when too many go unused (ADR-0123)
 - Add a content security policy that runs only the portal's own scripts (ADR-0122)
 - Add a check of the live site from outside the server, which tells the owner when it is down (ADR-0121)
 - Add sign-in codes that do not arrive to the problems on the review panel (ADR-0120)
