@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a content security policy that runs only the portal's own scripts (ADR-0122)
+- Add a check of the live site from outside the server, which tells the owner when it is down (ADR-0121)
 - Add sign-in codes that do not arrive to the problems on the review panel (ADR-0120)
 - Add server problems to the review panel: overdue backups, a nearly full disk and photo files that cannot be deleted (ADR-0119)
 - Fix daily backups storing every photo again, by keeping each photo once across all backups (ADR-0118)
