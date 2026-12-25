@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix listings being repeated when an import file is uploaded again (ADR-0132)
 - Add importing listings from Excel workbooks (.xlsx) without saving them as CSV (ADR-0131)
 - Add publishing or deleting several drafts at once from the list of listings (ADR-0130)
 - Fix owners seeing only 100 of their listings in random order, and add pages, status filters and a search to their list (ADR-0129)
