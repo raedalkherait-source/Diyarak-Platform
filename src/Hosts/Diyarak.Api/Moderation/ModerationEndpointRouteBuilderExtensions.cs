@@ -22,6 +22,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<ModeratorRoleResolver>();
         services.AddScoped<IAuthorizationHandler, ModeratorAuthorizationHandler>();
         services.AddScoped<IAuthorizationHandler, AdministratorAuthorizationHandler>();
+
+        ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
+        services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>()));
         services.AddAuthorizationBuilder()
             .AddPolicy(
                 ModeratorPolicy,
@@ -67,6 +70,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator, and whether an administrator").WithName("CheckModeratorAccess");
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
+        group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
         group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -75,6 +79,10 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
         group.MapPost("/listings/{listingId}/keep-suspended", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.KeepSuspended, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Keep a suspended listing hidden with a new note").WithName("KeepListingSuspended");
+        group.MapPost("/listings/{listingId}/approve", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(listingId, ModerationAction.Approve, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a listing waiting for review").WithName("ApproveListing");
+        group.MapPost("/listings/{listingId}/reject", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(listingId, ModerationAction.Reject, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Return a listing waiting for review to its publisher with a note").WithName("RejectListing");
         group.MapPost("/listings/{listingId}/dismiss-reports", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
         group.MapGet("/reviews", ReviewsAsync).WithTags("Moderation").WithSummary("List all reviews, newest first").WithName("ListReviewsForModeration");
@@ -281,6 +289,12 @@ internal static class ModerationEndpointRouteBuilderExtensions
     }
 
     internal static async Task<IResult> SuspendedAsync(ListSuspendedListingsUseCase useCase, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<MarketListing> listings = await useCase.ExecuteAsync(cancellationToken);
+        return Results.Ok(new ModerationListingCollectionResponse([.. listings.Select(ToListingResponse)]));
+    }
+
+    internal static async Task<IResult> PendingAsync(ListPendingReviewListingsUseCase useCase, CancellationToken cancellationToken)
     {
         IReadOnlyList<MarketListing> listings = await useCase.ExecuteAsync(cancellationToken);
         return Results.Ok(new ModerationListingCollectionResponse([.. listings.Select(ToListingResponse)]));

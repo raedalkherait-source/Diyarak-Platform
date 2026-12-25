@@ -29,6 +29,8 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingKeptSuspended)]
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, OwnerNoticeKind.ListingReinstated, OwnerNoticeKind.ListingReinstated)]
     [InlineData(OwnerNoticeKind.ListingReinstated, OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingSuspended)]
+    [InlineData(OwnerNoticeKind.ListingRejected, OwnerNoticeKind.ListingApproved, OwnerNoticeKind.ListingApproved)]
+    [InlineData(OwnerNoticeKind.ListingApproved, OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingSuspended)]
     [InlineData(null, OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyVerified)]
     [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyVerified)]
     [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyRejected, OwnerNoticeKind.AgencyRejected)]
@@ -45,6 +47,11 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Published, false)]
     [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Paused, false)]
     [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Suspended, false)]
+    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Published, true)]
+    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Paused, false)]
+    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, true)]
+    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.PendingReview, false)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.PendingReview, false)]
     public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, ListingStatus status, bool expected) =>
         Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status));
 
@@ -76,6 +83,8 @@ public sealed class OwnerNoticeTests
     [Theory]
     [InlineData(OwnerNoticeKind.ListingSuspended, OwnerNoticeSubject.Listing)]
     [InlineData(OwnerNoticeKind.ListingReinstated, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.ListingApproved, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.ListingRejected, OwnerNoticeSubject.Listing)]
     [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeSubject.Agency)]
     [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeSubject.Agency)]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeSubject.AgencyPackage)]

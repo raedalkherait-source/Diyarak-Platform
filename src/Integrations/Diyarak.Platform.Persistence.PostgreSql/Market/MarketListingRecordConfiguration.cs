@@ -23,13 +23,13 @@ internal sealed class MarketListingRecordConfiguration
                     "(status = 4) = (closure_reason IS NOT NULL)");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listings_moderation_note",
-                    "(status = 5) = (moderation_note IS NOT NULL)");
+                    "(status <> 5 OR moderation_note IS NOT NULL) AND (status IN (1, 5) OR moderation_note IS NULL)");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listings_review_requested_at",
-                    "review_requested_at IS NULL OR status = 5");
+                    "(status IN (5, 6) OR review_requested_at IS NULL) AND (status <> 6 OR review_requested_at IS NOT NULL)");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listings_first_published_at",
-                    "(status = 1) = (first_published_at IS NULL)");
+                    "(status IN (1, 6)) = (first_published_at IS NULL)");
             });
 
         builder.HasKey(record => record.Id);

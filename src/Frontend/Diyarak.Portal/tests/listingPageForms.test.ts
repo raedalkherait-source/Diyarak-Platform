@@ -178,6 +178,11 @@ describe("publish route", () => {
     expect(cache.revalidatePath).toHaveBeenCalledWith("/my");
   });
 
+  it("tells the owner when the draft waits for a moderator instead", async () => {
+    api.managementFetch.mockResolvedValue({ ok: true, value: null, status: 202 });
+    expect(await reply(post("publish", { version: "3" }))).toEqual({ location: `/my/listings/${id}?notice=submitted` });
+  });
+
   it("explains a full package", async () => {
     api.managementFetch.mockResolvedValue({ ok: false, status: 409, code: "market.listing.quota_exceeded" });
     expect(await reply(post("publish", { version: "3" }))).toEqual({

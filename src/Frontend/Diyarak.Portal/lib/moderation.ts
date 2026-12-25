@@ -32,6 +32,8 @@ export const moderationLogActionLabels: Record<string, string> = {
   reviewReportsDismissed: "رفض بلاغات تقييم",
   moderatorAdded: "إضافة مشرف",
   moderatorRemoved: "إزالة مشرف",
+  listingApproved: "موافقة على نشر إعلان",
+  listingRejected: "رفض نشر إعلان",
 };
 
 export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator";

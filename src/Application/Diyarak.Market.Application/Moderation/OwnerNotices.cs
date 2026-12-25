@@ -19,6 +19,12 @@ public enum OwnerNoticeKind
     AgencyRejected = 5,
     AgencyPackageAssigned = 6,
     AgencyPackageRevoked = 7,
+
+    /// <summary>The listing the owner sent for review before publication is now public (ADR-0108).</summary>
+    ListingApproved = 8,
+
+    /// <summary>The listing the owner sent for review is back in Draft with a note (ADR-0108).</summary>
+    ListingRejected = 9,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency or package.</summary>
@@ -52,7 +58,8 @@ public static class OwnerNoticeRules
 {
     public static OwnerNoticeSubject SubjectOf(OwnerNoticeKind kind) => kind switch
     {
-        OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended or OwnerNoticeKind.ListingReinstated => OwnerNoticeSubject.Listing,
+        OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended or OwnerNoticeKind.ListingReinstated
+            or OwnerNoticeKind.ListingApproved or OwnerNoticeKind.ListingRejected => OwnerNoticeSubject.Listing,
         OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
         OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked => OwnerNoticeSubject.AgencyPackage,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -86,7 +93,8 @@ public static class OwnerNoticeRules
     public static bool StillApplies(OwnerNoticeKind kind, ListingStatus status) => kind switch
     {
         OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended => status == ListingStatus.Suspended,
-        OwnerNoticeKind.ListingReinstated => status == ListingStatus.Published,
+        OwnerNoticeKind.ListingReinstated or OwnerNoticeKind.ListingApproved => status == ListingStatus.Published,
+        OwnerNoticeKind.ListingRejected => status == ListingStatus.Draft,
         _ => false,
     };
 

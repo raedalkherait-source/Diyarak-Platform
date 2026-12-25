@@ -4,6 +4,7 @@ export const listingStatusLabels: Record<string, string> = {
   Paused: "متوقف مؤقتاً",
   Closed: "منتهي",
   Suspended: "موقوف من الإدارة",
+  PendingReview: "بانتظار موافقة الإدارة",
 };
 
 export const closureReasonLabels: Record<string, string> = {
@@ -13,15 +14,18 @@ export const closureReasonLabels: Record<string, string> = {
 };
 
 /**
- * The status badge an owner sees: why a closed listing ended, and whether a suspended one is
- * waiting for the moderators' review the owner asked for (ADR-0093).
+ * The status badge an owner sees: why a closed listing ended, whether a suspended one is waiting
+ * for the moderators' review the owner asked for (ADR-0093), and whether moderators refused to
+ * publish a draft (ADR-0108).
  */
 export function ownerListingStatusLabel(listing: {
   status: string;
   closureReason: string | null;
   reviewRequestedAt?: string | null;
+  moderationNote?: string | null;
 }): string {
   if (listing.closureReason) return closureReasonLabels[listing.closureReason] ?? listing.closureReason;
   if (listing.status === "Suspended" && listing.reviewRequestedAt) return "موقوف · بانتظار المراجعة";
+  if (listing.status === "Draft" && listing.moderationNote) return "مسودة · لم توافق الإدارة على نشرها";
   return listingStatusLabels[listing.status] ?? listing.status;
 }

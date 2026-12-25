@@ -34,13 +34,43 @@ beforeEach(() => {
 });
 
 describe("the review panel", () => {
-  it("makes its six API calls at once", async () => {
+  it("makes its seven API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(6);
-    expect(mostInFlight).toBe(6);
+    expect(calls).toHaveLength(7);
+    expect(mostInFlight).toBe(7);
+  });
+
+  it("lists listings waiting for review before publication only when there are some", async () => {
+    replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
+    expect(await render()).not.toContain("بانتظار الموافقة قبل النشر");
+
+    replies.set("/api/moderation/pending", {
+      ok: true,
+      value: {
+        items: [
+          {
+            listingId: "6f1c0d0e-8025-4104-948b-3d89c06756ed",
+            status: "PendingReview",
+            publisherUserId: "0b9e5a0e-7a43-4c43-9a55-5d3c1f0e8f11",
+            headline: "شقة للبيع في حلب",
+            transactionIntent: "Sell",
+            price: { isOnRequest: true, amount: null, currency: null },
+            moderationNote: null,
+            closureReason: null,
+            reviewRequestedAt: "2026-12-24T10:00:00Z",
+          },
+        ],
+      },
+    });
+    const html = await render();
+
+    expect(html).toContain("إعلانات بانتظار الموافقة قبل النشر (1)");
+    expect(html).toContain('href="/admin/listings/6f1c0d0e-8025-4104-948b-3d89c06756ed"');
+    expect(html).toContain('value="approve"');
+    expect(html).toContain('value="reject"');
   });
 
   it("links administrators, and only them, to moderator management", async () => {

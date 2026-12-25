@@ -132,7 +132,96 @@ public sealed class ListingModerationTests
         Assert.Throws<ArgumentException>(() => ListingReport.Restore(Guid.NewGuid(), Guid.NewGuid(), ListingReportReason.Other, null, Now, ListingReportResolution.Dismissed, null, null));
     }
 
+    [Fact]
+    public void Review_before_publication_keeps_the_listing_hidden_until_a_moderator_approves_it()
+    {
+        Listing listing = CreateReadyDraft();
+
+        listing.SubmitForReview(Now);
+
+        Assert.Equal(ListingStatus.PendingReview, listing.Status);
+        Assert.Equal(Now, listing.ReviewRequestedAt);
+        Assert.Null(listing.PublishedAt);
+        Assert.False(listing.IsPubliclyVisible);
+        Assert.True(listing.IsEditable);
+        Assert.Throws<InvalidOperationException>(() => listing.Publish(Now));
+        Assert.Throws<InvalidOperationException>(() => listing.SubmitForReview(Now));
+        Assert.Throws<InvalidOperationException>(listing.Pause);
+        Assert.Throws<InvalidOperationException>(() => listing.Suspend("x"));
+        Assert.Throws<InvalidOperationException>(() => listing.Close(ListingClosureReason.Withdrawn));
+
+        // Asking again for a suspended listing's review does not apply to a listing waiting for approval.
+        Assert.Throws<InvalidOperationException>(() => listing.RequestReview(Now.AddHours(1)));
+
+        listing.Approve(Now.AddHours(2));
+
+        Assert.Equal(ListingStatus.Published, listing.Status);
+        Assert.Equal(Now.AddHours(2), listing.PublishedAt);
+        Assert.Null(listing.ReviewRequestedAt);
+        Assert.True(listing.IsPubliclyVisible);
+        Assert.Throws<InvalidOperationException>(() => listing.Approve(Now));
+        Assert.Throws<InvalidOperationException>(() => listing.Reject("x"));
+    }
+
+    [Fact]
+    public void Rejection_returns_the_listing_to_draft_with_a_note_until_it_is_sent_again()
+    {
+        Listing listing = CreateReadyDraft();
+        listing.SubmitForReview(Now);
+
+        Assert.Throws<ArgumentException>(() => listing.Reject("   "));
+        Assert.Throws<ArgumentException>(() => listing.Reject(new string('x', Listing.MaximumModerationNoteLength + 1)));
+        Assert.Equal(ListingStatus.PendingReview, listing.Status);
+
+        listing.Reject("  الصور لعقار آخر  ");
+
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+        Assert.Equal("الصور لعقار آخر", listing.ModerationNote);
+        Assert.Null(listing.ReviewRequestedAt);
+        Assert.Null(listing.PublishedAt);
+
+        listing.SetHeadline(new ListingHeadline("Apartment with its own photos"));
+        listing.SubmitForReview(Now.AddDays(1));
+
+        Assert.Null(listing.ModerationNote);
+        Assert.Equal(Now.AddDays(1), listing.ReviewRequestedAt);
+    }
+
+    [Fact]
+    public void Publishing_a_rejected_draft_directly_clears_the_note()
+    {
+        // Review can be turned off while a rejected draft waits for its publisher.
+        Listing listing = CreateReadyDraft();
+        listing.SubmitForReview(Now);
+        listing.Reject("الصور لعقار آخر");
+
+        listing.Publish(Now.AddDays(1));
+
+        Assert.Equal(ListingStatus.Published, listing.Status);
+        Assert.Null(listing.ModerationNote);
+    }
+
+    [Fact]
+    public void Only_a_ready_draft_can_be_sent_for_review()
+    {
+        var listing = new Listing(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
+
+        Assert.Throws<InvalidOperationException>(() => listing.SubmitForReview(Now));
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+        Assert.Throws<InvalidOperationException>(() => CreatePublished().SubmitForReview(Now));
+    }
+
     private static Listing CreatePublished()
+    {
+        Listing listing = CreateReadyDraft();
+        listing.Publish();
+        return listing;
+    }
+
+    private static Listing CreateReadyDraft()
     {
         var listing = new Listing(
             Guid.NewGuid(),
@@ -141,7 +230,6 @@ public sealed class ListingModerationTests
         listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
         listing.SetHeadline(new ListingHeadline("Apartment"));
         listing.SetPrice(ListingPrice.OnRequest());
-        listing.Publish();
         return listing;
     }
 }

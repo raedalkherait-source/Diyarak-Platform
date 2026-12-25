@@ -101,6 +101,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IAgencyModerationQuery>(new EmptyAgencyModerationQuery());
         services.RemoveAll<IActiveListingCounter>();
         services.AddSingleton<IActiveListingCounter>(new ZeroActiveListingCounter());
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IPublicationHistory>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IPublicationHistory>(new StubPublicationHistory());
         services.RemoveAll<IContractorRepository>();
         services.AddSingleton<IContractorRepository>(new EmptyContractorRepository());
         services.RemoveAll<IReviewRepository>();

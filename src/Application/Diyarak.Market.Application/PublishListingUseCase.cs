@@ -1,5 +1,7 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -14,7 +16,12 @@ public sealed class PublishListingUseCase
     private readonly IAgencyRepository _agencies;
     private readonly IAgencyPackageRepository _packages;
     private readonly TimeProvider _timeProvider;
+    private readonly ReviewBeforePublicationPolicy? _reviewPolicy;
 
+    /// <summary>
+    /// Without <c>reviewPolicy</c>, every ready draft is published at once; with it, some go to the
+    /// moderators first (ADR-0108).
+    /// </summary>
     public PublishListingUseCase(
         IMarketListingRepository listingRepository,
         IPropertyExistenceChecker propertyExistenceChecker,
@@ -22,7 +29,8 @@ public sealed class PublishListingUseCase
         IActiveListingCounter activeListingCounter,
         IAgencyRepository agencies,
         IAgencyPackageRepository packages,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ReviewBeforePublicationPolicy? reviewPolicy = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(propertyExistenceChecker);
@@ -38,22 +46,27 @@ public sealed class PublishListingUseCase
         _agencies = agencies;
         _packages = packages;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _reviewPolicy = reviewPolicy;
     }
 
-    public async Task<Result> ExecuteAsync(
+    /// <returns>
+    /// The listing's new status: <see cref="ListingStatus.Published"/>, or
+    /// <see cref="ListingStatus.PendingReview"/> when it waits for a moderator first.
+    /// </returns>
+    public async Task<Result<ListingStatus>> ExecuteAsync(
         Guid listingId,
         Guid actorUserId,
         CancellationToken cancellationToken = default)
     {
         if (listingId == Guid.Empty)
         {
-            return Result.Failure(
+            return Result.Failure<ListingStatus>(
                 PublishListingErrors.InvalidIdentifier);
         }
 
         if (actorUserId == Guid.Empty)
         {
-            return Result.Failure(
+            return Result.Failure<ListingStatus>(
                 PublishListingErrors.InvalidActorIdentifier);
         }
 
@@ -67,13 +80,13 @@ public sealed class PublishListingUseCase
 
                 if (listing is null)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.NotFound);
                 }
 
                 if (listing.PublisherUserId != actorUserId)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.NotFound);
                 }
 
@@ -84,7 +97,7 @@ public sealed class PublishListingUseCase
 
                 if (!propertyExists)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.PropertyNotFound);
                 }
 
@@ -95,19 +108,29 @@ public sealed class PublishListingUseCase
 
                 if (activeCount >= quota)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.QuotaExceeded);
                 }
 
                 long expectedVersion = listing.Version;
 
+                DateTimeOffset now = _timeProvider.GetUtcNow();
+
+                // Only a draft can be sent for review, so other statuses fail below either way.
+                bool review = listing.Status == ListingStatus.Draft &&
+                    _reviewPolicy is not null &&
+                    await _reviewPolicy.RequiresReviewAsync(actorUserId, transactionalCancellationToken);
+
                 try
                 {
-                    listing.Publish(_timeProvider.GetUtcNow());
+                    if (review)
+                        listing.SubmitForReview(now);
+                    else
+                        listing.Publish(now);
                 }
                 catch (InvalidOperationException)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.CannotPublish);
                 }
 
@@ -119,11 +142,11 @@ public sealed class PublishListingUseCase
 
                 if (!saved)
                 {
-                    return Result.Failure(
+                    return Result.Failure<ListingStatus>(
                         PublishListingErrors.ConcurrentModification);
                 }
 
-                return Result.Success();
+                return Result.Success(listing.Status);
             },
             cancellationToken);
     }

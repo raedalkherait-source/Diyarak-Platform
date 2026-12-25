@@ -91,7 +91,8 @@ export async function publishFromForm(listingId: string, form: FormData): Promis
   if (!result.ok) return { error: errorMessage(result.code, result.status) };
 
   listingChanged(listingId);
-  return { location: listingPage(listingId, "published") };
+  // 202: the draft waits for a moderator instead (ADR-0108).
+  return { location: listingPage(listingId, result.status === 202 ? "submitted" : "published") };
 }
 
 /** One photo per post; the page loads afresh after the last one (see PhotoUploader). */

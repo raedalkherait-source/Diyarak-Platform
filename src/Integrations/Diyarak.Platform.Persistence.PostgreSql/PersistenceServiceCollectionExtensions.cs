@@ -178,6 +178,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlVerifiedPhoneDirectory>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IPublicationHistory,
+            PostgreSqlPublicationHistory>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Agencies.IAgencyModerationQuery,
             PostgreSqlAgencyModerationQuery>();
 

@@ -22,13 +22,14 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, access] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, access, pending] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true }),
     managementFetch<{ items: PaymentOrderView[] }>("/api/moderation/payments", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
+    managementFetch<{ items: ModerationListing[] }>("/api/moderation/pending", { allowForbidden: true }),
   ]);
 
   if (!queue.ok && queue.status === 403) {
@@ -40,6 +41,7 @@ export default async function AdminPage() {
   }
 
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
+  const pendingListings = pending.ok ? pending.value.items : [];
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
@@ -58,6 +60,42 @@ export default async function AdminPage() {
       <p className="notice"><Link href="/admin/agencies">المكاتب والباقات ←</Link> البحث عن مكتب وإضافة باقة أو إلغاؤها.</p>
       {access.ok && access.value.administrator ? (
         <p className="notice"><Link href="/admin/moderators">المشرفون ←</Link> إضافة مشرف برقم هاتفه أو إزالته.</p>
+      ) : null}
+
+      {pendingListings.length > 0 ? (
+        <section>
+          <h2>إعلانات بانتظار الموافقة قبل النشر ({pendingListings.length})</h2>
+          <p className="notice">الأقدم أولاً. افتح الإعلان لترى صوره وتفاصيل العقار قبل القرار.</p>
+          <ul className="my-list" role="list">
+            {pendingListings.map((listing) => (
+              <li key={listing.listingId} className="panel moderation-item">
+                <div>
+                  <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
+                  <p className="notice">
+                    {listing.price ? `${formatPrice(listing.price)} · ` : ""}
+                    {listing.reviewRequestedAt ? (
+                      <>أُرسل <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time></>
+                    ) : null}
+                  </p>
+                </div>
+                <div className="moderation-actions">
+                  <form action={moderate.bind(null, listing.listingId)}>
+                    <input type="hidden" name="action" value="approve" />
+                    <button className="button" type="submit">موافقة ونشر</button>
+                  </form>
+                  <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+                    <input type="hidden" name="action" value="reject" />
+                    <label className="field">
+                      سبب الرفض (يظهر للمعلن)
+                      <input name="note" required maxLength={500} />
+                    </label>
+                    <button className="button secondary" type="submit">رفض النشر</button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section>

@@ -184,6 +184,61 @@ public sealed class ModerationUseCaseTests
         Assert.Equal(2, _notices.Items.Count);
     }
 
+    [Fact]
+    public async Task Approving_publishes_a_waiting_listing_and_rejecting_returns_it_to_draft_with_a_note()
+    {
+        MarketListing approved = Add(publish: false);
+        MarketListing rejected = Add(publish: false);
+        DateTimeOffset submittedAt = _timeProvider.GetUtcNow();
+        approved.SubmitForReview(submittedAt);
+        rejected.SubmitForReview(submittedAt);
+        _timeProvider.Advance(TimeSpan.FromHours(3));
+        ModerateListingUseCase moderate = CreateModerate();
+
+        Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(rejected.Id, Moderator, ModerationAction.Reject, "  ")).Error);
+        Assert.Equal(ModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(rejected.Id, Moderator, ModerationAction.Reject, new string('x', MarketListing.MaximumModerationNoteLength + 1))).Error);
+        Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(Add(publish: true).Id, Moderator, ModerationAction.Approve)).Error);
+        Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(Add(publish: false).Id, Moderator, ModerationAction.Reject, "x")).Error);
+        Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(approved.Id, Moderator, ModerationAction.Suspend, "x")).Error);
+        Assert.Empty(_log.Entries);
+
+        Assert.True((await moderate.ExecuteAsync(approved.Id, Moderator, ModerationAction.Approve)).IsSuccess);
+        Assert.True((await moderate.ExecuteAsync(rejected.Id, Moderator, ModerationAction.Reject, "  الصور لعقار آخر  ")).IsSuccess);
+
+        // Published when approved, not when sent: new-listing alerts and the newest-first order follow it.
+        Assert.Equal((ListingStatus.Published, _timeProvider.GetUtcNow(), (DateTimeOffset?)null), (approved.Status, approved.PublishedAt, approved.ReviewRequestedAt));
+        Assert.Equal((ListingStatus.Draft, "الصور لعقار آخر", (DateTimeOffset?)null), (rejected.Status, rejected.ModerationNote, rejected.ReviewRequestedAt));
+        Assert.Equal(
+            [(ModerationLogAction.ListingApproved, approved.Id, (string?)null), (ModerationLogAction.ListingRejected, rejected.Id, "الصور لعقار آخر")],
+            _log.Entries.Select(entry => (entry.Action, entry.SubjectId, entry.Note)));
+        Assert.Equal(
+            [(approved.Id, OwnerNoticeKind.ListingApproved), (rejected.Id, OwnerNoticeKind.ListingRejected)],
+            _notices.Waiting.Select(item => (item.SubjectId, item.Kind)).OrderBy(item => item.Kind));
+    }
+
+    [Theory]
+    [InlineData(ReviewBeforePublicationMode.Off, false, false)]
+    [InlineData(ReviewBeforePublicationMode.Off, true, false)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, false, true)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, true, false)]
+    [InlineData(ReviewBeforePublicationMode.All, true, true)]
+    public async Task Review_policy_follows_its_mode_and_the_publishers_history(ReviewBeforePublicationMode mode, bool publishedBefore, bool expected)
+    {
+        var policy = new ReviewBeforePublicationPolicy(mode, new History(publishedBefore));
+
+        Assert.Equal(expected, await policy.RequiresReviewAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Review_policy_refuses_an_unknown_mode() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReviewBeforePublicationPolicy((ReviewBeforePublicationMode)9, new History(false)));
+
+    private sealed class History(bool publishedBefore) : IPublicationHistory
+    {
+        public Task<bool> HasPublishedAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(publishedBefore);
+    }
+
     private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider);
 
     private MarketListing Add(bool publish)

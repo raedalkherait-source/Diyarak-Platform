@@ -18,6 +18,12 @@ public enum ModerationLogAction
     ReviewReportsDismissed = 12,
     ModeratorAdded = 13,
     ModeratorRemoved = 14,
+
+    /// <summary>A listing waiting for review before publication was published (ADR-0108).</summary>
+    ListingApproved = 15,
+
+    /// <summary>A listing waiting for review before publication went back to Draft with a note (ADR-0108).</summary>
+    ListingRejected = 16,
 }
 
 public enum ModerationLogSubject

@@ -66,6 +66,16 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       {listing.status === "Suspended" && listing.moderationNote ? (
         <p className="moderation-log-note">سبب الإيقاف: {listing.moderationNote}</p>
       ) : null}
+      {listing.status === "Draft" && listing.moderationNote ? (
+        <p className="moderation-log-note">سبب رفض النشر: {listing.moderationNote}</p>
+      ) : null}
+      {listing.status === "PendingReview" && listing.reviewRequestedAt ? (
+        <p>
+          <span className="status status-review">
+            أرسله المعلن للمراجعة قبل النشر · <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time>
+          </span>
+        </p>
+      ) : null}
       {listing.status === "Closed" && listing.closureReason ? (
         <p className="notice">سبب الإغلاق: {label(closureReasonLabels, listing.closureReason)}</p>
       ) : null}
@@ -151,6 +161,22 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
             <button className="button" type="submit">إيقاف الإعلان</button>
           </form>
         ) : null}
+        {listing.status === "PendingReview" ? (
+          <>
+            <form action={moderate.bind(null, listing.listingId)}>
+              <input type="hidden" name="action" value="approve" />
+              <button className="button" type="submit">موافقة ونشر</button>
+            </form>
+            <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+              <input type="hidden" name="action" value="reject" />
+              <label className="field">
+                سبب الرفض وما يجب تصحيحه (يظهر للمعلن)
+                <input name="note" required maxLength={500} />
+              </label>
+              <button className="button secondary" type="submit">رفض النشر</button>
+            </form>
+          </>
+        ) : null}
         {listing.status === "Suspended" ? (
           <form action={moderate.bind(null, listing.listingId)}>
             <input type="hidden" name="action" value="reinstate" />
@@ -173,7 +199,7 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
             <button className="button secondary" type="submit">رفض البلاغات</button>
           </form>
         ) : null}
-        {!canSuspend && listing.status !== "Suspended" && openReports.length === 0 ? (
+        {!canSuspend && listing.status !== "Suspended" && listing.status !== "PendingReview" && openReports.length === 0 ? (
           <p className="notice">لا يوجد قرار متاح لإعلان بهذه الحالة.</p>
         ) : null}
       </section>

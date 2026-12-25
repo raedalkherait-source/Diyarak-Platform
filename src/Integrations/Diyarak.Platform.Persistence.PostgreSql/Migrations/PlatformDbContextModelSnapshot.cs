@@ -605,11 +605,11 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                             t.HasCheckConstraint("ck_market_listings_contact_options", "(contact_allow_calls IS NULL) = (contact_allow_whatsapp IS NULL) AND (contact_allow_calls IS NULL OR contact_allow_calls OR contact_allow_whatsapp)");
 
-                            t.HasCheckConstraint("ck_market_listings_first_published_at", "(status = 1) = (first_published_at IS NULL)");
+                            t.HasCheckConstraint("ck_market_listings_first_published_at", "(status IN (1, 6)) = (first_published_at IS NULL)");
 
-                            t.HasCheckConstraint("ck_market_listings_moderation_note", "(status = 5) = (moderation_note IS NOT NULL)");
+                            t.HasCheckConstraint("ck_market_listings_moderation_note", "(status <> 5 OR moderation_note IS NOT NULL) AND (status IN (1, 5) OR moderation_note IS NULL)");
 
-                            t.HasCheckConstraint("ck_market_listings_review_requested_at", "review_requested_at IS NULL OR status = 5");
+                            t.HasCheckConstraint("ck_market_listings_review_requested_at", "(status IN (5, 6) OR review_requested_at IS NULL) AND (status <> 6 OR review_requested_at IS NOT NULL)");
                         });
                 });
 
@@ -714,7 +714,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 14");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 16");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 5");
                         });
@@ -863,7 +863,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 7");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 9");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });
