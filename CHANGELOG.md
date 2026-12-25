@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add server problems to the review panel: overdue backups, a nearly full disk and photo files that cannot be deleted (ADR-0119)
 - Fix daily backups storing every photo again, by keeping each photo once across all backups (ADR-0118)
 - Fix failing backups deleting the last good ones, and add a backup health check and commands to verify and restore a backup (ADR-0117)
 - Fix photo files staying on disk when they could not be deleted or an upload was cut off, by retrying every hour (ADR-0116)
