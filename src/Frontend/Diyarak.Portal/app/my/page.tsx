@@ -58,7 +58,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
           <Link className="button secondary" href="/my/favorites">المفضلة</Link>
           <Link className="button secondary" href="/my/searches">عمليات البحث المحفوظة</Link>
           <Link className="button secondary" href="/my/agency">مكتبي العقاري</Link>
-          <Link className="button secondary" href="/my/import">استيراد CSV</Link>
+          <Link className="button secondary" href="/my/import">استيراد من Excel</Link>
           <Link className="button secondary" href="/my/projects">مشاريع على المخطط</Link>
           <Link className="button secondary" href="/my/contractor">ملف المقاول</Link>
           {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة</Link> : null}

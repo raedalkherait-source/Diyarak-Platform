@@ -2,43 +2,41 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { importColumns, importProblemText } from "@/lib/importFile";
 import { bulkImportCsv, type BulkImportState } from "../actions";
 
 const initialState: BulkImportState = {};
 
 export default function ImportPage() {
   const [state, action, pending] = useActionState(bulkImportCsv, initialState);
+  const problems = state.problems ?? [];
 
   return (
     <div className="container section">
       <div className="section-title">
-        <h1>استيراد إعلانات من ملف CSV</h1>
+        <h1>استيراد إعلانات من Excel</h1>
         <Link className="button secondary" href="/my">العودة</Link>
       </div>
 
       <div className="panel">
-        <p>ارفع ملف CSV يحتوي على إعلاناتك. يتم إنشاء الإعلانات كمسودات (بدون نشر).</p>
+        <a className="button secondary" href="/my/import/template" download>حمّل الملف الجاهز</a>
+        <ol>
+          <li>حمّل الملف الجاهز وافتحه في Excel.</li>
+          <li>اكتب كل إعلان في صف، واحذف صف المثال. الحد الأقصى 200 إعلان في الملف.</li>
+          <li>احفظ الملف بصيغته (CSV) وارفعه هنا. تُحفظ الإعلانات مسودات، ثم تنشرها أنت.</li>
+        </ol>
         <details>
-          <summary>تنسيق الملف المطلوب</summary>
-          <p>الأعمدة المطلوبة:</p>
-          <code className="code-block">
-            category,city,headline,publishingRole,transactionIntent,price,currency,isOnRequest,allowCalls,allowWhatsApp
-          </code>
-          <p>أعمدة اختيارية: <code>governorate</code>، <code>district</code></p>
-          <p>القيم المقبولة:</p>
+          <summary>ماذا أكتب في كل عمود؟</summary>
           <ul>
-            <li><strong>category</strong>: Apartment, House, Plot, InvestmentProperty, GarageOrParkingSpace, CommercialProperty</li>
-            <li><strong>publishingRole</strong>: Owner, Tenant, ProfessionalOrAgent</li>
-            <li><strong>transactionIntent</strong>: Rent, Sell, RentForLimitedPeriod</li>
-            <li><strong>governorate</strong>: Damascus, RifDimashq, Aleppo, Homs, Hama, Latakia, Tartus, Idlib, Daraa, AsSuwayda, Quneitra, DeirEzZor, Raqqa, AlHasakah</li>
-            <li><strong>currency</strong>: SYP, USD, EUR</li>
-            <li><strong>isOnRequest</strong>: true / false</li>
+            {Object.entries(importColumns).map(([name, { label, required, hint }]) => (
+              <li key={name}><strong>{label}</strong>{required ? " (مطلوب)" : ""}: {hint}</li>
+            ))}
           </ul>
         </details>
 
         <form action={action} className="import-form">
           <label htmlFor="csv">ملف CSV</label>
-          <input type="file" id="csv" name="csv" accept=".csv,text/csv" required />
+          <input type="file" id="csv" name="csv" accept=".csv,.txt,text/csv,text/plain" required />
           <button className="button" type="submit" disabled={pending}>
             {pending ? "جارٍ الاستيراد..." : "استيراد"}
           </button>
@@ -49,19 +47,20 @@ export default function ImportPage() {
         ) : null}
 
         {state.status === "success" ? (
-          <div className="import-result">
-            <p className="form-success" role="status">{state.message}</p>
-            {state.failed && state.failed > 0 ? (
-              <details>
-                <summary>{state.failed} صف فشل في الاستيراد</summary>
-                <ul className="error-list">
-                  {state.errors?.map((err, i) => <li key={i}>{err}</li>)}
-                </ul>
-              </details>
-            ) : null}
-            <Link className="button" href="/my">عرض إعلاناتي</Link>
-          </div>
+          <p className="form-success" role="status">{state.message}</p>
         ) : null}
+
+        {problems.length > 0 ? (
+          <section className="import-result" aria-labelledby="import-problems">
+            <h2 id="import-problems">صفوف لم تُحفظ: {state.failed}</h2>
+            <p>صحّحها وارفعها وحدها في ملف جديد، كي لا تتكرر الإعلانات التي حُفظت.</p>
+            <ul>
+              {problems.map((problem, i) => <li key={i}>{importProblemText(problem)}</li>)}
+            </ul>
+          </section>
+        ) : null}
+
+        {state.created ? <Link className="button" href="/my">عرض إعلاناتي</Link> : null}
       </div>
     </div>
   );

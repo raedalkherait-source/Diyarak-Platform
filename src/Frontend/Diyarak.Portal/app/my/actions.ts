@@ -9,6 +9,7 @@ import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
+import type { ImportProblem } from "@/lib/importFile";
 import { typedNumber } from "@/lib/typedNumber";
 
 export interface CreateListingState {
@@ -245,7 +246,7 @@ export interface BulkImportState {
   message?: string;
   created?: number;
   failed?: number;
-  errors?: string[];
+  problems?: ImportProblem[];
 }
 
 export async function bulkImportCsv(_state: BulkImportState, form: FormData): Promise<BulkImportState> {
@@ -256,21 +257,18 @@ export async function bulkImportCsv(_state: BulkImportState, form: FormData): Pr
   const body = new FormData();
   body.append("file", file);
 
-  const result = await managementFetch<{ created: number; failed: number; errors: string[] }>("/api/market/import/csv", {
+  const result = await managementFetch<{ created: number; failed: number; problems: ImportProblem[] }>("/api/market/import/csv", {
     method: "POST",
     body,
   });
 
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
 
+  const { created, failed, problems } = result.value;
+  if (created === 0) return { status: "error", message: "لم يُحفظ أي إعلان من هذا الملف.", created, failed, problems };
+
   revalidatePath("/my");
-  return {
-    status: "success",
-    message: `تم استيراد ${result.value.created} إعلان بنجاح.`,
-    created: result.value.created,
-    failed: result.value.failed,
-    errors: result.value.errors,
-  };
+  return { status: "success", message: `الإعلانات التي حُفظت مسودات: ${created}.`, created, failed, problems };
 }
 
 // --- Off-plan projects ---

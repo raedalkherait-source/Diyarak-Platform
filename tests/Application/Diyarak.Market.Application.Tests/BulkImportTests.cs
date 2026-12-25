@@ -126,9 +126,7 @@ public sealed class BulkImportTests
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Created);
         Assert.Equal(2, result.Value.Failed);
-        Assert.Equal(2, result.Value.Errors.Count);
-        Assert.Contains("Row 2", result.Value.Errors[0]);
-        Assert.Contains("Row 3", result.Value.Errors[1]);
+        Assert.Equal([new BulkImportProblem(2, "category", "InvalidCategory"), new BulkImportProblem(3, "publishingRole", "BadRole")], result.Value.Problems);
     }
 
     [Fact]
@@ -137,17 +135,17 @@ public sealed class BulkImportTests
         (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
         Result<BulkImportResult> result = await useCase.ExecuteAsync(userId, [MakeRow(governorate: "FakeGov")]);
         Assert.Equal(1, result.Value.Failed);
-        Assert.Contains("governorate", result.Value.Errors[0]);
+        Assert.Equal("governorate", Assert.Single(result.Value.Problems).Column);
     }
 
     [Fact]
     public async Task Execute_validates_price()
     {
         (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
-        var row = new BulkImportRow("Apartment", "دمشق", null, null, "شقة", "Owner", "Sell", null, null, false, true, true);
+        var row = new BulkImportRow("Apartment", "دمشق", null, null, "شقة للبيع", "Owner", "Sell", null, null, false, true, true);
         Result<BulkImportResult> result = await useCase.ExecuteAsync(userId, [row]);
         Assert.Equal(1, result.Value.Failed);
-        Assert.Contains("price", result.Value.Errors[0]);
+        Assert.Equal(["price", "currency"], result.Value.Problems.Select(problem => problem.Column));
     }
 
     [Fact]
@@ -158,6 +156,51 @@ public sealed class BulkImportTests
         Result<BulkImportResult> result = await useCase.ExecuteAsync(userId, [row]);
         Assert.Equal(1, result.Value.Created);
         Assert.True(listings.All[0].Price!.IsOnRequest);
+    }
+
+    [Theory]
+    [InlineData("شقة", "طرطوس", "شقة للبيع", "مكتب عقاري", "للبيع", "5000", "دولار", null)]
+    [InlineData("ارض", "اللاذقيه", "شقة للبيع", "المالك", "بيع", "5000", "ل.س", null)]
+    [InlineData("apartment", "damascus", "شقة للبيع", "owner", "sell", "0.5", "usd", "price")]
+    [InlineData("1", null, "شقة للبيع", "Owner", "Sell", "5000", "$", "category")]
+    [InlineData("House", null, "بيت", "Owner", "Sell", "5000", "USD", "headline")]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "10000000000001", "USD", "price")]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "5000.123", "USD", "price")]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "5000", "ABC", "currency")]
+    public async Task Rows_follow_the_rules_of_the_listing_form(
+        string category, string? governorate, string headline, string role, string intent, string price, string currency, string? wrongColumn)
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
+        decimal amount = decimal.Parse(price, System.Globalization.CultureInfo.InvariantCulture);
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, [MakeRow(category, governorate: governorate, headline: headline, publishingRole: role, transactionIntent: intent, price: amount, currency: currency)])).Value;
+
+        Assert.Equal(wrongColumn is null ? [] : [wrongColumn], result.Problems.Select(problem => problem.Column));
+        Assert.Equal(wrongColumn is null ? 1 : 0, result.Created);
+    }
+
+    [Fact]
+    public async Task A_row_without_contact_becomes_a_draft_without_contact()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
+
+        await useCase.ExecuteAsync(userId, [MakeRow() with { AllowCalls = false, AllowWhatsApp = false }]);
+
+        Assert.Null(Assert.Single(listings.All).Contact);
+    }
+
+    [Fact]
+    public async Task Long_names_are_refused()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
+        string tooLong = new('ش', 121);
+        BulkImportRow row = MakeRow(city: tooLong, headline: tooLong) with { District = tooLong, Number = 9 };
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, [row])).Value;
+
+        Assert.Equal(1, result.Failed);
+        Assert.Equal(["city", "district", "headline"], result.Problems.Select(problem => problem.Column));
+        Assert.All(result.Problems, problem => Assert.Equal(9, problem.Row));
     }
 
     private static BulkImportRow MakeRow(

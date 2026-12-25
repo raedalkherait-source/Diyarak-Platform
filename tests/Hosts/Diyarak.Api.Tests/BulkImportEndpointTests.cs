@@ -84,7 +84,47 @@ public sealed class BulkImportEndpointTests
         using JsonDocument body = JsonDocument.Parse(json);
         Assert.Equal(0, body.RootElement.GetProperty("created").GetInt32());
         Assert.Equal(1, body.RootElement.GetProperty("failed").GetInt32());
-        Assert.True(body.RootElement.GetProperty("errors").GetArrayLength() > 0);
+        Assert.True(body.RootElement.GetProperty("problems").GetArrayLength() > 0);
+    }
+
+    [Fact]
+    public async Task Import_of_a_file_from_Arabic_Windows_reads_it_and_names_the_row()
+    {
+        using var factory = new TestApiFactory();
+        factory.SeedAgency(UserId);
+        using HttpClient client = factory.ClientFor(UserId);
+
+        const string csv = "نوع العقار;المدينة;عنوان الإعلان;صفة المعلن;نوع العرض;السعر;العملة\r\nشقة;طرطوس;شقة للبيع;مكتب عقاري;للبيع;85,000;دولار\r\nقلعة;طرطوس;شقة للبيع;مكتب عقاري;للبيع;85,000;دولار";
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent(CodePagesEncodingProvider.Instance.GetEncoding(1256)!.GetBytes(csv)), "file", "import.csv");
+        HttpResponseMessage response = await client.PostAsync("/api/market/import/csv", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, body.RootElement.GetProperty("created").GetInt32());
+        JsonElement problem = Assert.Single(body.RootElement.GetProperty("problems").EnumerateArray());
+        Assert.Equal(3, problem.GetProperty("row").GetInt32());
+        Assert.Equal("category", problem.GetProperty("column").GetString());
+        Assert.Equal("قلعة", problem.GetProperty("value").GetString());
+    }
+
+    [Theory]
+    [InlineData("category,city\nApartment,Damascus", "market.import.missing_columns")]
+    [InlineData("PK\u0003\u0004", "market.import.not_csv")]
+    [InlineData("category,city,headline,publishingRole,transactionIntent\n\"Apartment", "market.import.unclosed_quote")]
+    [InlineData(";;;", "market.import.invalid_request")]
+    [InlineData("category,city,headline,publishingRole,transactionIntent\nApartment,Damascus,Nice flat,Owner,Sell", "market.import.not_an_agency")]
+    public async Task Import_says_why_a_file_is_refused(string csv, string code)
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.ClientFor(UserId);
+
+        using var content = CreateCsvContent(csv);
+        HttpResponseMessage response = await client.PostAsync("/api/market/import/csv", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

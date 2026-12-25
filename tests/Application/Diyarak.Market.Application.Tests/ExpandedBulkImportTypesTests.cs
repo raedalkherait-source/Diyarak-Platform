@@ -40,8 +40,8 @@ public sealed class ExpandedBulkImportTypesTests
     [Fact]
     public void BulkImportResult_record_equality()
     {
-        string[] errorsA = ["row 3: invalid", "row 7: invalid"];
-        string[] errorsB = ["row 3: invalid", "row 7: invalid"];
+        BulkImportProblem[] errorsA = [new(3, "price", null), new(7, "price", null)];
+        BulkImportProblem[] errorsB = [new(3, "price", null), new(7, "price", null)];
         var a = new BulkImportResult(5, 2, errorsA);
         var b = new BulkImportResult(5, 2, errorsB);
         // Record equality on IReadOnlyList uses reference equality for the list
@@ -52,10 +52,10 @@ public sealed class ExpandedBulkImportTypesTests
     [Fact]
     public void BulkImportResult_errors_list_preserved()
     {
-        string[] errs = ["err1", "err2"];
+        BulkImportProblem[] errs = [new(1, "city", null), new(2, "price", "abc")];
         var result = new BulkImportResult(10, 2, errs);
-        Assert.Equal(2, result.Errors.Count);
-        Assert.Equal("err1", result.Errors[0]);
+        Assert.Equal(2, result.Problems.Count);
+        Assert.Equal(errs[0], result.Problems[0]);
     }
 
     [Fact]
@@ -91,6 +91,11 @@ public sealed class ExpandedBulkImportTypesTests
             BulkImportErrors.InvalidRequest.Code,
             BulkImportErrors.NotAnAgency.Code,
             BulkImportErrors.TooManyRows.Code,
+            BulkImportErrors.FileRequired.Code,
+            BulkImportErrors.FileTooLarge.Code,
+            BulkImportErrors.NotCsv.Code,
+            BulkImportErrors.MissingColumns.Code,
+            BulkImportErrors.UnclosedQuote.Code,
         };
         Assert.Equal(codes.Length, codes.Distinct().Count());
     }
