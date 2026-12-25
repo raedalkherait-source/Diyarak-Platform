@@ -161,6 +161,8 @@ builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 string mediaRoot = builder.Configuration["Media:FileSystem:RootPath"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media");
 builder.Services.AddSingleton<IListingPhotoStorage>(_ => new FileSystemListingPhotoStorage(mediaRoot));
+// The hourly limit for new numbers, seen over a whole day (ADR-0123).
+builder.Services.AddSingleton(new SystemStatusLimits(phoneAuthentication.UnusedNewNumberCodesPerHour));
 builder.Services.AddSingleton<IStorageSpaceReader>(_ => new FileSystemStorageSpaceReader(mediaRoot));
 
 var app = builder.Build();

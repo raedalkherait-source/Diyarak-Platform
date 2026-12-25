@@ -23,7 +23,7 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
                 !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey),
             cancellationToken);
 
-    public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)
+    public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)
     {
         IQueryable<PhoneVerificationChallengeRecord> codes = context.PhoneVerificationChallenges.AsNoTracking();
 
@@ -40,6 +40,9 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
                 .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken),
             await codes
                 .Where(code => !code.DeliveryFailed && code.IssuedAt > lastUsed && code.IssuedAt < usableBefore)
-                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken));
+                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken),
+            await codes
+                .UnusedByNewNumbers(context)
+                .CountAsync(code => code.IssuedAt >= since && code.IssuedAt < usableBefore, cancellationToken));
     }
 }

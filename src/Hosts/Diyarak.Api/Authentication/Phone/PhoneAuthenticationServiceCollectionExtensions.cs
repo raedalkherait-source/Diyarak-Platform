@@ -29,6 +29,9 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
         PhoneAuthenticationOptions settings =
             PhoneAuthenticationOptions.Load(configuration, environment);
 
+        // The use cases are registered either way.
+        services.AddSingleton(new SignInCodeBudget(settings.UnusedNewNumberCodesPerHour));
+
         if (!settings.Enabled)
             return settings;
 

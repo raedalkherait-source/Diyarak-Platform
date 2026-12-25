@@ -63,6 +63,14 @@ public interface IPhoneVerificationChallengeRepository
         DateTimeOffset since,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Counts the codes sent since then that nobody used, to phone numbers without an account.
+    /// Codes no provider took are left out: they cost nothing.
+    /// </summary>
+    public Task<int> CountUnusedByNewNumbersSinceAsync(
+        DateTimeOffset since,
+        CancellationToken cancellationToken = default);
+
     public Task UpdateAsync(
         PhoneVerificationChallenge challenge,
         CancellationToken cancellationToken = default);

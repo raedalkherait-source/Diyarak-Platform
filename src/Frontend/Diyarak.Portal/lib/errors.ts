@@ -6,6 +6,8 @@ const messages: Record<string, string> = {
   "identity.phone.verification_failed": "الرمز غير صحيح أو منتهي الصلاحية. اطلب رمزاً جديداً.",
   "identity.phone.concurrent_modification": "حدث تعارض. حاول مرة أخرى.",
   "identity.phone.delivery_failed": "تعذر إرسال رسالة الرمز حالياً. حاول بعد دقائق.",
+  "identity.phone.daily_limit_reached": "وصل هذا الرقم إلى الحد اليومي لرموز الدخول. حاول غداً.",
+  "identity.phone.new_numbers_paused": "الطلبات على رموز الدخول كثيرة جداً الآن، فأوقفنا إرسالها إلى الأرقام الجديدة مؤقتاً. حاول بعد ساعة.",
   "market.property.invalid_create_request": "بعض بيانات العقار غير صالحة. راجع الحقول.",
   "market.property.invalid_update": "بعض بيانات العقار غير صالحة. راجع الحقول.",
   "market.property.concurrent_modification": "تغيّرت تفاصيل العقار في مكان آخر. حدّث الصفحة وحاول مجدداً.",

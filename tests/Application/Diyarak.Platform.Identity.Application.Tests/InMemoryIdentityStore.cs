@@ -112,6 +112,13 @@ internal sealed class InMemoryIdentityStore
             Challenges.Values.Count(
                 challenge => challenge.PhoneNumber == phoneNumber && challenge.IssuedAt >= since));
 
+    public Task<int> CountUnusedByNewNumbersSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            Challenges.Values.Count(
+                challenge => challenge is { DeliveryFailed: false, ConsumedAt: null } &&
+                    challenge.IssuedAt >= since &&
+                    !Accounts.ContainsKey(challenge.PhoneNumber.Value)));
+
     public Task UpdateAsync(PhoneVerificationChallenge challenge, CancellationToken cancellationToken = default)
     {
         _stagedChallenges.Add(challenge);

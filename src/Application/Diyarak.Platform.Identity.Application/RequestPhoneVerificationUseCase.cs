@@ -3,6 +3,15 @@ using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Platform.Identity.Application;
 
+/// <summary>How much the codes, each a paid message, may cost while somebody abuses them (ADR-0123).</summary>
+/// <param name="UnusedNewNumberCodesPerHour">
+/// Codes sent to phone numbers without an account that nobody used, after which such numbers wait.
+/// </param>
+public sealed record SignInCodeBudget(int UnusedNewNumberCodesPerHour = SignInCodeBudget.DefaultUnusedNewNumberCodesPerHour)
+{
+    public const int DefaultUnusedNewNumberCodesPerHour = 100;
+}
+
 public sealed class RequestPhoneVerificationUseCase
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
@@ -11,26 +20,41 @@ public sealed class RequestPhoneVerificationUseCase
 
     public const int MaximumCodesPerWindow = 3;
 
+    /// <summary>Codes are kept for as long (<see cref="PurgeStaleSignInDataUseCase.ChallengeRetention"/>).</summary>
+    public static readonly TimeSpan DailyWindow = TimeSpan.FromDays(1);
+
+    public const int MaximumCodesPerDay = 10;
+
+    public static readonly TimeSpan BudgetWindow = TimeSpan.FromHours(1);
+
     private readonly IPhoneVerificationChallengeRepository _challenges;
+    private readonly IPhoneAccountRepository _accounts;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IOtpSender _sender;
     private readonly TimeProvider _timeProvider;
+    private readonly SignInCodeBudget _budget;
 
     public RequestPhoneVerificationUseCase(
         IPhoneVerificationChallengeRepository challenges,
+        IPhoneAccountRepository accounts,
         IIdentityUnitOfWork unitOfWork,
         IOtpSender sender,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        SignInCodeBudget budget)
     {
         ArgumentNullException.ThrowIfNull(challenges);
+        ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(budget);
 
         _challenges = challenges;
+        _accounts = accounts;
         _unitOfWork = unitOfWork;
         _sender = sender;
         _timeProvider = timeProvider;
+        _budget = budget;
     }
 
     /// <returns>The expiry time of the issued code.</returns>
@@ -55,6 +79,20 @@ public sealed class RequestPhoneVerificationUseCase
         {
             return Result.Failure<DateTimeOffset>(
                 PhoneAuthenticationErrors.TooManyRequests);
+        }
+
+        if (await _challenges.CountIssuedSinceAsync(phone, now - DailyWindow, cancellationToken) >= MaximumCodesPerDay)
+        {
+            return Result.Failure<DateTimeOffset>(
+                PhoneAuthenticationErrors.DailyLimitReached);
+        }
+
+        // People with an account can always sign in, whatever somebody does with other numbers.
+        if (await _accounts.FindAsync(phone, cancellationToken) is null &&
+            await _challenges.CountUnusedByNewNumbersSinceAsync(now - BudgetWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerHour)
+        {
+            return Result.Failure<DateTimeOffset>(
+                PhoneAuthenticationErrors.NewNumbersPaused);
         }
 
         Guid challengeId = Guid.NewGuid();

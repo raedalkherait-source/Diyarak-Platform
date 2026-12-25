@@ -50,20 +50,22 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     [Theory]
-    [InlineData(1, 4, false, false)]
-    [InlineData(2, 0, true, false)]
-    [InlineData(0, 5, false, true)]
-    public async Task Codes_that_fail_or_that_nobody_uses_are_a_problem(int failed, int unused, bool failing, bool ignored)
+    [InlineData(1, 4, 49, false, false, false)]
+    [InlineData(2, 0, 0, true, false, false)]
+    [InlineData(0, 5, 0, false, true, false)]
+    [InlineData(0, 0, 50, false, false, true)]
+    public async Task Codes_that_fail_or_that_nobody_uses_are_a_problem(int failed, int unused, int newNumbers, bool failing, bool ignored, bool wasted)
     {
-        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, unused));
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, unused, newNumbers));
 
         Assert.Equal(failing, status.Problems.Contains(SystemProblem.SignInCodesFailing));
         Assert.Equal(ignored, status.Problems.Contains(SystemProblem.SignInCodesUnused));
-        Assert.Equal(new SignInCodeState(failed, unused), status.SignInCodes);
+        Assert.Equal(wasted, status.Problems.Contains(SystemProblem.SignInCodesWasted));
+        Assert.Equal(new SignInCodeState(failed, unused, newNumbers), status.SignInCodes);
     }
 
     private static Task<SystemStatus> RunAsync(BackupStates backups, StorageSpace? space, int stuck = 0, SignInCodeState? codes = null) =>
-        new GetSystemStatusUseCase(new Store(backups, stuck, codes ?? new SignInCodeState(0, 0)), new Space(space), new FakeTimeProvider(Now)).ExecuteAsync();
+        new GetSystemStatusUseCase(new Store(backups, stuck, codes ?? new SignInCodeState(0, 0, 0)), new Space(space), new FakeTimeProvider(Now), new SystemStatusLimits(50)).ExecuteAsync();
 
     private sealed class Store(BackupStates backups, int stuck, SignInCodeState codes) : ISystemStatusStore
     {
@@ -72,8 +74,8 @@ public sealed class GetSystemStatusUseCaseTests
         public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) =>
             Task.FromResult(queuedBefore == Now - GetSystemStatusUseCase.StuckAfter ? stuck : -1);
 
-        public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
-            Task.FromResult((sentBefore, usableBefore) == (Now.AddMinutes(-1), Now.AddMinutes(-10)) ? codes : new SignInCodeState(99, 99));
+        public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
+            Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-10)) ? codes : new SignInCodeState(99, 99, 99));
     }
 
     private sealed class Space(StorageSpace? space) : IStorageSpaceReader
