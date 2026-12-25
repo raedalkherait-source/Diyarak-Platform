@@ -85,6 +85,8 @@ jobs:
           done
       - name: Test the backup script
         run: sh deploy/backup/test-backup.sh
+      - name: Test the site monitor
+        run: bash deploy/monitor/test-monitor.sh
       - name: Validate production compose file
         run: |
           printf 'PORTAL_DOMAIN=diyarak.example\nAPI_DOMAIN=api.diyarak.example\nACME_EMAIL=ops@diyarak.example\nPOSTGRES_PASSWORD=ci-only\n' > /tmp/ci.env
