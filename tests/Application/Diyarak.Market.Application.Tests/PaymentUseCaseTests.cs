@@ -51,7 +51,8 @@ public sealed class PaymentUseCaseTests
         var orders = new Orders();
         var promotions = new Promotions();
         var log = new RecordingModerationLog();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecidePaymentOrderUseCase(orders, new Listings(listing), promotions, new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
 
         PaymentOrder first = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
         Assert.True((await decide.ExecuteAsync(first.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
@@ -62,6 +63,7 @@ public sealed class PaymentUseCaseTests
         Assert.True((await decide.ExecuteAsync(second.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
         Assert.Equal((Now.AddDays(7), Now.AddDays(37)), promotions.Periods[1]);
 
+        Assert.Equal([(first.Id, OwnerNoticeKind.PaymentConfirmed), (second.Id, OwnerNoticeKind.PaymentConfirmed)], notices.Waiting.Select(notice => (notice.SubjectId, notice.Kind)));
         Assert.Equal([first.Id, second.Id], log.Entries.Select(entry => entry.SubjectId));
         Assert.All(log.Entries, entry => Assert.Equal((ModerationLogAction.PaymentConfirmed, ModerationLogSubject.PaymentOrder, Moderator), (entry.Action, entry.SubjectType, entry.ModeratorUserId)));
         Assert.StartsWith($"listingId={listing.Id}; product=FeaturedListing7Days; amount=", log.Entries[0].Details, StringComparison.Ordinal);
@@ -74,7 +76,8 @@ public sealed class PaymentUseCaseTests
         var orders = new Orders();
         var promotions = new Promotions();
         var log = new RecordingModerationLog();
-        var decide = new DecidePaymentOrderUseCase(orders, promotions, new StubMarketTransactionRunner(), log, new FakeTimeProvider(Now));
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecidePaymentOrderUseCase(orders, new Listings(listing), promotions, new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
         PaymentOrder order = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
 
         Assert.Equal(PaymentErrors.InvalidRequest, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Reject, " ")).Error);
@@ -84,6 +87,46 @@ public sealed class PaymentUseCaseTests
         Assert.Empty(promotions.Periods);
         ModerationLogEntry entry = Assert.Single(log.Entries);
         Assert.Equal((ModerationLogAction.PaymentRejected, "لم يصل المبلغ"), (entry.Action, entry.Note));
+        Assert.Equal((order.Id, OwnerNoticeKind.PaymentRejected), notices.Waiting.Select(notice => (notice.SubjectId, notice.Kind)).Single());
+    }
+
+    [Fact]
+    public async Task Paid_days_start_only_while_the_listing_is_shown()
+    {
+        MarketListing listing = Create(publish: true);
+        var orders = new Orders();
+        var promotions = new Promotions();
+        var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecidePaymentOrderUseCase(orders, new Listings(listing), promotions, new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
+        PaymentOrder order = (await CreateUseCase(listing, orders).ExecuteAsync(listing.PublisherUserId, listing.Id, PaymentProduct.FeaturedListing7Days, PaymentMethod.BankTransfer, "BANK-1")).Value;
+
+        listing.Pause();
+        Assert.Equal(PaymentErrors.ListingNotShown, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Confirm, null)).Error);
+        Assert.Equal(PaymentOrderStatus.Pending, (await orders.FindAsync(order.Id))!.Status);
+        Assert.Empty(promotions.Periods);
+        Assert.Empty(log.Entries);
+        Assert.Empty(notices.Items);
+
+        listing.Resume();
+        Assert.True((await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Confirm, null)).IsSuccess);
+        Assert.Equal((Now, Now.AddDays(7)), promotions.Periods.Single());
+    }
+
+    [Fact]
+    public async Task An_order_whose_payer_and_listing_are_gone_can_only_be_rejected_and_tells_nobody()
+    {
+        MarketListing other = Create(publish: true);
+        var orders = new Orders();
+        var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var decide = new DecidePaymentOrderUseCase(orders, new Listings(other), new Promotions(), new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
+        var order = PaymentOrder.Create(Guid.NewGuid(), Guid.Empty, PaymentProduct.FeaturedListing7Days, Guid.NewGuid(), new PaymentPrice(50000, "SYP"), PaymentMethod.BankTransfer, "BANK-1", Now);
+        await orders.AddAsync(order);
+
+        Assert.Equal(PaymentErrors.ListingNotShown, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Confirm, null)).Error);
+        Assert.True((await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Reject, "حُذف الحساب")).IsSuccess);
+        Assert.Empty(notices.Items);
     }
 
     private static CreatePaymentOrderUseCase CreateUseCase(MarketListing listing, Orders orders) =>
@@ -109,7 +152,7 @@ public sealed class PaymentUseCaseTests
         public string? FindInstructions(PaymentMethod method) => method == PaymentMethod.MtnCash ? null : "حوّل إلى الحساب 123";
     }
 
-    private sealed class Orders : IPaymentOrderStore
+    internal sealed class Orders : IPaymentOrderStore
     {
         private readonly List<PaymentOrder> _items = [];
 
@@ -127,8 +170,8 @@ public sealed class PaymentUseCaseTests
         public Task<IReadOnlyList<PaymentOrder>> ListByUserAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PaymentOrder>>([.. _items.Where(order => order.UserId == userId)]);
 
-        public Task<IReadOnlyList<PaymentOrder>> ListByStatusAsync(PaymentOrderStatus status, int take, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<PaymentOrder>>([.. _items.Where(order => order.Status == status)]);
+        public Task<IReadOnlyList<PendingPaymentOrder>> ListPendingAsync(int take, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<bool> HasPendingForListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
             Task.FromResult(_items.Any(order => order.ListingId == listingId && order.Status == PaymentOrderStatus.Pending));

@@ -50,7 +50,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
             Assert.Equal([theirs.ListingId], await context.MarketListingDailyStatistics.Select(row => row.ListingId).ToListAsync());
             Assert.Equal([theirs.ListingId], await context.MarketListingPromotions.Select(row => row.ListingId).ToListAsync());
             Assert.Equal([theirs.ListingId], await context.MarketListingReports.Select(row => row.ListingId).ToListAsync());
-            Assert.Equal([theirs.ListingId], await context.MarketOwnerNotices.Select(row => row.SubjectId).ToListAsync());
+            Assert.Equal([(theirs.ListingId, 1), (theirs.OrderId, 12)], await context.MarketOwnerNotices.OrderBy(row => row.Kind).Select(row => ValueTuple.Create(row.SubjectId, row.Kind)).ToListAsync());
             Assert.Equal([(other, theirs.ListingId)], await context.MarketListingFavorites.Select(row => ValueTuple.Create(row.UserId, row.ListingId)).ToListAsync());
             Assert.Equal([other], await context.MarketProperties.Select(row => row.OwnerUserId!.Value).ToListAsync());
             Assert.Equal([other], await context.MarketSavedSearches.Select(row => row.UserId).ToListAsync());
@@ -126,6 +126,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
         context.MarketListingPromotions.Add(new MarketListingPromotionRecord { Id = Guid.NewGuid(), ListingId = listingId, OrderId = orderId, StartsAt = Now, EndsAt = Now.AddDays(7) });
         context.MarketListingReports.Add(new MarketListingReportRecord { Id = Guid.NewGuid(), ListingId = listingId, Reason = 1, CreatedAt = Now });
         context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = listingId, Kind = 1, RecordedAt = Now });
+        context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = orderId, Kind = 12, RecordedAt = Now });
         context.MarketListingFavorites.Add(new MarketListingFavoriteRecord { UserId = userId, ListingId = listingId, CreatedAt = Now });
         context.MarketSavedSearches.Add(new MarketSavedSearchRecord { Id = Guid.NewGuid(), UserId = userId, Name = "بحث", Query = "q", CreatedAt = Now, LastSeenAt = Now });
         context.MarketContractors.Add(new MarketContractorRecord { Id = contractorId, OwnerUserId = userId, Version = 1, Name = "مقاول", Governorate = "Damascus", Phone = phoneNumber, CreatedAt = Now });

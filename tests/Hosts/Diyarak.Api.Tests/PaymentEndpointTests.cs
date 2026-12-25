@@ -212,11 +212,46 @@ public sealed class PaymentEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/moderation/payments/{Guid.NewGuid()}/reject", new { Note = "x" })).StatusCode);
     }
 
+    [Fact]
+    public async Task Moderators_see_the_listings_status_and_confirm_only_while_it_is_shown()
+    {
+        using var factory = new TestApiFactory();
+        MarketListing listing = factory.AddPublishedListing(UserId);
+        using HttpClient owner = factory.ClientFor(UserId);
+        using HttpClient moderator = factory.ClientFor(ModeratorId);
+        HttpResponseMessage created = await owner.PostAsJsonAsync("/api/market/payments/orders", new
+        {
+            listingId = listing.Id.ToString(),
+            product = "FeaturedListing7Days",
+            method = "BankTransfer",
+            reference = "TXN-1",
+        });
+        using JsonDocument order = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Assert.False(order.RootElement.TryGetProperty("listingStatus", out _));
+        string confirm = $"/api/moderation/payments/{order.RootElement.GetProperty("orderId").GetString()}/confirm";
+
+        listing.Pause();
+        using (JsonDocument pending = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/payments")))
+        {
+            JsonElement item = Assert.Single(pending.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(("Paused", "TXN-1"), (item.GetProperty("listingStatus").GetString(), item.GetProperty("reference").GetString()));
+        }
+
+        HttpResponseMessage refused = await moderator.PostAsync(confirm, null);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains(PaymentErrors.ListingNotShown.Code, await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        listing.Resume();
+        Assert.Equal(HttpStatusCode.OK, (await moderator.PostAsync(confirm, null)).StatusCode);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
-        private readonly InMemoryPaymentOrderStore _orders = new();
+        private readonly InMemoryPaymentOrderStore _orders;
         private readonly InMemoryPromotionStore _promotions = new();
+
+        public TestApiFactory() => _orders = new InMemoryPaymentOrderStore(_listings);
 
         public MarketListing AddPublishedListing(Guid publisherUserId)
         {
@@ -290,7 +325,7 @@ public sealed class PaymentEndpointTests
             Task.FromResult(true);
     }
 
-    private sealed class InMemoryPaymentOrderStore : IPaymentOrderStore
+    private sealed class InMemoryPaymentOrderStore(InMemoryListings listings) : IPaymentOrderStore
     {
         private readonly Dictionary<Guid, PaymentOrder> _orders = [];
 
@@ -301,13 +336,17 @@ public sealed class PaymentEndpointTests
         }
 
         public Task<PaymentOrder?> FindAsync(Guid orderId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_orders.GetValueOrDefault(orderId));
+            Task.FromResult(_orders.GetValueOrDefault(orderId) is { } found
+                ? PaymentOrder.Restore(found.Id, found.UserId, found.Product, found.ListingId, found.Price, found.Method, found.PayerReference, found.CreatedAt, found.Status, found.DecisionNote, found.DecidedAt, found.DecidedBy)
+                : null);
 
         public Task<IReadOnlyList<PaymentOrder>> ListByUserAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PaymentOrder>>([.. _orders.Values.Where(o => o.UserId == userId).Take(take)]);
 
-        public Task<IReadOnlyList<PaymentOrder>> ListByStatusAsync(PaymentOrderStatus status, int take, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<PaymentOrder>>([.. _orders.Values.Where(o => o.Status == status).Take(take)]);
+        public Task<IReadOnlyList<PendingPaymentOrder>> ListPendingAsync(int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PendingPaymentOrder>>(
+                [.. _orders.Values.Where(o => o.Status == PaymentOrderStatus.Pending).Take(take)
+                    .Select(o => new PendingPaymentOrder(o, listings.Items.GetValueOrDefault(o.ListingId)?.Status))]);
 
         public Task<bool> HasPendingForListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
             Task.FromResult(_orders.Values.Any(o => o.ListingId == listingId && o.Status == PaymentOrderStatus.Pending));

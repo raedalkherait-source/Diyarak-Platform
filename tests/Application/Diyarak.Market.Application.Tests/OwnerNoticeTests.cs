@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Listing;
@@ -18,6 +19,7 @@ public sealed class OwnerNoticeTests
     private readonly Packages _packages = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
+    private readonly PaymentUseCaseTests.Orders _orders = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero));
 
     [Theory]
@@ -294,7 +296,41 @@ public sealed class OwnerNoticeTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _notifier, _timeProvider);
+
+    [Theory]
+    [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]
+    [InlineData(PaymentOrderStatus.Rejected, OwnerNoticeKind.PaymentRejected)]
+    public async Task Payers_are_told_and_sent_to_the_page_of_the_listing_they_paid_for(PaymentOrderStatus status, OwnerNoticeKind kind)
+    {
+        PaymentOrder order = await AddOrderAsync(Guid.NewGuid(), status);
+        await _outbox.RecordAsync(order.Id, kind, _timeProvider.GetUtcNow());
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 0, 0), await CreateSend().ExecuteAsync(10, TimeSpan.FromHours(72)));
+        Assert.Equal((order.UserId, order.ListingId, kind), Assert.Single(_notifier.Sent));
+    }
+
+    [Fact]
+    public async Task Payment_notices_that_do_not_match_or_have_no_payer_left_are_outdated()
+    {
+        PaymentOrder pending = await AddOrderAsync(Guid.NewGuid(), PaymentOrderStatus.Pending);
+        PaymentOrder erased = await AddOrderAsync(Guid.Empty, PaymentOrderStatus.Paid);
+        foreach (Guid orderId in new[] { pending.Id, erased.Id, Guid.NewGuid() })
+            await _outbox.RecordAsync(orderId, OwnerNoticeKind.PaymentConfirmed, _timeProvider.GetUtcNow());
+
+        Assert.Equal(new OwnerNoticeRun(0, 0, 3, 0), await CreateSend().ExecuteAsync(10, TimeSpan.FromHours(72)));
+        Assert.Empty(_notifier.Sent);
+    }
+
+    private async Task<PaymentOrder> AddOrderAsync(Guid payerId, PaymentOrderStatus status)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        var order = PaymentOrder.Restore(
+            Guid.NewGuid(), payerId, PaymentProduct.FeaturedListing7Days, Guid.NewGuid(), new PaymentPrice(50000, "SYP"), PaymentMethod.BankTransfer, "BANK-1",
+            now, status, status == PaymentOrderStatus.Rejected ? "لم يصل المبلغ" : null, status == PaymentOrderStatus.Pending ? null : now, null);
+        await _orders.AddAsync(order);
+        return order;
+    }
 
     private Agency AddAgency(bool verify)
     {

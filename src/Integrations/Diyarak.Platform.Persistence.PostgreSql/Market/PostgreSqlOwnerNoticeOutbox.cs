@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
 /// <summary>
-/// Notices for owners about listings, agencies and packages (ADR-0094, ADR-0096). Writes with its own <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>;
+/// Notices for owners about listings, agencies, packages and payments (ADR-0094, ADR-0096, ADR-0115). Writes with its own <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>;
 /// <see cref="RecordAsync"/> runs inside the decision's transaction, so the notice commits or rolls back
 /// with it.
 /// </summary>

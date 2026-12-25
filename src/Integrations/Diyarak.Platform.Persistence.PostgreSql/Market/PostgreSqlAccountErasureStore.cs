@@ -69,9 +69,15 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.MarketListingReports
                 .Where(report => listingIds.Contains(report.ListingId))
                 .ToListAsync(cancellationToken));
+
+        // Notices about the user's payments (ADR-0115) go as well: the orders stay below, without them.
+        List<MarketPaymentOrderRecord> orders = await _context.MarketPaymentOrders
+            .Where(order => order.UserId == userId)
+            .ToListAsync(cancellationToken);
+        List<Guid> noticeSubjectIds = [.. listingIds, .. orders.Select(order => order.Id)];
         _context.MarketOwnerNotices.RemoveRange(
             await _context.MarketOwnerNotices
-                .Where(notice => listingIds.Contains(notice.SubjectId))
+                .Where(notice => noticeSubjectIds.Contains(notice.SubjectId))
                 .ToListAsync(cancellationToken));
         _context.MarketProperties.RemoveRange(
             await _context.MarketProperties
@@ -89,12 +95,8 @@ internal sealed class PostgreSqlAccountErasureStore
             cancellationToken);
 
         // Payment orders are accounting records: they stay, but no longer identify the payer.
-        foreach (MarketPaymentOrderRecord order in await _context.MarketPaymentOrders
-                     .Where(order => order.UserId == userId)
-                     .ToListAsync(cancellationToken))
-        {
+        foreach (MarketPaymentOrderRecord order in orders)
             order.UserId = Guid.Empty;
-        }
 
         _context.UserSessions.RemoveRange(
             await _context.UserSessions

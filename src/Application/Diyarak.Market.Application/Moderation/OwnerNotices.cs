@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -7,7 +8,7 @@ namespace Diyarak.Market.Application.Moderation;
 
 /// <summary>
 /// What a notice tells an owner about a moderator's decision: on their listing (ADR-0094), or on
-/// their agency's verification or packages (ADR-0096); or asking them to confirm their listing is
+/// their agency's verification or packages (ADR-0096), or on their payment (ADR-0115); or asking them to confirm their listing is
 /// still available, and telling them it was paused when nobody did (ADR-0110). The kind also says what the notice's subject is
 /// (<see cref="OwnerNoticeRules.SubjectOf"/>).
 /// </summary>
@@ -32,14 +33,21 @@ public enum OwnerNoticeKind
 
     /// <summary>The owner is asked to confirm the listing is still available before it is paused (ADR-0110).</summary>
     ListingConfirmationRequested = 11,
+
+    /// <summary>The payment for a featured period was confirmed and the period started (ADR-0115).</summary>
+    PaymentConfirmed = 12,
+
+    /// <summary>The payment for a featured period was rejected with a note (ADR-0115).</summary>
+    PaymentRejected = 13,
 }
 
-/// <summary>What a notice is about; its subject id is the id of that listing, agency or package.</summary>
+/// <summary>What a notice is about; its subject id is the id of that listing, agency, package or payment order.</summary>
 public enum OwnerNoticeSubject
 {
     Listing = 1,
     Agency = 2,
     AgencyPackage = 3,
+    PaymentOrder = 4,
 }
 
 /// <summary>How a notice was handled.</summary>
@@ -58,7 +66,7 @@ public enum OwnerNoticeOutcome
     Expired = 4,
 }
 
-/// <summary>A notice waiting to be sent, about the listing, agency or package <see cref="SubjectId"/>.</summary>
+/// <summary>A notice waiting to be sent, about the listing, agency, package or payment order <see cref="SubjectId"/>.</summary>
 public sealed record OwnerNotice(Guid Id, Guid SubjectId, OwnerNoticeKind Kind, DateTimeOffset RecordedAt);
 
 public static class OwnerNoticeRules
@@ -70,6 +78,7 @@ public static class OwnerNoticeRules
             or OwnerNoticeKind.ListingConfirmationRequested => OwnerNoticeSubject.Listing,
         OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
         OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked => OwnerNoticeSubject.AgencyPackage,
+        OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -142,13 +151,21 @@ public static class OwnerNoticeRules
             _ => false,
         };
     }
+
+    /// <summary>Whether the notice says how the payment order was decided.</summary>
+    public static bool StillApplies(OwnerNoticeKind kind, PaymentOrderStatus status) => kind switch
+    {
+        OwnerNoticeKind.PaymentConfirmed => status == PaymentOrderStatus.Paid,
+        OwnerNoticeKind.PaymentRejected => status == PaymentOrderStatus.Rejected,
+        _ => false,
+    };
 }
 
 /// <summary>Notices for owners, recorded with the decision and sent later by a worker (ADR-0094).</summary>
 public interface IOwnerNoticeOutbox
 {
     /// <summary>
-    /// Records a decision on a listing, agency or package for its owner, merged with the notice already
+    /// Records a decision on a listing, agency, package or payment order for its owner, merged with the notice already
     /// waiting for that subject (<see cref="OwnerNoticeRules.Merge"/>). Callers run it inside the
     /// decision's transaction.
     /// </summary>
@@ -170,11 +187,14 @@ public interface IOwnerNoticeOutbox
     public Task SetOutcomeAsync(Guid noticeId, OwnerNoticeOutcome outcome, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Delivers one notice to an owner; implemented by the host (SMS, or a log in development).</summary>
+/// <summary>
+/// Delivers one notice to an owner; implemented by the host (SMS, or a log in development). The page the
+/// message links to is about <c>pageId</c>: the notice's subject, or the listing a payment was for.
+/// </summary>
 public interface IOwnerNoticeNotifier
 {
     /// <returns><c>false</c> when the owner cannot be reached (no verified phone).</returns>
-    public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default);
+    public Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default);
 }
 
 public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int Expired);
@@ -185,6 +205,7 @@ public sealed class SendOwnerNoticesUseCase(
     IMarketListingRepository listings,
     IAgencyRepository agencies,
     IAgencyPackageRepository packages,
+    IPaymentOrderStore orders,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -202,8 +223,7 @@ public sealed class SendOwnerNoticesUseCase(
 
         foreach (OwnerNotice notice in await outbox.ListWaitingAsync(maximumNotices, cancellationToken))
         {
-            Guid? ownerUserId = await FindOwnerIfStillAppliesAsync(notice, now, cancellationToken);
-            if (ownerUserId is null)
+            if (await FindRecipientIfStillAppliesAsync(notice, now, cancellationToken) is not { } recipient)
             {
                 if (await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Outdated, now, cancellationToken))
                     outdated++;
@@ -215,7 +235,7 @@ public sealed class SendOwnerNoticesUseCase(
             if (!await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Sent, now, cancellationToken))
                 continue;
 
-            if (await notifier.NotifyAsync(ownerUserId.Value, notice.SubjectId, notice.Kind, cancellationToken))
+            if (await notifier.NotifyAsync(recipient.OwnerUserId, recipient.PageId, notice.Kind, cancellationToken))
             {
                 sent++;
             }
@@ -230,20 +250,28 @@ public sealed class SendOwnerNoticesUseCase(
     }
 
     /// <summary>
-    /// The user to tell: the listing's publisher, or the owner of the agency; <c>null</c> when the
-    /// subject is gone or no longer in the state the notice describes.
+    /// The user to tell: the listing's publisher, the owner of the agency or the payer; and what the page
+    /// that shows it is about. <c>null</c> when the subject is gone or no longer in the state the notice
+    /// describes.
     /// </summary>
-    private async Task<Guid?> FindOwnerIfStillAppliesAsync(OwnerNotice notice, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<(Guid OwnerUserId, Guid PageId)?> FindRecipientIfStillAppliesAsync(OwnerNotice notice, DateTimeOffset now, CancellationToken cancellationToken)
     {
         switch (OwnerNoticeRules.SubjectOf(notice.Kind))
         {
             case OwnerNoticeSubject.Listing:
                 MarketListing? listing = await listings.FindByIdAsync(notice.SubjectId, cancellationToken);
-                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing) ? listing.PublisherUserId : null;
+                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing) ? (listing.PublisherUserId, listing.Id) : null;
 
             case OwnerNoticeSubject.Agency:
                 Agency? agency = await agencies.FindByIdAsync(notice.SubjectId, cancellationToken);
-                return agency is not null && OwnerNoticeRules.StillApplies(notice.Kind, agency.VerificationStatus) ? agency.OwnerUserId : null;
+                return agency is not null && OwnerNoticeRules.StillApplies(notice.Kind, agency.VerificationStatus) ? (agency.OwnerUserId, agency.Id) : null;
+
+            case OwnerNoticeSubject.PaymentOrder:
+                // An order kept for the accounts after its payer's account was deleted has nobody to tell.
+                PaymentOrder? order = await orders.FindAsync(notice.SubjectId, cancellationToken);
+                return order is not null && order.UserId != Guid.Empty && OwnerNoticeRules.StillApplies(notice.Kind, order.Status)
+                    ? (order.UserId, order.ListingId)
+                    : null;
 
             default:
                 AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);
@@ -251,7 +279,7 @@ public sealed class SendOwnerNoticesUseCase(
                     return null;
 
                 Agency? owner = await agencies.FindByIdAsync(package.AgencyId, cancellationToken);
-                return owner?.OwnerUserId;
+                return owner is null ? null : (owner.OwnerUserId, package.Id);
         }
     }
 }

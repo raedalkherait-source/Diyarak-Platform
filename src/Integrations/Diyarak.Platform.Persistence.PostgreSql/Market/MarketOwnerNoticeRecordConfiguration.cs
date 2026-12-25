@@ -13,7 +13,7 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 11");
+                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 13");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_owner_notices_outcome",
                     "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
@@ -21,8 +21,8 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
 
         builder.HasKey(record => record.Id).HasName("pk_market_owner_notices");
 
-        // At most one waiting notice per listing, agency or package: a new decision merges into it
-        // (ADR-0094, ADR-0096).
+        // At most one waiting notice per listing, agency, package or payment order: a new decision
+        // merges into it (ADR-0094, ADR-0096, ADR-0115).
         builder.HasIndex(record => record.SubjectId)
             .IsUnique()
             .HasFilter("processed_at IS NULL")

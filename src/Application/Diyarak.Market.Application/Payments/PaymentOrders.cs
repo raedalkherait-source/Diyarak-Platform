@@ -144,6 +144,9 @@ public sealed class PaymentOrder
     }
 }
 
+/// <summary>An order awaiting confirmation, with its listing's status; <c>null</c> when the listing is gone.</summary>
+public sealed record PendingPaymentOrder(PaymentOrder Order, ListingStatus? ListingStatus);
+
 public interface IPaymentOrderStore
 {
     public Task AddAsync(PaymentOrder order, CancellationToken cancellationToken = default);
@@ -152,7 +155,8 @@ public interface IPaymentOrderStore
 
     public Task<IReadOnlyList<PaymentOrder>> ListByUserAsync(Guid userId, int take, CancellationToken cancellationToken = default);
 
-    public Task<IReadOnlyList<PaymentOrder>> ListByStatusAsync(PaymentOrderStatus status, int take, CancellationToken cancellationToken = default);
+    /// <summary>Orders awaiting confirmation, oldest first.</summary>
+    public Task<IReadOnlyList<PendingPaymentOrder>> ListPendingAsync(int take, CancellationToken cancellationToken = default);
 
     public Task<bool> HasPendingForListingAsync(Guid listingId, CancellationToken cancellationToken = default);
 
@@ -185,6 +189,9 @@ public static class PaymentErrors
 
     public static Error PendingExists { get; } =
         Error.Conflict("market.payment.pending_exists", "This Listing already has a payment awaiting confirmation.");
+
+    public static Error ListingNotShown { get; } =
+        Error.Conflict("market.payment.listing_not_shown", "The Listing is not published, so its featured period cannot start yet.");
 
     public static Error NotFound { get; } =
         Error.NotFound("market.payment.not_found", "The order does not exist.");
@@ -253,13 +260,17 @@ public enum PaymentDecision
 
 /// <summary>
 /// An administrator confirms a payment they verified in the bank or wallet account, which starts
-/// (or extends) the featured period; or rejects it with a note.
+/// (or extends) the featured period; or rejects it with a note. A payment is confirmed only while its
+/// listing is published, because the paid days would pass unseen otherwise; until then the order waits
+/// (ADR-0115). The payer gets a notice of either decision.
 /// </summary>
 public sealed class DecidePaymentOrderUseCase(
     IPaymentOrderStore orders,
+    IMarketListingRepository listings,
     IListingPromotionStore promotions,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     public async Task<Result<PaymentOrder>> ExecuteAsync(
@@ -296,6 +307,12 @@ public sealed class DecidePaymentOrderUseCase(
                     return Result.Failure<PaymentOrder>(PaymentErrors.InvalidRequest);
                 }
 
+                if (decision == PaymentDecision.Confirm &&
+                    await listings.FindByIdAsync(order.ListingId, token) is not { Status: ListingStatus.Published })
+                {
+                    return Result.Failure<PaymentOrder>(PaymentErrors.ListingNotShown);
+                }
+
                 if (!await orders.TrySaveDecisionAsync(order, token))
                     return Result.Failure<PaymentOrder>(PaymentErrors.AlreadyDecided);
 
@@ -316,6 +333,17 @@ public sealed class DecidePaymentOrderUseCase(
                         decision == PaymentDecision.Reject ? note : null,
                         string.Create(CultureInfo.InvariantCulture, $"listingId={order.ListingId}; product={order.Product}; amount={order.Price.Amount} {order.Price.Currency}")),
                     token);
+
+                // The payer may have deleted their account; the order stays for the accounts.
+                if (order.UserId != Guid.Empty)
+                {
+                    await notices.RecordAsync(
+                        order.Id,
+                        decision == PaymentDecision.Confirm ? OwnerNoticeKind.PaymentConfirmed : OwnerNoticeKind.PaymentRejected,
+                        now,
+                        token);
+                }
+
                 return Result.Success(order);
             },
             cancellationToken);
