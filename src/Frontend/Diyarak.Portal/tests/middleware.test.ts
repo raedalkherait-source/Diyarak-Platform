@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 vi.stubEnv("DIYARAK_API_TIMEOUT_MS", "50");
 const { middleware } = await import("@/middleware");
 

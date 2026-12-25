@@ -6,7 +6,7 @@ export const waitingPageRetrySeconds = 10;
  * The middleware sends it as a finished page, so it carries its own styles (those of public/sw.js)
  * and tries again without a script.
  */
-export function waitingPage(formSent: boolean): string {
+export function waitingPage(formSent: boolean, nonce: string): string {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -25,7 +25,7 @@ export function waitingPage(formSent: boolean): string {
   p { color: var(--muted); margin: 0 0 24px; }
   a { display: inline-block; font-weight: 700; border-radius: 10px; padding: 10px 24px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 </style>
-<script>
+<script nonce="${nonce}">
   // The colours the visitor chose with the button in the site's header (components/ThemeToggle.tsx).
   let theme = null;
   try { theme = localStorage.getItem("diyarak_theme"); } catch { }
