@@ -1,0 +1,3 @@
+# The image installs and builds these itself; copies from a working folder would replace them.
+node_modules/
+.next/

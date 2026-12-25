@@ -75,6 +75,14 @@ jobs:
         run: docker build -f deploy/Dockerfile.api --target migrations -t diyarak-migrations:ci .
       - name: Build portal image
         run: docker build -f deploy/Dockerfile.portal -t diyarak-portal:ci src/Frontend/Diyarak.Portal
+      - name: Check that the portal image serves its public files
+        working-directory: src/Frontend/Diyarak.Portal/public
+        run: |
+          docker run --detach --name portal --publish 3000:3000 diyarak-portal:ci
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:3000/api/health > /dev/null; do sleep 1; done'
+          for file in $(find . -type f -printf '%P\n'); do
+            curl -sf "http://127.0.0.1:3000/$file" | cmp - "$file" || { echo "The image does not serve /$file"; exit 1; }
+          done
       - name: Validate production compose file
         run: |
           printf 'PORTAL_DOMAIN=diyarak.example\nAPI_DOMAIN=api.diyarak.example\nACME_EMAIL=ops@diyarak.example\nPOSTGRES_PASSWORD=ci-only\n' > /tmp/ci.env

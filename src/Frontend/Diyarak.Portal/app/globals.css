@@ -743,9 +743,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .narrow-form { max-width: 600px; }
 
-/* Offline page */
-.offline-page { text-align: center; padding-top: 4rem; }
-
 /* Project description */
 .project-description { margin-top: 2rem; white-space: pre-wrap; line-height: 1.8; }
 
