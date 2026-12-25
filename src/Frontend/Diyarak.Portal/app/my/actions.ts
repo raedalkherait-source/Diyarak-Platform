@@ -246,6 +246,7 @@ export interface BulkImportState {
   message?: string;
   created?: number;
   failed?: number;
+  repeated?: number[];
   problems?: ImportProblem[];
 }
 
@@ -257,18 +258,22 @@ export async function bulkImportCsv(_state: BulkImportState, form: FormData): Pr
   const body = new FormData();
   body.append("file", file);
 
-  const result = await managementFetch<{ created: number; failed: number; problems: ImportProblem[] }>("/api/market/import/csv", {
+  const result = await managementFetch<{ created: number; failed: number; repeated: number[]; problems: ImportProblem[] }>("/api/market/import/csv", {
     method: "POST",
     body,
   });
 
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
 
-  const { created, failed, problems } = result.value;
-  if (created === 0) return { status: "error", message: "لم يُحفظ أي إعلان من هذا الملف.", created, failed, problems };
+  const { created, failed, repeated, problems } = result.value;
+  if (created === 0) {
+    return failed === 0
+      ? { status: "success", message: "كل إعلانات الملف موجودة لديك أصلاً، فلم نضف شيئاً.", created, failed, repeated, problems }
+      : { status: "error", message: "لم يُحفظ أي إعلان جديد من هذا الملف.", created, failed, repeated, problems };
+  }
 
   revalidatePath("/my");
-  return { status: "success", message: `الإعلانات التي حُفظت مسودات: ${created}.`, created, failed, problems };
+  return { status: "success", message: `الإعلانات التي حُفظت مسودات: ${created}.`, created, failed, repeated, problems };
 }
 
 // --- Off-plan projects ---

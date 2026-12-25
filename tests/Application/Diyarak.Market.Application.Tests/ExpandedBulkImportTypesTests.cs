@@ -42,8 +42,8 @@ public sealed class ExpandedBulkImportTypesTests
     {
         BulkImportProblem[] errorsA = [new(3, "price", null), new(7, "price", null)];
         BulkImportProblem[] errorsB = [new(3, "price", null), new(7, "price", null)];
-        var a = new BulkImportResult(5, 2, errorsA);
-        var b = new BulkImportResult(5, 2, errorsB);
+        var a = new BulkImportResult(5, 2, errorsA, []);
+        var b = new BulkImportResult(5, 2, errorsB, []);
         // Record equality on IReadOnlyList uses reference equality for the list
         Assert.Equal(a.Created, b.Created);
         Assert.Equal(a.Failed, b.Failed);
@@ -53,7 +53,7 @@ public sealed class ExpandedBulkImportTypesTests
     public void BulkImportResult_errors_list_preserved()
     {
         BulkImportProblem[] errs = [new(1, "city", null), new(2, "price", "abc")];
-        var result = new BulkImportResult(10, 2, errs);
+        var result = new BulkImportResult(10, 2, errs, []);
         Assert.Equal(2, result.Problems.Count);
         Assert.Equal(errs[0], result.Problems[0]);
     }

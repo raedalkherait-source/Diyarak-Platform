@@ -203,6 +203,73 @@ public sealed class BulkImportTests
         Assert.All(result.Problems, problem => Assert.Equal(9, problem.Row));
     }
 
+    [Fact]
+    public async Task Uploading_a_file_again_adds_only_what_is_new()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
+        BulkImportRow wrong = MakeRow(headline: "شقة بلا سعر", price: null);
+
+        BulkImportResult first = (await useCase.ExecuteAsync(userId, [MakeRow(), wrong])).Value;
+        Assert.Equal((1, 1), (first.Created, first.Failed));
+        Assert.Empty(first.Repeated);
+
+        BulkImportResult second = (await useCase.ExecuteAsync(userId, [MakeRow(), wrong with { Price = 100 }])).Value;
+        Assert.Equal((1, 0), (second.Created, second.Failed));
+        Assert.Equal([1], second.Repeated);
+        Assert.Equal(2, listings.All.Count);
+    }
+
+    [Fact]
+    public async Task Equal_rows_in_one_file_are_as_many_listings()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
+
+        Assert.Equal(2, (await useCase.ExecuteAsync(userId, [MakeRow(), MakeRow()])).Value.Created);
+
+        BulkImportResult again = (await useCase.ExecuteAsync(userId, [MakeRow(), MakeRow(), MakeRow()])).Value;
+        Assert.Equal(1, again.Created);
+        Assert.Equal([1, 2], again.Repeated);
+        Assert.Equal(3, listings.All.Count);
+    }
+
+    [Fact]
+    public async Task A_row_that_differs_in_any_column_is_another_listing()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
+        BulkImportRow row = MakeRow();
+        await useCase.ExecuteAsync(userId, [row]);
+
+        BulkImportRow[] others =
+        [
+            row with { Headline = "شقة أخرى للبيع" },
+            row with { Price = 1 },
+            row with { Currency = "USD" },
+            row with { IsOnRequest = true },
+            row with { Category = "House" },
+            row with { City = "حلب" },
+            row with { Governorate = "Aleppo" },
+            row with { District = "المزة" },
+            row with { PublishingRole = "ProfessionalOrAgent" },
+            row with { TransactionIntent = "Rent" },
+        ];
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, others)).Value;
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(others.Length, result.Created);
+    }
+
+    /// <summary>What the import saved, as the database would list it.</summary>
+    private sealed class StoredListings(List<MarketProperty> properties, List<MarketListing> listings) : IImportedListingQuery
+    {
+        public Task<IReadOnlyList<ImportedListing>> ListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ImportedListing>>(
+            [
+                .. listings
+                    .Where(listing => listing.PublisherUserId == publisherUserId && headlines.Contains(listing.Headline!.Value))
+                    .Select(listing => ImportedListing.Of(listing, properties.Single(property => property.Id == listing.SubjectReference.SubjectId))),
+            ]);
+    }
+
     private static BulkImportRow MakeRow(
         string category = "Apartment",
         string city = "دمشق",
@@ -218,7 +285,7 @@ public sealed class BulkImportTests
     private static BulkImportListingsUseCase CreateUseCase(bool withAgency)
     {
         var agencies = new InMemoryAgencyRepo();
-        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo());
+        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo(), new StoredListings([], []));
     }
 
     private static (BulkImportListingsUseCase, Guid, InMemoryPropertyRepo, InMemoryListingRepo) CreateUseCaseWithAgency()
@@ -229,7 +296,7 @@ public sealed class BulkImportTests
         agencies.Add(agency);
         var props = new InMemoryPropertyRepo();
         var listings = new InMemoryListingRepo();
-        return (new BulkImportListingsUseCase(agencies, props, listings), userId, props, listings);
+        return (new BulkImportListingsUseCase(agencies, props, listings, new StoredListings(props.All, listings.All)), userId, props, listings);
     }
 
     private sealed class InMemoryAgencyRepo : IAgencyRepository

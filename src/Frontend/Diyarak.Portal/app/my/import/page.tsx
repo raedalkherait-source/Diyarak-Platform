@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { importColumns, importProblemText } from "@/lib/importFile";
+import { importColumns, importProblemText, importRepeatedText } from "@/lib/importFile";
 import { bulkImportCsv, type BulkImportState } from "../actions";
 
 const initialState: BulkImportState = {};
@@ -10,6 +10,7 @@ const initialState: BulkImportState = {};
 export default function ImportPage() {
   const [state, action, pending] = useActionState(bulkImportCsv, initialState);
   const problems = state.problems ?? [];
+  const repeated = state.repeated ?? [];
 
   return (
     <div className="container section">
@@ -50,17 +51,19 @@ export default function ImportPage() {
           <p className="form-success" role="status">{state.message}</p>
         ) : null}
 
+        {repeated.length > 0 ? <p className="notice">{importRepeatedText(repeated)}</p> : null}
+
         {problems.length > 0 ? (
           <section className="import-result" aria-labelledby="import-problems">
             <h2 id="import-problems">صفوف لم تُحفظ: {state.failed}</h2>
-            <p>صحّحها وارفعها وحدها في ملف جديد، كي لا تتكرر الإعلانات التي حُفظت.</p>
+            <p>صحّحها في ملفك وارفعه كاملاً مرة أخرى. الإعلانات التي حُفظت لن تتكرر.</p>
             <ul>
               {problems.map((problem, i) => <li key={i}>{importProblemText(problem)}</li>)}
             </ul>
           </section>
         ) : null}
 
-        {state.created ? <Link className="button" href="/my">عرض إعلاناتي</Link> : null}
+        {state.created || repeated.length > 0 ? <Link className="button" href="/my">عرض إعلاناتي</Link> : null}
       </div>
     </div>
   );
