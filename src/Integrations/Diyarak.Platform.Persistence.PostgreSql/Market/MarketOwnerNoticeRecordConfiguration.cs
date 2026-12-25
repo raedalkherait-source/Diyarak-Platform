@@ -13,7 +13,7 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 9");
+                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 11");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_owner_notices_outcome",
                     "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");

@@ -151,10 +151,10 @@ public sealed class ExpandedListingAggregateTests
     public void Reinstate_cannot_be_called_on_non_suspended()
     {
         MarketListing listing = CreatePublished();
-        Assert.Throws<InvalidOperationException>(listing.Reinstate);
+        Assert.Throws<InvalidOperationException>(() => listing.Reinstate());
 
         listing.Pause();
-        Assert.Throws<InvalidOperationException>(listing.Reinstate);
+        Assert.Throws<InvalidOperationException>(() => listing.Reinstate());
     }
 
     [Fact]

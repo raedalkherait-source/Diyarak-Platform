@@ -7,8 +7,9 @@ namespace Diyarak.Market.Application.Moderation;
 
 /// <summary>
 /// What a notice tells an owner about a moderator's decision: on their listing (ADR-0094), or on
-/// their agency's verification or packages (ADR-0096). The kind also says what the notice's subject
-/// is (<see cref="OwnerNoticeRules.SubjectOf"/>).
+/// their agency's verification or packages (ADR-0096); or asking them to confirm their listing is
+/// still available, and telling them it was paused when nobody did (ADR-0110). The kind also says what the notice's subject is
+/// (<see cref="OwnerNoticeRules.SubjectOf"/>).
 /// </summary>
 public enum OwnerNoticeKind
 {
@@ -25,6 +26,12 @@ public enum OwnerNoticeKind
 
     /// <summary>The listing the owner sent for review is back in Draft with a note (ADR-0108).</summary>
     ListingRejected = 9,
+
+    /// <summary>The listing was paused because nobody confirmed it was still available (ADR-0110).</summary>
+    ListingExpired = 10,
+
+    /// <summary>The owner is asked to confirm the listing is still available before it is paused (ADR-0110).</summary>
+    ListingConfirmationRequested = 11,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency or package.</summary>
@@ -59,7 +66,8 @@ public static class OwnerNoticeRules
     public static OwnerNoticeSubject SubjectOf(OwnerNoticeKind kind) => kind switch
     {
         OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended or OwnerNoticeKind.ListingReinstated
-            or OwnerNoticeKind.ListingApproved or OwnerNoticeKind.ListingRejected => OwnerNoticeSubject.Listing,
+            or OwnerNoticeKind.ListingApproved or OwnerNoticeKind.ListingRejected or OwnerNoticeKind.ListingExpired
+            or OwnerNoticeKind.ListingConfirmationRequested => OwnerNoticeSubject.Listing,
         OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
         OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked => OwnerNoticeSubject.AgencyPackage,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -92,15 +100,25 @@ public static class OwnerNoticeRules
     /// <summary>
     /// Whether the listing is still in the state the notice describes. A rejection applies only while
     /// the draft still carries the moderator's note: a draft sent again and then withdrawn from review
-    /// (ADR-0109) no longer does.
+    /// (ADR-0109) no longer does. An expiry applies only while the listing stays paused by it
+    /// (ADR-0110), not once the publisher resumed it, even if they paused it again since. A request to
+    /// confirm applies only until the publisher confirms the listing.
     /// </summary>
-    public static bool StillApplies(OwnerNoticeKind kind, ListingStatus status, bool hasModerationNote) => kind switch
+    public static bool StillApplies(OwnerNoticeKind kind, MarketListing listing)
     {
-        OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended => status == ListingStatus.Suspended,
-        OwnerNoticeKind.ListingReinstated or OwnerNoticeKind.ListingApproved => status == ListingStatus.Published,
-        OwnerNoticeKind.ListingRejected => status == ListingStatus.Draft && hasModerationNote,
-        _ => false,
-    };
+        ArgumentNullException.ThrowIfNull(listing);
+
+        return kind switch
+        {
+            OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended => listing.Status == ListingStatus.Suspended,
+            OwnerNoticeKind.ListingReinstated or OwnerNoticeKind.ListingApproved => listing.Status == ListingStatus.Published,
+            OwnerNoticeKind.ListingRejected => listing.Status == ListingStatus.Draft && listing.ModerationNote is not null,
+            OwnerNoticeKind.ListingExpired => listing.Status == ListingStatus.Paused && listing.ExpiredAt is not null,
+            OwnerNoticeKind.ListingConfirmationRequested =>
+                listing.Status == ListingStatus.Published && listing.ConfirmationRequestedAt is not null,
+            _ => false,
+        };
+    }
 
     /// <summary>
     /// Whether the agency is still in the state the notice describes: an agency renamed after being
@@ -221,7 +239,7 @@ public sealed class SendOwnerNoticesUseCase(
         {
             case OwnerNoticeSubject.Listing:
                 MarketListing? listing = await listings.FindByIdAsync(notice.SubjectId, cancellationToken);
-                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing.Status, listing.ModerationNote is not null) ? listing.PublisherUserId : null;
+                return listing is not null && OwnerNoticeRules.StillApplies(notice.Kind, listing) ? listing.PublisherUserId : null;
 
             case OwnerNoticeSubject.Agency:
                 Agency? agency = await agencies.FindByIdAsync(notice.SubjectId, cancellationToken);

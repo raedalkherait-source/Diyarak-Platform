@@ -1,3 +1,4 @@
+using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -8,11 +9,17 @@ public sealed class UpdateListingUseCase
     private readonly IMarketListingRepository _listingRepository;
     private readonly IMarketTransactionRunner _transactionRunner;
     private readonly IPublisherPhoneLookup? _publisherPhoneLookup;
+    private readonly TimeProvider? _timeProvider;
 
+    /// <summary>
+    /// With <c>timeProvider</c>, editing a Published listing also confirms it is still available
+    /// (ADR-0110).
+    /// </summary>
     public UpdateListingUseCase(
         IMarketListingRepository listingRepository,
         IMarketTransactionRunner transactionRunner,
-        IPublisherPhoneLookup? publisherPhoneLookup = null)
+        IPublisherPhoneLookup? publisherPhoneLookup = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(transactionRunner);
@@ -20,6 +27,7 @@ public sealed class UpdateListingUseCase
         _listingRepository = listingRepository;
         _transactionRunner = transactionRunner;
         _publisherPhoneLookup = publisherPhoneLookup;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<long>> ExecuteAsync(
@@ -112,6 +120,9 @@ public sealed class UpdateListingUseCase
                     else
                         listing.SetAvailableFromDate(patch.AvailableFromDate);
                 }
+
+                if (_timeProvider is not null && listing.Status == ListingStatus.Published)
+                    listing.ConfirmAvailable(_timeProvider.GetUtcNow());
 
                 bool saved =
                     await _listingRepository.TrySaveAsync(

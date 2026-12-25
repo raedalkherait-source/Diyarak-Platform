@@ -12,6 +12,9 @@ public enum ListingStatusChange
 
     /// <summary>Takes a listing waiting for review back to Draft (ADR-0109).</summary>
     Withdraw = 4,
+
+    /// <summary>Confirms a Published listing is still available (ADR-0110).</summary>
+    Confirm = 5,
 }
 
 public static class ChangeListingStatusErrors
@@ -37,21 +40,28 @@ public static class ChangeListingStatusErrors
             "The Listing changed while the status change was being applied.");
 }
 
-/// <summary>Pauses, resumes or closes a Listing owned by the actor, or withdraws it from review.</summary>
+/// <summary>
+/// Pauses, resumes or closes a Listing owned by the actor, withdraws it from review, or confirms it is
+/// still available.
+/// </summary>
 public sealed class ChangeListingStatusUseCase
 {
     private readonly IMarketListingRepository _listingRepository;
     private readonly IMarketTransactionRunner _transactionRunner;
+    private readonly TimeProvider _timeProvider;
 
     public ChangeListingStatusUseCase(
         IMarketListingRepository listingRepository,
-        IMarketTransactionRunner transactionRunner)
+        IMarketTransactionRunner transactionRunner,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(transactionRunner);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _listingRepository = listingRepository;
         _transactionRunner = transactionRunner;
+        _timeProvider = timeProvider;
     }
 
     /// <returns>The Listing's new version.</returns>
@@ -91,13 +101,17 @@ public sealed class ChangeListingStatusUseCase
                             listing.Pause();
                             break;
                         case ListingStatusChange.Resume:
-                            listing.Resume();
+                            // Resuming also confirms the listing is still available (ADR-0110).
+                            listing.Resume(_timeProvider.GetUtcNow());
                             break;
                         case ListingStatusChange.Close:
                             listing.Close(closureReason!.Value);
                             break;
                         case ListingStatusChange.Withdraw:
                             listing.WithdrawFromReview();
+                            break;
+                        case ListingStatusChange.Confirm:
+                            listing.ConfirmAvailable(_timeProvider.GetUtcNow());
                             break;
                     }
                 }

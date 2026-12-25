@@ -3,11 +3,14 @@ import Link from "next/link";
 import { logout, logoutEverywhere } from "./actions";
 import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
+import { isExpired, needsConfirmationSoon } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
 
 export const metadata: Metadata = { title: "إعلاناتي", robots: { index: false } };
+
+const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
 type Props = { searchParams: Promise<{ notice?: string }> };
 
@@ -25,6 +28,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
   ]);
   const listings = result.ok ? result.value.items : [];
+  const now = new Date();
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
   const isModerator = moderation.ok;
@@ -119,6 +123,13 @@ export default async function MyListingsPage({ searchParams }: Props) {
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {needsConfirmationSoon(listing, now) && listing.confirmBy ? (
+                  <p className="warning">
+                    أكّد أنه ما زال متاحاً قبل <time dateTime={listing.confirmBy}>{dayFormat.format(new Date(listing.confirmBy))}</time> كي لا يتوقف عرضه.
+                  </p>
+                ) : isExpired(listing) ? (
+                  <p className="warning">أوقفنا عرضه لأنه لم يُؤكَّد منذ مدة. أعد تفعيله إن كان ما زال متاحاً.</p>
+                ) : null}
                 {listing.status !== "Draft" ? (
                   <p className="notice listing-totals">
                     آخر 30 يوماً: {totalsById.get(listing.listingId)?.views ?? 0} مشاهدة · {totalsById.get(listing.listingId)?.contactReveals ?? 0} إظهار رقم

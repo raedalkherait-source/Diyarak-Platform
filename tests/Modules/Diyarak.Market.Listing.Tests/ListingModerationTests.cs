@@ -18,7 +18,7 @@ public sealed class ListingModerationTests
         Assert.Equal("صور مضللة", listing.ModerationNote);
         Assert.False(listing.IsPubliclyVisible);
         Assert.True(listing.IsEditable);
-        Assert.Throws<InvalidOperationException>(listing.Resume);
+        Assert.Throws<InvalidOperationException>(() => listing.Resume());
         Assert.Throws<InvalidOperationException>(listing.Pause);
 
         listing.Reinstate();
@@ -102,7 +102,7 @@ public sealed class ListingModerationTests
         Listing draft = CreatePublished();
         draft.Close(ListingClosureReason.Sold);
         Assert.Throws<InvalidOperationException>(() => draft.Suspend("x"));
-        Assert.Throws<InvalidOperationException>(CreatePublished().Reinstate);
+        Assert.Throws<InvalidOperationException>(() => CreatePublished().Reinstate());
     }
 
     [Fact]

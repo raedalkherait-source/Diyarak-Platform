@@ -40,21 +40,31 @@ public sealed class OwnerNoticeTests
         Assert.Equal(expected, OwnerNoticeRules.Merge(waiting, decision));
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Suspended, true, true)]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Suspended, true, true)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Published, false, true)]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.Closed, false, false)]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, ListingStatus.Published, false, false)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Paused, false, false)]
-    [InlineData(OwnerNoticeKind.ListingReinstated, ListingStatus.Suspended, true, false)]
-    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Published, false, true)]
-    [InlineData(OwnerNoticeKind.ListingApproved, ListingStatus.Paused, false, false)]
-    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, true, true)]
-    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.Draft, false, false)]
-    [InlineData(OwnerNoticeKind.ListingRejected, ListingStatus.PendingReview, false, false)]
-    [InlineData(OwnerNoticeKind.ListingSuspended, ListingStatus.PendingReview, false, false)]
-    public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, ListingStatus status, bool hasModerationNote, bool expected) =>
-        Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, status, hasModerationNote));
+    [InlineData(OwnerNoticeKind.ListingSuspended, "suspended", true)]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "suspended", true)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, "published", true)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, "closed", false)]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "published", false)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, "paused", false)]
+    [InlineData(OwnerNoticeKind.ListingReinstated, "suspended", false)]
+    [InlineData(OwnerNoticeKind.ListingApproved, "published", true)]
+    [InlineData(OwnerNoticeKind.ListingApproved, "paused", false)]
+    [InlineData(OwnerNoticeKind.ListingRejected, "rejected", true)]
+    [InlineData(OwnerNoticeKind.ListingRejected, "draft", false)]
+    [InlineData(OwnerNoticeKind.ListingRejected, "pending", false)]
+    [InlineData(OwnerNoticeKind.ListingSuspended, "pending", false)]
+    [InlineData(OwnerNoticeKind.ListingExpired, "expired", true)]
+    [InlineData(OwnerNoticeKind.ListingExpired, "paused", false)]
+    [InlineData(OwnerNoticeKind.ListingExpired, "paused after resuming", false)]
+    [InlineData(OwnerNoticeKind.ListingExpired, "published", false)]
+    [InlineData(OwnerNoticeKind.ListingExpired, "closed", false)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "asked", true)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "published", false)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "confirmed after asking", false)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "expired", false)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "paused", false)]
+    public void A_notice_applies_only_while_the_listing_is_in_the_state_it_describes(OwnerNoticeKind kind, string state, bool expected) =>
+        Assert.Equal(expected, OwnerNoticeRules.StillApplies(kind, ListingIn(state)));
 
     [Theory]
     [InlineData(OwnerNoticeKind.AgencyVerified, AgencyVerificationStatus.Verified, true)]
@@ -86,6 +96,8 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.ListingReinstated, OwnerNoticeSubject.Listing)]
     [InlineData(OwnerNoticeKind.ListingApproved, OwnerNoticeSubject.Listing)]
     [InlineData(OwnerNoticeKind.ListingRejected, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.ListingExpired, OwnerNoticeSubject.Listing)]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, OwnerNoticeSubject.Listing)]
     [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeSubject.Agency)]
     [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeSubject.Agency)]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeSubject.AgencyPackage)]
@@ -202,6 +214,36 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
+    public async Task An_expiry_notice_is_sent_only_while_the_listing_stays_paused_by_it()
+    {
+        MarketListing expired = AddExpired();
+        await Record(expired, OwnerNoticeKind.ListingExpired);
+        MarketListing resumed = AddExpired();
+        await Record(resumed, OwnerNoticeKind.ListingExpired);
+        resumed.Resume(_timeProvider.GetUtcNow());
+
+        OwnerNoticeRun run = await CreateSend().ExecuteAsync(10, MaximumAge);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 1, 0), run);
+        Assert.Equal((expired.PublisherUserId, expired.Id, OwnerNoticeKind.ListingExpired), Assert.Single(_notifier.Sent));
+    }
+
+    [Fact]
+    public async Task A_request_to_confirm_is_sent_only_until_the_publisher_confirms_the_listing()
+    {
+        MarketListing asked = AddAsked();
+        await Record(asked, OwnerNoticeKind.ListingConfirmationRequested);
+        MarketListing confirmed = AddAsked();
+        await Record(confirmed, OwnerNoticeKind.ListingConfirmationRequested);
+        confirmed.ConfirmAvailable(_timeProvider.GetUtcNow());
+
+        OwnerNoticeRun run = await CreateSend().ExecuteAsync(10, MaximumAge);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 1, 0), run);
+        Assert.Equal((asked.PublisherUserId, asked.Id, OwnerNoticeKind.ListingConfirmationRequested), Assert.Single(_notifier.Sent));
+    }
+
+    [Fact]
     public async Task Publishers_without_a_verified_phone_are_recorded_as_unreachable()
     {
         MarketListing listing = AddSuspended();
@@ -281,6 +323,72 @@ public sealed class OwnerNoticeTests
         listing.Publish();
         listing.Suspend("صور مضللة");
         _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private MarketListing AddExpired()
+    {
+        MarketListing listing = CreateReadyDraft();
+        listing.Publish(_timeProvider.GetUtcNow());
+        listing.Expire(_timeProvider.GetUtcNow());
+        _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private MarketListing AddAsked()
+    {
+        MarketListing listing = CreateReadyDraft();
+        listing.Publish(_timeProvider.GetUtcNow());
+        listing.RequestConfirmation(_timeProvider.GetUtcNow());
+        _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private static MarketListing ListingIn(string state)
+    {
+        MarketListing listing = CreateReadyDraft();
+        DateTimeOffset at = DateTimeOffset.UnixEpoch;
+
+        if (state is "pending" or "rejected")
+            listing.SubmitForReview(at);
+        else if (state != "draft")
+            listing.Publish(at);
+
+        switch (state)
+        {
+            case "draft" or "pending" or "published":
+                break;
+            case "rejected":
+                listing.Reject("الصور لعقار آخر");
+                break;
+            case "paused":
+                listing.Pause();
+                break;
+            case "expired":
+                listing.Expire(at);
+                break;
+            case "paused after resuming":
+                listing.Expire(at);
+                listing.Resume(at);
+                listing.Pause();
+                break;
+            case "asked":
+                listing.RequestConfirmation(at);
+                break;
+            case "confirmed after asking":
+                listing.RequestConfirmation(at);
+                listing.ConfirmAvailable(at);
+                break;
+            case "suspended":
+                listing.Suspend("صور مضللة");
+                break;
+            case "closed":
+                listing.Close(ListingClosureReason.Sold);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(state), state, null);
+        }
+
         return listing;
     }
 

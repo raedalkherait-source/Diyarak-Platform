@@ -15,6 +15,7 @@ import { formatPrice } from "@/lib/format";
 import { mapConfig } from "@/lib/map";
 import { propertyFormValues, type ManagementProperty } from "@/lib/listingForm";
 import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
+import { isExpired } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
 import { photoFormAction } from "@/lib/photoOrder";
@@ -43,6 +44,8 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "review-request-failed": ["تعذر إرسال طلب المراجعة. حدّث الصفحة وحاول مجدداً.", "form-error"],
   withdrawn: ["سحبت الإعلان من المراجعة وعاد مسودة. يمكنك تعديله ثم إرساله مجدداً، أو حذفه.", "success"],
   "withdraw-failed": ["تعذر سحب الإعلان من المراجعة. ربما راجعه فريق ديارك للتو، وحالته الحالية ظاهرة في هذه الصفحة.", "form-error"],
+  confirmed: ["شكراً لتأكيدك. يبقى الإعلان ظاهراً للزوار، والموعد الجديد للتأكيد في قسم «حالة الإعلان».", "success"],
+  "confirm-failed": ["تعذر تأكيد الإعلان. ربما تغيّرت حالته للتو، وحالته الحالية ظاهرة في هذه الصفحة.", "form-error"],
 };
 
 /** Shown in the photos section, where the photo buttons return to (ADR-0099). */
@@ -52,6 +55,7 @@ const photoNotices: Record<string, string> = {
 };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
+const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
 export default async function ManageListingPage({ params, searchParams }: Props) {
   const { id } = await params;
@@ -187,7 +191,25 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {value.status === "Published" || value.status === "Paused" ? (
         <section className="panel">
           <h2>حالة الإعلان</h2>
+          {isExpired(value) && value.expiredAt ? (
+            <p className="form-error" role="alert">
+              أوقفنا عرض هذا الإعلان مؤقتاً في <time dateTime={value.expiredAt}>{dayFormat.format(new Date(value.expiredAt))}</time> لأنك لم
+              تؤكد منذ مدة أنه ما زال متاحاً. إن كان العقار ما زال متاحاً فأعد تفعيله ليظهر للزوار من جديد، وإلا فأنهِ الإعلان.
+            </p>
+          ) : null}
+          {value.status === "Published" && value.confirmBy ? (
+            <p className="notice">
+              يتوقف عرض الإعلان مؤقتاً إذا لم تؤكد قبل <time dateTime={value.confirmBy}>{dayFormat.format(new Date(value.confirmBy))}</time> أنه
+              ما زال متاحاً، حتى تعيد تفعيله. نذكّرك برسالة قبل أسبوع من الموعد، وتعديل الإعلان يؤكده أيضاً.
+            </p>
+          ) : null}
           <div className="toolbar">
+            {value.status === "Published" && value.confirmBy ? (
+              <form method="post" action={statusAction}>
+                <input type="hidden" name="action" value="confirm" />
+                <button className="button" type="submit">ما زال متاحاً</button>
+              </form>
+            ) : null}
             {value.status === "Published" ? (
               <form method="post" action={statusAction}>
                 <input type="hidden" name="action" value="pause" />

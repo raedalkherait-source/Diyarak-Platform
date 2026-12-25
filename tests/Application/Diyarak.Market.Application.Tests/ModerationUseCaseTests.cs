@@ -182,6 +182,9 @@ public sealed class ModerationUseCaseTests
         InMemoryOwnerNoticeOutbox.Item waiting = Assert.Single(_notices.Waiting);
         Assert.Equal((listing.Id, OwnerNoticeKind.ListingReinstated, _timeProvider.GetUtcNow()), (waiting.SubjectId, waiting.Kind, waiting.RecordedAt));
         Assert.Equal(2, _notices.Items.Count);
+
+        // Reinstating starts the confirmation period again (ADR-0110).
+        Assert.Equal(_timeProvider.GetUtcNow(), listing.ConfirmedAt);
     }
 
     [Fact]

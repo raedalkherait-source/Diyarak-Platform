@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Xunit;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Tests;
@@ -28,9 +30,12 @@ public sealed class MarketListingModelTests
         [
             "AvailableFromDate",
             "ClosureReason",
+            "ConfirmationRequestedAt",
+            "ConfirmedAt",
             "ModerationNote",
             "ContactAllowCalls",
             "ContactAllowWhatsApp",
+            "ExpiredAt",
             "FirstPublishedAt",
             "Headline",
             "Id",
@@ -87,6 +92,27 @@ public sealed class MarketListingModelTests
         Assert.Equal(
             "first_published_at",
             entityType.FindProperty("FirstPublishedAt")!.GetColumnName());
+
+        var staleFirstIndex = Assert.Single(
+            entityType.GetIndexes(),
+            index =>
+                index.GetDatabaseName() ==
+                "ix_market_listings_status_confirmed_at");
+
+        Assert.Equal(
+            ["Status", "ConfirmedAt"],
+            staleFirstIndex.Properties.Select(property => property.Name));
+        Assert.Equal(
+            ("confirmed_at", "expired_at", "confirmation_requested_at"),
+            (entityType.FindProperty("ConfirmedAt")!.GetColumnName(),
+                entityType.FindProperty("ExpiredAt")!.GetColumnName(),
+                entityType.FindProperty("ConfirmationRequestedAt")!.GetColumnName()));
+        Assert.Equal(
+            ["status = 2 OR confirmation_requested_at IS NULL", "(status IN (1, 6)) = (confirmed_at IS NULL)", "status = 3 OR expired_at IS NULL"],
+            context.GetService<IDesignTimeModel>().Model.FindEntityType(entityType.ClrType)!.GetCheckConstraints()
+                .Where(constraint => constraint.Name is "ck_market_listings_confirmation_requested_at" or "ck_market_listings_confirmed_at" or "ck_market_listings_expired_at")
+                .OrderBy(constraint => constraint.Name, StringComparer.Ordinal)
+                .Select(constraint => constraint.Sql));
 
         var statusProperty = entityType.FindProperty("Status");
         var versionProperty = entityType.FindProperty("Version");

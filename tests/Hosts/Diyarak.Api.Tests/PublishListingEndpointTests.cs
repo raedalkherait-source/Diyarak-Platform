@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
@@ -1087,6 +1088,107 @@ public sealed class PublishListingEndpointTests
     }
 
     [Fact]
+    public async Task Owner_can_confirm_a_published_listing_is_still_available()
+    {
+        var publishedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        MarketListing listing = CreateReadyListing();
+        listing.Publish(publishedAt);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing);
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        HttpResponseMessage confirmed = await client.PostAsync($"/api/market/listings/{listing.Id}/confirm", null);
+
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        Assert.True(listing.ConfirmedAt > publishedAt);
+        using (JsonDocument body = JsonDocument.Parse(await confirmed.Content.ReadAsStringAsync()))
+            Assert.Equal(listing.Version + 1, body.RootElement.GetProperty("version").GetInt64());
+
+        // A paused listing is confirmed by resuming it.
+        listing.Pause();
+        HttpResponseMessage paused = await client.PostAsync($"/api/market/listings/{listing.Id}/confirm", null);
+        Assert.Equal(HttpStatusCode.Conflict, paused.StatusCode);
+        await AssertProblemCodeAsync(paused, ChangeListingStatusErrors.InvalidTransition.Code);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(30)]
+    public async Task Owner_sees_when_a_listing_was_confirmed_and_the_time_to_confirm_it_by_while_expiry_is_on(int? afterDays)
+    {
+        DateTimeOffset publishedAt = DateTimeOffset.UtcNow.AddDays(-2);
+        MarketListing listing = CreateReadyListing();
+        listing.Publish(publishedAt);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing, listingExpiryAfterDays: afterDays);
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync($"/api/market/listings/{listing.Id}"));
+
+        Assert.Equal(publishedAt, body.RootElement.GetProperty("confirmedAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("expiredAt").ValueKind);
+        JsonElement confirmBy = body.RootElement.GetProperty("confirmBy");
+        if (afterDays is { } days)
+            Assert.Equal(publishedAt.AddDays(days), confirmBy.GetDateTimeOffset());
+        else
+            Assert.Equal(JsonValueKind.Null, confirmBy.ValueKind);
+    }
+
+    [Fact]
+    public async Task A_featured_listing_has_the_period_after_its_featuring_ends_to_be_confirmed_in()
+    {
+        DateTimeOffset publishedAt = DateTimeOffset.UtcNow.AddDays(-2);
+        DateTimeOffset featuredUntil = publishedAt.AddDays(20);
+        MarketListing listing = CreateReadyListing();
+        listing.Publish(publishedAt);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing, listingExpiryAfterDays: 30);
+        factory.StaleListings.FeaturedUntil[listing.Id] = featuredUntil;
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync($"/api/market/listings/{listing.Id}"));
+
+        Assert.Equal(featuredUntil.AddDays(30), body.RootElement.GetProperty("confirmBy").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task A_listing_whose_publisher_was_asked_has_at_least_a_week_from_the_request_to_be_confirmed_in()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset requestedAt = now.AddDays(-2);
+        MarketListing listing = CreateReadyListing();
+        listing.Publish(now.AddDays(-29));
+        listing.RequestConfirmation(requestedAt);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing, listingExpiryAfterDays: 30);
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync($"/api/market/listings/{listing.Id}"));
+
+        Assert.Equal(requestedAt.AddDays(7), body.RootElement.GetProperty("confirmBy").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task Owner_sees_when_an_expired_listing_was_paused()
+    {
+        var publishedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        DateTimeOffset expiredAt = publishedAt.AddDays(31);
+        MarketListing listing = CreateReadyListing();
+        listing.Publish(publishedAt);
+        listing.Expire(expiredAt);
+        using var factory = new TestApiFactory(listing.PublisherUserId, listing, listingExpiryAfterDays: 30);
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-owner"));
+
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/listings"));
+
+        JsonElement item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal("Paused", item.GetProperty("status").GetString());
+        Assert.Equal(expiredAt, item.GetProperty("expiredAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("confirmBy").ValueKind);
+    }
+
+    [Fact]
     public void An_unknown_review_mode_stops_the_api_at_startup()
     {
         using var factory = new TestApiFactory(Guid.NewGuid(), reviewBeforePublication: "1");
@@ -1631,17 +1733,21 @@ public sealed class PublishListingEndpointTests
 
         private readonly string? _reviewBeforePublication;
 
+        private readonly int? _listingExpiryAfterDays;
+
         public TestApiFactory(
             Guid? userId,
             MarketListing? listing = null,
             bool propertyExists = true,
             bool listingCreationAuthorized = true,
             bool authenticationEnabled = true,
-            string? reviewBeforePublication = null)
+            string? reviewBeforePublication = null,
+            int? listingExpiryAfterDays = null)
         {
             _userId = userId;
             _authenticationEnabled = authenticationEnabled;
             _reviewBeforePublication = reviewBeforePublication;
+            _listingExpiryAfterDays = listingExpiryAfterDays;
             ListingRepository =
                 new StubMarketListingRepository(listing);
             PropertyChecker =
@@ -1660,6 +1766,8 @@ public sealed class PublishListingEndpointTests
         public StubPropertyExistenceChecker PropertyChecker { get; }
 
         public StubPublicationHistory PublicationHistory { get; } = new();
+
+        public StubStaleListingQuery StaleListings { get; } = new();
 
         public StubPropertyListingAuthorizationChecker
             PropertyListingAuthorizationChecker
@@ -1684,6 +1792,18 @@ public sealed class PublishListingEndpointTests
                                 "http://localhost:5173",
                             ["Moderation:ReviewBeforePublication"] = _reviewBeforePublication,
                         });
+
+                    if (_listingExpiryAfterDays is { } afterDays)
+                    {
+                        configuration.AddInMemoryCollection(
+                            new Dictionary<string, string?>
+                            {
+                                ["ListingExpiry:Enabled"] = "true",
+                                ["OwnerNotices:Enabled"] = "true",
+                                ["OwnerNotices:PortalUrl"] = "https://diyarak.app",
+                                ["ListingExpiry:AfterDays"] = afterDays.ToString(CultureInfo.InvariantCulture),
+                            });
+                    }
                 });
 
             return base.CreateHost(builder);
@@ -1722,6 +1842,8 @@ public sealed class PublishListingEndpointTests
                     services.AddSingleton<IListingPhotoStorage>(new NoOpPhotoStorage());
                     services.RemoveAll<Diyarak.Market.Application.Moderation.IPublicationHistory>();
                     services.AddSingleton<Diyarak.Market.Application.Moderation.IPublicationHistory>(PublicationHistory);
+                    services.RemoveAll<IStaleListingQuery>();
+                    services.AddSingleton<IStaleListingQuery>(StaleListings);
 
                     services.PostConfigure<JwtBearerOptions>(
                         JwtBearerDefaults.AuthenticationScheme,

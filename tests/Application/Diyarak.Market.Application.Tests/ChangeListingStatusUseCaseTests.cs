@@ -1,6 +1,7 @@
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -13,7 +14,7 @@ public sealed class ChangeListingStatusUseCaseTests
     {
         MarketListing listing = CreatePublished();
         var repository = new Repository(listing);
-        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner());
+        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner(), TimeProvider.System);
 
         Result<long> paused = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Pause);
         Assert.True(paused.IsSuccess);
@@ -35,7 +36,7 @@ public sealed class ChangeListingStatusUseCaseTests
         MarketListing listing = CreateReadyDraft();
         listing.SubmitForReview(DateTimeOffset.UnixEpoch);
         var repository = new Repository(listing);
-        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner());
+        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner(), TimeProvider.System);
 
         Result<long> withdrawn = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Withdraw);
 
@@ -53,10 +54,36 @@ public sealed class ChangeListingStatusUseCaseTests
     }
 
     [Fact]
+    public async Task Owner_can_confirm_a_published_listing_and_resuming_an_expired_one_confirms_it()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero));
+        MarketListing listing = CreatePublished();
+        var useCase = new ChangeListingStatusUseCase(new Repository(listing), new StubMarketTransactionRunner(), clock);
+
+        Result<long> confirmed = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Confirm);
+
+        Assert.True(confirmed.IsSuccess);
+        Assert.Equal(listing.Version + 1, confirmed.Value);
+        Assert.Equal(clock.GetUtcNow(), listing.ConfirmedAt);
+        Assert.Equal(
+            ChangeListingStatusErrors.InvalidRequest,
+            (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Confirm, ListingClosureReason.Sold)).Error);
+
+        listing.Expire(clock.GetUtcNow());
+        clock.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal(
+            ChangeListingStatusErrors.InvalidTransition,
+            (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Confirm)).Error);
+        Assert.True((await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Resume)).IsSuccess);
+        Assert.Equal((ListingStatus.Published, (DateTimeOffset?)null, (DateTimeOffset?)clock.GetUtcNow()), (listing.Status, listing.ExpiredAt, listing.ConfirmedAt));
+    }
+
+    [Fact]
     public async Task Non_owner_gets_concealed_not_found()
     {
         MarketListing listing = CreatePublished();
-        var useCase = new ChangeListingStatusUseCase(new Repository(listing), new StubMarketTransactionRunner());
+        var useCase = new ChangeListingStatusUseCase(new Repository(listing), new StubMarketTransactionRunner(), TimeProvider.System);
 
         Result<long> result = await useCase.ExecuteAsync(listing.Id, Guid.NewGuid(), ListingStatusChange.Pause);
 
@@ -69,7 +96,7 @@ public sealed class ChangeListingStatusUseCaseTests
     {
         MarketListing listing = CreatePublished();
         var repository = new Repository(listing);
-        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner());
+        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner(), TimeProvider.System);
 
         Assert.Equal(
             ChangeListingStatusErrors.InvalidTransition,
@@ -90,7 +117,7 @@ public sealed class ChangeListingStatusUseCaseTests
     public async Task Concurrent_save_failure_is_reported()
     {
         MarketListing listing = CreatePublished();
-        var useCase = new ChangeListingStatusUseCase(new Repository(listing, saveAccepted: false), new StubMarketTransactionRunner());
+        var useCase = new ChangeListingStatusUseCase(new Repository(listing, saveAccepted: false), new StubMarketTransactionRunner(), TimeProvider.System);
 
         Result<long> result = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Pause);
 

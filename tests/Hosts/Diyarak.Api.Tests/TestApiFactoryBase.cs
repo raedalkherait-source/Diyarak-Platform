@@ -134,5 +134,7 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
         services.RemoveAll<IPublisherPhoneLookup>();
         services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
+        services.RemoveAll<IStaleListingQuery>();
+        services.AddSingleton<IStaleListingQuery>(new StubStaleListingQuery());
     }
 }

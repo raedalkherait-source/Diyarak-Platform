@@ -521,6 +521,14 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("closure_reason");
 
+                    b.Property<DateTimeOffset?>("ConfirmationRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmation_requested_at");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
                     b.Property<bool?>("ContactAllowCalls")
                         .HasColumnType("boolean")
                         .HasColumnName("contact_allow_calls");
@@ -528,6 +536,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.Property<bool?>("ContactAllowWhatsApp")
                         .HasColumnType("boolean")
                         .HasColumnName("contact_allow_whatsapp");
+
+                    b.Property<DateTimeOffset?>("ExpiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expired_at");
 
                     b.Property<DateTimeOffset?>("FirstPublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -592,6 +604,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.HasIndex("PublisherUserId", "Id")
                         .HasDatabaseName("ix_market_listings_publisher_user_id");
 
+                    b.HasIndex("Status", "ConfirmedAt")
+                        .HasDatabaseName("ix_market_listings_status_confirmed_at");
+
                     b.HasIndex("Status", "Id")
                         .HasDatabaseName("ix_market_listings_status_id");
 
@@ -603,7 +618,13 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         {
                             t.HasCheckConstraint("ck_market_listings_closure_reason", "(status = 4) = (closure_reason IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_market_listings_confirmation_requested_at", "status = 2 OR confirmation_requested_at IS NULL");
+
+                            t.HasCheckConstraint("ck_market_listings_confirmed_at", "(status IN (1, 6)) = (confirmed_at IS NULL)");
+
                             t.HasCheckConstraint("ck_market_listings_contact_options", "(contact_allow_calls IS NULL) = (contact_allow_whatsapp IS NULL) AND (contact_allow_calls IS NULL OR contact_allow_calls OR contact_allow_whatsapp)");
+
+                            t.HasCheckConstraint("ck_market_listings_expired_at", "status = 3 OR expired_at IS NULL");
 
                             t.HasCheckConstraint("ck_market_listings_first_published_at", "(status IN (1, 6)) = (first_published_at IS NULL)");
 
@@ -863,7 +884,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 9");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 11");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

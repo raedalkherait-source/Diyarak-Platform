@@ -31,6 +31,9 @@ describe("owner status calls", () => {
     expect(ownerStatusCall(id, "withdraw", "")).toEqual({
       path: `/api/market/listings/${id}/withdraw`, json: {}, success: "withdrawn", failure: "withdraw-failed",
     });
+    expect(ownerStatusCall(id, "confirm", "")).toEqual({
+      path: `/api/market/listings/${id}/confirm`, json: {}, success: "confirmed", failure: "confirm-failed",
+    });
   });
 
   it("refuses unknown actions, closing without a valid reason and invalid ids", () => {
@@ -79,6 +82,18 @@ describe("owner status route", () => {
     expect(refused.headers.get("location")).toBe(`/my/listings/${id}?notice=withdraw-failed`);
   });
 
+  it("confirms a published listing is still available, or says why it could not (ADR-0110)", async () => {
+    api.managementFetch.mockResolvedValueOnce({ ok: true, value: { listingId: id, version: 5 } });
+    const confirmed = await post({ action: "confirm" });
+    expect(confirmed.headers.get("location")).toBe(`/my/listings/${id}?notice=confirmed`);
+    expect(api.managementFetch).toHaveBeenCalledWith(`/api/market/listings/${id}/confirm`, { method: "POST", json: {} });
+
+    // Paused meanwhile, by its owner or by expiry: resuming it confirms it instead.
+    api.managementFetch.mockResolvedValueOnce({ ok: false, status: 409, code: "market.listing_status.invalid_transition" });
+    const refused = await post({ action: "confirm" });
+    expect(refused.headers.get("location")).toBe(`/my/listings/${id}?notice=confirm-failed`);
+  });
+
   it("refuses posts from other sites or without an origin, before calling the API", async () => {
     expect((await post({ action: "pause" }, { origin: "https://evil.example" })).status).toBe(403);
     expect((await post({ action: "pause" }, {})).status).toBe(403);
@@ -118,7 +133,7 @@ describe("owner listing page", () => {
 
   it("posts every status form to the route instead of a server action", () => {
     expect(ownerStatusFormAction(id)).toBe(`/my/listings/${id}/status`);
-    expect(page.match(/<form method="post" action=\{statusAction\}/g)).toHaveLength(6);
+    expect(page.match(/<form method="post" action=\{statusAction\}/g)).toHaveLength(7);
     expect(page).not.toMatch(/changeListingStatus|requestListingReview/);
   });
 
@@ -133,6 +148,16 @@ describe("owner listing page", () => {
       /Promise\.all\(\[\s*managementFetch<\{ items: ManagementPhoto\[\] \}>\(`\/api\/market\/listings\/\$\{id\}\/photos`\),\s*value\.status === "Draft" \? managementFetch<\{ required: boolean \}>\("\/api\/market\/listings\/review-before-publication"\) : null,\s*\]\)/,
     );
     expect(page).toContain("reviewBeforePublication={reviewBeforePublication}");
+  });
+
+  it("offers confirmation only for published listings while expiry is on, and explains an expiry (ADR-0110)", () => {
+    const status = page.slice(page.indexOf('{value.status === "Published" || value.status === "Paused" ? ('), page.indexOf("{editable && value.status !== \"Draft\" ? ("));
+    expect(status).toMatch(
+      /\{value\.status === "Published" && value\.confirmBy \? \(\s*<form method="post" action=\{statusAction\}>\s*<input type="hidden" name="action" value="confirm" \/>\s*<button className="button" type="submit">ما زال متاحاً<\/button>/,
+    );
+    expect(status).toContain("{isExpired(value) && value.expiredAt ? (");
+    expect(page).toContain("نذكّرك برسالة قبل أسبوع من الموعد");
+    expect(page.match(/value="confirm"/g)).toHaveLength(1);
   });
 
   it("offers the review request only while no request is waiting", () => {
