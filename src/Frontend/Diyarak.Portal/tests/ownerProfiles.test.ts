@@ -45,6 +45,23 @@ beforeEach(() => {
 });
 
 describe("off-plan project actions", () => {
+  it("saves prices and units as they were typed, and refuses what is not a number", async () => {
+    managementFetch.mockResolvedValue({ ok: true, value: null });
+    const fields = { version: "1", name: "مشروع", governorate: "Tartus", district: "المركز", totalUnits: "1,200", minPriceUsd: "50,000", maxPriceUsd: "٧٥٠٠٠" };
+
+    expect(await actions.updateOffPlanProject(id, {}, form(fields))).toMatchObject({ status: "saved" });
+    expect(managementFetch.mock.calls[0]![1].json).toMatchObject({ totalUnits: 1200, minPriceUsd: 50_000, maxPriceUsd: 75_000, expectedVersion: 1 });
+
+    managementFetch.mockClear();
+    for (const wrong of [{ totalUnits: "" }, { totalUnits: "1.5" }, { minPriceUsd: "abc" }, { maxPriceUsd: "0" }])
+      expect(await actions.updateOffPlanProject(id, {}, form({ ...fields, ...wrong }))).toMatchObject({ status: "error" });
+    expect(managementFetch).not.toHaveBeenCalled();
+
+    managementFetch.mockResolvedValue({ ok: true, value: null });
+    await actions.updateOffPlanProject(id, {}, form({ ...fields, minPriceUsd: "", maxPriceUsd: "" }));
+    expect(managementFetch.mock.calls[0]![1].json).toMatchObject({ minPriceUsd: null, maxPriceUsd: null });
+  });
+
   it("reports a failed publish instead of claiming success", async () => {
     managementFetch.mockResolvedValue({ ok: false, status: 409, code: "market.offplan.concurrent_modification" });
 

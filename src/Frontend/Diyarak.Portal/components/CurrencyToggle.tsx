@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Currency } from "@/lib/currency";
+import { typedNumber } from "@/lib/typedNumber";
 export { convertPrice } from "@/lib/currency";
 
 const STORAGE_KEY = "diyarak_currency";
@@ -46,7 +47,7 @@ export function CurrencyToggle() {
   }
 
   function saveRate() {
-    const n = Number(draft.replace(/[,\s]/g, ""));
+    const n = Number(typedNumber(draft) ?? NaN);
     if (n > 0 && Number.isFinite(n)) {
       setRate(n);
       try { localStorage.setItem(RATE_KEY, String(n)); } catch { /* ignore */ }

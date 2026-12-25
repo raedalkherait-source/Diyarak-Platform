@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { typedNumber } from "@/lib/typedNumber";
 
 const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 });
 const fmtDec = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
 
 export default function MortgagePage() {
-  const [principal, setPrincipal] = useState(50000);
+  const [amount, setAmount] = useState("50000");
+  const typed = Number(typedNumber(amount) ?? NaN);
+  const readable = typed >= 0;
+  const principal = readable ? typed : 0;
   const [years, setYears] = useState(20);
   const [rate, setRate] = useState(5);
 
@@ -38,9 +42,12 @@ export default function MortgagePage() {
             <input
               type="text"
               inputMode="numeric"
-              value={principal}
-              onChange={(e) => { const n = Number(e.target.value.replace(/[,\s]/g, "")); if (!isNaN(n) && n >= 0) setPrincipal(n); }}
+              maxLength={20}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              aria-invalid={!readable}
             />
+            {readable ? null : <span className="field-error" role="alert">أدخل المبلغ بالأرقام، مثل 50000.</span>}
           </label>
           <label className="field">
             مدة السداد (سنوات): {years}

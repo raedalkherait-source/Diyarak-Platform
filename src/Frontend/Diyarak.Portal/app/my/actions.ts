@@ -9,6 +9,7 @@ import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
+import { typedNumber } from "@/lib/typedNumber";
 
 export interface CreateListingState {
   errors?: Record<string, string>;
@@ -291,22 +292,38 @@ interface OffPlanProjectPayload {
   expectedCompletion: string | null;
 }
 
-function parseOffPlanForm(form: FormData): OffPlanProjectPayload {
+/** A price in US dollars: null when left empty, "invalid" when it is not a price. */
+function parsePriceUsd(form: FormData, field: string): number | null | "invalid" {
+  const typed = String(form.get(field) ?? "").trim();
+  if (typed === "") return null;
+  const price = Number(typedNumber(typed) ?? NaN);
+  return price > 0 ? price : "invalid";
+}
+
+/** The project to save, or what to tell the owner about a number that cannot be read. */
+function parseOffPlanForm(form: FormData): OffPlanProjectPayload | string {
+  const totalUnits = Number(typedNumber(String(form.get("totalUnits") ?? "")) ?? NaN);
+  if (!Number.isSafeInteger(totalUnits) || totalUnits < 1) return "أدخل عدد الوحدات بالأرقام، مثل 120.";
+  const minPriceUsd = parsePriceUsd(form, "minPriceUsd");
+  const maxPriceUsd = parsePriceUsd(form, "maxPriceUsd");
+  if (minPriceUsd === "invalid" || maxPriceUsd === "invalid") return "أدخل السعر بالأرقام، مثل 50000.";
+
   return {
     name: String(form.get("name") ?? "").trim(),
     description: String(form.get("description") ?? "").trim() || null,
     governorate: String(form.get("governorate") ?? ""),
     district: String(form.get("district") ?? "").trim(),
     constructionStatus: String(form.get("constructionStatus") ?? "Planned"),
-    totalUnits: parseInt(String(form.get("totalUnits") ?? "0"), 10) || 0,
-    minPriceUsd: form.get("minPriceUsd") ? parseFloat(String(form.get("minPriceUsd"))) || null : null,
-    maxPriceUsd: form.get("maxPriceUsd") ? parseFloat(String(form.get("maxPriceUsd"))) || null : null,
+    totalUnits,
+    minPriceUsd,
+    maxPriceUsd,
     expectedCompletion: String(form.get("expectedCompletion") ?? "").trim() || null,
   };
 }
 
 export async function createOffPlanProject(_state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
   const payload = parseOffPlanForm(form);
+  if (typeof payload === "string") return { status: "error", message: payload };
   const result = await managementFetch("/api/market/offplan", { method: "POST", json: payload });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   revalidatePath("/my/projects");
@@ -322,8 +339,9 @@ function formVersion(form: FormData): number | null {
 export async function updateOffPlanProject(projectId: string, _state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
   const expectedVersion = formVersion(form);
   if (!isListingId(projectId) || expectedVersion === null) return { status: "error", message: errorMessage("market.offplan.not_found") };
-  const payload = { ...parseOffPlanForm(form), expectedVersion };
-  const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "PUT", json: payload });
+  const payload = parseOffPlanForm(form);
+  if (typeof payload === "string") return { status: "error", message: payload };
+  const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "PUT", json: { ...payload, expectedVersion } });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   projectsChanged();
   return { status: "saved", message: "تم حفظ التعديلات." };

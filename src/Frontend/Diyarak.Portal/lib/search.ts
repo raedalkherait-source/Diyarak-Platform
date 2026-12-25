@@ -1,3 +1,5 @@
+import { typedNumber } from "./typedNumber";
+
 /** Query parameters the portal forwards to the public listing API. Anything else is dropped. */
 export const forwardedSearchKeys = [
   "transactionIntent",
@@ -27,7 +29,14 @@ export const sortOptions: Record<string, string> = {
 };
 
 const repeatableKeys = new Set(["transactionIntent", "propertyCategory", "governorate", "legalTitleType", "finishingLevel", "propertyFeature"]);
-const numericKeys = new Set(["priceMin", "priceMax", "livingAreaMin", "livingAreaMax", "bedroomCountMin", "page"]);
+/** The number fields of the search form, as the page names them. */
+const numberFields: Record<string, string> = {
+  priceMin: "السعر من",
+  priceMax: "السعر إلى",
+  livingAreaMin: "المساحة من",
+  livingAreaMax: "المساحة إلى",
+  bedroomCountMin: "غرف النوم",
+};
 
 export const defaultPageSize = 12;
 
@@ -45,8 +54,9 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
 
     const accepted = repeatableKeys.has(key) ? values : values.slice(0, 1);
 
-    for (const value of accepted) {
-      if (numericKeys.has(key) && !/^\d+(\.\d+)?$/.test(value)) continue;
+    for (const typed of accepted) {
+      const value = key in numberFields || key === "page" ? searchNumber(typed) : typed;
+      if (value === null) continue;
       if (key === "bbox" && !parseBbox(value)) continue;
       query.append(key, value);
     }
@@ -63,6 +73,21 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
   query.set("pageSize", String(pageSize));
 
   return query;
+}
+
+function searchNumber(typed: string): string | null {
+  const value = typedNumber(typed);
+  return value?.startsWith("-") ? null : value;
+}
+
+/** Names of the number fields that hold something else, which the search leaves out. */
+export function unreadNumbers(params: RawSearchParams): string[] {
+  return Object.entries(numberFields)
+    .filter(([key]) => {
+      const typed = firstValue(params[key]).trim();
+      return typed !== "" && searchNumber(typed) === null;
+    })
+    .map(([, name]) => name);
 }
 
 /** Builds a portal search URL for another page while keeping the current filters. */

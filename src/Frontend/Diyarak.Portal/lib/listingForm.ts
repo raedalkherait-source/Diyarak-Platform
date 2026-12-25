@@ -9,6 +9,7 @@ import {
   transactionIntentLabels,
 } from "./labels";
 import { parseCoordinates } from "./geo";
+import { typedNumber } from "./typedNumber";
 
 export type FormValues = Record<string, string | string[]>;
 
@@ -49,15 +50,17 @@ function oneOf(value: string, allowed: Record<string, string>): boolean {
 
 function integer(value: string, min: number, max: number): number | null | "invalid" {
   if (value === "") return null;
-  if (!/^-?\d+$/.test(value)) return "invalid";
-  const parsed = Number(value);
+  const number = typedNumber(value);
+  if (number === null || !/^-?\d+$/.test(number)) return "invalid";
+  const parsed = Number(number);
   return parsed >= min && parsed <= max ? parsed : "invalid";
 }
 
 function decimal(value: string, min: number, max: number): number | null | "invalid" {
   if (value === "") return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(value)) return "invalid";
-  const parsed = Number(value);
+  const number = typedNumber(value);
+  if (number === null || !/^\d+(\.\d{1,2})?$/.test(number)) return "invalid";
+  const parsed = Number(number);
   return parsed >= min && parsed <= max ? parsed : "invalid";
 }
 

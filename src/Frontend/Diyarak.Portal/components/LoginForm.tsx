@@ -52,7 +52,7 @@ export function LoginForm({ next }: { next: string }) {
               enterKeyHint="done"
               spellCheck={false}
               autoCapitalize="off"
-              pattern="[0-9٠-٩]{6}"
+              pattern="[0-9٠-٩۰-۹]{6}"
               maxLength={6}
               dir="ltr"
               required
