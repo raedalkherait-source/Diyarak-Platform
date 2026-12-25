@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -95,6 +96,14 @@ internal sealed class MarketListingRecordConfiguration
             .HasColumnName("publisher_user_id")
             .HasColumnType("uuid")
             .IsRequired();
+
+        // The domain does not know this time, so saving a listing again must leave it alone.
+        builder.Property(record => record.CreatedAt)
+            .HasColumnName("created_at")
+            .HasColumnType("timestamp with time zone")
+            .HasDefaultValueSql("now()")
+            .ValueGeneratedOnAdd()
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
         builder.Property(record => record.SubjectId)
             .HasColumnName("subject_id")

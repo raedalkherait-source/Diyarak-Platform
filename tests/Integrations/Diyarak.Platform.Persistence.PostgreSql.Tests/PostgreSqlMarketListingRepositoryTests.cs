@@ -1,4 +1,6 @@
+using Diyarak.Market.Application;
 using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
 using Diyarak.Platform.Listing;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
@@ -167,15 +169,59 @@ public sealed class PostgreSqlMarketListingRepositoryTests
 
         var repository = new PostgreSqlMarketListingRepository(context);
 
-        IReadOnlyList<MarketListing> page =
+        OwnedListingSlice slice =
             await repository.FindPageByPublisherUserIdAsync(
                 ownerUserId,
+                new OwnedListingFilter(),
                 skip: 1,
                 take: 2);
 
-        Assert.Equal(new[] { second.Id, third.Id }, page.Select(item => item.Id));
-        Assert.All(page, item => Assert.Equal(ownerUserId, item.PublisherUserId));
+        Assert.Equal(new[] { second.Id, third.Id }, slice.Items.Select(item => item.Id));
+        Assert.Equal(3, slice.Total);
+        Assert.Equal(3, Assert.Single(slice.StatusCounts).Value);
+        Assert.All(slice.Items, item => Assert.Equal(ownerUserId, item.PublisherUserId));
         Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task FindPageByPublisherUserIdAsync_lists_the_newest_first_and_searches_places()
+    {
+        await using PlatformDbContext context = CreateContext();
+        Guid ownerUserId = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UnixEpoch.AddYears(56);
+
+        async Task<MarketListing> AddAsync(string? district, DateTimeOffset? createdAt)
+        {
+            var property = new Property(Guid.NewGuid(), PropertyCategory.Apartment, new PropertyAddress(null, null, null, "دمشق", district: district), ownerUserId: ownerUserId);
+            var listing = new MarketListing(Guid.NewGuid(), ownerUserId, new ListingSubjectReference(property.Id, MarketListingSubjectTypes.Property));
+            MarketListingRecord record = MarketListingRecordMapper.FromDomain(listing);
+            record.CreatedAt = createdAt;
+            context.MarketProperties.Add(MarketPropertyRecordMapper.FromDomain(property));
+            context.MarketListings.Add(record);
+            await context.SaveChangesAsync();
+            context.ChangeTracker.Clear();
+            return listing;
+        }
+
+        MarketListing unknown = await AddAsync("المزة", createdAt: null);
+        MarketListing old = await AddAsync("كفر سوسة", now.AddDays(-1));
+        MarketListing recent = await AddAsync("المزة", now);
+        var repository = new PostgreSqlMarketListingRepository(context);
+
+        // Saving a listing again leaves the time it was made alone.
+        recent.SetHeadline(new ListingHeadline("شقة"));
+        Assert.True(await repository.TrySaveAsync(recent, recent.Version));
+        context.ChangeTracker.Clear();
+
+        OwnedListingSlice all = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(), 0, 10);
+        OwnedListingSlice found = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(Text: "مزه"), 0, 1);
+        OwnedListingSlice none = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(ListingStatus.Closed), 0, 10);
+
+        Assert.Equal([recent.Id, old.Id, unknown.Id], all.Items.Select(listing => listing.Id));
+        Assert.Equal(recent.Id, Assert.Single(found.Items).Id);
+        Assert.Equal(2, found.Total);
+        Assert.Empty(none.Items);
+        Assert.Equal(3, none.StatusCounts[ListingStatus.Draft]);
     }
 
     [Fact]

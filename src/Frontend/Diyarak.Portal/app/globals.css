@@ -199,7 +199,7 @@ img { max-width: 100%; display: block; }
 .section { padding-block: 40px; }
 .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-block-end: 20px; }
 .section-title h2 { margin: 0; font-size: 1.4rem; }
-.section-title a { color: var(--brand); font-weight: 600; }
+.section-title a:not(.button) { color: var(--brand); font-weight: 600; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; }
 
@@ -689,6 +689,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .chip { font-size: 0.8rem; padding: 4px 12px; border: 1px solid var(--line); border-radius: 16px; color: var(--text); text-decoration: none; white-space: nowrap; }
 .chip:hover { background: var(--bg); }
 .chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.my-search { display: flex; gap: 8px; margin-block: 16px 12px; scroll-margin-top: 80px; }
+@media (max-width: 640px) {
+  .my-title { flex-wrap: wrap; }
+  .my-title .toolbar { flex-basis: 100%; flex-wrap: wrap; }
+  .my-title .toolbar .button { display: inline-flex; align-items: center; padding: 6px 12px; min-height: 44px; font-size: 0.9rem; }
+}
+.my-search input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.quota-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.pagination-place { align-self: center; }
 
 /* Contractor cards */
 .contractor-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }

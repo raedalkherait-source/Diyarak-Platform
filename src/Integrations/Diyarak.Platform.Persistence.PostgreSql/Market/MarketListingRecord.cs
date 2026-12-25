@@ -6,6 +6,9 @@ internal sealed class MarketListingRecord
 
     public Guid PublisherUserId { get; set; }
 
+    /// <summary>Set by the database when the row is added; null for a draft from before ADR-0129.</summary>
+    public DateTimeOffset? CreatedAt { get; set; }
+
     public Guid SubjectId { get; set; }
 
     public string SubjectType { get; set; } = string.Empty;

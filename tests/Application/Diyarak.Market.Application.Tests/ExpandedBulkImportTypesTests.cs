@@ -111,7 +111,7 @@ public sealed class ExpandedBulkImportTypesTests
     [Fact]
     public void OwnedListingPage_record_has_expected_shape()
     {
-        var page = new OwnedListingPage(Array.Empty<Diyarak.Market.Listing.Listing>(), 1, 20, false);
+        var page = new OwnedListingPage(Array.Empty<Diyarak.Market.Listing.Listing>(), 1, 20, false, 0, new Dictionary<Diyarak.Market.Listing.ListingStatus, int>());
         Assert.Empty(page.Items);
         Assert.Equal(1, page.Page);
         Assert.Equal(20, page.PageSize);

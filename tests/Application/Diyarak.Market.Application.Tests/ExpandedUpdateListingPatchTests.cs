@@ -127,7 +127,7 @@ public sealed class ExpandedUpdateListingPatchTests
     [Fact]
     public void OwnedListingPage_preserves_pagination()
     {
-        var page = new OwnedListingPage([], 2, 20, true);
+        var page = new OwnedListingPage([], 2, 20, true, 41, new Dictionary<ListingStatus, int>());
         Assert.Empty(page.Items);
         Assert.Equal(2, page.Page);
         Assert.Equal(20, page.PageSize);

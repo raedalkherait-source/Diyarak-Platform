@@ -23,9 +23,11 @@ vi.mock("@/app/my/actions", () => ({ logout: async () => {}, logoutEverywhere: a
 
 const { default: MyListingsPage } = await import("@/app/my/page");
 
-async function render(): Promise<string> {
-  return renderToStaticMarkup(await MyListingsPage({ searchParams: Promise.resolve({}) }));
+async function render(params: Record<string, string> = {}): Promise<string> {
+  return renderToStaticMarkup(await MyListingsPage({ searchParams: Promise.resolve(params) }));
 }
+
+const draft = (n: number) => ({ listingId: `id-${n}`, status: "Draft", headline: `شقة ${n}`, context: null, price: null, closureReason: null });
 
 beforeEach(() => {
   calls.length = 0;
@@ -33,6 +35,7 @@ beforeEach(() => {
   mostInFlight = 0;
   replies.clear();
   replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null } });
+  replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {} } });
   managementFetch.mockClear();
 });
 
@@ -44,13 +47,44 @@ describe("the account page", () => {
 
     expect(calls.sort()).toEqual([
       "/api/market/listings/statistics?days=30",
-      "/api/market/listings?pageSize=100",
+      "/api/market/listings?pageSize=20",
       "/api/market/quota",
       "/api/market/saved-searches",
       "/api/moderation/access",
     ]);
     expect(mostInFlight).toBe(5);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
+  });
+
+  it("counts all listings and leads to every page", async () => {
+    replies.set("/api/market/listings?page=2&pageSize=20", {
+      ok: true,
+      value: { items: [draft(21)], hasMore: true, total: 150, statusCounts: { Draft: 148, Published: 2 } },
+    });
+    replies.set("/api/market/listings/statistics?days=30", { ok: true, value: { items: [{ listingId: "elsewhere", views: 7, contactReveals: 3 }] } });
+
+    const html = await render({ page: "2" });
+
+    expect(html).toContain("صفحة 2 من 8");
+    expect(html).toContain('href="/my#list"');
+    expect(html).toContain('href="/my?page=3#list"');
+    expect(html).toContain("الكل (150)");
+    expect(html).toContain('href="/my?status=Draft#list"');
+    expect(html).toContain("منشورة (2)");
+    expect(html).not.toContain("منتهية");
+    // Views of listings on other pages count too.
+    expect(html).toContain('<span class="dash-stat-number">7</span>');
+  });
+
+  it("keeps the filter while paging, and says when nothing matches", async () => {
+    replies.set("/api/market/listings?status=Draft&pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: true, total: 21, statusCounts: { Draft: 21 } } });
+    expect(await render({ status: "Draft" })).toContain('href="/my?status=Draft&amp;page=2#list"');
+
+    const query = new URLSearchParams({ q: "المزة", pageSize: "20" });
+    replies.set(`/api/market/listings?${query}`, { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: { Draft: 21 } } });
+    const html = await render({ q: " المزة ", status: "Sold", page: "-1" });
+    expect(html).toContain("لم نجد إعلاناً بهذه الكلمات.");
+    expect(html).not.toContain("لم تنشر أي إعلان بعد");
   });
 
   it("links moderators to the review panel", async () => {

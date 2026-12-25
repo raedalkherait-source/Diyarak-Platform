@@ -44,6 +44,7 @@ public sealed class MarketListingModelTests
             "PriceCurrency",
             "PriceIsOnRequest",
             "PublisherUserId",
+            "CreatedAt",
             "PublishingRole",
             "ReviewRequestedAt",
             "Status",

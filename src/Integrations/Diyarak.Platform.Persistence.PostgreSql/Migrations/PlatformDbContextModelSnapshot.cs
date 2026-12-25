@@ -571,6 +571,12 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("contact_allow_whatsapp");
 
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<DateTimeOffset?>("ExpiredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expired_at");

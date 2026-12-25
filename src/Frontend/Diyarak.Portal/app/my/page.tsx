@@ -5,6 +5,8 @@ import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { isExpired, needsConfirmationSoon } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing } from "@/lib/managementApi";
+import { myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
+import { firstValue, type RawSearchParams } from "@/lib/search";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
 
@@ -12,15 +14,19 @@ export const metadata: Metadata = { title: "إعلاناتي", robots: { index: 
 
 const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
-type Props = { searchParams: Promise<{ notice?: string }> };
+type Props = { searchParams: Promise<RawSearchParams> };
+
+type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number> };
 
 type QuotaInfo = { quota: number; activeListings: number; remaining: number; activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null };
 
 export default async function MyListingsPage({ searchParams }: Props) {
-  const { notice } = await searchParams;
+  const params = await searchParams;
+  const notice = firstValue(params.notice);
+  const view = parseMyListingsView(params);
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
   const [result, totals, quotaResult, savedSearches, moderation] = await Promise.all([
-    managementFetch<{ items: ManagementListing[]; hasMore: boolean }>("/api/market/listings?pageSize=100"),
+    managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
     managementFetch<QuotaInfo>("/api/market/quota"),
     managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>("/api/market/saved-searches"),
@@ -28,6 +34,11 @@ export default async function MyListingsPage({ searchParams }: Props) {
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
   ]);
   const listings = result.ok ? result.value.items : [];
+  const total = result.ok ? result.value.total : 0;
+  const statusCounts = result.ok ? result.value.statusCounts : {};
+  // Everything the owner has, whatever this page shows.
+  const owned = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
+  const pages = Math.max(1, Math.ceil(total / myListingsPageSize));
   const now = new Date();
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
@@ -50,7 +61,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
 
   return (
     <div className="container section">
-      <div className="section-title">
+      <div className="section-title my-title">
         <h1>إعلاناتي</h1>
         <NotificationBell notifications={notifications} />
         <div className="toolbar">
@@ -72,13 +83,13 @@ export default async function MyListingsPage({ searchParams }: Props) {
         </div>
       </div>
 
-      {listings.length > 0 ? (() => {
-        const published = listings.filter((l) => l.status === "Published").length;
-        const totalViews = listings.reduce((sum, l) => sum + (totalsById.get(l.listingId)?.views ?? 0), 0);
-        const totalReveals = listings.reduce((sum, l) => sum + (totalsById.get(l.listingId)?.contactReveals ?? 0), 0);
+      {owned > 0 ? (() => {
+        const published = statusCounts.Published ?? 0;
+        const totalViews = [...totalsById.values()].reduce((sum, item) => sum + item.views, 0);
+        const totalReveals = [...totalsById.values()].reduce((sum, item) => sum + item.contactReveals, 0);
         return (
           <div className="dashboard-stats">
-            <div className="dash-stat"><span className="dash-stat-number">{listings.length}</span><span className="dash-stat-label">إجمالي الإعلانات</span></div>
+            <div className="dash-stat"><span className="dash-stat-number">{owned}</span><span className="dash-stat-label">إجمالي الإعلانات</span></div>
             <div className="dash-stat"><span className="dash-stat-number">{published}</span><span className="dash-stat-label">منشور</span></div>
             <div className="dash-stat"><span className="dash-stat-number">{totalViews}</span><span className="dash-stat-label">مشاهدة (30 يوم)</span></div>
             <div className="dash-stat"><span className="dash-stat-number">{totalReveals}</span><span className="dash-stat-label">إظهار رقم (30 يوم)</span></div>
@@ -102,12 +113,34 @@ export default async function MyListingsPage({ searchParams }: Props) {
 
       {!result.ok ? (
         <div className="empty">تعذر تحميل إعلاناتك. حاول مجدداً.</div>
-      ) : listings.length === 0 ? (
+      ) : owned === 0 ? (
         <div className="empty">
           <p>لم تنشر أي إعلان بعد.</p>
           <Link className="button" href="/my/new">أضف إعلانك الأول</Link>
         </div>
       ) : (
+        <>
+        <form id="list" action="/my#list" className="my-search" role="search">
+          <label htmlFor="my-q" className="sr-only">ابحث في إعلاناتك</label>
+          <input type="search" id="my-q" name="q" defaultValue={view.text} maxLength={100} placeholder="ابحث بالعنوان أو الحي أو المدينة" />
+          <button className="button secondary" type="submit">بحث</button>
+        </form>
+        <nav className="filter-chips" aria-label="حالة الإعلانات">
+          <Link href="/my#list" className={`chip${view.status || view.text ? "" : " active"}`} aria-current={view.status || view.text ? undefined : "page"}>الكل ({owned})</Link>
+          {Object.entries(myListingFilters).map(([status, name]) =>
+            statusCounts[status] || view.status === status ? (
+              <Link key={status} href={myListingsHref({ status, text: "", page: 1 })} className={`chip${view.status === status ? " active" : ""}`} aria-current={view.status === status ? "page" : undefined}>
+                {name} ({statusCounts[status] ?? 0})
+              </Link>
+            ) : null)}
+        </nav>
+        {view.text ? <p role="status">نتائج البحث عن «{view.text}»: {total}</p> : null}
+        {listings.length === 0 ? (
+          <div className="empty">
+            <p>{total > 0 ? "لا توجد إعلانات في هذه الصفحة." : view.text ? "لم نجد إعلاناً بهذه الكلمات." : "لا توجد إعلانات بهذه الحالة."}</p>
+            <Link className="button secondary" href="/my">كل إعلاناتي</Link>
+          </div>
+        ) : null}
         <ul className="my-list" role="list">
           {listings.map((listing) => (
             <li key={listing.listingId} className="panel my-item">
@@ -147,6 +180,14 @@ export default async function MyListingsPage({ searchParams }: Props) {
             </li>
           ))}
         </ul>
+        {listings.length > 0 && pages > 1 ? (
+          <nav className="pagination" aria-label="الصفحات">
+            {view.page > 1 ? <Link className="button secondary" href={myListingsHref({ ...view, page: view.page - 1 })}>→ السابق</Link> : null}
+            <span className="pagination-place">صفحة {view.page} من {pages}</span>
+            {view.page < pages ? <Link className="button secondary" href={myListingsHref({ ...view, page: view.page + 1 })}>التالي ←</Link> : null}
+          </nav>
+        ) : null}
+        </>
       )}
     </div>
   );
