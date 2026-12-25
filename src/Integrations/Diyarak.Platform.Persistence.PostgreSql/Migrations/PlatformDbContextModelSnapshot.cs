@@ -1119,6 +1119,11 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("parking_space_count");
 
+                    b.PrimitiveCollection<string[]>("PlaceWords")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("place_words");
+
                     b.Property<string>("PostalCode")
                         .HasColumnType("text")
                         .HasColumnName("postal_code");
@@ -1161,6 +1166,11 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlaceWords")
+                        .HasDatabaseName("ix_market_properties_place_words");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("PlaceWords"), "gin");
 
                     b.HasIndex("OwnerUserId", "Id")
                         .HasDatabaseName("ix_market_properties_owner_user_id");

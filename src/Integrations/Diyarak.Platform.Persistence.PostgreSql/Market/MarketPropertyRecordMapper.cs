@@ -25,6 +25,7 @@ internal static class MarketPropertyRecordMapper
             HouseNumber = property.Address.HouseNumber,
             PostalCode = property.Address.PostalCode,
             City = property.Address.City,
+            PlaceWords = PlaceName.SearchWords(property.Address.District, property.Address.City),
             Latitude = property.Address.Location?.Latitude,
             Longitude = property.Address.Location?.Longitude,
             LivingAreaValue = property.LivingArea?.Value,

@@ -16,6 +16,9 @@ internal sealed class MarketPropertyRecord
 
     public string? District { get; set; }
 
+    /// <summary>What a search for a place finds this property by (ADR-0126).</summary>
+    public string[] PlaceWords { get; set; } = [];
+
     public string? Street { get; set; }
 
     public string? HouseNumber { get; set; }

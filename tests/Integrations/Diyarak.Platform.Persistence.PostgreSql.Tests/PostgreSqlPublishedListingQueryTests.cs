@@ -466,39 +466,60 @@ public sealed class PostgreSqlPublishedListingQueryTests
         Assert.Equal(listings[3].Id, item.Id);
     }
 
-    [Fact]
-    public void BuildQuery_district_filter_translates_to_escaped_postgresql_ilike()
+    [Theory]
+    [InlineData("المزه", new[] { 0, 1 })]
+    [InlineData("فيلات المزة", new[] { 1 })]
+    [InlineData("كفرسوسة", new[] { 2 })]
+    [InlineData("كفر سوسه", new[] { 2 })]
+    [InlineData("جرمانا", new[] { 3 })]
+    [InlineData("دمشق", new[] { 0, 1, 2 })]
+    [InlineData("حلب", new int[0])]
+    [InlineData("--", new int[0])]
+    public async Task District_filter_finds_districts_and_cities_however_they_are_spelled(string searched, int[] expected)
     {
-        var options =
-            new DbContextOptionsBuilder<PlatformDbContext>()
-                .UseNpgsql(
-                    "Host=localhost;Database=diyarak_query_translation_test")
-                .Options;
+        await using PlatformDbContext context = CreateContext();
+        (string? District, string City)[] places =
+            [("حي المزة", "دمشق"), ("مزة فيلات", "دمشق"), (searched == "كفرسوسة" ? "كفر سوسة" : "كفرسوسة", "دمشق"), (null, "جرمانا")];
+        List<Guid> listingIds = [];
 
-        using var context = new PlatformDbContext(options);
-        var query = new PostgreSqlPublishedListingQuery(context);
+        foreach ((string? district, string city) in places)
+        {
+            var property = new MarketProperty(
+                Guid.NewGuid(), PropertyCategory.Apartment, new PropertyAddress(null, null, null, city, district: district));
+            MarketListing listing = CreateListing(Guid.NewGuid(), published: true, subjectId: property.Id);
+            context.MarketProperties.Add(MarketPropertyRecordMapper.FromDomain(property));
+            context.MarketListings.Add(MarketListingRecordMapper.FromDomain(listing));
+            listingIds.Add(listing.Id);
+        }
 
+        await context.SaveChangesAsync();
         var criteria = new PublishedListingSearchCriteria(
             Property: new PublishedPropertySearchCriteria(
-                Location: new PublishedPropertyLocationSearchCriteria(
-                    City: null,
-                    PostalCode: null,
-                    District: @"me%_zzeh")));
+                Location: new PublishedPropertyLocationSearchCriteria(City: null, PostalCode: null, District: searched)));
 
-        string sql =
-            query.BuildQuery(criteria)
-                .ToQueryString();
+        IEnumerable<int> found = (await new PostgreSqlPublishedListingQuery(context).ListPageAsync(skip: 0, take: 10, criteria: criteria))
+            .Select(projection => listingIds.IndexOf(projection.Listing.Id));
 
-        Assert.Contains(
-            @"@districtPattern='me\%\_zzeh'",
-            sql,
-            StringComparison.Ordinal);
-
-        Assert.Contains(
-            "ILIKE",
-            sql,
-            StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(expected, found.Order());
     }
+
+    [Fact]
+    public void BuildQuery_district_filter_can_use_the_index_on_place_words()
+    {
+        using var context = new PlatformDbContext(
+            new DbContextOptionsBuilder<PlatformDbContext>()
+                .UseNpgsql("Host=localhost;Database=diyarak_query_translation_test")
+                .Options);
+        var criteria = new PublishedListingSearchCriteria(
+            Property: new PublishedPropertySearchCriteria(
+                Location: new PublishedPropertyLocationSearchCriteria(City: null, PostalCode: null, District: "كفر سوسة")));
+
+        string sql = new PostgreSqlPublishedListingQuery(context).BuildQuery(criteria).ToQueryString();
+
+        Assert.Contains("place_words @> ARRAY[@word]::text[]", sql, StringComparison.Ordinal);
+        Assert.Contains("place_words @> ARRAY[@together]::text[]", sql, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void BuildQuery_postal_code_filter_translates_to_exact_postgresql_ilike()
     {

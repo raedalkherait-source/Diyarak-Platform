@@ -38,7 +38,27 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
         CancellationToken cancellationToken = default)
     {
         List<PriceRow<string>> rows = await DistrictRows(governorate).ToListAsync(cancellationToken);
-        return Summarize(rows, StringComparer.Ordinal, area => area);
+        return Summarize(WithOneSpelling(rows), StringComparer.Ordinal, area => area);
+    }
+
+    /// <summary>
+    /// Gives all spellings of a district the most common one, so that its listings are counted
+    /// together (ADR-0126).
+    /// </summary>
+    internal static IEnumerable<PriceRow<string>> WithOneSpelling(IReadOnlyCollection<PriceRow<string>> rows)
+    {
+        Dictionary<string, string> names = rows
+            .GroupBy(row => PlaceName.Key(row.Area), StringComparer.Ordinal)
+            .ToDictionary(
+                place => place.Key,
+                place => place
+                    .GroupBy(row => row.Area, StringComparer.Ordinal)
+                    .OrderByDescending(spelling => spelling.Count())
+                    .ThenBy(spelling => spelling.Key, StringComparer.Ordinal)
+                    .First().Key,
+                StringComparer.Ordinal);
+
+        return rows.Select(row => row with { Area = names[PlaceName.Key(row.Area)] });
     }
 
     internal IQueryable<PriceRow<int>> GovernorateRows() =>
@@ -173,7 +193,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
     }
 
     /// <summary>One published listing with a price, as the report groups it.</summary>
-    internal sealed class PriceRow<TArea>
+    internal sealed record PriceRow<TArea>
     {
         public TArea Area { get; init; } = default!;
         public int TransactionIntent { get; init; }
