@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Diyarak.Api.Market;
 using Diyarak.Api.Moderation;
 using Diyarak.Market.Application.Payments;
@@ -122,8 +123,8 @@ internal static class PaymentEndpointRouteBuilderExtensions
     internal static async Task<IResult> PendingAsync(IPaymentOrderStore orders, HttpContext http, CancellationToken token)
     {
         http.Response.Headers.CacheControl = "no-store";
-        IReadOnlyList<PaymentOrder> pending = await orders.ListByStatusAsync(PaymentOrderStatus.Pending, 100, token);
-        return Results.Ok(new OrderListResponse([.. pending.Select(ToResponse)]));
+        IReadOnlyList<PendingPaymentOrder> pending = await orders.ListPendingAsync(100, token);
+        return Results.Ok(new OrderListResponse([.. pending.Select(item => ToResponse(item.Order) with { ListingStatus = item.ListingStatus?.ToString() })]));
     }
 
     internal static async Task<IResult> DecideAsync(string orderId, PaymentDecision decision, string? note, IAuthenticatedActorAccessor actor, DecidePaymentOrderUseCase useCase, HttpContext http, CancellationToken token)
@@ -144,7 +145,16 @@ internal static class PaymentEndpointRouteBuilderExtensions
     internal sealed record ProductResponse(string Product, int Days, decimal Amount, string Currency);
     internal sealed record MethodResponse(string Method, string Instructions);
     internal sealed record CatalogResponse(IReadOnlyList<ProductResponse> Products, IReadOnlyList<MethodResponse> Methods);
-    internal sealed record OrderResponse(Guid OrderId, Guid ListingId, string Product, int Days, decimal Amount, string Currency, string Method, string Reference, string Status, string? DecisionNote, DateTimeOffset CreatedAt, DateTimeOffset? DecidedAt);
+    internal sealed record OrderResponse(Guid OrderId, Guid ListingId, string Product, int Days, decimal Amount, string Currency, string Method, string Reference, string Status, string? DecisionNote, DateTimeOffset CreatedAt, DateTimeOffset? DecidedAt)
+    {
+        /// <summary>
+        /// Only for moderators: whether the payment can be confirmed depends on it (ADR-0115). Left out
+        /// when the listing is gone.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ListingStatus { get; init; }
+    }
+
     internal sealed record OrderListResponse(IReadOnlyList<OrderResponse> Items);
     internal sealed record PromotionResponse(Guid ListingId, DateTimeOffset? FeaturedUntil);
 }

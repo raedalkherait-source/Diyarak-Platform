@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Listing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -36,14 +37,22 @@ internal sealed class PostgreSqlPaymentOrderStore(PlatformDbContext context) : I
         return [.. records.Select(ToDomain)];
     }
 
-    public async Task<IReadOnlyList<PaymentOrder>> ListByStatusAsync(PaymentOrderStatus status, int take, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PendingPaymentOrder>> ListPendingAsync(int take, CancellationToken cancellationToken = default)
     {
-        List<MarketPaymentOrderRecord> records = await context.MarketPaymentOrders.AsNoTracking()
-            .Where(order => order.Status == (int)status)
+        var rows = await context.MarketPaymentOrders.AsNoTracking()
+            .Where(order => order.Status == (int)PaymentOrderStatus.Pending)
             .OrderBy(order => order.CreatedAt)
             .Take(take)
+            .Select(order => new
+            {
+                Order = order,
+                ListingStatus = context.MarketListings
+                    .Where(listing => listing.Id == order.ListingId)
+                    .Select(listing => (int?)listing.Status)
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
-        return [.. records.Select(ToDomain)];
+        return [.. rows.Select(row => new PendingPaymentOrder(ToDomain(row.Order), (ListingStatus?)row.ListingStatus))];
     }
 
     public Task<bool> HasPendingForListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>

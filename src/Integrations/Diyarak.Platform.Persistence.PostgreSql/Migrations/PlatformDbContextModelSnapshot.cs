@@ -894,7 +894,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 11");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 13");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

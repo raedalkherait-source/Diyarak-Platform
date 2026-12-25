@@ -47,24 +47,27 @@ internal sealed class OwnerNoticeOptions
     /// <summary>
     /// The message for a decision, with a link to the owner's page that shows it: the listing page,
     /// with the note and the review request button; the agency page, with the verification status and
-    /// any rejection reason; or the listings page, with the active package and quota. Notes are not
+    /// any rejection reason; or the listings page, with the active package and quota. A payment is shown
+    /// on the page of the listing it was for (ADR-0115). Notes are not
     /// sent: they can be long, and the page has them.
     /// </summary>
-    internal string Message(OwnerNoticeKind kind, Guid subjectId)
+    internal string Message(OwnerNoticeKind kind, Guid pageId)
     {
         (string text, string path) = kind switch
         {
-            OwnerNoticeKind.ListingSuspended => ("ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingKeptSuspended => ("ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingApproved => ("ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingRejected => ("ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingExpired => ("ديارك: أوقفنا عرض إعلانك مؤقتاً لأنك لم تؤكد منذ مدة أنه ما زال متاحاً. إن كان متاحاً فأعد تفعيله من صفحة الإعلان:", ListingPath(subjectId)),
-            OwnerNoticeKind.ListingConfirmationRequested => ("ديارك: هل ما زال إعلانك متاحاً؟ أكّد ذلك من صفحة الإعلان خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", ListingPath(subjectId)),
+            OwnerNoticeKind.ListingSuspended => ("ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingKeptSuspended => ("ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(pageId)),
+            OwnerNoticeKind.ListingApproved => ("ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.", ListingPath(pageId)),
+            OwnerNoticeKind.ListingRejected => ("ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingExpired => ("ديارك: أوقفنا عرض إعلانك مؤقتاً لأنك لم تؤكد منذ مدة أنه ما زال متاحاً. إن كان متاحاً فأعد تفعيله من صفحة الإعلان:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingConfirmationRequested => ("ديارك: هل ما زال إعلانك متاحاً؟ أكّد ذلك من صفحة الإعلان خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", ListingPath(pageId)),
             OwnerNoticeKind.AgencyVerified => ("ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "/my/agency"),
             OwnerNoticeKind.AgencyRejected => ("ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "/my/agency"),
             OwnerNoticeKind.AgencyPackageAssigned => ("ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "/my"),
             OwnerNoticeKind.AgencyPackageRevoked => ("ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "/my"),
+            OwnerNoticeKind.PaymentConfirmed => ("ديارك: أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك. تاريخ الانتهاء في صفحة الإعلان:", ListingPath(pageId)),
+            OwnerNoticeKind.PaymentRejected => ("ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان:", ListingPath(pageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
 
@@ -82,19 +85,19 @@ internal sealed partial class SmsOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<SmsOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
     {
         PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        await gateway.SendTextAsync(phone, options.Message(kind, subjectId), cancellationToken);
-        LogSent(logger, kind, subjectId);
+        await gateway.SendTextAsync(phone, options.Message(kind, pageId), cancellationToken);
+        LogSent(logger, kind, pageId);
         return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notice {Kind} sent about {SubjectId}.")]
-    private static partial void LogSent(ILogger logger, OwnerNoticeKind kind, Guid subjectId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notice {Kind} sent about {PageId}.")]
+    private static partial void LogSent(ILogger logger, OwnerNoticeKind kind, Guid pageId);
 }
 
 /// <summary>Development stand-in: writes the notice to the log instead of sending an SMS.</summary>
@@ -103,13 +106,13 @@ internal sealed partial class LogOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
     {
         PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        LogNotice(logger, phone.Value, options.Message(kind, subjectId));
+        LogNotice(logger, phone.Value, options.Message(kind, pageId));
         return true;
     }
 

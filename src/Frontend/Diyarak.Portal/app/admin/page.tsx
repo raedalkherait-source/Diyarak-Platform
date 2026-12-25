@@ -105,14 +105,24 @@ export default async function AdminPage() {
           {pendingPayments.map((order) => (
             <li key={order.orderId} className="panel moderation-item">
               <div>
-                <h3><Link href={`/listings/${order.listingId}`} target="_blank" rel="noopener noreferrer">تمييز {order.days} يوماً</Link></h3>
+                <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {order.days} يوماً</Link> : <>تمييز {order.days} يوماً</>}</h3>
                 <p className="notice">
                   {order.amount.toLocaleString("en-US")} {order.currency} · {order.method} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
                   <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
                 </p>
+                {/* Paid days would pass unseen, so the API refuses to start them (ADR-0115). */}
+                {order.listingStatus === "Published" ? null : (
+                  <p className="notice">
+                    {order.listingStatus && order.listingStatus !== "Closed"
+                      ? `الإعلان «${listingStatusLabels[order.listingStatus] ?? order.listingStatus}» ولا يراه الزوار. يمكنك تأكيد الدفعة بعد عودته، حتى لا تضيع أيام التمييز.`
+                      : "انتهى هذا الإعلان، فلن يبدأ التمييز. ارفض الطلب واكتب للمعلن ما سيحدث للمبلغ."}
+                  </p>
+                )}
               </div>
               <form action={decidePayment.bind(null, order.orderId)} className="toolbar">
-                <button className="button" type="submit" name="decision" value="confirm">وصل المبلغ — تفعيل</button>
+                {order.listingStatus === "Published" ? (
+                  <button className="button" type="submit" name="decision" value="confirm">وصل المبلغ — تفعيل</button>
+                ) : null}
                 <input name="note" placeholder="سبب الرفض" maxLength={300} aria-label="سبب الرفض" />
                 <button className="button secondary" type="submit" name="decision" value="reject">رفض</button>
               </form>

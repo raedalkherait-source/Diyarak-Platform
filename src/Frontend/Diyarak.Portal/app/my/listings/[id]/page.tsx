@@ -5,7 +5,7 @@ import { deleteDraft } from "@/app/my/actions";
 import { EditListingForm } from "@/components/EditListingForm";
 import { EditPropertyForm } from "@/components/EditPropertyForm";
 import { ListingStatsPanel } from "@/components/ListingStatsPanel";
-import { FeatureListingPanel, type PaymentCatalog, type PaymentOrderView } from "@/components/FeatureListingPanel";
+import { FeaturedPaymentStatus, FeatureListingPanel, type PaymentCatalog, type PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { ListingStatistics } from "@/lib/statistics";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { PublishButton } from "@/components/PublishButton";
@@ -77,17 +77,20 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   const editable = value.status !== "Closed";
   const shownUntil = closureShownUntil(value, new Date());
 
-  const stats =
-    value.status !== "Draft" && value.status !== "PendingReview" ? await managementFetch<ListingStatistics>(`/api/market/listings/${id}/statistics?days=30`) : null;
-
+  // A payment stays visible after the listing leaves the search results (ADR-0115).
   const isPublished = value.status === "Published";
-  const [catalog, promotion, orders] = isPublished
-    ? await Promise.all([
-        managementFetch<PaymentCatalog>("/api/market/payments/catalog"),
-        managementFetch<{ featuredUntil: string | null }>(`/api/market/listings/${id}/promotion`),
-        managementFetch<{ items: PaymentOrderView[] }>("/api/market/payments/orders"),
-      ])
-    : [null, null, null];
+  const [stats, catalog, promotion, orders] =
+    value.status !== "Draft" && value.status !== "PendingReview"
+      ? await Promise.all([
+          managementFetch<ListingStatistics>(`/api/market/listings/${id}/statistics?days=30`),
+          isPublished ? managementFetch<PaymentCatalog>("/api/market/payments/catalog") : null,
+          managementFetch<{ featuredUntil: string | null }>(`/api/market/listings/${id}/promotion`),
+          managementFetch<{ items: PaymentOrderView[] }>("/api/market/payments/orders"),
+        ])
+      : [null, null, null, null];
+  const featuredUntil = promotion?.ok ? promotion.value.featuredUntil : null;
+  // The API lists the newest first.
+  const latestOrder = orders?.ok ? orders.value.items.find((order) => order.listingId === id) : undefined;
   const offered = catalog?.ok && catalog.value.products.length > 0 && catalog.value.methods.length > 0;
 
   const property =
@@ -145,10 +148,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <FeatureListingPanel
           listingId={id}
           catalog={catalog.value}
-          featuredUntil={promotion?.ok ? promotion.value.featuredUntil : null}
-          orders={orders?.ok ? orders.value.items.filter((order) => order.listingId === id) : []}
+          featuredUntil={featuredUntil}
+          order={latestOrder}
         />
       ) : null}
+      {isPublished ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
 
       {value.status === "Suspended" ? (
         <section className="panel">

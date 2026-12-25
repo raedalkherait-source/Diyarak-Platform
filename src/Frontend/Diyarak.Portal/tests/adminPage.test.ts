@@ -43,6 +43,27 @@ describe("the review panel", () => {
     expect(mostInFlight).toBe(7);
   });
 
+  it("offers to confirm a payment only while its listing is shown (ADR-0115)", async () => {
+    const pay = async (listingStatus?: string) => {
+      const order = { orderId: "o", listingId: "6f1c0d0e-8025-4104-948b-3d89c06756ed", days: 7, amount: 50000, currency: "SYP", method: "BankTransfer", reference: "TX-1", status: "Pending", decisionNote: null, createdAt: "2026-12-25T10:00:00Z", listingStatus };
+      replies.set("/api/moderation/payments", { ok: true, value: { items: [order] } });
+      return render();
+    };
+    const confirm = "وصل المبلغ — تفعيل";
+    expect(await pay("Published")).toContain(confirm);
+
+    const paused = await pay("Paused");
+    expect(paused).not.toContain(confirm);
+    expect(paused).toContain("الإعلان «متوقف مؤقتاً» ولا يراه الزوار");
+    expect(paused).toContain('href="/admin/listings/6f1c0d0e-8025-4104-948b-3d89c06756ed"');
+    expect(paused).toContain('value="reject"');
+
+    expect(await pay("Closed")).toContain("انتهى هذا الإعلان");
+    const gone = await pay();
+    expect(gone).toContain("انتهى هذا الإعلان");
+    expect(gone).not.toContain("/admin/listings/6f1c0d0e");
+  });
+
   it("lists listings waiting for review before publication only when there are some", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
     expect(await render()).not.toContain("بانتظار الموافقة قبل النشر");
