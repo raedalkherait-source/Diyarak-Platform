@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -91,6 +92,28 @@ public sealed class PostgreSqlListingPhotoRepositoryTests
         await queue.RemoveAsync("a");
         await queue.RemoveAsync("a");
         Assert.Equal(["b", "c"], await queue.ListAsync(Now, null, 9));
+    }
+
+    [Fact]
+    public async Task System_status_reads_the_script_s_backups_and_counts_old_files_not_in_use()
+    {
+        ListingPhoto used = CreatePhoto(Guid.NewGuid(), 0, ListingPhotoFormat.Jpeg);
+        await using PlatformDbContext context = CreateContext(Guid.NewGuid().ToString());
+        var store = new PostgreSqlSystemStatusStore(context);
+        Assert.Equal(new BackupStates(null, null), await store.GetBackupsAsync());
+
+        Assert.True(await new PostgreSqlListingPhotoRepository(context).TryAddAsync(used));
+        // The kinds the script writes.
+        context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "db", SucceededAt = Now, DueAt = Now.AddHours(26) });
+        context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "media", SucceededAt = Now.AddDays(-1), DueAt = Now });
+        await context.SaveChangesAsync();
+        var queue = new PostgreSqlPhotoFileDeletionStore(context);
+        await queue.AddAsync(used.StorageKey, Now.AddHours(-9));
+        await queue.AddAsync("old", Now.AddHours(-9));
+        await queue.AddAsync("new", Now);
+
+        Assert.Equal(new BackupStates(new BackupState(Now, Now.AddHours(26)), new BackupState(Now.AddDays(-1), Now)), await store.GetBackupsAsync());
+        Assert.Equal(1, await store.CountPhotoFileDeletionsAsync(Now));
     }
 
     [Fact]

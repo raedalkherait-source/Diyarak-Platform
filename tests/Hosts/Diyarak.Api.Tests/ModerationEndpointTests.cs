@@ -74,6 +74,28 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task System_status_is_for_moderators_and_names_the_problems()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/system")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/system")).StatusCode);
+
+        HttpResponseMessage allowed = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/system");
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal("no-store", allowed.Headers.CacheControl?.ToString());
+        JsonElement status = await allowed.Content.ReadFromJsonAsync<JsonElement>();
+        // The disk is the real one of the machine that runs the test, so it may be full.
+        Assert.Equal(
+            ["DatabaseBackupLate", "PhotoBackupMissing", "PhotoFilesStuck"],
+            status.GetProperty("problems").EnumerateArray().Select(problem => problem.GetString()!).Where(problem => problem != "DiskAlmostFull"));
+        Assert.Equal(StubSystemStatusStore.BackupAt, status.GetProperty("databaseBackupAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, status.GetProperty("photoBackupAt").ValueKind);
+        Assert.InRange(status.GetProperty("freeBytes").GetInt64(), 0, status.GetProperty("totalBytes").GetInt64());
+        Assert.Equal(2, status.GetProperty("stuckPhotoFiles").GetInt32());
+    }
+
+    [Fact]
     public async Task Report_then_suspend_hides_listing_and_reinstate_restores_it()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

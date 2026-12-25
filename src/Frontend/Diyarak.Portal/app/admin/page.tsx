@@ -10,6 +10,7 @@ import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
 import { reportedCountText } from "@/lib/reviewReports";
 import { listingStatusLabels } from "@/lib/status";
+import { systemHealthyText, systemProblemTexts, type SystemStatus } from "@/lib/systemStatus";
 
 export const metadata: Metadata = { title: "المراجعة", robots: { index: false } };
 
@@ -22,7 +23,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, access, pending] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, access, pending, system] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -30,6 +31,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/pending", { allowForbidden: true }),
+    managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
   ]);
 
   if (!queue.ok && queue.status === 403) {
@@ -50,6 +52,12 @@ export default async function AdminPage() {
   return (
     <div className="container section narrow">
       <h1>مراجعة الإعلانات</h1>
+      {system.ok && system.value.problems.length > 0 ? (
+        <div className="form-error system-problems" role="alert">
+          <strong>مشكلة في الخادم. أبلغ من يدير الخادم:</strong>
+          <ul>{systemProblemTexts(system.value).map((text) => <li key={text}>{text}</li>)}</ul>
+        </div>
+      ) : null}
       <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
       <p className="notice">
         <Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.
@@ -61,6 +69,7 @@ export default async function AdminPage() {
       {access.ok && access.value.administrator ? (
         <p className="notice"><Link href="/admin/moderators">المشرفون ←</Link> إضافة مشرف برقم هاتفه أو إزالته.</p>
       ) : null}
+      {system.ok && system.value.problems.length === 0 ? <p className="notice">{systemHealthyText(system.value)}</p> : null}
 
       {pendingListings.length > 0 ? (
         <section>

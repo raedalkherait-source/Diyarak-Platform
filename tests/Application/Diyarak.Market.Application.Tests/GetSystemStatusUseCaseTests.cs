@@ -1,0 +1,67 @@
+using Diyarak.Market.Application.Moderation;
+using Microsoft.Extensions.Time.Testing;
+using Xunit;
+
+namespace Diyarak.Market.Application.Tests;
+
+public sealed class GetSystemStatusUseCaseTests
+{
+    private const long Gigabyte = 1024L * 1024 * 1024;
+    private static readonly DateTimeOffset Now = new(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+    private static readonly BackupState Current = new(Now.AddHours(-26), Now);
+    private static readonly BackupState Late = new(Now.AddHours(-27), Now.AddTicks(-1));
+
+    [Fact]
+    public async Task All_is_well_with_current_backups_and_space()
+    {
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), new StorageSpace(40 * Gigabyte, 80 * Gigabyte));
+
+        Assert.Empty(status.Problems);
+        Assert.Equal((Current.SucceededAt, Current.SucceededAt), (status.DatabaseBackupAt, status.PhotoBackupAt));
+        Assert.Equal(new StorageSpace(40 * Gigabyte, 80 * Gigabyte), status.Space);
+    }
+
+    [Fact]
+    public async Task Late_and_missing_backups_are_problems()
+    {
+        Assert.Equal([SystemProblem.DatabaseBackupLate, SystemProblem.PhotoBackupLate], (await RunAsync(new BackupStates(Late, Late), null)).Problems);
+        Assert.Equal([SystemProblem.DatabaseBackupMissing, SystemProblem.PhotoBackupMissing], (await RunAsync(new BackupStates(null, null), null)).Problems);
+    }
+
+    [Theory]
+    [InlineData(4, 40, false)]
+    [InlineData(39, 400, true)]
+    [InlineData(2, 10, true)]
+    [InlineData(3, 10, false)]
+    public async Task Little_space_is_a_problem(int free, int total, bool problem)
+    {
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), new StorageSpace(free * Gigabyte, total * Gigabyte));
+
+        Assert.Equal(problem, status.Problems.Contains(SystemProblem.DiskAlmostFull));
+    }
+
+    [Fact]
+    public async Task Files_that_stayed_queued_are_a_problem()
+    {
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, stuck: 3);
+
+        Assert.Equal([SystemProblem.PhotoFilesStuck], status.Problems);
+        Assert.Equal(3, status.StuckPhotoFiles);
+    }
+
+    private static Task<SystemStatus> RunAsync(BackupStates backups, StorageSpace? space, int stuck = 0) =>
+        new GetSystemStatusUseCase(new Store(backups, stuck), new Space(space), new FakeTimeProvider(Now)).ExecuteAsync();
+
+    private sealed class Store(BackupStates backups, int stuck) : ISystemStatusStore
+    {
+        public Task<BackupStates> GetBackupsAsync(CancellationToken cancellationToken = default) => Task.FromResult(backups);
+
+        public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) =>
+            Task.FromResult(queuedBefore == Now - GetSystemStatusUseCase.StuckAfter ? stuck : -1);
+    }
+
+    private sealed class Space(StorageSpace? space) : IStorageSpaceReader
+    {
+        public StorageSpace? Read() => space;
+    }
+}
