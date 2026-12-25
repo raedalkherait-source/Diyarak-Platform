@@ -214,7 +214,8 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
     private static IResult ToProblem(Error error, HttpContext httpContext)
     {
         int? statusCodeOverride =
-            error == PhoneAuthenticationErrors.TooManyRequests ? StatusCodes.Status429TooManyRequests
+            error == PhoneAuthenticationErrors.TooManyRequests || error == PhoneAuthenticationErrors.DailyLimitReached
+                ? StatusCodes.Status429TooManyRequests
             : error.Type == ErrorType.Failure ? StatusCodes.Status503ServiceUnavailable
             : null;
 

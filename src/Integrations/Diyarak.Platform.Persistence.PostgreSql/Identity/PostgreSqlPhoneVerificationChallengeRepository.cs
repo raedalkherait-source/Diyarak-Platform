@@ -61,6 +61,14 @@ internal sealed class PostgreSqlPhoneVerificationChallengeRepository
                 cancellationToken);
     }
 
+    public Task<int> CountUnusedByNewNumbersSinceAsync(
+        DateTimeOffset since,
+        CancellationToken cancellationToken = default) =>
+        _context.PhoneVerificationChallenges
+            .AsNoTracking()
+            .UnusedByNewNumbers(_context)
+            .CountAsync(challenge => challenge.IssuedAt >= since, cancellationToken);
+
     public Task UpdateAsync(
         PhoneVerificationChallenge challenge,
         CancellationToken cancellationToken = default)

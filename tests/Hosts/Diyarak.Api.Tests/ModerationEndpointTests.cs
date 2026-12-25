@@ -87,12 +87,13 @@ public sealed class ModerationEndpointTests
         JsonElement status = await allowed.Content.ReadFromJsonAsync<JsonElement>();
         // The disk is the real one of the machine that runs the test, so it may be full.
         Assert.Equal(
-            ["SignInCodesFailing", "SignInCodesUnused", "DatabaseBackupLate", "PhotoBackupMissing", "PhotoFilesStuck"],
+            ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted", "DatabaseBackupLate", "PhotoBackupMissing", "PhotoFilesStuck"],
             status.GetProperty("problems").EnumerateArray().Select(problem => problem.GetString()!).Where(problem => problem != "DiskAlmostFull"));
         Assert.Equal(StubSystemStatusStore.BackupAt, status.GetProperty("databaseBackupAt").GetDateTimeOffset());
         Assert.Equal(JsonValueKind.Null, status.GetProperty("photoBackupAt").ValueKind);
         Assert.InRange(status.GetProperty("freeBytes").GetInt64(), 0, status.GetProperty("totalBytes").GetInt64());
         Assert.Equal(2, status.GetProperty("stuckPhotoFiles").GetInt32());
+        Assert.Equal(100, status.GetProperty("unusedNewNumberCodes").GetInt32());
         Assert.Equal((3, 7), (status.GetProperty("failedCodePhones").GetInt32(), status.GetProperty("unusedCodePhones").GetInt32()));
     }
 

@@ -80,10 +80,10 @@ public sealed class PostgreSqlPhoneAuthenticationPersistenceTests
         async Task<SignInCodeState> CountAsync()
         {
             await using PlatformDbContext context = CreateContext(database);
-            return await new PostgreSqlSystemStatusStore(context).GetSignInCodesAsync(sentBefore, usableBefore);
+            return await new PostgreSqlSystemStatusStore(context).GetSignInCodesAsync(Now.AddMinutes(-55), sentBefore, usableBefore);
         }
 
-        Assert.Equal(new SignInCodeState(0, 0), await CountAsync());
+        Assert.Equal(new SignInCodeState(0, 0, 0), await CountAsync());
 
         // Before the last used code: not counted.
         await AddAsync(1, minutesAgo: 60, failed: true);
@@ -94,18 +94,33 @@ public sealed class PostgreSqlPhoneAuthenticationPersistenceTests
         await AddAsync(3, minutesAgo: 39);
         await AddAsync(4, minutesAgo: 30);
         await AddAsync(5, minutesAgo: 9);
-        Assert.Equal(new SignInCodeState(0, 2), await CountAsync());
+        Assert.Equal(new SignInCodeState(0, 2, 3), await CountAsync());
 
         // Two phones fail, one of them twice; a code of this minute proves nothing yet.
         await AddAsync(6, minutesAgo: 5, failed: true);
         await AddAsync(6, minutesAgo: 4, failed: true);
         await AddAsync(7, minutesAgo: 3, failed: true);
         await AddAsync(8, minutesAgo: 0);
-        Assert.Equal(new SignInCodeState(2, 2), await CountAsync());
+        Assert.Equal(new SignInCodeState(2, 2, 3), await CountAsync());
 
         // A code somebody used proves both, however new it is.
         await AddAsync(9, minutesAgo: 0, used: true);
-        Assert.Equal(new SignInCodeState(0, 0), await CountAsync());
+        Assert.Equal(new SignInCodeState(0, 0, 3), await CountAsync());
+
+        // A number that got an account no longer counts as new, also for the hourly limit.
+        await using (PlatformDbContext context = CreateContext(database))
+        {
+            var repository = new PostgreSqlPhoneVerificationChallengeRepository(context);
+            Assert.Equal(5, await repository.CountUnusedByNewNumbersSinceAsync(Now.AddMinutes(-55)));
+            Assert.Equal(1, await repository.CountUnusedByNewNumbersSinceAsync(Now));
+
+            var account = new PhoneAccount(PhoneNumber.Create("+963933333303"), Guid.NewGuid(), Now);
+            await new PostgreSqlPhoneAccountRepository(context).AddAsync(account, new ExternalIdentity("https://issuer.test", account.UserId.ToString()));
+            Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
+            Assert.Equal(3, await repository.CountUnusedByNewNumbersSinceAsync(Now.AddMinutes(-55)));
+        }
+
+        Assert.Equal(new SignInCodeState(0, 0, 1), await CountAsync());
     }
 
     [Fact]

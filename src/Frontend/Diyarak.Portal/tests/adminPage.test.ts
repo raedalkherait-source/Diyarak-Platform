@@ -31,6 +31,7 @@ const healthy = {
   stuckPhotoFiles: 0,
   failedCodePhones: 0,
   unusedCodePhones: 0,
+  unusedNewNumberCodes: 0,
 };
 
 async function render(): Promise<string> {
@@ -78,11 +79,12 @@ describe("the review panel", () => {
 
     replies.set("/api/moderation/system", {
       ok: true,
-      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused"], failedCodePhones: 2, unusedCodePhones: 11 },
+      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted"], failedCodePhones: 2, unusedCodePhones: 11, unusedNewNumberCodes: 140 },
     });
     const codes = await render();
     expect(codes).toContain("تعذّر الإرسال إلى آخر رقمين.");
     expect(codes).toContain("طُلبت لآخر 11 رقماً رموز دخول ولم يُستعمل أي رمز.");
+    expect(codes).toContain("وعددها 140.");
 
     // The panel still works when the state cannot be read.
     replies.set("/api/moderation/system", { ok: false, status: 503, code: null });

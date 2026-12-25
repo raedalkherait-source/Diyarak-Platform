@@ -100,7 +100,7 @@ public sealed class SignInDataRetentionTests
         new PurgeStaleSignInDataUseCase(_store, _clock).ExecuteAsync();
 
     private Task<Result<DateTimeOffset>> RequestCodeAsync(string phone) =>
-        new RequestPhoneVerificationUseCase(_store, _store, _sender, _clock).ExecuteAsync(phone);
+        new RequestPhoneVerificationUseCase(_store, _store, _store, _sender, _clock, new SignInCodeBudget()).ExecuteAsync(phone);
 
     private Task<Result<RefreshedSession>> RefreshAsync(string token) =>
         new RefreshSessionUseCase(_store, _store, _issuer, _clock).ExecuteAsync(token);

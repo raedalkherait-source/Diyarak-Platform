@@ -1,3 +1,5 @@
+using Diyarak.Platform.Identity.Application;
+
 namespace Diyarak.Api.Authentication.Phone;
 
 /// <summary>
@@ -28,6 +30,9 @@ public sealed class PhoneAuthenticationOptions
 
     /// <summary>The OTP delivery adapter: <see cref="HttpGatewaySender"/> or, in Development only, <see cref="DevelopmentLogSender"/>.</summary>
     public string OtpSender { get; init; } = string.Empty;
+
+    /// <summary>Unused codes per hour after which phone numbers without an account wait (ADR-0123).</summary>
+    public int UnusedNewNumberCodesPerHour { get; init; } = SignInCodeBudget.DefaultUnusedNewNumberCodesPerHour;
 
     internal byte[] SigningKeyBytes { get; private init; } = [];
 
@@ -88,6 +93,12 @@ public sealed class PhoneAuthenticationOptions
                 $"{SectionName}:AccessTokenLifetimeMinutes must be between 5 and 1440.");
         }
 
+        if (options.UnusedNewNumberCodesPerHour < 1)
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:UnusedNewNumberCodesPerHour must be positive.");
+        }
+
         if (!string.Equals(options.OtpSender, DevelopmentLogSender, StringComparison.Ordinal) &&
             !string.Equals(options.OtpSender, HttpGatewaySender, StringComparison.Ordinal))
         {
@@ -110,6 +121,7 @@ public sealed class PhoneAuthenticationOptions
             SigningKey = options.SigningKey,
             AccessTokenLifetimeMinutes = options.AccessTokenLifetimeMinutes,
             OtpSender = options.OtpSender,
+            UnusedNewNumberCodesPerHour = options.UnusedNewNumberCodesPerHour,
             SigningKeyBytes = key,
         };
     }
