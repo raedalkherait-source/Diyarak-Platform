@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a page saying that a listing was sold or rented for 90 days, and show ended listings apart in saved listings without counting them towards the limit (ADR-0113)
 - Fix resized listing photos staying available after the listing ended, and one visitor's photos counting against everyone; phones download about half as much (ADR-0112)
 - Fix public pages still showing listings, agencies and contractors that were no longer public; pages are now at most 30 seconds old (ADR-0111)
 - Fix pages wider than the phone screen, such as every listing with four photos or more
