@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix daily backups storing every photo again, by keeping each photo once across all backups (ADR-0118)
 - Fix failing backups deleting the last good ones, and add a backup health check and commands to verify and restore a backup (ADR-0117)
 - Fix photo files staying on disk when they could not be deleted or an upload was cut off, by retrying every hour (ADR-0116)
 - Add an SMS to owners when their payment for a featured period is confirmed or rejected, keep the payment on their page when the listing is paused, and start paid days only while the listing is published (ADR-0115)
