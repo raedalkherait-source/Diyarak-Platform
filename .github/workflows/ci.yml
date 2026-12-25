@@ -83,6 +83,8 @@ jobs:
           for file in $(find . -type f -printf '%P\n'); do
             curl -sf "http://127.0.0.1:3000/$file" | cmp - "$file" || { echo "The image does not serve /$file"; exit 1; }
           done
+      - name: Test the backup script
+        run: sh deploy/backup/test-backup.sh
       - name: Validate production compose file
         run: |
           printf 'PORTAL_DOMAIN=diyarak.example\nAPI_DOMAIN=api.diyarak.example\nACME_EMAIL=ops@diyarak.example\nPOSTGRES_PASSWORD=ci-only\n' > /tmp/ci.env
