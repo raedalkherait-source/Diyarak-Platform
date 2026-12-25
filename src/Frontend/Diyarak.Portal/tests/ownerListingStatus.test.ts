@@ -28,6 +28,9 @@ describe("owner status calls", () => {
     expect(ownerStatusCall(id, "review-request", "")).toEqual({
       path: `/api/market/listings/${id}/review-request`, json: {}, success: "review-requested", failure: "review-request-failed",
     });
+    expect(ownerStatusCall(id, "withdraw", "")).toEqual({
+      path: `/api/market/listings/${id}/withdraw`, json: {}, success: "withdrawn", failure: "withdraw-failed",
+    });
   });
 
   it("refuses unknown actions, closing without a valid reason and invalid ids", () => {
@@ -62,6 +65,18 @@ describe("owner status route", () => {
 
     expect(response.headers.get("location")).toBe(`/my/listings/${id}?notice=status-failed`);
     expect(api.managementFetch).toHaveBeenCalledWith(`/api/market/listings/${id}/close`, { method: "POST", json: { reason: "Withdrawn" } });
+  });
+
+  it("withdraws a listing from review, or says why it could not", async () => {
+    api.managementFetch.mockResolvedValueOnce({ ok: true, value: { listingId: id, version: 4 } });
+    const withdrawn = await post({ action: "withdraw" });
+    expect(withdrawn.headers.get("location")).toBe(`/my/listings/${id}?notice=withdrawn`);
+    expect(api.managementFetch).toHaveBeenCalledWith(`/api/market/listings/${id}/withdraw`, { method: "POST", json: {} });
+
+    // A moderator decided first: the listing is no longer waiting.
+    api.managementFetch.mockResolvedValueOnce({ ok: false, status: 409, code: "market.listing_status.invalid_transition" });
+    const refused = await post({ action: "withdraw" });
+    expect(refused.headers.get("location")).toBe(`/my/listings/${id}?notice=withdraw-failed`);
   });
 
   it("refuses posts from other sites or without an origin, before calling the API", async () => {
@@ -103,8 +118,21 @@ describe("owner listing page", () => {
 
   it("posts every status form to the route instead of a server action", () => {
     expect(ownerStatusFormAction(id)).toBe(`/my/listings/${id}/status`);
-    expect(page.match(/<form method="post" action=\{statusAction\}/g)).toHaveLength(5);
+    expect(page.match(/<form method="post" action=\{statusAction\}/g)).toHaveLength(6);
     expect(page).not.toMatch(/changeListingStatus|requestListingReview/);
+  });
+
+  it("offers withdrawal only while the listing waits for review before publication", () => {
+    const pending = page.slice(page.indexOf('{value.status === "PendingReview" ? ('), page.indexOf('{value.status === "Published" || value.status === "Paused" ? ('));
+    expect(pending).toMatch(/<input type="hidden" name="action" value="withdraw" \/>\s*<button className="button secondary" type="submit">سحب من المراجعة<\/button>/);
+    expect(page.match(/value="withdraw"/g)).toHaveLength(1);
+  });
+
+  it("asks whether publishing waits for review only for drafts, alongside the photos", () => {
+    expect(page).toMatch(
+      /Promise\.all\(\[\s*managementFetch<\{ items: ManagementPhoto\[\] \}>\(`\/api\/market\/listings\/\$\{id\}\/photos`\),\s*value\.status === "Draft" \? managementFetch<\{ required: boolean \}>\("\/api\/market\/listings\/review-before-publication"\) : null,\s*\]\)/,
+    );
+    expect(page).toContain("reviewBeforePublication={reviewBeforePublication}");
   });
 
   it("offers the review request only while no request is waiting", () => {

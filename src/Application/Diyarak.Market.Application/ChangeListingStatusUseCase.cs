@@ -9,6 +9,9 @@ public enum ListingStatusChange
     Pause = 1,
     Resume = 2,
     Close = 3,
+
+    /// <summary>Takes a listing waiting for review back to Draft (ADR-0109).</summary>
+    Withdraw = 4,
 }
 
 public static class ChangeListingStatusErrors
@@ -34,7 +37,7 @@ public static class ChangeListingStatusErrors
             "The Listing changed while the status change was being applied.");
 }
 
-/// <summary>Pauses, resumes or closes a Listing owned by the actor.</summary>
+/// <summary>Pauses, resumes or closes a Listing owned by the actor, or withdraws it from review.</summary>
 public sealed class ChangeListingStatusUseCase
 {
     private readonly IMarketListingRepository _listingRepository;
@@ -92,6 +95,9 @@ public sealed class ChangeListingStatusUseCase
                             break;
                         case ListingStatusChange.Close:
                             listing.Close(closureReason!.Value);
+                            break;
+                        case ListingStatusChange.Withdraw:
+                            listing.WithdrawFromReview();
                             break;
                     }
                 }

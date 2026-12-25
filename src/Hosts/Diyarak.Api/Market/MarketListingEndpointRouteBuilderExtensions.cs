@@ -34,6 +34,13 @@ public static class MarketListingEndpointRouteBuilderExtensions
             .WithTags("Listings").WithSummary("Get an owned listing").WithName("GetOwnedListing");
 
         endpoints
+            .MapGet(
+                "/api/market/listings/review-before-publication",
+                GetReviewBeforePublicationAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Check whether publishing a draft sends it to the moderators first").WithName("GetReviewBeforePublication");
+
+        endpoints
             .MapMethods(
                 "/api/market/listings/{listingId}",
                 new[] { HttpMethods.Patch },
@@ -82,6 +89,14 @@ public static class MarketListingEndpointRouteBuilderExtensions
             .WithTags("Listings").WithSummary("Ask moderators to review a suspended listing again").WithName("RequestListingReview");
 
         endpoints
+            .MapPost(
+                "/api/market/listings/{listingId}/withdraw",
+                (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
+                    ChangeStatusAsync(listingId, ListingStatusChange.Withdraw, null, actorAccessor, useCase, httpContext, cancellationToken))
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Withdraw a listing waiting for review back to Draft").WithName("WithdrawListingFromReview");
+
+        endpoints
             .MapDelete(
                 "/api/market/listings/{listingId}",
                 DeleteDraftListingAsync)
@@ -117,6 +132,21 @@ public static class MarketListingEndpointRouteBuilderExtensions
         return result.IsSuccess
             ? Results.NoContent()
             : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    /// <summary>
+    /// Whether publishing one of the actor's drafts now sends it to the moderators first (ADR-0108), so
+    /// the portal can say so before the publisher presses the button (ADR-0109).
+    /// </summary>
+    internal static async Task<IResult> GetReviewBeforePublicationAsync(
+        IAuthenticatedActorAccessor actorAccessor,
+        ReviewBeforePublicationPolicy policy,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        bool required = await policy.RequiresReviewAsync(actorAccessor.GetRequiredUserId(), cancellationToken);
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new ReviewBeforePublicationResponse(required));
     }
 
     /// <summary>The publisher of a suspended listing says it is fixed (ADR-0093).</summary>
@@ -441,4 +471,6 @@ public static class MarketListingEndpointRouteBuilderExtensions
     internal sealed record UpdateMarketListingResponse(
         Guid ListingId,
         long Version);
+
+    internal sealed record ReviewBeforePublicationResponse(bool Required);
 }

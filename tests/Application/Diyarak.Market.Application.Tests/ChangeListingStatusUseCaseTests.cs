@@ -30,6 +30,29 @@ public sealed class ChangeListingStatusUseCaseTests
     }
 
     [Fact]
+    public async Task Owner_can_withdraw_a_listing_from_review_only_while_it_waits()
+    {
+        MarketListing listing = CreateReadyDraft();
+        listing.SubmitForReview(DateTimeOffset.UnixEpoch);
+        var repository = new Repository(listing);
+        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner());
+
+        Result<long> withdrawn = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Withdraw);
+
+        Assert.True(withdrawn.IsSuccess);
+        Assert.Equal(listing.Version + 1, withdrawn.Value);
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+        Assert.Null(listing.ReviewRequestedAt);
+
+        Assert.Equal(
+            ChangeListingStatusErrors.InvalidTransition,
+            (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Withdraw)).Error);
+        Assert.Equal(
+            ChangeListingStatusErrors.InvalidRequest,
+            (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Withdraw, ListingClosureReason.Withdrawn)).Error);
+    }
+
+    [Fact]
     public async Task Non_owner_gets_concealed_not_found()
     {
         MarketListing listing = CreatePublished();
@@ -76,6 +99,13 @@ public sealed class ChangeListingStatusUseCaseTests
 
     private static MarketListing CreatePublished()
     {
+        MarketListing listing = CreateReadyDraft();
+        listing.Publish();
+        return listing;
+    }
+
+    private static MarketListing CreateReadyDraft()
+    {
         var listing = new MarketListing(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -83,7 +113,6 @@ public sealed class ChangeListingStatusUseCaseTests
         listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
         listing.SetHeadline(new ListingHeadline("Apartment"));
         listing.SetPrice(ListingPrice.OnRequest());
-        listing.Publish();
         return listing;
     }
 
