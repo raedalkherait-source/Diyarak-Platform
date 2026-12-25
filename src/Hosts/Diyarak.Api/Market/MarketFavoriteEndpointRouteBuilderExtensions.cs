@@ -14,6 +14,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapGet(FavoritesPath, ListAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings").WithName("ListFavorites");
+        endpoints.MapGet($"{FavoritesPath}/ended", ListEndedAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings that were sold or rented in the last 90 days").WithName("ListEndedFavorites");
         endpoints.MapGet($"{FavoritesPath}/{{listingId}}", GetStatusAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Check if a listing is favorited").WithName("GetFavoriteStatus");
         endpoints.MapPut($"{FavoritesPath}/{{listingId}}", AddAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Add a listing to favorites").WithName("AddFavorite");
         endpoints.MapDelete($"{FavoritesPath}/{{listingId}}", RemoveAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Remove a listing from favorites").WithName("RemoveFavorite");
@@ -50,6 +51,23 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
                 result.Value.Page,
                 result.Value.PageSize,
                 result.Value.HasMore));
+    }
+
+    internal static async Task<IResult> ListEndedAsync(
+        IAuthenticatedActorAccessor actorAccessor,
+        ListEndedFavoritesUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result<IReadOnlyList<EndedFavorite>> result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), cancellationToken);
+
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        return Results.Ok(new EndedFavoritesResponse(
+            [.. result.Value.Select(favorite => new EndedFavoriteResponse(favorite.ListingId, favorite.Headline, favorite.Reason.ToString(), favorite.SavedAt))]));
     }
 
     internal static async Task<IResult> GetStatusAsync(
@@ -116,6 +134,9 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
     }
 
 
-
     internal sealed record FavoriteStatusResponse(Guid ListingId, bool IsFavorite);
+
+    internal sealed record EndedFavoritesResponse(EndedFavoriteResponse[] Items);
+
+    internal sealed record EndedFavoriteResponse(Guid ListingId, string Headline, string Reason, DateTimeOffset SavedAt);
 }

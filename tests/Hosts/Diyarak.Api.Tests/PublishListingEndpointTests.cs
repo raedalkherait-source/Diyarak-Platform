@@ -1911,7 +1911,7 @@ public sealed class PublishListingEndpointTests
             return Task.CompletedTask;
         }
 
-        public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<int> CountPublishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.Count(item => item.UserId == userId));
 
         public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
@@ -1922,6 +1922,9 @@ public sealed class PublishListingEndpointTests
 
         public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
+
+        public Task<IReadOnlyList<Diyarak.Market.Application.Favorites.EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Favorites.EndedFavorite>>([]);
     }
 
     public sealed class StubDraftListingDeletionStore : IDraftListingDeletionStore

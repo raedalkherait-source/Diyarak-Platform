@@ -43,7 +43,7 @@ public sealed class ListingFavoriteUseCaseTests
     }
 
     [Fact]
-    public async Task Saving_beyond_the_limit_is_rejected()
+    public async Task Saving_beyond_the_limit_is_rejected_and_only_published_listings_count()
     {
         MarketListing listing = CreateListing(publish: true);
         var store = new Store();
@@ -53,6 +53,36 @@ public sealed class ListingFavoriteUseCaseTests
         Result result = await CreateAdd(store, listing).ExecuteAsync(listing.Id, User);
 
         Assert.Equal(ListingFavoriteErrors.LimitReached, result.Error);
+
+        // One of them is sold, so the user sees 199.
+        store.NotPublished.Add(store.Items[0].ListingId);
+        Assert.True((await CreateAdd(store, listing).ExecuteAsync(listing.Id, User)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Ended_favorites_are_those_whose_closure_is_still_public()
+    {
+        var now = new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero);
+        var sold = new EndedFavorite(Guid.NewGuid(), "شقة في المزة", ListingClosureReason.Sold, now.AddDays(-20));
+        var store = new Store { Ended = [sold] };
+        var useCase = new ListEndedFavoritesUseCase(store, new FakeTimeProvider(now));
+
+        Result<IReadOnlyList<EndedFavorite>> ended = await useCase.ExecuteAsync(User);
+
+        Assert.Equal(sold, Assert.Single(ended.Value));
+        Assert.Equal((User, now.AddDays(-90), ListingFavoriteErrors.MaximumFavorites), store.LastEndedQuery);
+        Assert.Equal(ListingFavoriteErrors.InvalidRequest, (await useCase.ExecuteAsync(Guid.Empty)).Error);
+    }
+
+    [Fact]
+    public async Task The_last_page_within_the_limit_says_there_are_no_more()
+    {
+        // Paused listings that return can bring a user above the limit.
+        var store = new Store { Published = [.. Enumerable.Range(0, ListingFavoriteErrors.MaximumFavorites + 1).Select(_ => Project(CreateListing(publish: true)))] };
+        var useCase = new ListListingFavoritesUseCase(store, new Photos(Guid.NewGuid()));
+
+        Assert.True((await useCase.ExecuteAsync(User, 1, 100)).Value.HasMore);
+        Assert.False((await useCase.ExecuteAsync(User, 2, 100)).Value.HasMore);
     }
 
     [Fact]
@@ -138,6 +168,12 @@ public sealed class ListingFavoriteUseCaseTests
 
         public (int Skip, int Take)? LastWindow { get; private set; }
 
+        public HashSet<Guid> NotPublished { get; } = [];
+
+        public IReadOnlyList<EndedFavorite> Ended { get; init; } = [];
+
+        public (Guid UserId, DateTimeOffset ClosedAfter, int Take)? LastEndedQuery { get; private set; }
+
         public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default)
         {
             Items.Add((userId, listingId, savedAt));
@@ -150,8 +186,8 @@ public sealed class ListingFavoriteUseCaseTests
             return Task.CompletedTask;
         }
 
-        public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Items.Count(item => item.UserId == userId));
+        public Task<int> CountPublishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Count(item => item.UserId == userId && !NotPublished.Contains(item.ListingId)));
 
         public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.Any(item => item.UserId == userId && item.ListingId == listingId));
@@ -163,6 +199,12 @@ public sealed class ListingFavoriteUseCaseTests
         {
             LastWindow = (skip, take);
             return Task.FromResult<IReadOnlyList<PublishedListingProjection>>([.. Published.Skip(skip).Take(take)]);
+        }
+
+        public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default)
+        {
+            LastEndedQuery = (userId, closedAfter, take);
+            return Task.FromResult(Ended);
         }
     }
 

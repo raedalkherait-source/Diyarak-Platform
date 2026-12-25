@@ -137,6 +137,31 @@ public sealed class FavoriteEndpointTests
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
+    [Fact]
+    public async Task Ended_favorites_say_what_happened_and_are_never_cached()
+    {
+        var savedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var sold = new EndedFavorite(Guid.NewGuid(), "شقة في المزة", ListingClosureReason.Sold, savedAt);
+        using var factory = new TestApiFactory();
+        factory.Favorites.Ended.Add(sold);
+        using HttpClient client = factory.ClientFor(UserId);
+
+        HttpResponseMessage response = await client.GetAsync("/api/market/favorites/ended");
+
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(["listingId", "headline", "reason", "savedAt"], item.EnumerateObject().Select(property => property.Name));
+        Assert.Equal((sold.ListingId, "شقة في المزة", "Sold", savedAt), (item.GetProperty("listingId").GetGuid(), item.GetProperty("headline").GetString(), item.GetProperty("reason").GetString(), item.GetProperty("savedAt").GetDateTimeOffset()));
+
+        using HttpClient other = factory.ClientFor(Guid.NewGuid());
+        using JsonDocument others = JsonDocument.Parse(await other.GetStringAsync("/api/market/favorites/ended"));
+        Assert.Equal(0, others.RootElement.GetProperty("items").GetArrayLength());
+
+        using HttpClient visitor = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/market/favorites/ended")).StatusCode);
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
@@ -198,7 +223,7 @@ public sealed class FavoriteEndpointTests
             return Task.CompletedTask;
         }
 
-        public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<int> CountPublishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Store.Keys.Count(k => k.UserId == userId));
 
         public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
@@ -209,5 +234,10 @@ public sealed class FavoriteEndpointTests
 
         public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
+
+        public List<EndedFavorite> Ended { get; } = [];
+
+        public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<EndedFavorite>>(userId == UserId ? Ended : []);
     }
 }
