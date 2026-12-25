@@ -65,6 +65,8 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.ListingSuspended, "ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:")]
     [InlineData(OwnerNoticeKind.ListingKeptSuspended, "ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:")]
     [InlineData(OwnerNoticeKind.ListingReinstated, "ديارك: راجعت الإدارة إعلانك وأعادت نشره.")]
+    [InlineData(OwnerNoticeKind.ListingApproved, "ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.")]
+    [InlineData(OwnerNoticeKind.ListingRejected, "ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:")]
     public void Each_decision_has_its_message_and_a_link_to_the_owners_listing_page(OwnerNoticeKind kind, string firstLine)
     {
         string[] lines = Valid().Message(kind, ListingId).Split('\n');
@@ -87,5 +89,5 @@ public sealed class OwnerNoticeOptionsTests
 
     [Fact]
     public void Unknown_kinds_have_no_message() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Valid().Message((OwnerNoticeKind)9, ListingId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid().Message((OwnerNoticeKind)10, ListingId));
 }

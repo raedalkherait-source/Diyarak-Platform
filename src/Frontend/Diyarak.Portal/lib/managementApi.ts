@@ -26,7 +26,7 @@ async function tryFetch(url: string, init: RequestInit, timeoutMs: number): Prom
 export interface ManagementListing {
   listingId: string;
   version: number;
-  status: "Draft" | "Published" | "Paused" | "Closed" | "Suspended";
+  status: "Draft" | "Published" | "Paused" | "Closed" | "Suspended" | "PendingReview";
   subject: { subjectId: string; subjectType: string };
   context: { publishingRole: string; transactionIntent: string } | null;
   headline: string | null;
@@ -34,8 +34,12 @@ export interface ManagementListing {
   availableFromDate: string | null;
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   closureReason: "Sold" | "Rented" | "Withdrawn" | null;
+  /** Why moderators suspended the listing, or refused to publish a draft (ADR-0108). */
   moderationNote: string | null;
-  /** When the owner asked moderators to review the suspended listing again (ADR-0093). */
+  /**
+   * Since when moderators have the listing to review: the owner asked again about a suspended
+   * listing (ADR-0093), or sent a draft for review before publication (ADR-0108).
+   */
   reviewRequestedAt: string | null;
 }
 
@@ -48,7 +52,8 @@ export interface ManagementPhoto {
   url: string;
 }
 
-export type ApiResult<T> = { ok: true; value: T } | { ok: false; status: number; code: string | null };
+/** `status` on success tells 200/204 from 202, which means accepted for later (ADR-0108). */
+export type ApiResult<T> = { ok: true; value: T; status?: number } | { ok: false; status: number; code: string | null };
 
 async function forwardedHeaders(): Promise<Record<string, string>> {
   const client = nearestForwardedFor((await headers()).get("x-forwarded-for"));
@@ -98,7 +103,7 @@ export async function managementFetch<T>(
   }
 
   const text = await response.text();
-  return { ok: true, value: (text ? JSON.parse(text) : null) as T };
+  return { ok: true, value: (text ? JSON.parse(text) : null) as T, status: response.status };
 }
 
 /**

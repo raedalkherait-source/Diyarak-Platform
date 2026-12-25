@@ -182,6 +182,15 @@ internal sealed class EmptyPackageRepository : IAgencyPackageRepository
         Task.FromResult(true);
 }
 
+/// <summary>Answers whether a publisher was published before (ADR-0108); nobody was, unless set.</summary>
+internal sealed class StubPublicationHistory : Diyarak.Market.Application.Moderation.IPublicationHistory
+{
+    public bool HasPublished { get; set; }
+
+    public Task<bool> HasPublishedAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(HasPublished);
+}
+
 internal sealed class ZeroActiveListingCounter : IActiveListingCounter
 {
     public Task<int> CountActiveByPublisherAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>

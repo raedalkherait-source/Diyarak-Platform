@@ -31,6 +31,7 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   updated: ["تم حفظ التعديلات.", "success"],
   "property-updated": ["تم حفظ تفاصيل العقار.", "success"],
   published: ["تم نشر الإعلان. يظهر الآن للزوار في نتائج البحث.", "success"],
+  submitted: ["أُرسل الإعلان إلى فريق ديارك ليراجعه قبل نشره. ستصلك رسالة بالقرار، وتجده هنا أيضاً.", "success"],
   "form-failed": ["تعذّر الحفظ لأن الصفحة لم تكتمل بعد. حاول مجدداً.", "form-error"],
   "status-pause": ["تم إيقاف الإعلان مؤقتاً. لن يظهر للزوار حتى تعيد تفعيله.", "success"],
   "status-resume": ["عاد الإعلان للظهور للزوار.", "success"],
@@ -64,7 +65,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   const editable = value.status !== "Closed";
 
   const stats =
-    value.status !== "Draft" ? await managementFetch<ListingStatistics>(`/api/market/listings/${id}/statistics?days=30`) : null;
+    value.status !== "Draft" && value.status !== "PendingReview" ? await managementFetch<ListingStatistics>(`/api/market/listings/${id}/statistics?days=30`) : null;
 
   const isPublished = value.status === "Published";
   const [catalog, promotion, orders] = isPublished
@@ -143,6 +144,27 @@ export default async function ManageListingPage({ params, searchParams }: Props)
               <button className="button secondary" type="submit" name="reason" value="Withdrawn">سحب الإعلان</button>
             </form>
           </div>
+        </section>
+      ) : null}
+
+      {value.status === "Draft" && value.moderationNote ? (
+        <section className="panel">
+          <h2>لم توافق الإدارة على نشر هذا الإعلان</h2>
+          <p className="form-error" role="alert">{value.moderationNote}</p>
+          <p className="notice">صحّح ذلك بتعديل الإعلان أو صوره، ثم انشره مرة أخرى من قسم «النشر» أسفل الصفحة ليراجعه فريق ديارك.</p>
+        </section>
+      ) : null}
+
+      {value.status === "PendingReview" ? (
+        <section className="panel">
+          <h2>بانتظار موافقة الإدارة</h2>
+          <p className="notice">
+            {value.reviewRequestedAt ? (
+              <>أرسلته للمراجعة في <time dateTime={value.reviewRequestedAt}>{dateFormat.format(new Date(value.reviewRequestedAt))}</time>. </>
+            ) : null}
+            يراجع فريق ديارك الإعلانات قبل نشرها، وسيظهر للزوار فور الموافقة عليه. ستصلك رسالة بالقرار، ويمكنك متابعة التعديل
+            حتى ذلك الحين؛ سيراجع الفريق نسخته الحالية.
+          </p>
         </section>
       ) : null}
 

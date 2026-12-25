@@ -71,12 +71,17 @@ public sealed class Listing : AggregateRoot<Guid>
 
     public const int MaximumModerationNoteLength = 500;
 
-    /// <summary>Why a moderator suspended the listing; shown to the publisher.</summary>
+    /// <summary>
+    /// Why a moderator suspended the listing, or refused to publish a draft (ADR-0108); shown to the
+    /// publisher. Only set while <see cref="ListingStatus.Suspended"/>, or on a rejected
+    /// <see cref="ListingStatus.Draft"/> until it is sent again.
+    /// </summary>
     public string? ModerationNote { get; private set; }
 
     /// <summary>
-    /// When the publisher said a suspended listing is fixed and asked moderators to review it again;
-    /// only set while <see cref="ListingStatus.Suspended"/> (ADR-0093).
+    /// Since when the listing waits for a moderator: the publisher said a suspended listing is fixed
+    /// (ADR-0093), or sent a draft for review before publication (ADR-0108). Only set while
+    /// <see cref="ListingStatus.Suspended"/> or <see cref="ListingStatus.PendingReview"/>.
     /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
@@ -156,12 +161,57 @@ public sealed class Listing : AggregateRoot<Guid>
             throw new InvalidOperationException(
                 "Only a Draft listing can be published.");
 
-        if (Context is null || Headline is null || Price is null)
-            throw new InvalidOperationException(
-                "Listing is not ready for publication.");
+        EnsureReadyForPublication();
 
         Status = ListingStatus.Published;
         PublishedAt = publishedAt;
+        ModerationNote = null;
+    }
+
+    /// <summary>
+    /// Sends a Draft to the moderators instead of publishing it (ADR-0108). It stays hidden, and
+    /// editable, until a moderator approves or rejects it; an earlier rejection note is cleared.
+    /// </summary>
+    public void SubmitForReview(DateTimeOffset submittedAt)
+    {
+        if (Status != ListingStatus.Draft)
+            throw new InvalidOperationException(
+                "Only a Draft listing can be sent for review before publication.");
+
+        EnsureReadyForPublication();
+
+        Status = ListingStatus.PendingReview;
+        ModerationNote = null;
+        ReviewRequestedAt = submittedAt;
+    }
+
+    /// <summary>A moderator approves a listing waiting for review; it is published now.</summary>
+    public void Approve(DateTimeOffset publishedAt)
+    {
+        if (Status != ListingStatus.PendingReview)
+            throw new InvalidOperationException(
+                "Only a listing waiting for review can be approved.");
+
+        Status = ListingStatus.Published;
+        PublishedAt = publishedAt;
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>
+    /// A moderator refuses to publish a listing waiting for review. It returns to Draft with a note
+    /// telling the publisher what to fix before sending it again.
+    /// </summary>
+    public void Reject(string note)
+    {
+        string trimmed = NormalizeModerationNote(note);
+
+        if (Status != ListingStatus.PendingReview)
+            throw new InvalidOperationException(
+                "Only a listing waiting for review can be rejected.");
+
+        Status = ListingStatus.Draft;
+        ModerationNote = trimmed;
+        ReviewRequestedAt = null;
     }
 
     /// <summary>Hides a Published listing temporarily.</summary>
@@ -269,6 +319,13 @@ public sealed class Listing : AggregateRoot<Guid>
             throw new ArgumentException("Moderation note is too long.", nameof(note));
 
         return trimmed;
+    }
+
+    private void EnsureReadyForPublication()
+    {
+        if (Context is null || Headline is null || Price is null)
+            throw new InvalidOperationException(
+                "Listing is not ready for publication.");
     }
 
     private void EnsureEditable()

@@ -993,6 +993,49 @@ public sealed class PublishListingEndpointTests
         Assert.Equal(1, factory.PropertyChecker.CallCount);
     }
 
+    [Theory]
+    [InlineData("All", true, HttpStatusCode.Accepted, ListingStatus.PendingReview)]
+    [InlineData("NewPublishers", false, HttpStatusCode.Accepted, ListingStatus.PendingReview)]
+    [InlineData("NewPublishers", true, HttpStatusCode.NoContent, ListingStatus.Published)]
+    [InlineData("Off", false, HttpStatusCode.NoContent, ListingStatus.Published)]
+    public async Task Publish_sends_drafts_for_review_as_configured(
+        string mode,
+        bool publishedBefore,
+        HttpStatusCode expectedStatusCode,
+        ListingStatus expectedStatus)
+    {
+        MarketListing listing = CreateReadyListing();
+        using var factory = new TestApiFactory(
+            listing.PublisherUserId,
+            listing,
+            reviewBeforePublication: mode);
+        factory.PublicationHistory.HasPublished = publishedBefore;
+        using HttpClient client = factory.CreateClient();
+
+        AddBearerToken(
+            client,
+            CreateToken(subject: "mapped-owner"));
+
+        HttpResponseMessage response = await SendPublishAsync(
+            client,
+            listing.Id);
+
+        Assert.Equal(expectedStatusCode, response.StatusCode);
+        Assert.Equal(expectedStatus, listing.Status);
+        Assert.Equal(expectedStatus == ListingStatus.Published, listing.PublishedAt is not null);
+        Assert.Equal(expectedStatus == ListingStatus.PendingReview, listing.ReviewRequestedAt is not null);
+        Assert.Same(listing, factory.ListingRepository.SavedListing);
+    }
+
+    [Fact]
+    public void An_unknown_review_mode_stops_the_api_at_startup()
+    {
+        using var factory = new TestApiFactory(Guid.NewGuid(), reviewBeforePublication: "1");
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.Contains("Moderation:ReviewBeforePublication", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Update_without_access_token_returns_401()
     {
@@ -1527,15 +1570,19 @@ public sealed class PublishListingEndpointTests
 
         private readonly bool _authenticationEnabled;
 
+        private readonly string? _reviewBeforePublication;
+
         public TestApiFactory(
             Guid? userId,
             MarketListing? listing = null,
             bool propertyExists = true,
             bool listingCreationAuthorized = true,
-            bool authenticationEnabled = true)
+            bool authenticationEnabled = true,
+            string? reviewBeforePublication = null)
         {
             _userId = userId;
             _authenticationEnabled = authenticationEnabled;
+            _reviewBeforePublication = reviewBeforePublication;
             ListingRepository =
                 new StubMarketListingRepository(listing);
             PropertyChecker =
@@ -1552,6 +1599,8 @@ public sealed class PublishListingEndpointTests
         public StubListingFavoriteStore FavoriteStore { get; } = new();
 
         public StubPropertyExistenceChecker PropertyChecker { get; }
+
+        public StubPublicationHistory PublicationHistory { get; } = new();
 
         public StubPropertyListingAuthorizationChecker
             PropertyListingAuthorizationChecker
@@ -1574,6 +1623,7 @@ public sealed class PublishListingEndpointTests
                             ["Authentication:RequireHttpsMetadata"] = "true",
                             ["Cors:AllowedOrigins:0"] =
                                 "http://localhost:5173",
+                            ["Moderation:ReviewBeforePublication"] = _reviewBeforePublication,
                         });
                 });
 
@@ -1611,6 +1661,8 @@ public sealed class PublishListingEndpointTests
                     services.AddSingleton<IDraftListingDeletionStore>(DeletionStore);
                     services.RemoveAll<IListingPhotoStorage>();
                     services.AddSingleton<IListingPhotoStorage>(new NoOpPhotoStorage());
+                    services.RemoveAll<Diyarak.Market.Application.Moderation.IPublicationHistory>();
+                    services.AddSingleton<Diyarak.Market.Application.Moderation.IPublicationHistory>(PublicationHistory);
 
                     services.PostConfigure<JwtBearerOptions>(
                         JwtBearerDefaults.AuthenticationScheme,

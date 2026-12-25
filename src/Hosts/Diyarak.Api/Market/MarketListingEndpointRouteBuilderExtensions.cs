@@ -330,15 +330,18 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
         Guid actorUserId = actorAccessor.GetRequiredUserId();
 
-        Result result = await useCase.ExecuteAsync(
+        Result<ListingStatus> result = await useCase.ExecuteAsync(
             parsedListingId,
             actorUserId,
             cancellationToken);
 
-        if (result.IsSuccess)
-            return Results.NoContent();
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        // 202: accepted, but a moderator publishes it later (ADR-0108).
+        return result.Value == ListingStatus.PendingReview
+            ? Results.Accepted()
+            : Results.NoContent();
     }
 
     private static bool TryParsePagination(

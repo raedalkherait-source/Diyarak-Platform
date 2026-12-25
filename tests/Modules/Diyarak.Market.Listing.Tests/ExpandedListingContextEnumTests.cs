@@ -116,15 +116,16 @@ public sealed class ExpandedListingContextEnumTests
     [InlineData(ListingStatus.Paused, 3)]
     [InlineData(ListingStatus.Closed, 4)]
     [InlineData(ListingStatus.Suspended, 5)]
+    [InlineData(ListingStatus.PendingReview, 6)]
     public void ListingStatus_values(ListingStatus status, int expected)
     {
         Assert.Equal(expected, (int)status);
     }
 
     [Fact]
-    public void ListingStatus_has_exactly_5_members()
+    public void ListingStatus_has_exactly_6_members()
     {
-        Assert.Equal(5, Enum.GetValues<ListingStatus>().Length);
+        Assert.Equal(6, Enum.GetValues<ListingStatus>().Length);
     }
 
     [Theory]

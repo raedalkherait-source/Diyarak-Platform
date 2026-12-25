@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -230,6 +231,72 @@ public sealed class PublishListingUseCaseTests
             repository.LastExpectedVersion);
     }
 
+    [Theory]
+    [InlineData(ReviewBeforePublicationMode.Off, false, ListingStatus.Published)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, true, ListingStatus.Published)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, false, ListingStatus.PendingReview)]
+    [InlineData(ReviewBeforePublicationMode.All, true, ListingStatus.PendingReview)]
+    public async Task ExecuteAsync_sends_drafts_for_review_as_the_policy_says(
+        ReviewBeforePublicationMode mode,
+        bool publishedBefore,
+        ListingStatus expected)
+    {
+        MarketListing listing = CreateReadyListing();
+        var repository = new StubMarketListingRepository(listing);
+        var history = new StubPublicationHistory(publishedBefore);
+        var useCase = new PublishListingUseCase(
+            repository,
+            new StubPropertyExistenceChecker(exists: true),
+            new StubMarketTransactionRunner(),
+            new PermissiveCounter(),
+            new EmptyAgencyRepository(),
+            new EmptyPackageRepository(),
+            new FakeTimeProvider(PublishNow),
+            new ReviewBeforePublicationPolicy(mode, history));
+
+        Result<ListingStatus> result = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expected, result.Value);
+        Assert.Equal(expected, listing.Status);
+        Assert.Same(listing, repository.SavedListing);
+        if (expected == ListingStatus.PendingReview)
+        {
+            Assert.Null(listing.PublishedAt);
+            Assert.Equal(PublishNow, listing.ReviewRequestedAt);
+        }
+        else
+        {
+            Assert.Equal(PublishNow, listing.PublishedAt);
+        }
+
+        // Only the mode that depends on it reads the publisher's history.
+        Assert.Equal(mode == ReviewBeforePublicationMode.NewPublishers ? 1 : 0, history.Calls);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_does_not_ask_the_policy_about_a_listing_that_is_not_a_draft()
+    {
+        MarketListing listing = CreateReadyListing();
+        listing.SubmitForReview(PublishNow);
+        var history = new StubPublicationHistory(publishedBefore: false);
+        var useCase = new PublishListingUseCase(
+            new StubMarketListingRepository(listing),
+            new StubPropertyExistenceChecker(exists: true),
+            new StubMarketTransactionRunner(),
+            new PermissiveCounter(),
+            new EmptyAgencyRepository(),
+            new EmptyPackageRepository(),
+            new FakeTimeProvider(PublishNow),
+            new ReviewBeforePublicationPolicy(ReviewBeforePublicationMode.NewPublishers, history));
+
+        Result<ListingStatus> result = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId);
+
+        Assert.Equal(PublishListingErrors.CannotPublish, result.Error);
+        Assert.Equal(ListingStatus.PendingReview, listing.Status);
+        Assert.Equal(0, history.Calls);
+    }
+
     [Fact]
     public async Task ExecuteAsync_returns_conflict_when_listing_changes_before_save()
     {
@@ -357,6 +424,17 @@ public sealed class PublishListingUseCaseTests
     }
 
     private static readonly DateTimeOffset PublishNow = new(2026, 11, 21, 9, 15, 0, TimeSpan.Zero);
+
+    private sealed class StubPublicationHistory(bool publishedBefore) : IPublicationHistory
+    {
+        public int Calls { get; private set; }
+
+        public Task<bool> HasPublishedAsync(Guid publisherUserId, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(publishedBefore);
+        }
+    }
 
     private sealed class PermissiveCounter : IActiveListingCounter
     {

@@ -238,6 +238,70 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Moderators_approve_or_reject_listings_waiting_for_review_before_publication()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing approved = factory.AddListing(publish: false);
+        MarketListing rejected = factory.AddListing(publish: false);
+        MarketListing published = factory.AddListing(publish: true);
+        DateTimeOffset submittedAt = DateTimeOffset.UtcNow.AddHours(-1);
+        approved.SubmitForReview(submittedAt);
+        rejected.SubmitForReview(submittedAt.AddMinutes(5));
+        HttpClient owner = factory.ClientFor(PublisherId);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/moderation/pending")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsync($"/api/moderation/listings/{approved.Id}/approve", null)).StatusCode);
+
+        using (JsonDocument list = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/pending")))
+        {
+            JsonElement[] items = [.. list.RootElement.GetProperty("items").EnumerateArray()];
+            Assert.Equal([approved.Id, rejected.Id], items.Select(item => item.GetProperty("listingId").GetGuid()).Order());
+            Assert.All(items, item => Assert.Equal("PendingReview", item.GetProperty("status").GetString()));
+            Assert.Equal(submittedAt, items.Single(item => item.GetProperty("listingId").GetGuid() == approved.Id).GetProperty("reviewRequestedAt").GetDateTimeOffset());
+        }
+
+        // A waiting listing is not public, and its publisher cannot pause or close it.
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync($"/api/market/public/listings/{approved.Id}")).StatusCode);
+
+        string reject = $"/api/moderation/listings/{rejected.Id}/reject";
+        Assert.Equal(HttpStatusCode.BadRequest, (await moderator.PostAsJsonAsync(reject, new { note = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await moderator.PostAsync($"/api/moderation/listings/{published.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await moderator.PostAsJsonAsync($"/api/moderation/listings/{published.Id}/reject", new { note = "x" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"/api/moderation/listings/{approved.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync(reject, new { note = "الصور لعقار آخر" })).StatusCode);
+
+        Assert.Equal(ListingStatus.Published, approved.Status);
+        Assert.NotNull(approved.PublishedAt);
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync($"/api/market/public/listings/{approved.Id}")).StatusCode);
+
+        using (JsonDocument mine = JsonDocument.Parse(await owner.GetStringAsync($"/api/market/listings/{rejected.Id}")))
+        {
+            Assert.Equal("Draft", mine.RootElement.GetProperty("status").GetString());
+            Assert.Equal("الصور لعقار آخر", mine.RootElement.GetProperty("moderationNote").GetString());
+            Assert.Equal(JsonValueKind.Null, mine.RootElement.GetProperty("reviewRequestedAt").ValueKind);
+        }
+
+        using (JsonDocument list = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/pending")))
+            Assert.Empty(list.RootElement.GetProperty("items").EnumerateArray());
+
+        using (JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync($"/api/moderation/listings/{rejected.Id}")))
+        {
+            JsonElement decision = Assert.Single(detail.RootElement.GetProperty("history").EnumerateArray());
+            Assert.Equal("listingRejected", decision.GetProperty("action").GetString());
+            Assert.Equal("الصور لعقار آخر", decision.GetProperty("note").GetString());
+        }
+
+        using (JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync($"/api/moderation/listings/{approved.Id}")))
+            Assert.Equal("listingApproved", Assert.Single(detail.RootElement.GetProperty("history").EnumerateArray()).GetProperty("action").GetString());
+
+        Assert.Equal(
+            [(approved.Id, OwnerNoticeKind.ListingApproved), (rejected.Id, OwnerNoticeKind.ListingRejected)],
+            factory.Notices.Decisions);
+    }
+
+    [Fact]
     public async Task Suspend_without_note_is_rejected()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

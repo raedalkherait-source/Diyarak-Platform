@@ -5,7 +5,7 @@ import { label } from "@/lib/labels";
 
 describe("listingStatusLabels", () => {
   it("covers all expected statuses", () => {
-    const expected = ["Draft", "Published", "Paused", "Closed", "Suspended"];
+    const expected = ["Draft", "Published", "Paused", "Closed", "Suspended", "PendingReview"];
     for (const status of expected) {
       expect(listingStatusLabels).toHaveProperty(status);
     }
@@ -66,5 +66,11 @@ describe("ownerListingStatusLabel", () => {
   it("names why a closed listing ended and falls back to the status label", () => {
     expect(ownerListingStatusLabel({ status: "Closed", closureReason: "Sold", reviewRequestedAt: null })).toBe("تم البيع");
     expect(ownerListingStatusLabel({ status: "Paused", closureReason: null })).toBe("متوقف مؤقتاً");
+  });
+
+  it("tells waiting and rejected listings apart from plain drafts (ADR-0108)", () => {
+    expect(ownerListingStatusLabel({ status: "PendingReview", closureReason: null, reviewRequestedAt: "2026-12-24T10:00:00Z" })).toBe("بانتظار موافقة الإدارة");
+    expect(ownerListingStatusLabel({ status: "Draft", closureReason: null, moderationNote: "الصور لعقار آخر" })).toBe("مسودة · لم توافق الإدارة على نشرها");
+    expect(ownerListingStatusLabel({ status: "Draft", closureReason: null, moderationNote: null })).toBe("مسودة");
   });
 });

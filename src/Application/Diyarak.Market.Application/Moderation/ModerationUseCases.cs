@@ -96,6 +96,13 @@ public sealed class ListSuspendedListingsUseCase(IListingModerationQuery query)
         query.ListByStatusAsync(ListingStatus.Suspended, 0, 200, cancellationToken);
 }
 
+/// <summary>Listings waiting for review before their first publication, longest waiting first (ADR-0108).</summary>
+public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery query)
+{
+    public Task<IReadOnlyList<MarketListing>> ExecuteAsync(CancellationToken cancellationToken = default) =>
+        query.ListByStatusAsync(ListingStatus.PendingReview, 0, 200, cancellationToken);
+}
+
 /// <summary>Everything a moderator needs to decide on a listing in any status (ADR-0091).</summary>
 /// <param name="Listing">The listing as it is now, including edits made after a suspension.</param>
 /// <param name="Property">The property it advertises, or null if it no longer exists.</param>
@@ -144,6 +151,12 @@ public enum ModerationAction
 
     /// <summary>Keeps a suspended listing hidden with a new note, answering any review request (ADR-0093).</summary>
     KeepSuspended = 4,
+
+    /// <summary>Publishes a listing waiting for review before publication (ADR-0108).</summary>
+    Approve = 5,
+
+    /// <summary>Returns a listing waiting for review to Draft, with a note for the publisher (ADR-0108).</summary>
+    Reject = 6,
 }
 
 /// <summary>Applies a moderator decision to a listing and resolves its open reports.</summary>
@@ -165,7 +178,7 @@ public sealed class ModerateListingUseCase(
         if (listingId == Guid.Empty ||
             moderatorUserId == Guid.Empty ||
             !Enum.IsDefined(action) ||
-            ((action is ModerationAction.Suspend or ModerationAction.KeepSuspended) &&
+            (RequiresNote(action) &&
              (string.IsNullOrWhiteSpace(note) || note.Trim().Length > MarketListing.MaximumModerationNoteLength)))
         {
             return Result.Failure(ModerationErrors.InvalidRequest);
@@ -197,12 +210,24 @@ public sealed class ModerateListingUseCase(
 
                 try
                 {
-                    if (action == ModerationAction.Suspend)
-                        listing.Suspend(note!);
-                    else if (action == ModerationAction.KeepSuspended)
-                        listing.KeepSuspended(note!);
-                    else
-                        listing.Reinstate();
+                    switch (action)
+                    {
+                        case ModerationAction.Suspend:
+                            listing.Suspend(note!);
+                            break;
+                        case ModerationAction.KeepSuspended:
+                            listing.KeepSuspended(note!);
+                            break;
+                        case ModerationAction.Approve:
+                            listing.Approve(now);
+                            break;
+                        case ModerationAction.Reject:
+                            listing.Reject(note!);
+                            break;
+                        default:
+                            listing.Reinstate();
+                            break;
+                    }
                 }
                 catch (InvalidOperationException)
                 {
@@ -222,16 +247,11 @@ public sealed class ModerateListingUseCase(
                         ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listingId, note, ReportCount(open)),
                         token);
                 }
-                else if (action == ModerationAction.KeepSuspended)
-                {
-                    await log.AppendAsync(
-                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingKeptSuspended, ModerationLogSubject.Listing, listingId, note),
-                        token);
-                }
                 else
                 {
+                    // Notes are recorded as the publisher saw them; approving and reinstating have none.
                     await log.AppendAsync(
-                        ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingReinstated, ModerationLogSubject.Listing, listingId),
+                        ModerationLogEntries.Create(now, moderatorUserId, LogActionFor(action), ModerationLogSubject.Listing, listingId, RequiresNote(action) ? note : null),
                         token);
                 }
 
@@ -242,10 +262,23 @@ public sealed class ModerateListingUseCase(
             cancellationToken);
     }
 
+    private static bool RequiresNote(ModerationAction action) =>
+        action is ModerationAction.Suspend or ModerationAction.KeepSuspended or ModerationAction.Reject;
+
+    private static ModerationLogAction LogActionFor(ModerationAction action) => action switch
+    {
+        ModerationAction.KeepSuspended => ModerationLogAction.ListingKeptSuspended,
+        ModerationAction.Approve => ModerationLogAction.ListingApproved,
+        ModerationAction.Reject => ModerationLogAction.ListingRejected,
+        _ => ModerationLogAction.ListingReinstated,
+    };
+
     private static OwnerNoticeKind NoticeFor(ModerationAction action) => action switch
     {
         ModerationAction.Suspend => OwnerNoticeKind.ListingSuspended,
         ModerationAction.KeepSuspended => OwnerNoticeKind.ListingKeptSuspended,
+        ModerationAction.Approve => OwnerNoticeKind.ListingApproved,
+        ModerationAction.Reject => OwnerNoticeKind.ListingRejected,
         _ => OwnerNoticeKind.ListingReinstated,
     };
 

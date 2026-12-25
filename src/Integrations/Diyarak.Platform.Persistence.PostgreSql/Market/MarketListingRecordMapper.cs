@@ -97,7 +97,7 @@ internal static class MarketListingRecordMapper
             listing.Publish(record.FirstPublishedAt);
         else if (record.FirstPublishedAt is not null)
             throw new InvalidOperationException(
-                "A persisted Draft Listing cannot have a publication time.");
+                "A persisted Draft or pending Listing cannot have a publication time.");
 
         if (status == ListingStatus.Paused)
             listing.Pause();
@@ -113,15 +113,33 @@ internal static class MarketListingRecordMapper
             if (record.ReviewRequestedAt is { } reviewRequestedAt)
                 listing.RequestReview(reviewRequestedAt);
         }
+        else if (status == ListingStatus.PendingReview)
+        {
+            if (record.ReviewRequestedAt is not { } submittedAt || record.ModerationNote is not null)
+                throw new InvalidOperationException(
+                    "A persisted pending Listing must contain its submission time and no moderation note.");
+
+            listing.SubmitForReview(submittedAt);
+        }
+        else if (status == ListingStatus.Draft && record.ModerationNote is not null)
+        {
+            if (record.ReviewRequestedAt is not null)
+                throw new InvalidOperationException(
+                    "A persisted Draft Listing cannot contain a review request.");
+
+            // A rejected draft (ADR-0108): replay its rejection. The submission time is not kept.
+            listing.SubmitForReview(DateTimeOffset.UnixEpoch);
+            listing.Reject(record.ModerationNote);
+        }
         else if (record.ModerationNote is not null)
         {
             throw new InvalidOperationException(
-                "Only a persisted Suspended Listing may contain a moderation note.");
+                "Only a persisted Suspended or rejected Draft Listing may contain a moderation note.");
         }
         else if (record.ReviewRequestedAt is not null)
         {
             throw new InvalidOperationException(
-                "Only a persisted Suspended Listing may contain a review request.");
+                "Only a persisted Suspended or pending Listing may contain a review request.");
         }
 
         if (status == ListingStatus.Closed)

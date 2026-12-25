@@ -6,7 +6,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
 internal sealed class PostgreSqlActiveListingCounter : IActiveListingCounter
 {
-    private static readonly int[] ActiveStatuses = [(int)ListingStatus.Published, (int)ListingStatus.Paused];
+    // A listing waiting for review counts, so approving it never takes a publisher over quota (ADR-0108).
+    private static readonly int[] ActiveStatuses = [(int)ListingStatus.Published, (int)ListingStatus.Paused, (int)ListingStatus.PendingReview];
 
     private readonly PlatformDbContext _context;
 

@@ -123,8 +123,8 @@ describe("moderator photo route", () => {
 describe("moderation links", () => {
   const admin = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
 
-  it("open the review page from the reports queue and the suspended list", () => {
-    expect(admin.match(/href=\{moderationListingHref\(listing\.listingId\)\}/g)).toHaveLength(2);
+  it("open the review page from the reports queue, the suspended list and the listings waiting for review", () => {
+    expect(admin.match(/href=\{moderationListingHref\(listing\.listingId\)\}/g)).toHaveLength(3);
   });
 });
 
@@ -140,7 +140,7 @@ describe("review requests", () => {
   it("lets moderators keep a listing suspended only with a new note for the owner", () => {
     expect(review).toMatch(/name="action" value="keep-suspended"/);
     expect(review).toMatch(/<input name="note" required maxLength=\{500\} \/>[\s\S]*إبقاء الإعلان موقوفاً/);
-    expect(adminActions).toMatch(/actionsWithNote = new Set\(\["suspend", "keep-suspended"\]\)/);
+    expect(adminActions).toMatch(/actionsWithNote = new Set\(\["suspend", "keep-suspended", "reject"\]\)/);
     expect(moderationLogActionLabels.listingKeptSuspended).toBe("إبقاء إعلان موقوفاً");
   });
 
