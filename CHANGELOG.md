@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add optional review before publication, so moderators approve or reject the first listings of new publishers (ADR-0108)
 - Add moderator management from the review panel for administrators (ADR-0107)
 - Add an optional fallback SMS provider, and fix SMS failures answering with HTTP 500 and sending a code up to 4 times (ADR-0106)
 - Add a link to the review panel for moderators on their account page, which now loads its data at once (ADR-0105)
