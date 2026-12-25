@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the listing import refusing or garbling files saved by Excel, and add a ready file with Arabic columns (ADR-0128)
 - Fix numbers typed in Arabic digits or with thousands separators being refused, ignored or cut short in sign-in, search, listings and projects (ADR-0127)
 - Fix the district search missing listings whose district is spelled differently or entered as the city, and count all spellings of a district together in price reports (ADR-0126)
 - Add shrinking photos on the phone before upload, which makes uploads several times faster and accepts photos of more than 10 MB (ADR-0125)
