@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { forwardedFor } from "@/lib/contact";
+import { contentSecurityPolicy, createNonce } from "@/lib/contentSecurityPolicy";
 import { safeNextPath } from "@/lib/redirects";
 import { fetchTextWithDeadline, timeoutFrom } from "@/lib/resilience";
 import { accessCookie, cookieOptions, needsRenewal, refreshCookie, type SessionTokens } from "@/lib/sessionCookies";
@@ -47,15 +48,27 @@ function isPrefetch(request: NextRequest): boolean {
   );
 }
 
+/** Every page gets its own policy and nonce (ADR-0122). */
+export async function middleware(request: NextRequest) {
+  const nonce = createNonce();
+  const policy = contentSecurityPolicy(nonce);
+  // Next.js reads the nonce from the request's policy and puts it on the scripts it writes.
+  request.headers.set("Content-Security-Policy", policy);
+
+  const response = await continueSession(request, nonce);
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
 /**
  * Keeps sessions alive: renews the short-lived access token from the refresh token shortly before
  * it expires, and guards dashboard routes. Renewed cookies are applied to both the response and
  * the current request so server components see the new token immediately. Only a sign-in that has
  * ended leads to the login page, because signing in again costs an SMS (ADR-0114).
  */
-export async function middleware(request: NextRequest) {
+async function continueSession(request: NextRequest, nonce: string): Promise<NextResponse> {
   // Background prefetches never rotate tokens: parallel rotations would race the real navigation.
-  if (isPrefetch(request)) return NextResponse.next();
+  if (isPrefetch(request)) return NextResponse.next({ request: { headers: request.headers } });
 
   const path = request.nextUrl.pathname;
   const isProtected = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
@@ -93,7 +106,7 @@ export async function middleware(request: NextRequest) {
       // The API cannot answer now, or the answer to an earlier renewal was lost and the API accepts
       // the old token again in a few seconds. The cookies stay as they are.
       const formSent = request.method !== "GET" && request.method !== "HEAD";
-      response = new NextResponse(waitingPage(formSent), {
+      response = new NextResponse(waitingPage(formSent, nonce), {
         status: 503,
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(waitingPageRetrySeconds) },
       });

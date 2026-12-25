@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forwardedFor } from "@/lib/contact";
 import { middleware } from "@/middleware";
 
+vi.mock("server-only", () => ({}));
+
 const portal = join(__dirname, "..");
 
 /** An access token that expired a minute ago; only its payload is read here. */
