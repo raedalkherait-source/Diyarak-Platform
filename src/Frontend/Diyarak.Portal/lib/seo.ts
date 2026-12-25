@@ -3,6 +3,7 @@ import { siteUrl } from "./site";
 import type { PublicListing } from "./types";
 import { photoSrc } from "./format";
 import { governorateLabels, label } from "./labels";
+import { linkPreviewPhotoWidth } from "./photoPreview";
 
 /** Search pages with only these filters are useful landing pages; others are not indexed. */
 const indexableSearchKeys = new Set(["transactionIntent", "propertyCategory", "governorate"]);
@@ -74,6 +75,15 @@ export function faqStructuredData(items: Array<{ question: string; answer: strin
       acceptedAnswer: { "@type": "Answer", text: item.answer },
     })),
   };
+}
+
+/**
+ * The photo that WhatsApp and others show for a shared listing: a resized copy of the cover. WhatsApp
+ * may show no preview when it has 600 KB or more, and an upload can have 10 MB.
+ */
+export function linkPreviewPhoto(listing: PublicListing): string | null {
+  const cover = listing.photos[0];
+  return cover ? `${photoSrc(listing.listingId, cover.photoId)}?w=${linkPreviewPhotoWidth}` : null;
 }
 
 /** schema.org RealEstateListing for a public listing page. */

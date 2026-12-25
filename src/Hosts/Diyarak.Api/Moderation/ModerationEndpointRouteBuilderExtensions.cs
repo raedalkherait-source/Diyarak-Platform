@@ -72,7 +72,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
-        group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
+        group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Suspend a listing").WithName("SuspendListing");
         group.MapPost("/listings/{listingId}/reinstate", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>

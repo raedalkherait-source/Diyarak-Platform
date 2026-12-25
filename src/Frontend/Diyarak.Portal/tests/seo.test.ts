@@ -1,5 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { isIndexableSearch, breadcrumbStructuredData, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { publicPhotoWidths } from "@/lib/photoPreview";
+import { isIndexableSearch, breadcrumbStructuredData, linkPreviewPhoto, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
+import type { PublicListing } from "@/lib/types";
 
 describe("isIndexableSearch", () => {
   it("allows simple governorate filter", () => {
@@ -85,6 +89,22 @@ describe("structured data", () => {
     const entities = result.mainEntity as Array<Record<string, unknown>>;
     expect(entities).toHaveLength(1);
     expect(entities[0]!["@type"]).toBe("Question");
+  });
+});
+
+describe("previews of shared listings", () => {
+  // WhatsApp may show no preview when the photo has 600 KB or more, and an upload can have 10 MB.
+  it("offer a resized cover photo, in a width the photo route has", () => {
+    const listing = { listingId: "a", photos: [{ photoId: "b" }, { photoId: "c" }] } as PublicListing;
+    expect(linkPreviewPhoto(listing)).toBe("/media/listings/a/photos/b?w=1080");
+    expect(publicPhotoWidths).toContain(1080);
+    expect(linkPreviewPhoto({ ...listing, photos: [] })).toBeNull();
+  });
+
+  it("are used by the listing page", () => {
+    const page = readFileSync(join(__dirname, "..", "app", "listings", "[id]", "page.tsx"), "utf8");
+    expect(page).toContain("const preview = linkPreviewPhoto(listing);");
+    expect(page).not.toContain("photoSrc(");
   });
 });
 

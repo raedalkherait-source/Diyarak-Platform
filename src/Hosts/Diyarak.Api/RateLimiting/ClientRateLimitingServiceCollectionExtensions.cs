@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Diyarak.Api.RateLimiting;
 
@@ -31,8 +32,19 @@ internal static class ClientRateLimitingServiceCollectionExtensions
     internal const string ViewPolicy = "view";
 
     /// <summary>
+    /// Per-client policy for photo content. It takes the place of the global limit: a page shows
+    /// dozens of photos, and they would use up what the visitor needs for pages and sign-in.
+    /// </summary>
+    internal const string PhotoPolicy = "photo";
+
+    internal const int DefaultPhotoPermitLimit = 600;
+
+    internal const int DefaultPhotoWindowSeconds = 60;
+
+    /// <summary>
     /// Registers a global fixed-window limiter partitioned per client IP address so that a
-    /// single client cannot exhaust capacity for everyone else. Health probes are exempt.
+    /// single client cannot exhaust capacity for everyone else. Health probes are exempt, and
+    /// photos have a limit of their own.
     /// </summary>
     /// <remarks>
     /// When the API runs behind a reverse proxy, forwarded headers must be configured for
@@ -91,6 +103,19 @@ internal static class ClientRateLimitingServiceCollectionExtensions
         }
 
         var contactWindow = TimeSpan.FromSeconds(contactWindowSeconds);
+
+        int photoPermitLimit =
+            section.GetValue<int?>("Photo:PermitLimit") ?? DefaultPhotoPermitLimit;
+        int photoWindowSeconds =
+            section.GetValue<int?>("Photo:WindowSeconds") ?? DefaultPhotoWindowSeconds;
+
+        if (photoPermitLimit <= 0 || photoWindowSeconds <= 0)
+        {
+            throw new InvalidOperationException(
+                $"'{SectionName}:Photo' limits must be positive.");
+        }
+
+        var photoWindow = TimeSpan.FromSeconds(photoWindowSeconds);
 
         services.AddRateLimiter(options =>
         {
@@ -159,6 +184,18 @@ internal static class ClientRateLimitingServiceCollectionExtensions
                         AutoReplenishment = true,
                     }));
 
+            options.AddPolicy(
+                PhotoPolicy,
+                httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = photoPermitLimit,
+                        Window = photoWindow,
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }));
+
             options.GlobalLimiter =
                 PartitionedRateLimiter.Create<HttpContext, string>(
                     httpContext =>
@@ -166,6 +203,12 @@ internal static class ClientRateLimitingServiceCollectionExtensions
                         if (httpContext.Request.Path.StartsWithSegments("/health"))
                         {
                             return RateLimitPartition.GetNoLimiter("health");
+                        }
+
+                        if (httpContext.GetEndpoint()?.Metadata
+                                .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == PhotoPolicy)
+                        {
+                            return RateLimitPartition.GetNoLimiter(PhotoPolicy);
                         }
 
                         string partitionKey =

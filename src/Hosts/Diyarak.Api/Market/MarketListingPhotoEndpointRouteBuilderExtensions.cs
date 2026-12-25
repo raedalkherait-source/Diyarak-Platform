@@ -1,3 +1,4 @@
+using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         endpoints
             .MapGet("/api/market/listings/{listingId}/photos/{photoId}/content", GetOwnerContentAsync)
             .RequireMappedUserManagement()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy)
             .WithTags("Photos").WithSummary("Get photo content (owner)").WithName("GetOwnerPhotoContent");
 
         endpoints
@@ -55,6 +57,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
                 [HttpMethods.Get, HttpMethods.Head],
                 GetPublicContentAsync)
             .AllowAnonymous()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy)
             .WithTags("Photos").WithSummary("Get public listing photo").WithName("GetPublicListingPhoto");
 
         return endpoints;

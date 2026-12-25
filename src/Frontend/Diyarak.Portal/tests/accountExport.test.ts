@@ -8,6 +8,7 @@ vi.mock("@/lib/managementApi", () => ({ apiBaseUrl: () => "http://api.test" }));
 const { GET } = await import("@/app/my/export/route");
 
 const fetchMock = vi.fn<typeof fetch>();
+const request = new Request("http://portal.test/my/export", { headers: { "X-Forwarded-For": "203.0.113.7" } });
 
 beforeEach(() => {
   getSessionToken.mockReset();
@@ -25,7 +26,7 @@ describe("account data export route", () => {
   it("sends visitors without a session to sign in, without calling the API", async () => {
     getSessionToken.mockResolvedValue(null);
 
-    const response = await GET();
+    const response = await GET(request);
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/login?next=/my/settings");
@@ -40,12 +41,14 @@ describe("account data export route", () => {
       }),
     );
 
-    const response = await GET();
+    const response = await GET(request);
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("http://api.test/api/account/export");
-    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer access-token");
+    const sent = init?.headers as Record<string, string>;
+    expect(sent.Authorization).toBe("Bearer access-token");
+    expect(sent["X-Forwarded-For"]).toBe("203.0.113.7");
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('{"userId":"u"}');
     expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="diyarak-data-2026-12-21.json"');
@@ -57,7 +60,7 @@ describe("account data export route", () => {
     getSessionToken.mockResolvedValue("access-token");
     fetchMock.mockResolvedValue(new Response(null, { status }));
 
-    const response = await GET();
+    const response = await GET(request);
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/login?expired=1");
@@ -67,7 +70,7 @@ describe("account data export route", () => {
     getSessionToken.mockResolvedValue("access-token");
     fetchMock.mockResolvedValue(new Response("{}", { status: 500 }));
 
-    const response = await GET();
+    const response = await GET(request);
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/my/settings?export=failed");
@@ -77,7 +80,7 @@ describe("account data export route", () => {
     getSessionToken.mockResolvedValue("access-token");
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
-    const response = await GET();
+    const response = await GET(request);
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/my/settings?export=failed");

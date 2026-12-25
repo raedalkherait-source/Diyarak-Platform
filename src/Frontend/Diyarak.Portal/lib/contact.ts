@@ -17,6 +17,15 @@ export function nearestForwardedFor(header: string | null): string | null {
   return last && /^[0-9a-fA-F:.]{2,45}$/.test(last) ? last : null;
 }
 
+/**
+ * The header that passes the visitor's address to the API, which limits requests per visitor.
+ * Without it, everything the portal asks for counts as one client: the portal itself.
+ */
+export function forwardedFor(requestHeaders: Headers): Record<string, string> {
+  const client = nearestForwardedFor(requestHeaders.get("x-forwarded-for"));
+  return client ? { "X-Forwarded-For": client } : {};
+}
+
 /** Adds a pre-filled Arabic message referencing the listing to a wa.me link. */
 export function whatsAppLink(baseUrl: string, headline: string, listingUrl: string): string {
   const url = new URL(baseUrl);

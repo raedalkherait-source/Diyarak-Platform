@@ -16,10 +16,10 @@ import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getListing, orUnavailable, unavailable } from "@/lib/api";
-import { breadcrumbStructuredData, listingStructuredData, serviceUnavailableMetadata } from "@/lib/seo";
+import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
-import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice, photoSrc } from "@/lib/format";
+import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice } from "@/lib/format";
 import {
   categoryLabels,
   commercialSubtypeLabels,
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (listing === unavailable) return serviceUnavailableMetadata;
   if (!listing) notFound();
 
-  const cover = listing.photos[0];
+  const preview = linkPreviewPhoto(listing);
   const loc = listing.property.location;
   const area = listing.property.livingArea ? formatArea(listing.property.livingArea) : "";
   const rooms = listing.property.bedroomCount !== null ? `${listing.property.bedroomCount} غرف نوم` : "";
@@ -58,13 +58,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "ديارك",
       locale: "ar_SY",
       type: "article",
-      images: cover ? [{ url: photoSrc(listing.listingId, cover.photoId), alt: listing.headline }] : [],
+      images: preview ? [{ url: preview, alt: listing.headline }] : [],
     },
     twitter: {
-      card: cover ? "summary_large_image" : "summary",
+      card: preview ? "summary_large_image" : "summary",
       title: listing.headline,
       description,
-      images: cover ? [photoSrc(listing.listingId, cover.photoId)] : [],
+      images: preview ? [preview] : [],
     },
   };
 }

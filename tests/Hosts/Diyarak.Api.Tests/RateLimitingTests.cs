@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
 
@@ -38,6 +41,49 @@ public sealed class RateLimitingTests
     }
 
     [Fact]
+    public async Task Photos_have_a_limit_of_their_own()
+    {
+        using var factory = new TestApiFactory(permitLimit: 1, photoPermitLimit: 2);
+        using HttpClient client = factory.CreateClient();
+        const string photo = "/api/market/public/listings/unknown/photos/unknown";
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, (await client.GetAsync(photo)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, (await client.GetAsync(photo)).StatusCode);
+        HttpResponseMessage rejected = await client.GetAsync(photo);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+        Assert.True(rejected.Headers.Contains("Retry-After"));
+
+        // Photos did not use up what is left for everything else.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync("/")).StatusCode);
+    }
+
+    [Fact]
+    public void Photo_limit_covers_every_route_that_serves_photo_content()
+    {
+        using var factory = new TestApiFactory(permitLimit: 1);
+
+        string[] routes =
+        [
+            .. factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+                .OfType<RouteEndpoint>()
+                .Where(endpoint => string.Equals(
+                    endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName, "photo", StringComparison.Ordinal))
+                .Select(endpoint => endpoint.RoutePattern.RawText!)
+                .Order(StringComparer.Ordinal),
+        ];
+
+        Assert.Equal(
+            [
+                "/api/market/listings/{listingId}/photos/{photoId}/content",
+                "/api/market/public/listings/{listingId}/photos/{photoId}",
+                "/api/moderation/listings/{listingId}/photos/{photoId}/content",
+            ],
+            routes);
+    }
+
+    [Fact]
     public async Task Health_probes_are_not_rate_limited()
     {
         using var factory = new TestApiFactory(permitLimit: 1);
@@ -63,7 +109,7 @@ public sealed class RateLimitingTests
         Assert.False(document.RootElement.TryGetProperty("environment", out _));
     }
 
-    private sealed class TestApiFactory(int permitLimit) : TestApiFactoryBase
+    private sealed class TestApiFactory(int permitLimit, int photoPermitLimit = 100) : TestApiFactoryBase
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
@@ -81,6 +127,8 @@ public sealed class RateLimitingTests
                             ["RateLimiting:PermitLimit"] =
                                 permitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             ["RateLimiting:WindowSeconds"] = "3600",
+                            ["RateLimiting:Photo:PermitLimit"] =
+                                photoPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         });
                 });
 
