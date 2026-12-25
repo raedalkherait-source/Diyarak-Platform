@@ -17,11 +17,13 @@ public interface IListingPhotoRepository
         Guid photoId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Records the photo and takes its file out of the deletion queue (ADR-0116).</summary>
     /// <returns><c>false</c> when another photo already occupies the position.</returns>
     public Task<bool> TryAddAsync(
         ListingPhoto photo,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Deletes the photo's row and queues its file for deletion (ADR-0116).</summary>
     public Task DeleteAsync(
         ListingPhoto photo,
         CancellationToken cancellationToken = default);

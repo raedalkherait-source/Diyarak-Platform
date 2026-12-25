@@ -55,6 +55,45 @@ public sealed class PostgreSqlListingPhotoRepositoryTests
     }
 
     [Fact]
+    public async Task Recording_a_photo_takes_its_file_out_of_the_deletion_queue_and_deleting_it_queues_it()
+    {
+        string database = Guid.NewGuid().ToString();
+        ListingPhoto photo = CreatePhoto(Guid.NewGuid(), 0, ListingPhotoFormat.Jpeg);
+        await using PlatformDbContext context = CreateContext(database);
+        var repository = new PostgreSqlListingPhotoRepository(context);
+        var queue = new PostgreSqlPhotoFileDeletionStore(context);
+
+        await queue.AddAsync(photo.StorageKey, Now);
+        Assert.Equal([photo.StorageKey], await queue.ListAsync(Now.AddTicks(1), null, 10));
+        Assert.True(await repository.TryAddAsync(photo));
+        Assert.Empty(await context.MarketPhotoFileDeletions.ToListAsync());
+
+        await repository.DeleteAsync(photo);
+        Assert.Equal(photo.StorageKey, Assert.Single(await context.MarketPhotoFileDeletions.ToListAsync()).StorageKey);
+    }
+
+    [Fact]
+    public async Task Deletion_queue_lists_old_keys_in_pages_and_never_a_file_in_use()
+    {
+        string database = Guid.NewGuid().ToString();
+        ListingPhoto used = CreatePhoto(Guid.NewGuid(), 0, ListingPhotoFormat.Jpeg);
+        await using PlatformDbContext context = CreateContext(database);
+        var queue = new PostgreSqlPhotoFileDeletionStore(context);
+        Assert.True(await new PostgreSqlListingPhotoRepository(context).TryAddAsync(used));
+
+        foreach (string key in (string[])["c", "a", "b", used.StorageKey])
+            await queue.AddAsync(key, Now.AddHours(-1));
+        await queue.AddAsync("new", Now);
+
+        Assert.Equal(["a", "b"], await queue.ListAsync(Now, null, 2));
+        Assert.Equal(["c"], await queue.ListAsync(Now, "b", 2));
+
+        await queue.RemoveAsync("a");
+        await queue.RemoveAsync("a");
+        Assert.Equal(["b", "c"], await queue.ListAsync(Now, null, 9));
+    }
+
+    [Fact]
     public void Model_enforces_unique_position_and_storage_key()
     {
         var options = new DbContextOptionsBuilder<PlatformDbContext>()

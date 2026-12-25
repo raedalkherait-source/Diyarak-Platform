@@ -14,10 +14,16 @@ public sealed class ListingPhotoUseCaseTests
     private static readonly Guid Stranger = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private readonly FakeListingRepository _listings = new();
-    private readonly FakePhotoRepository _photos = new();
     private readonly FakePhotoStorage _storage = new();
+    private readonly InMemoryPhotoFileDeletions _queue = new();
     private readonly StubMarketTransactionRunner _transactions = new();
+    private readonly FakePhotoRepository _photos;
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
+
+    public ListingPhotoUseCaseTests()
+    {
+        _photos = new FakePhotoRepository(_queue);
+    }
 
     [Fact]
     public async Task Upload_sanitizes_stores_and_records_photo_at_next_position()
@@ -122,6 +128,41 @@ public sealed class ListingPhotoUseCaseTests
 
         Assert.Equal(ListingPhotoErrors.ConcurrentModification, result.Error);
         Assert.Empty(_storage.Objects);
+        Assert.Empty(_queue.Queued);
+    }
+
+    [Fact]
+    public async Task An_upload_that_stops_half_way_leaves_its_file_queued_for_deletion()
+    {
+        MarketListing listing = AddListing(published: false);
+        _storage.StopAfterSave = true;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg")));
+
+        Assert.Empty(_photos.Photos);
+        Assert.Equal(_storage.Objects.Keys, _queue.Queued.Keys);
+        Assert.Equal(_timeProvider.GetUtcNow(), Assert.Single(_queue.Queued).Value);
+
+        _storage.StopAfterSave = false;
+        Assert.True((await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).IsSuccess);
+        Assert.Single(_queue.Queued);
+    }
+
+    [Fact]
+    public async Task Delete_succeeds_and_closes_the_gap_when_the_storage_refuses_the_file()
+    {
+        MarketListing listing = AddListing(published: false);
+        ListingPhoto cover = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value;
+        Guid second = (await UploadAsync(listing.Id, Owner, Fixture("text-exif.png"))).Value.Id;
+        _storage.RefuseDeletes = true;
+
+        Result result = await new DeleteListingPhotoUseCase(_listings, _photos, new PhotoFileRemover(_queue, _storage), _transactions)
+            .ExecuteAsync(listing.Id, cover.Id, Owner);
+
+        Assert.True(result.IsSuccess);
+        ListingPhoto left = Assert.Single(await _photos.ListByListingAsync(listing.Id));
+        Assert.Equal((second, 0), (left.Id, left.Position));
+        Assert.Equal([cover.StorageKey], _queue.Queued.Keys);
     }
 
     [Fact]
@@ -129,7 +170,7 @@ public sealed class ListingPhotoUseCaseTests
     {
         MarketListing listing = AddListing(published: false);
         ListingPhoto photo = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value;
-        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, _storage, _transactions);
+        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, new PhotoFileRemover(_queue, _storage), _transactions);
 
         Assert.Equal(
             ListingPhotoErrors.ListingNotFound,
@@ -197,7 +238,7 @@ public sealed class ListingPhotoUseCaseTests
         Guid cover = (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).Value.Id;
         Guid second = (await UploadAsync(listing.Id, Owner, Fixture("text-exif.png"))).Value.Id;
         Guid last = (await UploadAsync(listing.Id, Owner, Fixture("exif-xmp.webp"))).Value.Id;
-        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, _storage, _transactions);
+        var useCase = new DeleteListingPhotoUseCase(_listings, _photos, new PhotoFileRemover(_queue, _storage), _transactions);
 
         Assert.True((await useCase.ExecuteAsync(listing.Id, cover, Owner)).IsSuccess);
 
@@ -296,7 +337,7 @@ public sealed class ListingPhotoUseCaseTests
     }
 
     private Task<Result<ListingPhoto>> UploadAsync(Guid listingId, Guid actor, byte[] content) =>
-        new UploadListingPhotoUseCase(_listings, _photos, _storage, _transactions, _timeProvider)
+        new UploadListingPhotoUseCase(_listings, _photos, _storage, _transactions, _timeProvider, _queue, new PhotoFileRemover(_queue, _storage))
             .ExecuteAsync(listingId, actor, new MemoryStream(content));
 
     private Task<Result> ReorderAsync(Guid listingId, Guid actor, IReadOnlyList<Guid>? photoIds) =>
@@ -344,7 +385,7 @@ public sealed class ListingPhotoUseCaseTests
             Task.FromResult(true);
     }
 
-    private sealed class FakePhotoRepository : IListingPhotoRepository
+    private sealed class FakePhotoRepository(InMemoryPhotoFileDeletions queue) : IListingPhotoRepository
     {
         public List<ListingPhoto> Photos { get; } = [];
 
@@ -376,12 +417,14 @@ public sealed class ListingPhotoUseCaseTests
             }
 
             Photos.Add(photo);
+            queue.Queued.Remove(photo.StorageKey);
             return Task.FromResult(true);
         }
 
         public Task DeleteAsync(ListingPhoto photo, CancellationToken cancellationToken = default)
         {
             Photos.Remove(photo);
+            queue.Queued.Add(photo.StorageKey, photo.UploadedAt);
             return Task.CompletedTask;
         }
 
@@ -413,10 +456,14 @@ public sealed class ListingPhotoUseCaseTests
     {
         public Dictionary<string, (byte[] Content, string ContentType)> Objects { get; } = [];
 
+        public bool RefuseDeletes { get; set; }
+
+        public bool StopAfterSave { get; set; }
+
         public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default)
         {
             Objects[key] = (content.ToArray(), contentType);
-            return Task.CompletedTask;
+            return StopAfterSave ? throw new OperationCanceledException() : Task.CompletedTask;
         }
 
         public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
@@ -424,6 +471,9 @@ public sealed class ListingPhotoUseCaseTests
 
         public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         {
+            if (RefuseDeletes)
+                throw new UnauthorizedAccessException("denied");
+
             Objects.Remove(key);
             return Task.CompletedTask;
         }

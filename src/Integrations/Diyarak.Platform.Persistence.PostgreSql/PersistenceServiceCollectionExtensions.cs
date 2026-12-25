@@ -87,6 +87,10 @@ public static class PersistenceServiceCollectionExtensions
             IListingPhotoRepository,
             PostgreSqlListingPhotoRepository>();
 
+        services.AddScoped<
+            IPhotoFileDeletionStore,
+            PostgreSqlPhotoFileDeletionStore>();
+
         services.AddScoped<PostgreSqlListingReportRepository>();
         services.AddScoped<IListingReportRepository>(
             provider => provider.GetRequiredService<PostgreSqlListingReportRepository>());

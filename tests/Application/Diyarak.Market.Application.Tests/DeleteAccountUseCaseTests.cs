@@ -9,13 +9,15 @@ public sealed class DeleteAccountUseCaseTests
 {
     private static readonly Guid UserId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
+    private readonly InMemoryPhotoFileDeletions _queue = new();
+
     [Fact]
     public async Task Erased_account_has_its_photo_files_deleted()
     {
         var store = new ErasureStore(new AccountErasure(AccountErasureStatus.Erased, ["listings/a.jpg", "listings/b.webp"]));
         var storage = new Storage();
 
-        Result result = await new DeleteAccountUseCase(store, storage).ExecuteAsync(UserId);
+        Result result = await new DeleteAccountUseCase(store, new PhotoFileRemover(_queue, storage)).ExecuteAsync(UserId);
 
         Assert.True(result.IsSuccess);
         Assert.Equal([UserId], store.ErasedUsers);
@@ -31,7 +33,7 @@ public sealed class DeleteAccountUseCaseTests
 
         Result result = await new DeleteAccountUseCase(
                 new ErasureStore(new AccountErasure(status, ["listings/a.jpg"])),
-                storage)
+                new PhotoFileRemover(_queue, storage))
             .ExecuteAsync(UserId);
 
         Assert.False(result.IsSuccess);
@@ -45,7 +47,7 @@ public sealed class DeleteAccountUseCaseTests
     {
         var store = new ErasureStore(new AccountErasure(AccountErasureStatus.Erased, []));
 
-        Result result = await new DeleteAccountUseCase(store, new Storage()).ExecuteAsync(Guid.Empty);
+        Result result = await new DeleteAccountUseCase(store, new PhotoFileRemover(_queue, new Storage())).ExecuteAsync(Guid.Empty);
 
         Assert.Equal(DeleteAccountErrors.InvalidRequest, result.Error);
         Assert.Empty(store.ErasedUsers);
@@ -58,7 +60,7 @@ public sealed class DeleteAccountUseCaseTests
         var store = new ErasureStore(new AccountErasure(AccountErasureStatus.Erased, ["listings/a.jpg"]), cancellation);
         var storage = new Storage();
 
-        Result result = await new DeleteAccountUseCase(store, storage).ExecuteAsync(UserId, cancellation.Token);
+        Result result = await new DeleteAccountUseCase(store, new PhotoFileRemover(_queue, storage)).ExecuteAsync(UserId, cancellation.Token);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["listings/a.jpg"], storage.Deleted);
@@ -68,14 +70,18 @@ public sealed class DeleteAccountUseCaseTests
     [Fact]
     public async Task Storage_error_on_one_file_does_not_stop_the_others_or_fail_the_deletion()
     {
-        var store = new ErasureStore(new AccountErasure(AccountErasureStatus.Erased, ["listings/a.jpg", "listings/b.jpg", "listings/c.jpg"]));
+        string[] keys = ["listings/a.jpg", "listings/b.jpg", "listings/c.jpg"];
+        foreach (string key in keys)
+            await _queue.AddAsync(key, DateTimeOffset.UnixEpoch);
+        var store = new ErasureStore(new AccountErasure(AccountErasureStatus.Erased, keys));
         var storage = new Storage { Failing = { ["listings/a.jpg"] = new IOException("disk"), ["listings/b.jpg"] = new UnauthorizedAccessException("denied") } };
 
-        Result result = await new DeleteAccountUseCase(store, storage).ExecuteAsync(UserId);
+        Result result = await new DeleteAccountUseCase(store, new PhotoFileRemover(_queue, storage)).ExecuteAsync(UserId);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["listings/a.jpg", "listings/b.jpg", "listings/c.jpg"], storage.Attempted);
         Assert.Equal(["listings/c.jpg"], storage.Deleted);
+        Assert.Equal(["listings/a.jpg", "listings/b.jpg"], _queue.Queued.Keys);
     }
 
     private sealed class ErasureStore(AccountErasure outcome, CancellationTokenSource? cancelAfterErasure = null) : IAccountErasureStore

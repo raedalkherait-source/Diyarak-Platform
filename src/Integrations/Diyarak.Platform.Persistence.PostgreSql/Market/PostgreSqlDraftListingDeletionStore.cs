@@ -44,6 +44,18 @@ internal sealed class PostgreSqlDraftListingDeletionStore
             .Where(photo => photo.ListingId == listingId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Forgotten once saved, so that a retried transaction inserts them again.
+        List<MarketPhotoFileDeletionRecord> queued = _context.QueuePhotoFileDeletions(storageKeys);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            foreach (MarketPhotoFileDeletionRecord record in queued)
+                _context.Entry(record).State = EntityState.Detached;
+        }
+
         return storageKeys;
     }
 

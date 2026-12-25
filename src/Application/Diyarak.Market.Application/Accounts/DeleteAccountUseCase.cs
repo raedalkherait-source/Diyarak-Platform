@@ -55,17 +55,17 @@ public static class DeleteAccountErrors
 public sealed class DeleteAccountUseCase
 {
     private readonly IAccountErasureStore _erasure;
-    private readonly IListingPhotoStorage _storage;
+    private readonly PhotoFileRemover _fileRemover;
 
     public DeleteAccountUseCase(
         IAccountErasureStore erasure,
-        IListingPhotoStorage storage)
+        PhotoFileRemover fileRemover)
     {
         ArgumentNullException.ThrowIfNull(erasure);
-        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(fileRemover);
 
         _erasure = erasure;
-        _storage = storage;
+        _fileRemover = fileRemover;
     }
 
     public async Task<Result> ExecuteAsync(
@@ -86,25 +86,9 @@ public sealed class DeleteAccountUseCase
                 return Result.Failure(DeleteAccountErrors.ConcurrentModification);
         }
 
-        // Binaries are removed only after the rows are gone, so a failure here leaves unreachable
-        // files rather than rows pointing at missing files. The account is already deleted and
-        // cannot be deleted again, so every file is attempted, even after a cancelled request or
-        // a storage error on another file, and the caller is told the deletion succeeded.
-        foreach (string key in erasure.PhotoStorageKeys)
-        {
-            try
-            {
-                await _storage.DeleteAsync(key, CancellationToken.None);
-            }
-            catch (IOException)
-            {
-                // Unreachable file: no row refers to it any more.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Unreachable file: no row refers to it any more.
-            }
-        }
+        // Files are deleted only after the rows are gone, so no row ever points at a missing file. The
+        // account cannot be deleted again, so a file that cannot be deleted now stays queued (ADR-0116).
+        await _fileRemover.RemoveAsync(erasure.PhotoStorageKeys);
 
         return Result.Success();
     }

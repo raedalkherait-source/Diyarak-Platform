@@ -27,6 +27,17 @@ public sealed class DeleteDraftListingUseCaseTests
     }
 
     [Fact]
+    public async Task A_file_the_storage_refuses_does_not_fail_the_deletion()
+    {
+        MarketListing draft = CreateDraft();
+
+        Result result = await Create(draft, new DeletionStore(["listings/a.jpg"]), new Storage { Refuse = true })
+            .ExecuteAsync(draft.Id, draft.PublisherUserId, draft.Version);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task Non_owner_gets_concealed_not_found_and_nothing_is_deleted()
     {
         MarketListing draft = CreateDraft();
@@ -84,7 +95,7 @@ public sealed class DeleteDraftListingUseCaseTests
     }
 
     private static DeleteDraftListingUseCase Create(MarketListing listing, DeletionStore store, Storage storage) =>
-        new(new Repository(listing), storage, store, new StubMarketTransactionRunner());
+        new(new Repository(listing), new PhotoFileRemover(new InMemoryPhotoFileDeletions(), storage), store, new StubMarketTransactionRunner());
 
     private static MarketListing CreateDraft() =>
         new(
@@ -131,8 +142,13 @@ public sealed class DeleteDraftListingUseCaseTests
         public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
             Task.FromResult<Stream?>(null);
 
+        public bool Refuse { get; init; }
+
         public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
         {
+            if (Refuse)
+                throw new UnauthorizedAccessException("denied");
+
             Deleted.Add(key);
             return Task.CompletedTask;
         }

@@ -7,6 +7,7 @@ using Diyarak.Api.Market;
 using Diyarak.Api.Moderation;
 using Diyarak.Api.OwnerNotices;
 using Diyarak.Api.Payments;
+using Diyarak.Api.PhotoFiles;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application.Photos;
@@ -153,6 +154,7 @@ builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
 builder.Services.AddSignInDataCleanup(builder.Configuration);
 builder.Services.AddListingExpiry(builder.Configuration);
+builder.Services.AddPhotoFileCleanup(builder.Configuration);
 
 builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IListingPhotoStorage>(

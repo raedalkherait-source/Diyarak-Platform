@@ -981,6 +981,22 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPhotoFileDeletionRecord", b =>
+                {
+                    b.Property<string>("StorageKey")
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset>("QueuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("queued_at");
+
+                    b.HasKey("StorageKey")
+                        .HasName("pk_market_photo_file_deletions");
+
+                    b.ToTable("photo_file_deletions", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPropertyRecord", b =>
                 {
                     b.Property<Guid>("Id")
