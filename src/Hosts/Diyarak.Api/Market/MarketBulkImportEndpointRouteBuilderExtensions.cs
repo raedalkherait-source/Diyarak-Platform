@@ -4,6 +4,8 @@ namespace Diyarak.Api.Market;
 
 public static class MarketBulkImportEndpointRouteBuilderExtensions
 {
+    private const int MaximumFileBytes = 2 * 1024 * 1024;
+
     public static IEndpointRouteBuilder MapMarketBulkImportEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
@@ -23,41 +25,30 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
         IFormFile file,
         IAuthenticatedActorAccessor actorAccessor,
         BulkImportListingsUseCase useCase,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         if (file is null || file.Length == 0)
-            return Results.BadRequest(new { error = "A CSV file is required." });
+            return ErrorResultMapper.ToProblemResult(BulkImportErrors.FileRequired, http);
 
-        if (file.Length > 2 * 1024 * 1024)
-            return Results.BadRequest(new { error = "File size must not exceed 2 MB." });
+        if (file.Length > MaximumFileBytes)
+            return ErrorResultMapper.ToProblemResult(BulkImportErrors.FileTooLarge, http);
 
-        using var reader = new StreamReader(file.OpenReadStream());
-        string csvContent = await reader.ReadToEndAsync(cancellationToken);
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, cancellationToken);
 
-        Result<IReadOnlyList<BulkImportRow>> parseResult = CsvParser.Parse(csvContent);
-        if (!parseResult.IsSuccess)
-            return Results.BadRequest(new { error = parseResult.Error.Description });
+        Result<string> text = ImportFileText.Read(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        if (!text.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(text.Error, http);
 
-        Result<BulkImportResult> result = await useCase.ExecuteAsync(
-            actorUserId, parseResult.Value, cancellationToken);
+        Result<IReadOnlyList<BulkImportRow>> rows = CsvParser.Parse(text.Value);
+        if (!rows.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(rows.Error, http);
 
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Validation => Results.BadRequest(new { error = result.Error.Description }),
-                _ => Results.Problem(result.Error.Description, statusCode: 500)
-            };
-        }
+        Result<BulkImportResult> result = await useCase.ExecuteAsync(actorUserId, rows.Value, cancellationToken);
 
-        return Results.Ok(new
-        {
-            created = result.Value.Created,
-            failed = result.Value.Failed,
-            errors = result.Value.Errors
-        });
+        return result.IsSuccess ? Results.Ok(result.Value) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
-
 }

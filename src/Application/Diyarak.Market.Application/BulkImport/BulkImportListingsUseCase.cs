@@ -23,9 +23,14 @@ public sealed record BulkImportRow(
     string? Currency,
     bool IsOnRequest,
     bool AllowCalls,
-    bool AllowWhatsApp);
+    bool AllowWhatsApp,
+    int Number = 0,
+    IReadOnlyList<BulkImportProblem>? Problems = null);
 
-public sealed record BulkImportResult(int Created, int Failed, IReadOnlyList<string> Errors);
+/// <summary>What is wrong in a row: its number in the spreadsheet, the column, and the text in it.</summary>
+public sealed record BulkImportProblem(int Row, string Column, string? Value);
+
+public sealed record BulkImportResult(int Created, int Failed, IReadOnlyList<BulkImportProblem> Problems);
 
 public static class BulkImportErrors
 {
@@ -37,6 +42,21 @@ public static class BulkImportErrors
 
     public static Error TooManyRows { get; } =
         Error.Validation("market.import.too_many_rows", "The import exceeds the maximum of 200 rows.");
+
+    public static Error FileRequired { get; } =
+        Error.Validation("market.import.file_required", "A CSV file is required.");
+
+    public static Error FileTooLarge { get; } =
+        Error.Validation("market.import.file_too_large", "File size must not exceed 2 MB.");
+
+    public static Error NotCsv { get; } =
+        Error.Validation("market.import.not_csv", "The file is not a CSV file.");
+
+    public static Error MissingColumns { get; } =
+        Error.Validation("market.import.missing_columns", "The file lacks a required column: category, city, headline, publishingRole or transactionIntent.");
+
+    public static Error UnclosedQuote { get; } =
+        Error.Validation("market.import.unclosed_quote", "A quoted cell in the file never ends.");
 }
 
 public sealed class BulkImportListingsUseCase(
@@ -45,6 +65,12 @@ public sealed class BulkImportListingsUseCase(
     IMarketListingRepository listings)
 {
     public const int MaximumRows = 200;
+
+    // The limits of the portal's listing form.
+    private const int MinimumHeadlineLength = 5;
+    private const int MaximumHeadlineLength = 120;
+    private const int MaximumPlaceLength = 100;
+    private const decimal MaximumPrice = 10_000_000_000_000m;
 
     public async Task<Result<BulkImportResult>> ExecuteAsync(
         Guid actorUserId,
@@ -65,17 +91,18 @@ public sealed class BulkImportListingsUseCase(
             return Result.Failure<BulkImportResult>(BulkImportErrors.NotAnAgency);
 
         int created = 0;
-        List<string> errors = [];
+        int failed = 0;
+        List<BulkImportProblem> problems = [];
 
         for (int i = 0; i < rows.Count; i++)
         {
-            int rowNumber = i + 1;
-            BulkImportRow row = rows[i];
+            BulkImportRow row = rows[i].Number > 0 ? rows[i] : rows[i] with { Number = i + 1 };
 
-            string? error = ParseAndCreate(row, rowNumber, actorUserId, out MarketProperty? property, out MarketListing? listing);
-            if (error is not null)
+            List<BulkImportProblem> found = ReadRow(row, actorUserId, out MarketProperty? property, out MarketListing? listing);
+            if (found.Count > 0)
             {
-                errors.Add(error);
+                problems.AddRange(found);
+                failed++;
                 continue;
             }
 
@@ -84,130 +111,65 @@ public sealed class BulkImportListingsUseCase(
             created++;
         }
 
-        return Result.Success(new BulkImportResult(created, errors.Count, errors));
+        return Result.Success(new BulkImportResult(created, failed, problems));
     }
 
-    private static string? ParseAndCreate(
+    /// <summary>Builds the property and its draft listing, or returns everything that is wrong in the row.</summary>
+    private static List<BulkImportProblem> ReadRow(
         BulkImportRow row,
-        int rowNumber,
         Guid actorUserId,
         out MarketProperty? property,
         out MarketListing? listing)
     {
         property = null;
         listing = null;
+        List<BulkImportProblem> problems = [.. row.Problems ?? []];
 
-        if (!Enum.TryParse(row.Category, ignoreCase: true, out PropertyCategory category) || !Enum.IsDefined(category))
-            return $"Row {rowNumber}: invalid category '{row.Category}'";
+        PropertyCategory? category = ImportWords.Category(row.Category);
+        PublishingRole? role = ImportWords.Role(row.PublishingRole);
+        TransactionIntent? intent = ImportWords.Intent(row.TransactionIntent);
+        SyrianGovernorate? governorate = ImportWords.Governorate(row.Governorate);
 
-        if (!Enum.TryParse(row.PublishingRole, ignoreCase: true, out PublishingRole role) || !Enum.IsDefined(role))
-            return $"Row {rowNumber}: invalid publishingRole '{row.PublishingRole}'";
+        Check(category is not null, "category", row.Category);
+        Check(role is not null, "publishingRole", row.PublishingRole);
+        Check(intent is not null, "transactionIntent", row.TransactionIntent);
+        Check(governorate is not null || string.IsNullOrWhiteSpace(row.Governorate), "governorate", row.Governorate);
+        Check(!string.IsNullOrWhiteSpace(row.City) && row.City.Length <= MaximumPlaceLength, "city", row.City);
+        Check(row.District is null || row.District.Length <= MaximumPlaceLength, "district", row.District);
+        Check(!string.IsNullOrWhiteSpace(row.Headline) && row.Headline.Length is >= MinimumHeadlineLength and <= MaximumHeadlineLength, "headline", row.Headline);
 
-        if (!Enum.TryParse(row.TransactionIntent, ignoreCase: true, out TransactionIntent intent) || !Enum.IsDefined(intent))
-            return $"Row {rowNumber}: invalid transactionIntent '{row.TransactionIntent}'";
-
-        SyrianGovernorate? governorate = null;
-        if (!string.IsNullOrWhiteSpace(row.Governorate))
+        ListingPrice price = ListingPrice.OnRequest();
+        if (!row.IsOnRequest)
         {
-            if (!Enum.TryParse(row.Governorate, ignoreCase: true, out SyrianGovernorate parsed) || !Enum.IsDefined(parsed))
-                return $"Row {rowNumber}: invalid governorate '{row.Governorate}'";
-            governorate = parsed;
+            bool sensible = row.Price is >= 1 and <= MaximumPrice && decimal.Round(row.Price.Value, 2) == row.Price.Value;
+            if (!problems.Exists(problem => problem.Column == "price"))
+                Check(sensible, "price", row.Price?.ToString(CultureInfo.InvariantCulture));
+
+            string? currency = ImportWords.Currency(row.Currency);
+            Check(currency is not null, "currency", row.Currency);
+            if (sensible && currency is not null)
+                price = ListingPrice.Known(new Money(row.Price!.Value, Currency.Create(currency)));
         }
 
-        if (string.IsNullOrWhiteSpace(row.City))
-            return $"Row {rowNumber}: city is required";
+        if (problems.Count > 0)
+            return problems;
 
-        if (string.IsNullOrWhiteSpace(row.Headline))
-            return $"Row {rowNumber}: headline is required";
+        var address = new PropertyAddress(null, null, null, row.City, governorate: governorate, district: row.District);
+        property = new MarketProperty(Guid.NewGuid(), category!.Value, address, ownerUserId: actorUserId);
 
-        ListingPrice price;
-        if (row.IsOnRequest)
-        {
-            price = ListingPrice.OnRequest();
-        }
-        else if (row.Price is > 0 && Currency.TryCreate(row.Currency, out Currency? currency))
-        {
-            price = ListingPrice.Known(new Money(row.Price.Value, currency));
-        }
-        else
-        {
-            return $"Row {rowNumber}: price requires either isOnRequest=true or a positive amount with a valid currency code";
-        }
-
-        try
-        {
-            var address = new PropertyAddress(null, null, null, row.City, governorate: governorate, district: row.District);
-            property = new MarketProperty(Guid.NewGuid(), category, address, ownerUserId: actorUserId);
-
-            var subjectReference = new ListingSubjectReference(property.Id, MarketListingSubjectTypes.Property);
-            listing = new MarketListing(Guid.NewGuid(), actorUserId, subjectReference);
-            listing.SetContext(new ListingContext(role, intent));
-            listing.SetHeadline(new ListingHeadline(row.Headline));
-            listing.SetPrice(price);
+        var subjectReference = new ListingSubjectReference(property.Id, MarketListingSubjectTypes.Property);
+        listing = new MarketListing(Guid.NewGuid(), actorUserId, subjectReference);
+        listing.SetContext(new ListingContext(role!.Value, intent!.Value));
+        listing.SetHeadline(new ListingHeadline(row.Headline));
+        listing.SetPrice(price);
+        if (row.AllowCalls || row.AllowWhatsApp)
             listing.SetContact(new ListingContactOptions(row.AllowCalls, row.AllowWhatsApp));
-        }
-        catch (ArgumentException ex)
-        {
-            return $"Row {rowNumber}: {ex.Message}";
-        }
+        return problems;
 
-        return null;
+        void Check(bool valid, string column, string? value)
+        {
+            if (!valid)
+                problems.Add(new BulkImportProblem(row.Number, column, string.IsNullOrWhiteSpace(value) ? null : value));
+        }
     }
-}
-
-public static class CsvParser
-{
-    public static Result<IReadOnlyList<BulkImportRow>> Parse(string csvContent)
-    {
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
-
-        string[] lines = csvContent.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length < 2)
-            return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
-
-        string[] headers = lines[0].Split(',');
-        Dictionary<string, int> headerIndex = new(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < headers.Length; i++)
-            headerIndex[headers[i].Trim()] = i;
-
-        string[] required = ["category", "city", "headline", "publishingRole", "transactionIntent"];
-        foreach (string header in required)
-        {
-            if (!headerIndex.ContainsKey(header))
-                return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
-        }
-
-        List<BulkImportRow> rows = [];
-        for (int i = 1; i < lines.Length; i++)
-        {
-            string[] fields = lines[i].Split(',');
-            if (fields.Length < headers.Length) continue;
-
-            string Get(string name) => headerIndex.TryGetValue(name, out int idx) && idx < fields.Length ? fields[idx].Trim() : "";
-            bool GetBool(string name) => string.Equals(Get(name), "true", StringComparison.OrdinalIgnoreCase) || Get(name) == "1";
-
-            string priceStr = Get("price");
-            decimal? price = decimal.TryParse(priceStr, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal p) ? p : null;
-
-            rows.Add(new BulkImportRow(
-                Get("category"),
-                Get("city"),
-                NullIfEmpty(Get("governorate")),
-                NullIfEmpty(Get("district")),
-                Get("headline"),
-                Get("publishingRole"),
-                Get("transactionIntent"),
-                price,
-                NullIfEmpty(Get("currency")),
-                GetBool("isOnRequest"),
-                GetBool("allowCalls"),
-                GetBool("allowWhatsApp")));
-        }
-
-        return Result.Success<IReadOnlyList<BulkImportRow>>(rows);
-    }
-
-    private static string? NullIfEmpty(string value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value;
 }
