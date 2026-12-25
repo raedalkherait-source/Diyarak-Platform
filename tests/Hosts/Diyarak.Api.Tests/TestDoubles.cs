@@ -265,7 +265,7 @@ internal sealed class NullFavoriteStore : IListingFavoriteStore
     public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 
-    public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+    public Task<int> CountPublishedAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(0);
 
     public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>
@@ -276,6 +276,9 @@ internal sealed class NullFavoriteStore : IListingFavoriteStore
 
     public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
+
+    public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<EndedFavorite>>([]);
 }
 
 internal sealed class NullStatisticsStore : IListingStatisticsStore

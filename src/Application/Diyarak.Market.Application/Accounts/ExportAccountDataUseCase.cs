@@ -135,6 +135,7 @@ public sealed record ExportedProperty(
 /// <param name="ClosureReason">Why the listing was closed.</param>
 /// <param name="ModerationNote">The moderators' note to the publisher.</param>
 /// <param name="FirstPublishedAt">When the listing was first published.</param>
+/// <param name="ClosedAt">When the listing was closed; null for one closed before the time was recorded (ADR-0113).</param>
 /// <param name="ContactAllowCalls">Whether visitors may call.</param>
 /// <param name="ContactAllowWhatsApp">Whether visitors may write on WhatsApp.</param>
 /// <param name="Photos">The listing's photos, without their files.</param>
@@ -155,6 +156,7 @@ public sealed record ExportedListing(
     ListingClosureReason? ClosureReason,
     string? ModerationNote,
     DateTimeOffset? FirstPublishedAt,
+    DateTimeOffset? ClosedAt,
     bool? ContactAllowCalls,
     bool? ContactAllowWhatsApp,
     IReadOnlyList<ExportedPhoto> Photos,

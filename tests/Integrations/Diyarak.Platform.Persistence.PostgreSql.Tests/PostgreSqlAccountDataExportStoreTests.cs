@@ -17,6 +17,31 @@ public sealed class PostgreSqlAccountDataExportStoreTests
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task Export_says_when_and_why_a_listing_was_closed()
+    {
+        Guid user = Guid.NewGuid();
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        context.MarketListings.Add(new MarketListingRecord
+        {
+            Id = Guid.NewGuid(),
+            PublisherUserId = user,
+            SubjectId = Guid.NewGuid(),
+            SubjectType = "Property",
+            Status = (int)ListingStatus.Closed,
+            ClosureReason = (int)ListingClosureReason.Sold,
+            Version = 1,
+            FirstPublishedAt = Now.AddDays(-9),
+            ClosedAt = Now,
+        });
+        await context.SaveChangesAsync();
+
+        AccountDataExport export = await new PostgreSqlAccountDataExportStore(context).ExportAsync(user, Now);
+
+        ExportedListing listing = Assert.Single(export.Listings);
+        Assert.Equal((ListingClosureReason.Sold, Now.AddDays(-9), Now), (listing.ClosureReason, listing.FirstPublishedAt, listing.ClosedAt));
+    }
+
+    [Fact]
     public async Task Export_contains_every_row_of_the_user_and_nothing_of_other_users()
     {
         string database = Guid.NewGuid().ToString();

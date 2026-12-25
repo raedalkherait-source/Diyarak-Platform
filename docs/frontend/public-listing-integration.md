@@ -42,7 +42,7 @@ Use the detail endpoint for public Listing pages:
 Frontend behavior:
 
 - Use `listingId` from the collection item when navigating to detail.
-- Treat `404` as not found or no longer public.
+- Treat `404` as not found or no longer public. `GET /api/market/public/listings/{listingId}/closure` tells whether it was sold or rented in the last 90 days (ADR-0113).
 - Do not expose any management-only concepts in the UI.
 
 ## Listing fields

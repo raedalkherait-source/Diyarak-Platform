@@ -22,6 +22,9 @@ internal sealed class MarketListingRecordConfiguration
                     "ck_market_listings_closure_reason",
                     "(status = 4) = (closure_reason IS NOT NULL)");
                 tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_closed_at",
+                    "status = 4 OR closed_at IS NULL");
+                tableBuilder.HasCheckConstraint(
                     "ck_market_listings_moderation_note",
                     "(status <> 5 OR moderation_note IS NOT NULL) AND (status IN (1, 5) OR moderation_note IS NULL)");
                 tableBuilder.HasCheckConstraint(
@@ -165,6 +168,10 @@ internal sealed class MarketListingRecordConfiguration
 
         builder.Property(record => record.ConfirmedAt)
             .HasColumnName("confirmed_at")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(record => record.ClosedAt)
+            .HasColumnName("closed_at")
             .HasColumnType("timestamp with time zone");
 
         builder.Property(record => record.ExpiredAt)

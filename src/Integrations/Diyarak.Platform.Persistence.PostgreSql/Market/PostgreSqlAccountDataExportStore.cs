@@ -165,6 +165,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             (ListingClosureReason?)listing.ClosureReason,
             listing.ModerationNote,
             listing.FirstPublishedAt,
+            listing.ClosedAt,
             listing.ContactAllowCalls,
             listing.ContactAllowWhatsApp,
             [.. photos[listing.Id].Select(photo => new ExportedPhoto(

@@ -140,7 +140,7 @@ public sealed class ListingStatisticsUseCaseTests
 
         public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountPublishedAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
         public Task<bool> ContainsAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
@@ -148,6 +148,9 @@ public sealed class ListingStatisticsUseCaseTests
 
         public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
+
+        public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<EndedFavorite>>([]);
     }
 
     private sealed class Listings(MarketListing listing) : IMarketListingRepository

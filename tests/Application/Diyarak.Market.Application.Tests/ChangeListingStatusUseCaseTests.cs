@@ -12,9 +12,10 @@ public sealed class ChangeListingStatusUseCaseTests
     [Fact]
     public async Task Owner_can_pause_resume_and_close_with_version_increments()
     {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero));
         MarketListing listing = CreatePublished();
         var repository = new Repository(listing);
-        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner(), TimeProvider.System);
+        var useCase = new ChangeListingStatusUseCase(repository, new StubMarketTransactionRunner(), clock);
 
         Result<long> paused = await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Pause);
         Assert.True(paused.IsSuccess);
@@ -28,6 +29,22 @@ public sealed class ChangeListingStatusUseCaseTests
         Assert.True((await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Close, ListingClosureReason.Rented)).IsSuccess);
         Assert.Equal(ListingStatus.Closed, listing.Status);
         Assert.Equal(ListingClosureReason.Rented, listing.ClosureReason);
+        Assert.Equal(clock.GetUtcNow(), listing.ClosedAt);
+    }
+
+    [Fact]
+    public async Task A_suspended_listing_can_be_withdrawn_but_not_closed_as_sold()
+    {
+        MarketListing listing = CreatePublished();
+        listing.Suspend("صور مضللة");
+        var useCase = new ChangeListingStatusUseCase(new Repository(listing), new StubMarketTransactionRunner(), TimeProvider.System);
+
+        Assert.Equal(
+            ChangeListingStatusErrors.InvalidTransition,
+            (await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Close, ListingClosureReason.Sold)).Error);
+        Assert.Equal(ListingStatus.Suspended, listing.Status);
+        Assert.True((await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, ListingStatusChange.Close, ListingClosureReason.Withdrawn)).IsSuccess);
+        Assert.Equal(ListingStatus.Closed, listing.Status);
     }
 
     [Fact]

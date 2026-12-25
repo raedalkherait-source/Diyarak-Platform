@@ -469,7 +469,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
             listing.ReviewRequestedAt,
             listing.ConfirmedAt,
             listing.ExpiredAt,
-            confirmBy.TryGetValue(listing.Id, out DateTimeOffset by) ? by : null);
+            confirmBy.TryGetValue(listing.Id, out DateTimeOffset by) ? by : null,
+            listing.ClosedAt,
+            listing.ClosurePublicUntil);
     }
 
 
@@ -496,7 +498,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
         DateTimeOffset? ReviewRequestedAt,
         DateTimeOffset? ConfirmedAt,
         DateTimeOffset? ExpiredAt,
-        DateTimeOffset? ConfirmBy);
+        DateTimeOffset? ConfirmBy,
+        DateTimeOffset? ClosedAt,
+        DateTimeOffset? ClosurePublicUntil);
 
     internal sealed record CloseMarketListingRequest(
         string? Reason);

@@ -21,17 +21,31 @@ public sealed class MarketListingLifecycleMapperTests
     }
 
     [Fact]
-    public void Closed_listing_round_trips_with_reason()
+    public void Closed_listing_round_trips_with_reason_and_time()
     {
+        var closedAt = new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero);
+        MarketListing listing = CreatePublished();
+        listing.Close(ListingClosureReason.Sold, closedAt);
+
+        MarketListingRecord record = MarketListingRecordMapper.FromDomain(listing);
+        MarketListing restored = MarketListingRecordMapper.ToDomain(record);
+
+        Assert.Equal(((int?)ListingClosureReason.Sold, (DateTimeOffset?)closedAt), (record.ClosureReason, record.ClosedAt));
+        Assert.Equal((ListingStatus.Closed, (ListingClosureReason?)ListingClosureReason.Sold, (DateTimeOffset?)closedAt), (restored.Status, restored.ClosureReason, restored.ClosedAt));
+    }
+
+    [Fact]
+    public void A_listing_closed_before_the_time_was_recorded_round_trips_without_one()
+    {
+        // Suspended listings could be closed as sold then, and must still load.
         MarketListing listing = CreatePublished();
         listing.Close(ListingClosureReason.Sold);
 
         MarketListingRecord record = MarketListingRecordMapper.FromDomain(listing);
         MarketListing restored = MarketListingRecordMapper.ToDomain(record);
 
-        Assert.Equal((int)ListingClosureReason.Sold, record.ClosureReason);
-        Assert.Equal(ListingStatus.Closed, restored.Status);
-        Assert.Equal(ListingClosureReason.Sold, restored.ClosureReason);
+        Assert.Null(record.ClosedAt);
+        Assert.Equal((ListingStatus.Closed, (ListingClosureReason?)ListingClosureReason.Sold, (DateTimeOffset?)null), (restored.Status, restored.ClosureReason, restored.ClosedAt));
     }
 
     [Fact]
@@ -45,8 +59,12 @@ public sealed class MarketListingLifecycleMapperTests
         MarketListingRecord unexpectedReason = MarketListingRecordMapper.FromDomain(CreatePublished());
         unexpectedReason.ClosureReason = (int)ListingClosureReason.Sold;
 
+        MarketListingRecord unexpectedTime = MarketListingRecordMapper.FromDomain(CreatePublished());
+        unexpectedTime.ClosedAt = DateTimeOffset.UtcNow;
+
         Assert.Throws<InvalidOperationException>(() => MarketListingRecordMapper.ToDomain(missingReason));
         Assert.Throws<InvalidOperationException>(() => MarketListingRecordMapper.ToDomain(unexpectedReason));
+        Assert.Throws<InvalidOperationException>(() => MarketListingRecordMapper.ToDomain(unexpectedTime));
     }
 
     [Fact]

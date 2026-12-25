@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContactButton } from "@/components/ContactButton";
+import { EndedListing } from "@/components/EndedListing";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { ViewBeacon } from "@/components/ViewBeacon";
 import { ApproximateAreaMap } from "@/components/ListingMaps";
@@ -15,7 +16,8 @@ import { ListingNotes } from "@/components/ListingNotes";
 import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { getListing, orUnavailable, unavailable } from "@/lib/api";
+import { getListing, getListingClosure, orUnavailable, unavailable } from "@/lib/api";
+import { endedListingTitles, endedProperty } from "@/lib/endedListing";
 import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
@@ -35,9 +37,10 @@ import {
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const listing = await orUnavailable(getListing((await params).id));
+  const { id } = await params;
+  const listing = await orUnavailable(getListing(id));
   if (listing === unavailable) return serviceUnavailableMetadata;
-  if (!listing) notFound();
+  if (!listing) return endedListingMetadata(id);
 
   const preview = linkPreviewPhoto(listing);
   const loc = listing.property.location;
@@ -69,10 +72,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** The page of a sold or rented listing is for those who have its link, not for search engines (ADR-0113). */
+async function endedListingMetadata(id: string): Promise<Metadata> {
+  const closure = await orUnavailable(getListingClosure(id));
+  if (closure === unavailable) return serviceUnavailableMetadata;
+  if (!closure) notFound();
+  return {
+    title: endedListingTitles[closure.reason],
+    description: `${endedProperty(closure)}. شاهد عقارات مشابهة ما زالت متاحة على ديارك.`,
+    robots: { index: false },
+  };
+}
+
 export default async function ListingPage({ params }: Props) {
-  const listing = await orUnavailable(getListing((await params).id));
+  const { id } = await params;
+  const listing = await orUnavailable(getListing(id));
   if (listing === unavailable) return <ServiceUnavailable />;
-  if (!listing) notFound();
+  if (!listing) {
+    const closure = await orUnavailable(getListingClosure(id));
+    if (closure === unavailable) return <ServiceUnavailable />;
+    if (!closure) notFound();
+    return <EndedListing closure={closure} />;
+  }
 
   const property = listing.property;
   const governorate = label(governorateLabels, property.location.governorate);

@@ -5,6 +5,8 @@ namespace Diyarak.Market.Listing.Tests;
 
 public sealed class ListingLifecycleTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 12, 25, 9, 0, 0, TimeSpan.Zero);
+
     [Fact]
     public void Published_listing_can_be_paused_resumed_and_closed()
     {
@@ -65,6 +67,40 @@ public sealed class ListingLifecycleTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => listing.Close((ListingClosureReason)42));
         Assert.Equal(ListingStatus.Published, listing.Status);
+    }
+
+    [Theory]
+    [InlineData(ListingClosureReason.Sold)]
+    [InlineData(ListingClosureReason.Rented)]
+    public void Everyone_may_see_for_90_days_that_a_listing_was_sold_or_rented(ListingClosureReason reason)
+    {
+        Listing listing = CreatePublished();
+        Assert.False(listing.IsClosurePublicAt(Now));
+
+        listing.Close(reason, Now);
+
+        Assert.Equal(Now, listing.ClosedAt);
+        Assert.Equal(Now.AddDays(90), listing.ClosurePublicUntil);
+        Assert.True(listing.IsClosurePublicAt(Now));
+        Assert.True(listing.IsClosurePublicAt(Now.AddDays(90).AddTicks(-1)));
+        Assert.False(listing.IsClosurePublicAt(Now.AddDays(90)));
+        Assert.False(listing.IsPubliclyVisible);
+    }
+
+    [Fact]
+    public void Nobody_sees_that_a_listing_was_withdrawn_or_closed_before_the_time_was_recorded()
+    {
+        Listing withdrawn = CreatePublished();
+        withdrawn.Close(ListingClosureReason.Withdrawn, Now);
+        Assert.Equal(Now, withdrawn.ClosedAt);
+        Assert.Null(withdrawn.ClosurePublicUntil);
+        Assert.False(withdrawn.IsClosurePublicAt(Now));
+
+        Listing older = CreatePublished();
+        older.Close(ListingClosureReason.Sold);
+        Assert.Null(older.ClosedAt);
+        Assert.Null(older.ClosurePublicUntil);
+        Assert.False(older.IsClosurePublicAt(Now));
     }
 
     private static Listing CreateDraft()

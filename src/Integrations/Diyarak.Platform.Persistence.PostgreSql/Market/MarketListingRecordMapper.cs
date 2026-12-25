@@ -39,6 +39,7 @@ internal static class MarketListingRecordMapper
             ClosureReason = listing.ClosureReason is { } closureReason
                 ? (int)closureReason
                 : null,
+            ClosedAt = listing.ClosedAt,
             ModerationNote = listing.ModerationNote,
             ReviewRequestedAt = listing.ReviewRequestedAt,
             FirstPublishedAt = listing.PublishedAt,
@@ -180,12 +181,12 @@ internal static class MarketListingRecordMapper
                 throw new InvalidOperationException(
                     "A persisted Closed Listing must contain a closure reason.");
 
-            listing.Close((ListingClosureReason)closureReason);
+            listing.Close((ListingClosureReason)closureReason, record.ClosedAt);
         }
-        else if (record.ClosureReason is not null)
+        else if (record.ClosureReason is not null || record.ClosedAt is not null)
         {
             throw new InvalidOperationException(
-                "Only a persisted Closed Listing may contain a closure reason.");
+                "Only a persisted Closed Listing may contain a closure reason and time.");
         }
 
         return listing;

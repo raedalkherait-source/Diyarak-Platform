@@ -62,12 +62,20 @@ internal sealed class PostgreSqlListingFavoriteStore
             .ExecuteDeleteAsync(cancellationToken);
     }
 
-    public Task<int> CountAsync(
+    public Task<int> CountPublishedAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
         return _context.MarketListingFavorites
-            .CountAsync(favorite => favorite.UserId == userId, cancellationToken);
+            .Where(favorite => favorite.UserId == userId)
+            .Join(
+                _context.MarketListings.Where(listing =>
+                    listing.Status == (int)ListingStatus.Published &&
+                    listing.SubjectType == MarketListingSubjectTypes.Property),
+                favorite => favorite.ListingId,
+                listing => listing.Id,
+                (favorite, listing) => listing.Id)
+            .CountAsync(cancellationToken);
     }
 
     public Task<bool> ContainsAsync(
@@ -120,5 +128,33 @@ internal sealed class PostgreSqlListingFavoriteStore
         return [.. records.Select(row => new PublishedListingProjection(
             MarketListingRecordMapper.ToDomain(row.Listing),
             MarketPropertyRecordMapper.ToDomain(row.Property)))];
+    }
+
+    public async Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(
+        Guid userId,
+        DateTimeOffset closedAfter,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+
+        // The same rule as Listing.IsClosurePublicAt.
+        return await _context.MarketListingFavorites
+            .AsNoTracking()
+            .Where(favorite => favorite.UserId == userId)
+            .Join(
+                _context.MarketListings.AsNoTracking().Where(listing =>
+                    listing.Status == (int)ListingStatus.Closed &&
+                    (listing.ClosureReason == (int)ListingClosureReason.Sold ||
+                        listing.ClosureReason == (int)ListingClosureReason.Rented) &&
+                    listing.ClosedAt > closedAfter),
+                favorite => favorite.ListingId,
+                listing => listing.Id,
+                (favorite, listing) => new { favorite.CreatedAt, listing.Id, listing.Headline, listing.ClosureReason })
+            .OrderByDescending(row => row.CreatedAt)
+            .ThenBy(row => row.Id)
+            .Take(take)
+            .Select(row => new EndedFavorite(row.Id, row.Headline!, (ListingClosureReason)row.ClosureReason!.Value, row.CreatedAt))
+            .ToListAsync(cancellationToken);
     }
 }

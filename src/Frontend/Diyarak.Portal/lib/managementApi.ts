@@ -34,6 +34,10 @@ export interface ManagementListing {
   availableFromDate: string | null;
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   closureReason: "Sold" | "Rented" | "Withdrawn" | null;
+  /** When the listing was closed; null for one closed before the time was recorded (ADR-0113). */
+  closedAt: string | null;
+  /** Until when its page tells visitors it was sold or rented (ADR-0113). */
+  closurePublicUntil: string | null;
   /** Why moderators suspended the listing, or refused to publish a draft (ADR-0108). */
   moderationNote: string | null;
   /**

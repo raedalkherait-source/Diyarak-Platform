@@ -30,6 +30,8 @@ internal sealed class MarketListingRecord
 
     public int? ClosureReason { get; set; }
 
+    public DateTimeOffset? ClosedAt { get; set; }
+
     public string? ModerationNote { get; set; }
 
     public DateTimeOffset? ReviewRequestedAt { get; set; }

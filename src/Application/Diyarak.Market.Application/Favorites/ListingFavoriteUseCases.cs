@@ -20,7 +20,8 @@ public interface IListingFavoriteStore
         Guid listingId,
         CancellationToken cancellationToken = default);
 
-    public Task<int> CountAsync(
+    /// <summary>How many of the user's saved Listings are published, which are the ones they see.</summary>
+    public Task<int> CountPublishedAsync(
         Guid userId,
         CancellationToken cancellationToken = default);
 
@@ -43,10 +44,31 @@ public interface IListingFavoriteStore
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saved Listings that were sold or rented after <paramref name="closedAfter"/>, most recently
+    /// saved first.
+    /// </summary>
+    public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(
+        Guid userId,
+        DateTimeOffset closedAfter,
+        int take,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>A saved Listing that was sold or rented. Its title is what the user knows it by.</summary>
+public sealed record EndedFavorite(
+    Guid ListingId,
+    string Headline,
+    ListingClosureReason Reason,
+    DateTimeOffset SavedAt);
 
 public static class ListingFavoriteErrors
 {
+    /// <summary>
+    /// Counts published Listings only (ADR-0113). Users see no others, so they could not remove them to
+    /// make room.
+    /// </summary>
     public const int MaximumFavorites = 200;
 
     public static Error InvalidRequest { get; } =
@@ -62,7 +84,7 @@ public static class ListingFavoriteErrors
     public static Error LimitReached { get; } =
         Error.Conflict(
             "market.favorite.limit_reached",
-            $"A user can save at most {MaximumFavorites} Listings.");
+            $"A user can save at most {MaximumFavorites} published Listings.");
 }
 
 public sealed record FavoriteListingPage(
@@ -96,7 +118,7 @@ public sealed class AddListingFavoriteUseCase(
                 if (await favorites.ContainsAsync(actorUserId, listingId, token))
                     return Result.Success();
 
-                if (await favorites.CountAsync(actorUserId, token) >= ListingFavoriteErrors.MaximumFavorites)
+                if (await favorites.CountPublishedAsync(actorUserId, token) >= ListingFavoriteErrors.MaximumFavorites)
                     return Result.Failure(ListingFavoriteErrors.LimitReached);
 
                 await favorites.AddAsync(actorUserId, listingId, timeProvider.GetUtcNow(), token);
@@ -174,6 +196,32 @@ public sealed class ListListingFavoritesUseCase(
                 : item)];
         }
 
-        return Result.Success(new FavoriteListingPage(items, page, pageSize, candidates.Count > pageSize));
+        // More than the maximum can be published at once, when paused ones return. Pages end there.
+        bool hasMore = candidates.Count > pageSize && (long)page * pageSize < ListingFavoriteErrors.MaximumFavorites;
+
+        return Result.Success(new FavoriteListingPage(items, page, pageSize, hasMore));
+    }
+}
+
+/// <summary>
+/// Saved Listings that were sold or rented in the last 90 days, so that they do not just disappear
+/// (ADR-0113). Withdrawn and hidden ones are left out: visitors are told nothing about those.
+/// </summary>
+public sealed class ListEndedFavoritesUseCase(
+    IListingFavoriteStore favorites,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<IReadOnlyList<EndedFavorite>>> ExecuteAsync(
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result.Failure<IReadOnlyList<EndedFavorite>>(ListingFavoriteErrors.InvalidRequest);
+
+        return Result.Success(await favorites.ListEndedAsync(
+            actorUserId,
+            timeProvider.GetUtcNow() - MarketListing.PublicClosurePeriod,
+            ListingFavoriteErrors.MaximumFavorites,
+            cancellationToken));
     }
 }
