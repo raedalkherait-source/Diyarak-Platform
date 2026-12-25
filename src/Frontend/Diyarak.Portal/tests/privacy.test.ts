@@ -33,6 +33,14 @@ describe("privacy policy", () => {
     expect(page).toMatch(/ونحذف كل جلسة بعد\s+يوم من انتهائها/);
   });
 
+  it("states how long a sale stays public, as do the owner's and the saved listings pages (ADR-0113)", () => {
+    const days = repoFile("src/Modules/Diyarak.Market.Listing/Listing.cs").match(/PublicClosurePeriod \{ get; \} = TimeSpan\.FromDays\((\d+)\);/)?.[1];
+    expect(days).toBeDefined();
+    expect(portalFile("app/privacy/page.tsx")).toContain(`يخبر رابطه من يفتحه بذلك ${days} يوماً`);
+    expect(portalFile("app/my/listings/[id]/page.tsx")).toContain(`خلال ${days} يوماً أن العقار`);
+    expect(portalFile("app/my/favorites/page.tsx")).toContain(`بعد ${days} يوماً من انتهائها`);
+  });
+
   it("is linked from the footer", () => {
     expect(portalFile("app/layout.tsx")).toContain('<NavLink href="/privacy">سياسة الخصوصية</NavLink>');
   });

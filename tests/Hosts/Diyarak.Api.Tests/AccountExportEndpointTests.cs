@@ -84,6 +84,7 @@ public sealed class AccountExportEndpointTests
                 null,
                 null,
                 GeneratedAt,
+                null,
                 true,
                 false,
                 [],

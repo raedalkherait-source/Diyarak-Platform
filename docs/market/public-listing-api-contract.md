@@ -15,6 +15,7 @@ Paired API contract tests:
 
 - `GET /api/market/public/listings/{listingId}` returns one published public Listing representation.
 - `HEAD /api/market/public/listings/{listingId}` returns the same validators and cache headers without a body.
+- `GET /api/market/public/listings/{listingId}/closure` tells for 90 days that a Listing was sold or rented: `listingId`, `reason`, `transactionIntent`, `propertyCategory`, `commercialSubtype` and `governorate` (ADR-0113). It returns `404` for every other Listing.
 - `GET /api/market/public/listings` returns page metadata and public Listing items.
 - `HEAD /api/market/public/listings` returns collection validators and cache headers without a body.
 
