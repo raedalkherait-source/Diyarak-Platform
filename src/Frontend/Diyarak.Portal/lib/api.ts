@@ -4,7 +4,7 @@ import { cache } from "react";
 import { nearestForwardedFor } from "./contact";
 import type { PublicAgencyProfile } from "./agency";
 import { publicAnswer } from "./publicCache";
-import type { PublicListing, PublicListingPage } from "./types";
+import type { PublicListing, PublicListingClosure, PublicListingPage } from "./types";
 import { ApiUnavailableError, fetchTextWithDeadline, timeoutFrom } from "./resilience";
 
 export { ApiUnavailableError, orNull, orUnavailable, unavailable } from "./resilience";
@@ -50,6 +50,12 @@ export function searchListings(query: URLSearchParams): Promise<PublicListingPag
 export const getListing = cache((listingId: string): Promise<PublicListing | null> => {
   if (!/^[0-9a-fA-F-]{36}$/.test(listingId)) return Promise.resolve(null);
   return getJson<PublicListing>(`/api/market/public/listings/${listingId}`);
+});
+
+/** That a listing which is no longer published was sold or rented in the last 90 days (ADR-0113). */
+export const getListingClosure = cache((listingId: string): Promise<PublicListingClosure | null> => {
+  if (!/^[0-9a-fA-F-]{36}$/.test(listingId)) return Promise.resolve(null);
+  return getJson<PublicListingClosure>(`/api/market/public/listings/${listingId}/closure`);
 });
 
 export interface PublicAgencyPage {

@@ -54,6 +54,16 @@ export interface PublicListingContact {
   whatsAppUrl: string | null;
 }
 
+/** What everyone may still see of a sold or rented listing for 90 days (ADR-0113). */
+export interface PublicListingClosure {
+  listingId: string;
+  reason: "Sold" | "Rented";
+  transactionIntent: string;
+  propertyCategory: string;
+  commercialSubtype: string | null;
+  governorate: string | null;
+}
+
 export interface PublicListingPage {
   items: PublicListing[];
   page: number;

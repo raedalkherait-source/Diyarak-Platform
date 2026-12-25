@@ -17,6 +17,7 @@ import { propertyFormValues, type ManagementProperty } from "@/lib/listingForm";
 import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { isExpired } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
+import { closureShownUntil } from "@/lib/endedListing";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
 import { photoFormAction } from "@/lib/photoOrder";
 import { photoGridSizes, previewSources } from "@/lib/photoPreview";
@@ -74,6 +75,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   const items = photos.ok ? photos.value.items : [];
   const reviewBeforePublication = review?.ok === true && review.value.required === true;
   const editable = value.status !== "Closed";
+  const shownUntil = closureShownUntil(value, new Date());
 
   const stats =
     value.status !== "Draft" && value.status !== "PendingReview" ? await managementFetch<ListingStatistics>(`/api/market/listings/${id}/statistics?days=30`) : null;
@@ -119,6 +121,23 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         </p>
         {value.status === "Published" ? <Link className="button secondary" href={`/listings/${id}`}>عرض الصفحة العامة</Link> : null}
       </div>
+
+      {value.status === "Closed" ? (
+        <section className="panel">
+          <h2>ما يراه الزوار الآن</h2>
+          {shownUntil ? (
+            <>
+              <p className="notice">
+                من يفتح رابط الإعلان يعرف أن العقار {value.closureReason === "Sold" ? "بيع" : "أُجّر"}، ويرى نوعه ومحافظته وإعلانات
+                مشابهة، حتى <time dateTime={shownUntil}>{dayFormat.format(new Date(shownUntil))}</time>. لا يظهر السعر ولا الصور ولا رقمك.
+              </p>
+              <Link className="button secondary" href={`/listings/${id}`}>عرض الصفحة العامة</Link>
+            </>
+          ) : (
+            <p className="notice">لم يعد يظهر شيء من هذا الإعلان للزوار.</p>
+          )}
+        </section>
+      ) : null}
 
       {stats?.ok ? <ListingStatsPanel stats={stats.value} /> : null}
 
@@ -224,7 +243,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           </div>
           <details className="close-listing">
             <summary>إنهاء الإعلان نهائياً…</summary>
-            <p className="notice">لن يظهر الإعلان للزوار ولن تتمكن من تعديله بعد الإنهاء.</p>
+            <p className="notice">
+              لن تتمكن من تعديل الإعلان أو إعادة نشره بعد الإنهاء، وتختفي تفاصيله وصوره ورقمك عن الزوار. إن اخترت
+              «{value.context?.transactionIntent === "Sell" ? "تم البيع" : "تم التأجير"}» يخبر رابطه من يفتحه خلال 90 يوماً أن العقار{" "}
+              {value.context?.transactionIntent === "Sell" ? "بيع" : "أُجّر"}، ويذكر نوعه ومحافظته فقط.
+            </p>
             <form method="post" action={statusAction} className="toolbar">
               <input type="hidden" name="action" value="close" />
               <button className="button" type="submit" name="reason" value={value.context?.transactionIntent === "Sell" ? "Sold" : "Rented"}>
