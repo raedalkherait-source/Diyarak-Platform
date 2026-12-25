@@ -142,6 +142,12 @@ curl -s https://api.diyarak.app/health/ready
 
 ## 4. نشر تحديث
 
+خذ نسخة احتياطية أولاً، قبل `git pull`. إن انتهى الأمر بخطأ فلا تكمل التحديث:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh once
+```
+
 ```bash
 git pull
 ```
@@ -182,21 +188,60 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup ls -la /backups/db /backups/media
 ```
 
-استعادة قاعدة البيانات من نسخة معيّنة (أوقف الـAPI أولاً):
+حالة النسخ الاحتياطي (`healthy` تعني أن آخر نسخة من القاعدة ومن الصور حديثة):
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env ps backup
+```
+
+إن ظهرت `unhealthy` فاقرأ السبب:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --tail 50 backup
+```
+
+النسخة التي تفشل تُعاد محاولتها كل ساعة. وما دام النسخ يفشل تبقى آخر نسخة سليمة ولو تجاوزت 14 يوماً (ADR-0117).
+
+### استعادة قاعدة البيانات
+
+أوقف الـAPI والواجهة أولاً:
 
 ```bash
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env stop api portal
 ```
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup pg_restore --clean --if-exists --no-owner -d diyarak /backups/db/diyarak-<التاريخ>.dump
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh restore /backups/db/diyarak-<التاريخ>.dump
 ```
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env start api portal
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
 ```
 
-**جرّب الاستعادة على قاعدة اختبار مرة كل شهر على الأقل.** نسخة احتياطية لم تُجرَّب استعادتها لا يمكن الاعتماد عليها.
+- تُستعاد النسخة في قاعدة جديدة ثم تحل محل الحالية. إن فشلت الاستعادة لا يتغير شيء.
+- تبقى القاعدة السابقة باسم يبدأ بـ`diyarak_replaced_`، ويطبع الأمر اسمها. احذفها بعد التأكد من عمل الموقع، ففيها بيانات المستخدمين:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup dropdb <اسم-القاعدة-السابقة>
+```
+
+- تعود مع النسخة بيانات من حذف حسابه بعد أخذها. احذف حساباتهم من جديد.
+
+### استعادة الصور
+
+تعيد هذه الخطوة ملفات الصور من النسخة ولا تحذف الصور الأحدث منها:
+
+```bash
+docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:17-alpine tar -xzf /backups/media/media-<التاريخ>.tar.gz -C /media
+```
+
+### تجربة الاستعادة
+
+**جرّبها مرة كل شهر على الأقل.** نسخة احتياطية لم تُجرَّب استعادتها لا يمكن الاعتماد عليها. يستعيد هذا الأمر أحدث نسخة في قاعدة مؤقتة ثم يحذفها، ولا يمس الموقع:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh verify
+```
 
 ## 7. المراقبة اليومية
 
@@ -209,6 +254,7 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --t
 ما يجب متابعته:
 
 - **فشل إرسال الرموز:** أخطاء `identity.phone.delivery_failed` المتكررة تعني مشكلة لدى مزوّد الرسائل أو في رصيدك عنده.
+- **النسخ الاحتياطي:** يجب أن تكون حاوية `backup` بحالة `healthy` (القسم 6).
 - **مساحة القرص:** الصور والنسخ الاحتياطية تكبر مع الوقت.
 - **بلاغات المستخدمين:** راجعها يومياً من `/admin`.
 

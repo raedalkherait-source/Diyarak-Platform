@@ -113,6 +113,12 @@ services:
       - backups:/backups
       - media:/media:ro
     networks: [internal]
+    healthcheck:
+      # Unhealthy when the newest database or photo backup is too old.
+      test: ["CMD", "/bin/sh", "/backup.sh", "check"]
+      interval: 10m
+      timeout: 30s
+      start_period: 30m
     depends_on:
       postgres:
         condition: service_healthy
