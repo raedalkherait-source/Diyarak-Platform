@@ -18,7 +18,8 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
         int failedAttempts,
-        DateTimeOffset? consumedAt)
+        DateTimeOffset? consumedAt,
+        bool deliveryFailed)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(phoneNumber);
@@ -42,6 +43,7 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
         ExpiresAt = expiresAt;
         FailedAttempts = failedAttempts;
         ConsumedAt = consumedAt;
+        DeliveryFailed = deliveryFailed;
     }
 
     public PhoneNumber PhoneNumber { get; }
@@ -55,6 +57,9 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
     public int FailedAttempts { get; private set; }
 
     public DateTimeOffset? ConsumedAt { get; private set; }
+
+    /// <summary>No SMS provider took the message, so nobody received this code.</summary>
+    public bool DeliveryFailed { get; private set; }
 
     public static PhoneVerificationChallenge Issue(
         Guid id,
@@ -81,7 +86,8 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
             issuedAt,
             issuedAt.Add(lifetime),
             failedAttempts: 0,
-            consumedAt: null);
+            consumedAt: null,
+            deliveryFailed: false);
     }
 
     public static PhoneVerificationChallenge Restore(
@@ -91,7 +97,8 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
         int failedAttempts,
-        DateTimeOffset? consumedAt) =>
+        DateTimeOffset? consumedAt,
+        bool deliveryFailed = false) =>
         new(
             id,
             phoneNumber,
@@ -99,7 +106,10 @@ public sealed class PhoneVerificationChallenge : AggregateRoot<Guid>
             issuedAt,
             expiresAt,
             failedAttempts,
-            consumedAt);
+            consumedAt,
+            deliveryFailed);
+
+    public void MarkDeliveryFailed() => DeliveryFailed = true;
 
     public bool IsOpen(DateTimeOffset now) =>
         ConsumedAt is null &&

@@ -8,8 +8,12 @@ internal sealed class CapturingOtpSender : IOtpSender
 
     public bool Fail { get; set; }
 
+    /// <summary>Whether the last message could be cancelled with its request.</summary>
+    public bool Cancellable { get; private set; }
+
     public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
     {
+        Cancellable = cancellationToken.CanBeCanceled;
         if (Fail)
             throw new OtpDeliveryException("gateway down");
 

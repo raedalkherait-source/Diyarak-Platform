@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -21,4 +22,24 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
             record => record.QueuedAt < queuedBefore &&
                 !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey),
             cancellationToken);
+
+    public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)
+    {
+        IQueryable<PhoneVerificationChallengeRecord> codes = context.PhoneVerificationChallenges.AsNoTracking();
+
+        DateTimeOffset lastSent = await codes
+            .Where(code => !code.DeliveryFailed && (code.IssuedAt < sentBefore || code.ConsumedAt != null))
+            .MaxAsync(code => (DateTimeOffset?)code.IssuedAt, cancellationToken) ?? DateTimeOffset.MinValue;
+        DateTimeOffset lastUsed = await codes
+            .Where(code => code.ConsumedAt != null)
+            .MaxAsync(code => (DateTimeOffset?)code.IssuedAt, cancellationToken) ?? DateTimeOffset.MinValue;
+
+        return new SignInCodeState(
+            await codes
+                .Where(code => code.DeliveryFailed && code.IssuedAt > lastSent)
+                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken),
+            await codes
+                .Where(code => !code.DeliveryFailed && code.IssuedAt > lastUsed && code.IssuedAt < usableBefore)
+                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken));
+    }
 }
