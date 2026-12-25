@@ -1,5 +1,6 @@
 using System.Globalization;
 using Diyarak.Market.Application.Accounts;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace Diyarak.Api.Market;
 
@@ -34,16 +35,19 @@ public static class MarketAccountEndpointRouteBuilderExtensions
     internal static async Task<IResult> DeleteAsync(
         IAuthenticatedActorAccessor actorAccessor,
         DeleteAccountUseCase useCase,
+        IOutputCacheStore cache,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         httpContext.Response.Headers.CacheControl = "no-store";
 
         Result result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return result.IsSuccess
-            ? Results.NoContent()
-            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        // The reviews the user wrote disappear from public pages at once, like the rest.
+        await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
+        return Results.NoContent();
     }
 
     internal static async Task<IResult> ExportAsync(

@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using Diyarak.Market.Application.Accounts;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Reviews;
+using Diyarak.Market.Company;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -38,6 +40,20 @@ public sealed class AccountEndpointTests
         Assert.Equal(["listings/a.jpg"], factory.Storage.Deleted);
     }
 
+    [Fact]
+    public async Task Deleting_the_account_clears_the_users_reviews_from_the_public_cache()
+    {
+        using var factory = new TestApiFactory(AccountErasureStatus.Erased);
+        using HttpClient visitor = factory.CreateClient();
+        string reviews = $"/api/market/public/reviews?subjectId={ReviewUntilErased.SubjectId}";
+        Assert.Contains(ReviewUntilErased.Comment, await visitor.GetStringAsync(reviews), StringComparison.Ordinal);
+
+        using HttpClient client = factory.ClientFor(UserId);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/account")).StatusCode);
+
+        Assert.DoesNotContain(ReviewUntilErased.Comment, await visitor.GetStringAsync(reviews), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(AccountErasureStatus.AgencyOwned, "market.account_delete.agency_owned")]
     [InlineData(AccountErasureStatus.ConcurrentModification, "market.account_delete.concurrent_modification")]
@@ -66,7 +82,33 @@ public sealed class AccountEndpointTests
             services.AddSingleton<IAccountErasureStore>(Erasure);
             services.RemoveAll<IListingPhotoStorage>();
             services.AddSingleton<IListingPhotoStorage>(Storage);
+            services.RemoveAll<IReviewRepository>();
+            services.AddSingleton<IReviewRepository>(new ReviewUntilErased(Erasure));
         }
+    }
+
+    /// <summary>One review the user wrote, gone once the account is erased.</summary>
+    private sealed class ReviewUntilErased(RecordingErasureStore erasure) : IReviewRepository
+    {
+        public const string Comment = "good work";
+
+        public static readonly Guid SubjectId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+        private readonly Review _review =
+            Review.Create(Guid.NewGuid(), UserId, SubjectId, ReviewSubjectType.Contractor, 5, Comment, DateTimeOffset.UtcNow);
+
+        public Task<IReadOnlyList<Review>> ListBySubjectAsync(Guid subjectId, int offset, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Review>>(erasure.ErasedUsers.Count == 0 ? [_review] : []);
+
+        public Task<Review?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Review?> FindByAuthorAndSubjectAsync(Guid authorUserId, Guid subjectId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task AddAsync(Review review, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class RecordingErasureStore(AccountErasure outcome) : IAccountErasureStore

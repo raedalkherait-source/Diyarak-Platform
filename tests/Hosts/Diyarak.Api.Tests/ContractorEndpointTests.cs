@@ -200,6 +200,25 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
+    public async Task Unpublishing_takes_the_profile_off_the_public_routes_at_once()
+    {
+        using var factory = new TestApiFactory();
+        Contractor contractor = factory.SeedPublishedContractor(UserId);
+        using HttpClient visitor = factory.CreateClient();
+        string profile = $"/api/market/public/contractors/{contractor.Id}";
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(profile)).StatusCode);
+        Assert.Contains(contractor.Id.ToString(), await visitor.GetStringAsync("/api/market/public/contractors"), StringComparison.Ordinal);
+
+        using HttpClient owner = factory.ClientFor(UserId);
+        HttpResponseMessage unpublished = await owner.PutAsJsonAsync(
+            $"/api/market/contractor/{contractor.Id}/publish", new { contractor.Version, Publish = false });
+
+        Assert.Equal(HttpStatusCode.OK, unpublished.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(profile)).StatusCode);
+        Assert.DoesNotContain(contractor.Id.ToString(), await visitor.GetStringAsync("/api/market/public/contractors"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Delete_unpublished_returns_204()
     {
         using var factory = new TestApiFactory();

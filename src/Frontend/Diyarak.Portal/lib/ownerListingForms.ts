@@ -1,5 +1,4 @@
-import { revalidatePath, revalidateTag } from "next/cache";
-import { publicListingsTag } from "@/lib/api";
+import { revalidatePath } from "next/cache";
 import { errorMessage } from "@/lib/errors";
 import { listingPage } from "@/lib/formPost";
 import type { FormReply } from "@/lib/formReply";
@@ -10,6 +9,7 @@ import {
   type ManagementProperty,
 } from "@/lib/listingForm";
 import { managementFetch } from "@/lib/managementApi";
+import { refreshPublicPages } from "@/lib/publicCache";
 
 /**
  * The forms of the owner's listing page, run by the route handlers under app/my/listings/[id]/
@@ -29,8 +29,7 @@ function versionOf(form: FormData): number | null {
 function listingChanged(listingId: string): void {
   revalidatePath("/my");
   revalidatePath(`/my/listings/${listingId}`);
-  revalidatePath(`/listings/${listingId}`);
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
 }
 
 /** Edits offer, headline, price and contact. */

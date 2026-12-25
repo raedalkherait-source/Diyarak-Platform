@@ -9,8 +9,8 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("List public off-plan projects").WithName("ListPublicOffPlanProjects");
-        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Off-Plan Projects").WithSummary("Get a public off-plan project").WithName("GetPublicOffPlanProject");
+        endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().WithTags("Off-Plan Projects").WithSummary("List public off-plan projects").WithName("ListPublicOffPlanProjects");
+        endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().WithTags("Off-Plan Projects").WithSummary("Get a public off-plan project").WithName("GetPublicOffPlanProject");
 
         endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("List my off-plan projects").WithName("ListMyOffPlanProjects");
         endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project").WithName("CreateOffPlanProject");

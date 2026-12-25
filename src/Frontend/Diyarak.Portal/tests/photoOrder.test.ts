@@ -6,7 +6,6 @@ const cache = vi.hoisted(() => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(
 vi.mock("@/lib/managementApi", () => ({ managementFetch: api.managementFetch }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => api.token }));
 vi.mock("next/cache", () => cache);
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 
 const { isPhotoMove, movedOrder, photoFormAction, photosPage } = await import("@/lib/photoOrder");
 const { GET, POST } = await import("@/app/my/listings/[id]/photos/route");
@@ -66,8 +65,7 @@ describe("photo buttons route", () => {
     expect(response.headers.get("location")).toBe(`/my/listings/${id}#photos`);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(api.managementFetch).toHaveBeenLastCalledWith(`${photosUrl}/order`, { method: "PUT", json: { photoIds: [c, a, b] } });
-    expect(cache.revalidatePath).toHaveBeenCalledWith(`/listings/${id}`);
-    expect(cache.revalidateTag).toHaveBeenCalledWith("public-listings");
+    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages");
   });
 
   it("saves nothing when the photo is already where it was asked to go", async () => {

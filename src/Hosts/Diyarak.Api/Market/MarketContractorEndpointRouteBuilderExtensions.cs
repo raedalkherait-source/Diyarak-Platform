@@ -9,8 +9,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("List public contractors").WithName("ListPublicContractors");
-        endpoints.MapGet("/api/market/public/contractors/{contractorId}", GetPublicAsync).AllowAnonymous().CacheOutput("Public").WithTags("Contractors").WithSummary("Get a published contractor profile").WithName("GetPublicContractor");
+        endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().WithTags("Contractors").WithSummary("List public contractors").WithName("ListPublicContractors");
+        endpoints.MapGet("/api/market/public/contractors/{contractorId}", GetPublicAsync).AllowAnonymous().WithTags("Contractors").WithSummary("Get a published contractor profile").WithName("GetPublicContractor");
 
         endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Get my contractor profile").WithName("GetMyContractor");
         endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile").WithName("CreateContractor");

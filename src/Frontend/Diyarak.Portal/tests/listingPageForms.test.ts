@@ -7,7 +7,6 @@ const cache = vi.hoisted(() => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(
 vi.mock("@/lib/managementApi", () => ({ managementFetch: api.managementFetch }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => api.token }));
 vi.mock("next/cache", () => cache);
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 
 const { nextLoad } = await import("@/lib/formClient");
 const { propertyFormValues } = await import("@/lib/listingForm");
@@ -119,8 +118,7 @@ describe("edit form route", () => {
     expect(path).toBe(`/api/market/listings/${id}`);
     expect(init.method).toBe("PATCH");
     expect(init.json).toMatchObject({ version: 7, headline: "شقة للبيع في حلب", price: { isOnRequest: false, amount: 75000, currency: "USD" } });
-    expect(cache.revalidatePath).toHaveBeenCalledWith(`/listings/${id}`);
-    expect(cache.revalidateTag).toHaveBeenCalledWith("public-listings");
+    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages");
   });
 
   it("returns field errors and the typed values without calling the API", async () => {

@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
-import { publicListingsTag } from "@/lib/api";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
 import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost } from "@/lib/managementApi";
+import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
@@ -110,7 +110,7 @@ export async function deleteAccount(_state: DeleteAccountState, form: FormData):
   }
 
   await clearSession();
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   redirect("/login?accountDeleted=1");
 }
 
@@ -155,7 +155,7 @@ export async function openSavedSearch(searchId: string, href: string): Promise<v
   await managementFetch(`/api/market/saved-searches/${searchId}/seen`, { method: "POST" });
   revalidatePath("/my/searches");
   // The "new" count came from live data; show the same listings rather than a cached page.
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   redirect(href);
 }
 
@@ -205,7 +205,7 @@ export async function closeAgency(version: number, _state: CloseAgencyState, for
 
   revalidatePath("/my");
   revalidatePath("/my/agency");
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   redirect("/my/agency?notice=closed");
 }
 
@@ -224,7 +224,7 @@ export async function saveAgency(version: number | null, _state: AgencyFormState
   if (!result.ok) return { status: "error", message: agencyMessages[result.code ?? ""] ?? errorMessage(result.code, result.status), values };
 
   revalidatePath("/my/agency");
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   redirect("/my/agency?notice=saved");
 }
 
@@ -325,7 +325,7 @@ export async function updateOffPlanProject(projectId: string, _state: OffPlanPro
   const payload = { ...parseOffPlanForm(form), expectedVersion };
   const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "PUT", json: payload });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
-  revalidateProject(projectId);
+  projectsChanged();
   return { status: "saved", message: "تم حفظ التعديلات." };
 }
 
@@ -334,16 +334,15 @@ function failedTo(page: string, result: { status: number; code: string | null })
   redirect(`${page}?error=${encodeURIComponent(result.code ?? String(result.status))}`);
 }
 
-function revalidateProject(projectId: string): void {
+function projectsChanged(): void {
   revalidatePath("/my/projects");
-  revalidatePath("/projects");
-  revalidatePath(`/projects/${projectId}`);
+  refreshPublicPages();
 }
 
 export async function toggleOffPlanPublish(projectId: string, expectedVersion: number, publish: boolean): Promise<void> {
   if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
   const result = await managementFetch(`/api/market/offplan/${projectId}/publish`, { method: "PUT", json: { expectedVersion, publish } });
-  revalidateProject(projectId);
+  projectsChanged();
   if (!result.ok) failedTo("/my/projects", result);
   redirect(`/my/projects?notice=${publish ? "published" : "unpublished"}`);
 }
@@ -352,7 +351,7 @@ export async function deleteOffPlanProject(projectId: string, form: FormData): P
   if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
   if (form.get("confirm") !== "yes") failedTo("/my/projects", { status: 400, code: "confirm_required" });
   const result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "DELETE" });
-  revalidateProject(projectId);
+  projectsChanged();
   if (!result.ok) failedTo("/my/projects", result);
   redirect("/my/projects?notice=deleted");
 }
@@ -398,20 +397,19 @@ export async function updateContractor(contractorId: string, _state: ContractorF
   const payload = parseContractorForm(form);
   const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
-  revalidateContractor(contractorId);
+  contractorChanged();
   return { status: "saved", message: "تم حفظ التعديلات." };
 }
 
-function revalidateContractor(contractorId: string): void {
+function contractorChanged(): void {
   revalidatePath("/my/contractor");
-  revalidatePath("/contractors");
-  revalidatePath(`/contractors/${contractorId}`);
+  refreshPublicPages();
 }
 
 export async function toggleContractorPublish(contractorId: string, expectedVersion: number, publish: boolean): Promise<void> {
   if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
   const result = await managementFetch(`/api/market/contractor/${contractorId}/publish`, { method: "PUT", json: { version: expectedVersion, publish } });
-  revalidateContractor(contractorId);
+  contractorChanged();
   if (!result.ok) failedTo("/my/contractor", result);
   redirect(`/my/contractor?notice=${publish ? "published" : "unpublished"}`);
 }
@@ -420,7 +418,7 @@ export async function deleteContractor(contractorId: string, form: FormData): Pr
   if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
   if (form.get("confirm") !== "yes") failedTo("/my/contractor", { status: 400, code: "confirm_required" });
   const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "DELETE" });
-  revalidateContractor(contractorId);
+  contractorChanged();
   if (!result.ok) failedTo("/my/contractor", result);
   redirect("/my/contractor?notice=deleted");
 }
@@ -459,7 +457,7 @@ export async function submitReview(
     return { formError: messages[result.code ?? ""] ?? "حدث خطأ أثناء إرسال التقييم." };
   }
 
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   return { success: true };
 }
 
@@ -472,6 +470,6 @@ export async function deleteReview(reviewId: string): Promise<{ ok: boolean; err
     return { ok: false, error: "حدث خطأ أثناء حذف التقييم." };
   }
 
-  revalidateTag(publicListingsTag);
+  refreshPublicPages();
   return { ok: true };
 }

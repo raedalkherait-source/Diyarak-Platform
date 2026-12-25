@@ -16,9 +16,21 @@ export function timeoutFrom(value: string | undefined, fallbackMs: number): numb
  * Calls fetch with a deadline. A network failure or an expired deadline is logged and surfaced as
  * {@link ApiUnavailableError}, so a slow API never leaves a page streaming forever.
  */
-export async function fetchWithDeadline(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+export function fetchWithDeadline(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  return withDeadline(url, timeoutMs, (signal) => fetch(url, { ...init, signal }));
+}
+
+/** Like {@link fetchWithDeadline}, with the whole body read within the same deadline. */
+export function fetchTextWithDeadline(url: string, init: RequestInit, timeoutMs: number): Promise<{ status: number; body: string }> {
+  return withDeadline(url, timeoutMs, async (signal) => {
+    const response = await fetch(url, { ...init, signal });
+    return { status: response.status, body: await response.text() };
+  });
+}
+
+async function withDeadline<T>(url: string, timeoutMs: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    return await work(AbortSignal.timeout(timeoutMs));
   } catch (error) {
     const reason =
       error instanceof DOMException && error.name === "TimeoutError"

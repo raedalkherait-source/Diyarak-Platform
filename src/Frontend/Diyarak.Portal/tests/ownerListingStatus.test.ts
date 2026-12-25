@@ -7,7 +7,6 @@ const api = vi.hoisted(() => ({ managementFetch: vi.fn(), token: "owner-token" a
 vi.mock("@/lib/managementApi", () => ({ managementFetch: api.managementFetch }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => api.token }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
-vi.mock("@/lib/api", () => ({ publicListingsTag: "public-listings" }));
 
 const { GET, POST } = await import("@/app/my/listings/[id]/status/route");
 
