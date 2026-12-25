@@ -2,9 +2,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatArea, formatFloor, formatLocation, formatPrice, photoSrc } from "@/lib/format";
 import { categoryLabels, label, transactionIntentLabels } from "@/lib/labels";
+import { cardPhotoSizes } from "@/lib/photoPreview";
 import type { PublicListing } from "@/lib/types";
 
-export function ListingCard({ listing, priority = false }: { listing: PublicListing; priority?: boolean }) {
+interface ListingCardProps {
+  listing: PublicListing;
+  priority?: boolean;
+  /** How wide the photo is shown, where the grid differs from the search page's. */
+  sizes?: string;
+}
+
+export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes }: ListingCardProps) {
   const cover = listing.photos[0];
   const property = listing.property;
   const facts = [
@@ -24,8 +32,7 @@ export function ListingCard({ listing, priority = false }: { listing: PublicList
               alt={listing.headline}
               fill
               loading={priority ? "eager" : "lazy"}
-              sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 300px"
-              quality={70}
+              sizes={sizes}
             />
           ) : (
             <div className="placeholder">لا توجد صور</div>

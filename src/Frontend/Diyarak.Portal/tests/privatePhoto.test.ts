@@ -9,8 +9,8 @@ vi.mock("@/lib/managementApi", () => ({ apiBaseUrl: () => "http://api.test" }));
 
 const { GET: ownerPhoto } = await import("@/app/my/photo/[listingId]/[photoId]/route");
 const { GET: moderatorPhoto } = await import("@/app/admin/photo/[listingId]/[photoId]/route");
-const { photoGridSizes, previewSources, previewWidth } = await import("@/lib/photoPreview");
-const { maximumResizedPixels, maximumResizedPngPixels } = await import("@/lib/privatePhoto");
+const { photoGridSizes, previewSources, previewWidths, requestedWidth } = await import("@/lib/photoPreview");
+const { maximumResizedPixels, maximumResizedPngPixels } = await import("@/lib/photoResize");
 
 const portal = join(__dirname, "..");
 const listingId = "042ecc0e-8025-4104-948b-3d89c06756ed";
@@ -36,7 +36,7 @@ beforeAll(async () => {
 });
 
 function get(handler: typeof ownerPhoto, query = "", ids = { listingId, photoId }): Promise<Response> {
-  return handler(new Request(`http://portal.test/my/photo/${ids.listingId}/${ids.photoId}${query}`), {
+  return handler(new Request(`http://portal.test/my/photo/${ids.listingId}/${ids.photoId}${query}`, { headers: { "X-Forwarded-For": "203.0.113.7" } }), {
     params: Promise.resolve(ids),
   });
 }
@@ -53,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("private photo previews", () => {
@@ -66,7 +67,9 @@ describe("private photo previews", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, max-age=86400");
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(`http://api.test/api/market/listings/${listingId}/photos/${photoId}/content`);
-    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer token-1");
+    const sent = init?.headers as Record<string, string>;
+    expect(sent.Authorization).toBe("Bearer token-1");
+    expect(sent["X-Forwarded-For"]).toBe("203.0.113.7");
 
     const body = Buffer.from(await response.arrayBuffer());
     expect(Number(response.headers.get("Content-Length"))).toBe(body.byteLength);
@@ -125,12 +128,33 @@ describe("private photo previews", () => {
     ]);
   });
 
-  it("answer every preview when a page asks for many at once", async () => {
-    fetchMock.mockImplementation(async () => photo(camera));
+  it("answer every preview when a page asks for many at once, reading two photos at a time", async () => {
+    let started = 0;
+    const answers: (() => void)[] = [];
+    fetchMock.mockImplementation(async () => {
+      started++;
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return photo(camera);
+    });
 
-    const responses = await Promise.all(Array.from({ length: 6 }, () => get(ownerPhoto, "?w=320")));
+    const page = Promise.all(Array.from({ length: 6 }, () => get(ownerPhoto, "?w=320")));
+    await vi.waitFor(() => expect(started).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(started).toBe(2);
 
-    expect(responses.map((r) => r.headers.get("Content-Type"))).toEqual(Array(6).fill("image/webp"));
+    const api = setInterval(() => answers.splice(0).forEach((answer) => answer()), 1);
+    expect((await page).map((r) => r.headers.get("Content-Type"))).toEqual(Array(6).fill("image/webp"));
+    clearInterval(api);
+  });
+
+  it("answer 503, not kept by the browser, when the API cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    const response = await get(ownerPhoto, "?w=320");
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("refuse other widths, bad ids and visitors without a session before asking the API", async () => {
@@ -160,9 +184,9 @@ describe("photo grid sources", () => {
       src: "/my/photo/a/b?w=320",
       srcSet: "/my/photo/a/b?w=320 320w, /my/photo/a/b?w=640 640w",
     });
-    expect(previewWidth(new URLSearchParams("w=640"))).toBe(640);
-    expect(previewWidth(new URLSearchParams(""))).toBeNull();
-    expect(previewWidth(new URLSearchParams("w=640.0"))).toBe("invalid");
+    expect(requestedWidth(new URLSearchParams("w=640"), previewWidths)).toBe(640);
+    expect(requestedWidth(new URLSearchParams(""), previewWidths)).toBeNull();
+    expect(requestedWidth(new URLSearchParams("w=640.0"), previewWidths)).toBe("invalid");
   });
 
   it("are used by the owner's and the moderator's photo grids", () => {

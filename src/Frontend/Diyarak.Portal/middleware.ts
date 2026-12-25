@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { forwardedFor } from "@/lib/contact";
 import { accessCookie, cookieOptions, needsRenewal, refreshCookie, type SessionTokens } from "@/lib/sessionCookies";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
@@ -12,11 +13,11 @@ type Renewal =
   | { kind: "unavailable" }
   | { kind: "none" };
 
-async function renew(refreshToken: string): Promise<Renewal> {
+async function renew(refreshToken: string, request: NextRequest): Promise<Renewal> {
   try {
     const response = await fetch(`${apiUrl}/api/auth/session/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...forwardedFor(request.headers) },
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",
     });
@@ -56,7 +57,7 @@ export async function middleware(request: NextRequest) {
   let renewal: Renewal = { kind: "none" };
 
   if (refresh && needsRenewal(access, now)) {
-    renewal = await renew(refresh);
+    renewal = await renew(refresh, request);
     if (renewal.kind === "renewed") {
       request.cookies.set(accessCookie, renewal.tokens.accessToken);
       if (renewal.tokens.refreshToken) request.cookies.set(refreshCookie, renewal.tokens.refreshToken);

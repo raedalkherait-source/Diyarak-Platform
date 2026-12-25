@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { photoSrc } from "@/lib/format";
+import { fullScreenPhotoSizes, galleryPhotoSizes } from "@/lib/photoPreview";
 import type { PublicListingPhoto } from "@/lib/types";
 
 export function Gallery({ listingId, photos, title }: { listingId: string; photos: PublicListingPhoto[]; title: string }) {
@@ -64,8 +65,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
             alt=""
             fill
             priority={index === 0}
-            sizes="(max-width: 900px) 100vw, 800px"
-            quality={75}
+            sizes={galleryPhotoSizes}
           />
         </button>
         {photos.length > 1 ? (
@@ -86,7 +86,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
                 aria-label={`عرض الصورة ${photoIndex + 1}`}
                 onClick={() => setIndex(photoIndex)}
               >
-                <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" quality={60} />
+                <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" />
               </button>
             </div>
           ))}
@@ -101,8 +101,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
               src={photoSrc(listingId, current.photoId)}
               alt={`${title} — صورة ${index + 1} من ${photos.length}`}
               fill
-              sizes="100vw"
-              quality={85}
+              sizes={fullScreenPhotoSizes}
               style={{ objectFit: "contain" }}
             />
           </div>

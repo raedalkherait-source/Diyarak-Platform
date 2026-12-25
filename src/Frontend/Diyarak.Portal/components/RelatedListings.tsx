@@ -1,4 +1,5 @@
 import { orNull, searchListings } from "@/lib/api";
+import { relatedPhotoSizes } from "@/lib/photoPreview";
 import { ListingCard } from "./ListingCard";
 
 interface RelatedListingsProps {
@@ -27,7 +28,7 @@ export async function RelatedListings({ listingId, governorate, category, transa
       <h2>إعلانات مشابهة</h2>
       <div className="related-grid">
         {related.map((listing) => (
-          <ListingCard key={listing.listingId} listing={listing} />
+          <ListingCard key={listing.listingId} listing={listing} sizes={relatedPhotoSizes} />
         ))}
       </div>
     </section>

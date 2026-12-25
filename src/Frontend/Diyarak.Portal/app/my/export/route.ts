@@ -1,3 +1,4 @@
+import { forwardedFor } from "@/lib/contact";
 import { apiBaseUrl } from "@/lib/managementApi";
 import { fetchWithDeadline, timeoutFrom } from "@/lib/resilience";
 import { getSessionToken } from "@/lib/session";
@@ -13,7 +14,7 @@ function redirectTo(location: string): Response {
  * Downloads the signed-in user's data export (ADR-0082). The API builds the file; this route only
  * adds the session token, so the token never reaches the browser.
  */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const token = await getSessionToken();
   if (!token) return redirectTo("/login?next=/my/settings");
 
@@ -22,7 +23,7 @@ export async function GET(): Promise<Response> {
   try {
     response = await fetchWithDeadline(
       `${apiBaseUrl()}/api/account/export`,
-      { headers: { Accept: "application/json", Authorization: `Bearer ${token}` }, cache: "no-store" },
+      { headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...forwardedFor(request.headers) }, cache: "no-store" },
       exportTimeoutMs,
     );
     body = await response.text();

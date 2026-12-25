@@ -6,13 +6,13 @@ const nextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   reactStrictMode: true,
   images: {
-    // Public listing photos are resized and re-encoded (AVIF/WebP) by the portal, which matters
-    // on slow mobile connections. Photo URLs are immutable, so optimized variants can be cached long.
-    localPatterns: [{ pathname: "/media/listings/**" }],
-    formats: ["image/avif", "image/webp"],
+    // next/image asks the listing photo route for each width, and the route resizes (ADR-0112).
+    // This turns off Next's own optimizer, which kept serving resized photos of ended listings.
+    // The route answers only these widths: keep them equal to lib/photoPreview.ts.
+    loader: "custom",
+    loaderFile: "./lib/photoLoader.ts",
     deviceSizes: [360, 480, 640, 828, 1080, 1280, 1600],
     imageSizes: [96, 160, 256],
-    minimumCacheTTL: 31536000,
   },
   experimental: {
     // Photo uploads post one file per request to a route handler (API limit: 10 MB, ADR-0100).

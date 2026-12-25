@@ -84,6 +84,18 @@ public sealed class ClientRateLimitingServiceCollectionExtensionsTests
         Assert.Contains("Contact", ex.Message);
     }
 
+    [Theory]
+    [InlineData("RateLimiting:Photo:PermitLimit")]
+    [InlineData("RateLimiting:Photo:WindowSeconds")]
+    public void Throws_when_photo_limits_are_non_positive(string key)
+    {
+        var services = new ServiceCollection();
+        IConfiguration config = Build(new Dictionary<string, string?> { [key] = "0" });
+
+        var ex = Assert.Throws<InvalidOperationException>(() => services.AddClientRateLimiting(config));
+        Assert.Contains("Photo", ex.Message);
+    }
+
     [Fact]
     public void Accepts_custom_positive_limits()
     {
@@ -109,6 +121,8 @@ public sealed class ClientRateLimitingServiceCollectionExtensionsTests
         Assert.Equal(900, ClientRateLimitingServiceCollectionExtensions.DefaultOtpWindowSeconds);
         Assert.Equal(30, ClientRateLimitingServiceCollectionExtensions.DefaultContactPermitLimit);
         Assert.Equal(900, ClientRateLimitingServiceCollectionExtensions.DefaultContactWindowSeconds);
+        Assert.Equal(600, ClientRateLimitingServiceCollectionExtensions.DefaultPhotoPermitLimit);
+        Assert.Equal(60, ClientRateLimitingServiceCollectionExtensions.DefaultPhotoWindowSeconds);
     }
 
     [Fact]
@@ -118,6 +132,7 @@ public sealed class ClientRateLimitingServiceCollectionExtensionsTests
         Assert.Equal("contact", ClientRateLimitingServiceCollectionExtensions.ContactPolicy);
         Assert.Equal("report", ClientRateLimitingServiceCollectionExtensions.ReportPolicy);
         Assert.Equal("view", ClientRateLimitingServiceCollectionExtensions.ViewPolicy);
+        Assert.Equal("photo", ClientRateLimitingServiceCollectionExtensions.PhotoPolicy);
     }
 
     private static IConfiguration Build(Dictionary<string, string?> data) =>
