@@ -55,7 +55,7 @@ internal sealed class InMemoryIdentityStore
     public Task<UserSession?> FindAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(
             Sessions.TryGetValue(sessionId, out UserSession? session)
-                ? UserSession.Restore(session.Id, session.UserId, session.CurrentTokenHash, session.PreviousTokenHash, session.CreatedAt, session.LastRotatedAt, session.ExpiresAt, session.RevokedAt, session.Device)
+                ? UserSession.Restore(session.Id, session.UserId, session.CurrentTokenHash, session.PreviousTokenHash, session.ReplacedTokenHash, session.CreatedAt, session.LastRotatedAt, session.ExpiresAt, session.RevokedAt, session.Device)
                 : null);
 
     public Task UpdateAsync(UserSession session, CancellationToken cancellationToken = default)

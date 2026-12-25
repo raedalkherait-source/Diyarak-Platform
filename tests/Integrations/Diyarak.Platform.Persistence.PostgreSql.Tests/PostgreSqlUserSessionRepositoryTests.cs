@@ -28,7 +28,7 @@ public sealed class PostgreSqlUserSessionRepositoryTests
             Assert.Equal(session.UserId, loaded.UserId);
             Assert.Equal(session.ExpiresAt, loaded.ExpiresAt);
 
-            loaded.Refresh(true, false, "hash-2", Now.AddDays(1));
+            loaded.Refresh(true, false, false, "hash-2", Now.AddDays(1));
             await repository.UpdateAsync(loaded);
             Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
         }
@@ -38,7 +38,22 @@ public sealed class PostgreSqlUserSessionRepositoryTests
             UserSession reloaded = (await new PostgreSqlUserSessionRepository(context).FindAsync(session.Id))!;
             Assert.Equal("hash-2", reloaded.CurrentTokenHash);
             Assert.Equal("hash-1", reloaded.PreviousTokenHash);
+            Assert.Null(reloaded.ReplacedTokenHash);
             Assert.Equal(Now.AddDays(1), reloaded.LastRotatedAt);
+
+            // The answer was lost, so the device comes back with the previous token.
+            var repository = new PostgreSqlUserSessionRepository(context);
+            reloaded.Refresh(false, true, false, "hash-3", Now.AddDays(1).AddMinutes(1));
+            await repository.UpdateAsync(reloaded);
+            Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
+        }
+
+        await using (PlatformDbContext context = Create(database))
+        {
+            var repository = new PostgreSqlUserSessionRepository(context);
+            UserSession found = (await repository.FindAsync(session.Id))!;
+            Assert.Equal(("hash-3", "hash-1", "hash-2"), (found.CurrentTokenHash, found.PreviousTokenHash, found.ReplacedTokenHash));
+            Assert.Equal("hash-2", Assert.Single(await repository.ListActiveAsync(session.UserId, Now.AddDays(1).AddMinutes(1))).ReplacedTokenHash);
         }
     }
 
@@ -61,8 +76,8 @@ public sealed class PostgreSqlUserSessionRepositoryTests
 
         UserSession a = (await firstRepository.FindAsync(session.Id))!;
         UserSession b = (await secondRepository.FindAsync(session.Id))!;
-        a.Refresh(true, false, "hash-a", Now);
-        b.Refresh(true, false, "hash-b", Now);
+        a.Refresh(true, false, false, "hash-a", Now);
+        b.Refresh(true, false, false, "hash-b", Now);
 
         await firstRepository.UpdateAsync(a);
         Assert.True(await new PostgreSqlIdentityUnitOfWork(first).SaveChangesAsync());

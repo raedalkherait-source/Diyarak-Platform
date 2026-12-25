@@ -30,6 +30,7 @@ internal sealed class UserSessionRecordConfiguration : IEntityTypeConfiguration<
         builder.Property(record => record.CurrentTokenHash)
             .HasColumnName("current_token_hash").HasColumnType("text").IsRequired().IsConcurrencyToken();
         builder.Property(record => record.PreviousTokenHash).HasColumnName("previous_token_hash").HasColumnType("text");
+        builder.Property(record => record.ReplacedTokenHash).HasColumnName("replaced_token_hash").HasColumnType("text");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.LastRotatedAt).HasColumnName("last_rotated_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone");
