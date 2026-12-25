@@ -67,5 +67,11 @@ internal sealed class PhoneVerificationChallengeRecordConfiguration
             .HasColumnName("consumed_at")
             .HasColumnType("timestamp with time zone")
             .IsConcurrencyToken();
+
+        // The default lets the previous release keep inserting while an update rolls out.
+        builder.Property(record => record.DeliveryFailed)
+            .HasColumnName("delivery_failed")
+            .HasColumnType("boolean")
+            .HasDefaultValue(false);
     }
 }

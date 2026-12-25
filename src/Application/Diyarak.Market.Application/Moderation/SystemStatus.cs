@@ -7,6 +7,11 @@ public sealed record BackupState(DateTimeOffset SucceededAt, DateTimeOffset DueA
 
 public sealed record BackupStates(BackupState? Database, BackupState? Photos);
 
+/// <summary>Sign-in codes of the last day, which is as long as they are kept (ADR-0097), as numbers of phones.</summary>
+/// <param name="FailedPhones">Phones whose code no SMS provider took, since the last code one did take.</param>
+/// <param name="UnusedPhones">Phones that were sent a code nobody used, since the last code somebody used.</param>
+public sealed record SignInCodeState(int FailedPhones, int UnusedPhones);
+
 public sealed record StorageSpace(long FreeBytes, long TotalBytes);
 
 public interface ISystemStatusStore
@@ -15,6 +20,12 @@ public interface ISystemStatusStore
 
     /// <summary>Photo files that were queued for deletion before <paramref name="queuedBefore"/> and are still there.</summary>
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A code newer than <paramref name="sentBefore"/> may still be on its way to the provider, and
+    /// one newer than <paramref name="usableBefore"/> may still be used.
+    /// </summary>
+    public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Space on the disk that holds the photos; on a single server also the database and backups.</summary>
@@ -33,6 +44,8 @@ public enum SystemProblem
     PhotoBackupLate = 4,
     DiskAlmostFull = 5,
     PhotoFilesStuck = 6,
+    SignInCodesFailing = 7,
+    SignInCodesUnused = 8,
 }
 
 public sealed record SystemStatus(
@@ -40,7 +53,8 @@ public sealed record SystemStatus(
     DateTimeOffset? DatabaseBackupAt,
     DateTimeOffset? PhotoBackupAt,
     StorageSpace? Space,
-    int StuckPhotoFiles);
+    int StuckPhotoFiles,
+    SignInCodeState SignInCodes);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
 public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider)
@@ -53,6 +67,21 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     /// <summary>A queued photo file has been tried at least twice by then (ADR-0116).</summary>
     public static readonly TimeSpan StuckAfter = TimeSpan.FromHours(4);
 
+    /// <summary>One phone can fail for its own reasons, such as a number the provider does not serve.</summary>
+    public const int MinimumFailedPhones = 2;
+
+    /// <summary>
+    /// People do give up on a code. This many in a row who all do suggests that messages a provider
+    /// accepts do not arrive.
+    /// </summary>
+    public const int MinimumUnusedPhones = 5;
+
+    /// <summary>Longer than every provider's timeout together.</summary>
+    public static readonly TimeSpan SendingTime = TimeSpan.FromMinutes(1);
+
+    /// <summary>Longer than a code can be used.</summary>
+    public static readonly TimeSpan UnusedAfter = TimeSpan.FromMinutes(10);
+
     public async Task<SystemStatus> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -60,7 +89,13 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         int stuck = await store.CountPhotoFileDeletionsAsync(now - StuckAfter, cancellationToken);
         StorageSpace? disk = space.Read();
 
+        SignInCodeState codes = await store.GetSignInCodesAsync(now - SendingTime, now - UnusedAfter, cancellationToken);
+
         List<SystemProblem> problems = [];
+        if (codes.FailedPhones >= MinimumFailedPhones)
+            problems.Add(SystemProblem.SignInCodesFailing);
+        if (codes.UnusedPhones >= MinimumUnusedPhones)
+            problems.Add(SystemProblem.SignInCodesUnused);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
         AddBackupProblem(backups.Photos, SystemProblem.PhotoBackupMissing, SystemProblem.PhotoBackupLate);
         if (disk is not null && (disk.FreeBytes < MinimumFreeBytes || disk.FreeBytes < disk.TotalBytes * MinimumFreeShare))
@@ -68,7 +103,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes);
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

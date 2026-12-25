@@ -76,7 +76,20 @@ public sealed class PhoneAuthenticationUseCaseTests
         Result<DateTimeOffset> result = await CreateRequest().ExecuteAsync(Phone);
 
         Assert.Equal(PhoneAuthenticationErrors.DeliveryFailed, result.Error);
-        Assert.Single(_store.Challenges);
+        Assert.True(Assert.Single(_store.Challenges).Value.DeliveryFailed);
+        Assert.Equal(2, _store.SaveCount);
+    }
+
+    [Fact]
+    public async Task A_sent_code_is_not_marked_and_a_leaving_visitor_does_not_cancel_it()
+    {
+        using var visitor = new CancellationTokenSource();
+
+        Result<DateTimeOffset> result = await CreateRequest().ExecuteAsync(Phone, visitor.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(_sender.Cancellable);
+        Assert.False(Assert.Single(_store.Challenges).Value.DeliveryFailed);
     }
 
     [Fact]

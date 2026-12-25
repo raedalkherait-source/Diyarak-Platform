@@ -15,4 +15,6 @@ internal sealed class PhoneVerificationChallengeRecord
     public int FailedAttempts { get; set; }
 
     public DateTimeOffset? ConsumedAt { get; set; }
+
+    public bool DeliveryFailed { get; set; }
 }

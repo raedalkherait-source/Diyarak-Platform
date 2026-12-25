@@ -77,12 +77,17 @@ public sealed class RequestPhoneVerificationUseCase
 
         try
         {
-            await _sender.SendAsync(phone, code, cancellationToken);
+            // Not cancelled with the request: the provider may have sent, and charged for, the message
+            // already. Its own timeout ends the attempt, so a provider that hangs is noticed (ADR-0120).
+            await _sender.SendAsync(phone, code, CancellationToken.None);
         }
         catch (OtpDeliveryException)
         {
             // The stored challenge still counts towards the per-phone throttle, which also limits
-            // retries against a failing provider.
+            // retries against a failing provider. The mark shows moderators that codes do not arrive.
+            challenge.MarkDeliveryFailed();
+            await _challenges.UpdateAsync(challenge, CancellationToken.None);
+            await _unitOfWork.SaveChangesAsync(CancellationToken.None);
             return Result.Failure<DateTimeOffset>(
                 PhoneAuthenticationErrors.DeliveryFailed);
         }

@@ -2,7 +2,7 @@ using Diyarak.Market.Application.Moderation;
 
 namespace Diyarak.Api.Tests;
 
-/// <summary>A database backup that is late, no photo backup and two stuck files.</summary>
+/// <summary>A database backup that is late, no photo backup, two stuck files, and codes that fail.</summary>
 internal sealed class StubSystemStatusStore : ISystemStatusStore
 {
     public static readonly DateTimeOffset BackupAt = new(2020, 1, 1, 3, 0, 0, TimeSpan.Zero);
@@ -11,4 +11,7 @@ internal sealed class StubSystemStatusStore : ISystemStatusStore
         Task.FromResult(new BackupStates(new BackupState(BackupAt, BackupAt.AddHours(26)), null));
 
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) => Task.FromResult(2);
+
+    public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new SignInCodeState(3, 7));
 }

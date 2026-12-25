@@ -6,6 +6,9 @@ export interface SystemStatus {
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
+  /** Phones, since the last sign-in code that was sent, or used (ADR-0120). */
+  failedCodePhones: number;
+  unusedCodePhones: number;
 }
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Damascus" });
@@ -16,10 +19,18 @@ function space(status: SystemStatus): string | null {
   return `${gigabytes(status.freeBytes)} غيغابايت حرة من ${gigabytes(status.totalBytes)}`;
 }
 
+/** "رقمين", "3 أرقام", "11 رقماً", after a preposition. */
+function phones(count: number): string {
+  if (count === 2) return "رقمين";
+  return count <= 10 ? `${count} أرقام` : `${count} رقماً`;
+}
+
 /** What is wrong, in words for a person who then has to act on the server. */
 export function systemProblemTexts(status: SystemStatus): string[] {
   const last = (at: string | null) => (at ? dateFormat.format(new Date(at)) : "غير معروف");
   const texts: Record<string, string> = {
+    SignInCodesFailing: `رموز الدخول لا تُرسل، فلا يستطيع أحد تسجيل الدخول. تعذّر الإرسال إلى آخر ${phones(status.failedCodePhones)}. راجع مزوّد الرسائل ورصيدك عنده.`,
+    SignInCodesUnused: `طُلبت لآخر ${phones(status.unusedCodePhones)} رموز دخول ولم يُستعمل أي رمز. ربما لا تصل الرسائل رغم أن المزوّد يقبلها. جرّب الدخول برقمك من جهاز آخر.`,
     DatabaseBackupMissing: "لم تُؤخذ أي نسخة احتياطية من قاعدة البيانات بعد.",
     DatabaseBackupLate: `النسخ الاحتياطي لقاعدة البيانات متوقف. آخر نسخة سليمة: ${last(status.databaseBackupAt)}.`,
     PhotoBackupMissing: "لم تُؤخذ أي نسخة احتياطية من الصور بعد.",
