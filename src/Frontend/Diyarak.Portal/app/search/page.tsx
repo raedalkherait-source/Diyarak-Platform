@@ -104,7 +104,7 @@ export default async function SearchPage({ searchParams }: Props) {
           </select>
         </label>
         <label className="field">
-          الحي / المنطقة
+          الحي أو المدينة
           <input name="district" defaultValue={value("district")} maxLength={100} enterKeyHint="search" />
         </label>
         <div className="row">

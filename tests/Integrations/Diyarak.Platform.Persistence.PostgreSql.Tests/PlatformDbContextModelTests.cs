@@ -67,6 +67,7 @@ public sealed class PlatformDbContextModelTests
             "Version",
             "Governorate",
             "District",
+            "PlaceWords",
             "LegalTitleType",
             "FinishingLevel",
             "FloorNumber",

@@ -1,5 +1,6 @@
 using Diyarak.Market.Application;
 using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
 using Diyarak.Platform.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 
@@ -317,22 +318,14 @@ internal sealed class PostgreSqlPublishedListingQuery
         if (criteria?.Property?.Location is
             { District: not null } districtLocation)
         {
-            string districtPattern =
-                EscapeLikePattern(districtLocation.District);
+            IQueryable<Guid> found = PropertiesInPlace(districtLocation.District);
 
             query =
                 query.Where(
                     listing =>
                         listing.SubjectType ==
                         MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.District != null &&
-                                EF.Functions.ILike(
-                                    property.District,
-                                    districtPattern,
-                                    @"\")));
+                        found.Contains(listing.SubjectId));
         }
 
         if (criteria?.Property?.LegalTitleTypes is
@@ -623,6 +616,30 @@ internal sealed class PostgreSqlPublishedListingQuery
                                  property.ParkingSpaceCount.Value <= maximum.Value)));
         }
         return query;
+    }
+
+    /// <summary>
+    /// Properties in a district or city, however it is spelled (ADR-0126): those with all of its words,
+    /// and those with the words written together. A name without letters has an empty key, which
+    /// finds nothing.
+    /// </summary>
+    private IQueryable<Guid> PropertiesInPlace(string name)
+    {
+        string together = PlaceName.Key(name);
+        string[] words = PlaceName.Words(name);
+        IQueryable<Guid> writtenTogether = _context.MarketProperties
+            .Where(property => property.PlaceWords.Contains(together))
+            .Select(property => property.Id);
+
+        if (words.Length < 2)
+            return writtenTogether;
+
+        IQueryable<MarketPropertyRecord> withAllWords = _context.MarketProperties;
+        foreach (string word in words)
+            withAllWords = withAllWords.Where(property => property.PlaceWords.Contains(word));
+
+        // A union and not an "or", for which PostgreSQL would read every property.
+        return withAllWords.Select(property => property.Id).Union(writtenTogether);
     }
 
     internal static string EscapeLikePattern(string value) =>

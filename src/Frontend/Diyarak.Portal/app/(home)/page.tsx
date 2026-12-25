@@ -61,7 +61,7 @@ export default async function HomePage() {
               </select>
             </label>
             <label className="field">
-              الحي / المنطقة
+              الحي أو المدينة
               <input name="district" placeholder="مثال: المزة" maxLength={100} enterKeyHint="search" />
             </label>
             <label className="field">

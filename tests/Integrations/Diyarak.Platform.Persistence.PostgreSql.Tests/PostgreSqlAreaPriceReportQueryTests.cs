@@ -93,6 +93,24 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
     }
 
     [Fact]
+    public async Task District_report_counts_all_spellings_of_a_district_together_under_the_most_common_one()
+    {
+        string database = Guid.NewGuid().ToString();
+        await using (PlatformDbContext context = Create(database))
+        {
+            foreach (string district in new[] { "حي المزة", "المزه", "المزه", "المزة فيلات" })
+                Add(context, SyrianGovernorate.Damascus, district, TransactionIntent.Sell, 90_000m, 100m, AreaUnit.SquareMeter);
+            await context.SaveChangesAsync();
+        }
+
+        await using PlatformDbContext reader = Create(database);
+        AreaPriceReportEntry entry = Assert.Single(
+            await new PostgreSqlAreaPriceReportQuery(reader).GetDistrictReportAsync(SyrianGovernorate.Damascus));
+
+        Assert.Equal(("المزه", 3), (entry.Area, entry.ListingCount));
+    }
+
+    [Fact]
     public async Task District_report_averages_price_per_square_metre_per_district()
     {
         string database = Guid.NewGuid().ToString();

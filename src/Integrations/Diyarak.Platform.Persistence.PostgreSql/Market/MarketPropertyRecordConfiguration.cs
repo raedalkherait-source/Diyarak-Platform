@@ -73,6 +73,15 @@ internal sealed class MarketPropertyRecordConfiguration
             .HasColumnType("text")
             .IsRequired();
 
+        builder.Property(record => record.PlaceWords)
+            .HasColumnName("place_words")
+            .HasColumnType("text[]")
+            .IsRequired();
+
+        builder.HasIndex(record => record.PlaceWords)
+            .HasDatabaseName("ix_market_properties_place_words")
+            .HasMethod("gin");
+
         builder.Property(record => record.Latitude)
             .HasColumnName("latitude")
             .HasColumnType("double precision");
