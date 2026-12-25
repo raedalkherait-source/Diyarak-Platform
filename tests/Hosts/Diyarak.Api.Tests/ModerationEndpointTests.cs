@@ -256,7 +256,7 @@ public sealed class ModerationEndpointTests
         using (JsonDocument list = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/pending")))
         {
             JsonElement[] items = [.. list.RootElement.GetProperty("items").EnumerateArray()];
-            Assert.Equal([approved.Id, rejected.Id], items.Select(item => item.GetProperty("listingId").GetGuid()).Order());
+            Assert.Equal(new[] { approved.Id, rejected.Id }.Order(), items.Select(item => item.GetProperty("listingId").GetGuid()).Order());
             Assert.All(items, item => Assert.Equal("PendingReview", item.GetProperty("status").GetString()));
             Assert.Equal(submittedAt, items.Single(item => item.GetProperty("listingId").GetGuid() == approved.Id).GetProperty("reviewRequestedAt").GetDateTimeOffset());
         }
