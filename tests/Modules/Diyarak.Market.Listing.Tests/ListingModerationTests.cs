@@ -92,6 +92,21 @@ public sealed class ListingModerationTests
         Assert.Null(listing.ModerationNote);
     }
 
+    [Theory]
+    [InlineData(ListingClosureReason.Sold)]
+    [InlineData(ListingClosureReason.Rented)]
+    public void Suspended_listing_cannot_be_closed_as_sold_or_rented(ListingClosureReason reason)
+    {
+        Listing listing = CreatePublished();
+        listing.Suspend("Duplicate");
+
+        Assert.Throws<InvalidOperationException>(() => listing.Close(reason, Now));
+
+        Assert.Equal(ListingStatus.Suspended, listing.Status);
+        Assert.Equal("Duplicate", listing.ModerationNote);
+        Assert.Null(listing.ClosureReason);
+    }
+
     [Fact]
     public void Suspension_requires_note_and_suspendable_status()
     {

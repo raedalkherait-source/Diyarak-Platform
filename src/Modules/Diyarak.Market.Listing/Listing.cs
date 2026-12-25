@@ -69,6 +69,27 @@ public sealed class Listing : AggregateRoot<Guid>
 
     public ListingClosureReason? ClosureReason { get; private set; }
 
+    /// <summary>
+    /// When the publisher closed the listing. <c>null</c> while it is not closed, and for listings
+    /// closed before this was recorded (ADR-0113).
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    /// <summary>For how long everyone may see that a listing was sold or rented (ADR-0113).</summary>
+    public static TimeSpan PublicClosurePeriod { get; } = TimeSpan.FromDays(90);
+
+    /// <summary>
+    /// Until when everyone may see that the listing was sold or rented (ADR-0113). <c>null</c> when
+    /// nobody may: it is not closed, its publisher withdrew it, or it was closed before the time was
+    /// recorded, when publishers were told that visitors would see nothing.
+    /// </summary>
+    public DateTimeOffset? ClosurePublicUntil =>
+        ClosureReason is ListingClosureReason.Sold or ListingClosureReason.Rented
+            ? ClosedAt + PublicClosurePeriod
+            : null;
+
+    public bool IsClosurePublicAt(DateTimeOffset now) => now < ClosurePublicUntil;
+
     public const int MaximumModerationNoteLength = 500;
 
     /// <summary>
@@ -383,8 +404,13 @@ public sealed class Listing : AggregateRoot<Guid>
         ConfirmedAt = reinstatedAt ?? ConfirmedAt;
     }
 
-    /// <summary>Ends a Published, Paused or Suspended listing permanently.</summary>
-    public void Close(ListingClosureReason reason)
+    /// <summary>
+    /// Ends a Published, Paused or Suspended listing permanently. A Suspended one can only be withdrawn:
+    /// everyone sees that a listing was sold or rented (ADR-0113), and a moderator hid this one.
+    /// </summary>
+    /// <param name="reason">Why.</param>
+    /// <param name="closedAt">When; <c>null</c> for listings closed before this was recorded.</param>
+    public void Close(ListingClosureReason reason, DateTimeOffset? closedAt = null)
     {
         if (!Enum.IsDefined(reason))
         {
@@ -398,8 +424,13 @@ public sealed class Listing : AggregateRoot<Guid>
             throw new InvalidOperationException(
                 "Only a Published, Paused or Suspended listing can be closed.");
 
+        if (Status == ListingStatus.Suspended && reason != ListingClosureReason.Withdrawn)
+            throw new InvalidOperationException(
+                "A Suspended listing can only be withdrawn.");
+
         Status = ListingStatus.Closed;
         ClosureReason = reason;
+        ClosedAt = closedAt;
         ModerationNote = null;
         ReviewRequestedAt = null;
         ExpiredAt = null;

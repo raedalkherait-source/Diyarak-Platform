@@ -35,6 +35,11 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             .AllowAnonymous()
             .WithTags("Public Listings").WithSummary("Get a published listing").WithName("GetPublicListing");
 
+        endpoints
+            .MapGet($"{PublicListingsPath}/{{listingId}}/closure", GetClosureAsync)
+            .AllowAnonymous()
+            .WithTags("Public Listings").WithSummary("Get whether a listing was sold or rented in the last 90 days").WithName("GetPublicListingClosure");
+
         return endpoints;
     }
 
@@ -160,6 +165,32 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             return Results.Ok();
 
         return Results.Ok(ToResponse(result.Value, agency));
+    }
+
+    internal static async Task<IResult> GetClosureAsync(
+        string listingId,
+        GetListingClosureUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(listingId, out Guid parsedListingId))
+            return ToProblemDetails(GetListingErrors.InvalidIdentifier, httpContext);
+
+        Result<ListingClosureProjection> result = await useCase.ExecuteAsync(parsedListingId, cancellationToken);
+
+        if (!result.IsSuccess)
+            return ToProblemDetails(result.Error, httpContext);
+
+        SetRevalidationCachePolicy(httpContext.Response);
+
+        ListingClosureProjection closure = result.Value;
+        return Results.Ok(new PublicListingClosureResponse(
+            closure.ListingId,
+            closure.Reason.ToString(),
+            closure.TransactionIntent.ToString(),
+            closure.PropertyCategory.ToString(),
+            closure.CommercialSubtype?.ToString(),
+            closure.Governorate?.ToString()));
     }
 
     internal static bool TryParseSearchCriteria(
@@ -927,6 +958,15 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         PublicMarketListingContactOptionsResponse? Contact,
         PublicListingAgencyResponse? Agency = null,
         bool Featured = false);
+
+    /// <summary>What stays public of a sold or rented listing (ADR-0113).</summary>
+    internal sealed record PublicListingClosureResponse(
+        Guid ListingId,
+        string Reason,
+        string TransactionIntent,
+        string PropertyCategory,
+        string? CommercialSubtype,
+        string? Governorate);
 
     /// <summary>The publishing agency, when the publisher has one (ADR-0068).</summary>
     internal sealed record PublicListingAgencyResponse(

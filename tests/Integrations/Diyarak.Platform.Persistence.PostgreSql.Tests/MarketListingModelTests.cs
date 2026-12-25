@@ -29,6 +29,7 @@ public sealed class MarketListingModelTests
         string[] expectedProperties =
         [
             "AvailableFromDate",
+            "ClosedAt",
             "ClosureReason",
             "ConfirmationRequestedAt",
             "ConfirmedAt",
@@ -113,6 +114,12 @@ public sealed class MarketListingModelTests
                 .Where(constraint => constraint.Name is "ck_market_listings_confirmation_requested_at" or "ck_market_listings_confirmed_at" or "ck_market_listings_expired_at")
                 .OrderBy(constraint => constraint.Name, StringComparer.Ordinal)
                 .Select(constraint => constraint.Sql));
+
+        Assert.Equal("closed_at", entityType.FindProperty("ClosedAt")!.GetColumnName());
+        Assert.Equal(
+            "status = 4 OR closed_at IS NULL",
+            context.GetService<IDesignTimeModel>().Model.FindEntityType(entityType.ClrType)!.GetCheckConstraints()
+                .Single(constraint => constraint.Name == "ck_market_listings_closed_at").Sql);
 
         var statusProperty = entityType.FindProperty("Status");
         var versionProperty = entityType.FindProperty("Version");

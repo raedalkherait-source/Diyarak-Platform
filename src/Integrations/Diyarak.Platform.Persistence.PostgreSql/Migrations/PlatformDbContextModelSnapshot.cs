@@ -517,6 +517,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("date")
                         .HasColumnName("available_from_date");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<int?>("ClosureReason")
                         .HasColumnType("integer")
                         .HasColumnName("closure_reason");
@@ -616,6 +620,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("listings", "market", t =>
                         {
+                            t.HasCheckConstraint("ck_market_listings_closed_at", "status = 4 OR closed_at IS NULL");
+
                             t.HasCheckConstraint("ck_market_listings_closure_reason", "(status = 4) = (closure_reason IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_market_listings_confirmation_requested_at", "status = 2 OR confirmation_requested_at IS NULL");

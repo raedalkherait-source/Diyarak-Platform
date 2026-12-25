@@ -105,7 +105,7 @@ public sealed class ChangeListingStatusUseCase
                             listing.Resume(_timeProvider.GetUtcNow());
                             break;
                         case ListingStatusChange.Close:
-                            listing.Close(closureReason!.Value);
+                            listing.Close(closureReason!.Value, _timeProvider.GetUtcNow());
                             break;
                         case ListingStatusChange.Withdraw:
                             listing.WithdrawFromReview();
