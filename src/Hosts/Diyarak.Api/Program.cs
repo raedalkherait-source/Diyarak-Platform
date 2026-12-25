@@ -10,6 +10,7 @@ using Diyarak.Api.Payments;
 using Diyarak.Api.PhotoFiles;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Api.SavedSearchAlerts;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Platform.Persistence.PostgreSql;
 using Diyarak.Platform.Storage.FileSystem;
@@ -157,10 +158,10 @@ builder.Services.AddListingExpiry(builder.Configuration);
 builder.Services.AddPhotoFileCleanup(builder.Configuration);
 
 builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
-builder.Services.AddSingleton<IListingPhotoStorage>(
-    _ => new FileSystemListingPhotoStorage(
-        builder.Configuration["Media:FileSystem:RootPath"]
-        ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media")));
+string mediaRoot = builder.Configuration["Media:FileSystem:RootPath"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media");
+builder.Services.AddSingleton<IListingPhotoStorage>(_ => new FileSystemListingPhotoStorage(mediaRoot));
+builder.Services.AddSingleton<IStorageSpaceReader>(_ => new FileSystemStorageSpaceReader(mediaRoot));
 
 var app = builder.Build();
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# PostgreSQL dumps and photo copies with retention (ADR-0117, ADR-0118). Runs inside postgres:17-alpine.
+# PostgreSQL dumps and photo copies with retention (ADR-0117 to ADR-0119). Runs inside postgres:17-alpine.
 #
 #   backup.sh                  back up now, then every BACKUP_INTERVAL_HOURS; a failed run is repeated after an hour
 #   backup.sh once             back up now and exit, with an error if anything failed
@@ -96,8 +96,33 @@ backup_once() {
     backup_media "$stamp" || status=1
     delete_old db || status=1
     delete_old media || status=1
+    record_state || log "the backup state could not be recorded"
     exit $status
   ) 9>"$BACKUP_DIR/.lock"
+}
+
+# Tells the API the newest backup of each kind and when the next one is due, for the review panel
+# (ADR-0119). Missing until the migrations have run, so it is repeated while waiting. Never fails a run.
+record_state() {
+  for kind in db media; do
+    backup=$(newest "$kind")
+    [ -n "$backup" ] || continue
+    time=$(stat -c %Y "$backup")
+    psql --quiet --set=ON_ERROR_STOP=1 --command="
+      INSERT INTO market.backup_states (kind, succeeded_at, due_at)
+      VALUES ('$kind', to_timestamp($time), to_timestamp($((time + (BACKUP_INTERVAL_HOURS + 2) * 3600))))
+      ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at" || return 1
+  done
+}
+
+wait_minutes() {
+  left=$1
+  while [ "$left" -gt 0 ]; do
+    step=$((left < 10 ? left : 10))
+    sleep $((step * 60))
+    left=$((left - step))
+    record_state 2>/dev/null || true
+  done
 }
 
 # Two hours of grace: a run takes time, and a failed one is repeated after an hour.
@@ -133,19 +158,18 @@ restore() {
     --command="ALTER DATABASE \"$PGDATABASE\" RENAME TO \"$replaced\"" \
     --command="ALTER DATABASE \"${PGDATABASE}_restoring\" RENAME TO \"$PGDATABASE\""
   log "${1##*/} restored; the previous database is kept as $replaced"
+  record_state || log "the backup state could not be recorded"
 }
 
 mkdir -p "$BACKUP_DIR/db" "$BACKUP_DIR/media"
 
 case "${1:-}" in
   "")
-    while true; do
-      if backup_once; then
-        sleep $((BACKUP_INTERVAL_HOURS * 3600))
-      else
-        sleep $((BACKUP_RETRY_MINUTES * 60))
-      fi
-    done
+    minutes=$((BACKUP_INTERVAL_HOURS * 60))
+    backup_once || minutes=$BACKUP_RETRY_MINUTES
+    wait_minutes "$minutes"
+    # Start over from the file, which an update may have replaced.
+    exec /bin/sh "$0"
     ;;
   once) backup_once ;;
   check) check ;;

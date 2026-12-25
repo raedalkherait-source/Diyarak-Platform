@@ -227,6 +227,7 @@ public sealed class ApiRouteContractTests : IDisposable
             "GET /api/moderation/reviews",
             "GET /api/moderation/reviews/reported",
             "GET /api/moderation/suspended",
+            "GET /api/moderation/system",
             "GET /api/version",
             "GET /openapi/{documentName}.json",
             "HEAD /api/market/public/listings",

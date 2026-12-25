@@ -22,6 +22,15 @@ vi.mock("@/app/admin/actions", () => ({ decideAgency: async () => {}, decidePaym
 
 const { default: AdminPage } = await import("@/app/admin/page");
 
+const healthy = {
+  problems: [] as string[],
+  databaseBackupAt: "2026-12-25T01:00:00Z",
+  photoBackupAt: "2026-12-25T01:00:00Z",
+  freeBytes: 40 * 1024 ** 3,
+  totalBytes: 80 * 1024 ** 3,
+  stuckPhotoFiles: 0,
+};
+
 async function render(): Promise<string> {
   return renderToStaticMarkup(await AdminPage());
 }
@@ -31,16 +40,46 @@ beforeEach(() => {
   inFlight = 0;
   mostInFlight = 0;
   replies.clear();
+  replies.set("/api/moderation/system", { ok: true, value: healthy });
 });
 
 describe("the review panel", () => {
-  it("makes its seven API calls at once", async () => {
+  it("makes its eight API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(7);
-    expect(mostInFlight).toBe(7);
+    expect(calls).toHaveLength(8);
+    expect(mostInFlight).toBe(8);
+  });
+
+  it("shows problems on the server first, and one quiet line when there are none (ADR-0119)", async () => {
+    const well = await render();
+    expect(well).toContain("الخادم سليم: آخر نسخة احتياطية");
+    expect(well).toContain("40 غيغابايت حرة من 80");
+    expect(well).not.toContain('role="alert"');
+
+    replies.set("/api/moderation/system", {
+      ok: true,
+      value: { ...healthy, problems: ["DatabaseBackupLate", "PhotoBackupMissing", "DiskAlmostFull", "PhotoFilesStuck", "Later"], photoBackupAt: null, freeBytes: 1.5 * 1024 ** 3, stuckPhotoFiles: 4 },
+    });
+    const ill = await render();
+    expect(ill).not.toContain("الخادم سليم");
+    expect(ill).toContain('role="alert"');
+    // 01:00 UTC is 04:00 in Damascus.
+    expect(ill).toMatch(/النسخ الاحتياطي لقاعدة البيانات متوقف\. آخر نسخة سليمة: 25[^<]*4:00/);
+    expect(ill).toContain("لم تُؤخذ أي نسخة احتياطية من الصور بعد.");
+    expect(ill).toContain("1.5 غيغابايت حرة من 80");
+    expect(ill).toContain("وعددها 4");
+    expect(ill).toContain("مشكلة في الخادم: Later");
+    expect(ill.indexOf('role="alert"')).toBeLessThan(ill.indexOf("/admin/log"));
+
+    // The panel still works when the state cannot be read.
+    replies.set("/api/moderation/system", { ok: false, status: 503, code: null });
+    const unknown = await render();
+    expect(unknown).toContain("سجل المراجعة");
+    expect(unknown).not.toContain('role="alert"');
+    expect(unknown).not.toContain("الخادم سليم");
   });
 
   it("offers to confirm a payment only while its listing is shown (ADR-0115)", async () => {

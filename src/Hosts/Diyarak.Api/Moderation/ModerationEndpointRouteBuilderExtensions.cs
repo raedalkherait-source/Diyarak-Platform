@@ -68,6 +68,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
         group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator, and whether an administrator").WithName("CheckModeratorAccess");
+        group.MapGet("/system", SystemAsync).WithTags("Moderation").WithSummary("Show the state of backups, disk space and photo files").WithName("GetSystemStatus");
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
@@ -212,6 +213,20 @@ internal static class ModerationEndpointRouteBuilderExtensions
         httpContext.Response.Headers.CacheControl = "no-store";
         bool administrator = httpContext.Features.Get<ModeratorRoleFeature>()?.IsAdministrator ?? false;
         return Results.Ok(new ModeratorAccessResponse(administrator));
+    }
+
+    /// <summary>Problems on the server that nobody would notice otherwise (ADR-0119).</summary>
+    internal static async Task<IResult> SystemAsync(GetSystemStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        SystemStatus status = await useCase.ExecuteAsync(cancellationToken);
+        return Results.Ok(new SystemStatusResponse(
+            [.. status.Problems.Select(problem => problem.ToString())],
+            status.DatabaseBackupAt,
+            status.PhotoBackupAt,
+            status.Space?.FreeBytes,
+            status.Space?.TotalBytes,
+            status.StuckPhotoFiles));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -386,6 +401,14 @@ internal static class ModerationEndpointRouteBuilderExtensions
             listing.ModerationNote,
             listing.ClosureReason?.ToString(),
             listing.ReviewRequestedAt);
+
+    internal sealed record SystemStatusResponse(
+        IReadOnlyList<string> Problems,
+        DateTimeOffset? DatabaseBackupAt,
+        DateTimeOffset? PhotoBackupAt,
+        long? FreeBytes,
+        long? TotalBytes,
+        int StuckPhotoFiles);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 
