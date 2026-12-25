@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add an SMS to owners when their payment for a featured period is confirmed or rejected, keep the payment on their page when the listing is paused, and start paid days only while the listing is published (ADR-0115)
 - Fix valid sign-ins being lost when the answer to a renewal never reaches the phone or the API is down: the phone goes on with its previous token for a day, and the dashboard shows a waiting page that tries again by itself instead of the login page (ADR-0114)
 - Add a page saying that a listing was sold or rented for 90 days, and show ended listings apart in saved listings without counting them towards the limit (ADR-0113)
 - Fix resized listing photos staying available after the listing ended, and one visitor's photos counting against everyone; phones download about half as much (ADR-0112)
