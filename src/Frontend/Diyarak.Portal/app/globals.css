@@ -689,7 +689,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .chip { font-size: 0.8rem; padding: 4px 12px; border: 1px solid var(--line); border-radius: 16px; color: var(--text); text-decoration: none; white-space: nowrap; }
 .chip:hover { background: var(--bg); }
 .chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.my-search { display: flex; gap: 8px; margin-block: 16px 12px; scroll-margin-top: 80px; }
+.my-search { display: flex; gap: 8px; margin-block: 16px 12px; }
+.my-list-top { scroll-margin-top: 80px; }
+.choose-draft { min-height: 44px; }
+.bulk-actions { margin-block-start: 16px; }
 @media (max-width: 640px) {
   .my-title { flex-wrap: wrap; }
   .my-title .toolbar { flex-basis: 100%; flex-wrap: wrap; }

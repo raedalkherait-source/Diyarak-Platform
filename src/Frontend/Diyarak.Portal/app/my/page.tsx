@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { logout, logoutEverywhere } from "./actions";
+import { ChooseAll } from "@/components/ChooseAll";
+import { bulkResultText } from "@/lib/bulkListings";
 import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { isExpired, needsConfirmationSoon } from "@/lib/listingExpiry";
@@ -25,13 +27,14 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const notice = firstValue(params.notice);
   const view = parseMyListingsView(params);
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
-  const [result, totals, quotaResult, savedSearches, moderation] = await Promise.all([
+  const [result, totals, quotaResult, savedSearches, moderation, review] = await Promise.all([
     managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
     managementFetch<QuotaInfo>("/api/market/quota"),
     managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>("/api/market/saved-searches"),
     // 204 for moderators, 403 for everyone else.
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
+    managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication"),
   ]);
   const listings = result.ok ? result.value.items : [];
   const total = result.ok ? result.value.total : 0;
@@ -39,6 +42,9 @@ export default async function MyListingsPage({ searchParams }: Props) {
   // Everything the owner has, whatever this page shows.
   const owned = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
   const pages = Math.max(1, Math.ceil(total / myListingsPageSize));
+  const drafts = listings.filter((listing) => listing.status === "Draft").length;
+  const reviewed = review.ok && review.value.required === true;
+  const bulk = bulkResultText(params);
   const now = new Date();
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
@@ -120,7 +126,13 @@ export default async function MyListingsPage({ searchParams }: Props) {
         </div>
       ) : (
         <>
-        <form id="list" action="/my#list" className="my-search" role="search">
+        <div id="list" className="my-list-top">
+        {bulk ? (
+          <div className={bulk.failed ? "form-error" : "success"} role="status">
+            {bulk.lines.map((line) => <p key={line}>{line}</p>)}
+          </div>
+        ) : null}
+        <form action="/my#list" className="my-search" role="search">
           <label htmlFor="my-q" className="sr-only">ابحث في إعلاناتك</label>
           <input type="search" id="my-q" name="q" defaultValue={view.text} maxLength={100} placeholder="ابحث بالعنوان أو الحي أو المدينة" />
           <button className="button secondary" type="submit">بحث</button>
@@ -134,17 +146,32 @@ export default async function MyListingsPage({ searchParams }: Props) {
               </Link>
             ) : null)}
         </nav>
+        </div>
         {view.text ? <p role="status">نتائج البحث عن «{view.text}»: {total}</p> : null}
         {listings.length === 0 ? (
           <div className="empty">
             <p>{total > 0 ? "لا توجد إعلانات في هذه الصفحة." : view.text ? "لم نجد إعلاناً بهذه الكلمات." : "لا توجد إعلانات بهذه الحالة."}</p>
-            <Link className="button secondary" href="/my">كل إعلاناتي</Link>
+            {total > 0 ? (
+              <Link className="button secondary" href={myListingsHref({ ...view, page: pages })}>آخر صفحة</Link>
+            ) : (
+              <Link className="button secondary" href="/my">كل إعلاناتي</Link>
+            )}
           </div>
         ) : null}
+        <form action="/my/listings/bulk" method="post">
+        <input type="hidden" name="status" value={view.status} />
+        <input type="hidden" name="q" value={view.text} />
+        <input type="hidden" name="page" value={view.page} />
         <ul className="my-list" role="list">
           {listings.map((listing) => (
             <li key={listing.listingId} className="panel my-item">
               <div>
+                {listing.status === "Draft" ? (
+                  <label className="checkbox-field choose-draft">
+                    <input type="checkbox" name="draft" value={`${listing.listingId}:${listing.version}`} />
+                    <span>اختر<span className="sr-only">: {listing.headline ?? "إعلان بدون عنوان"}</span></span>
+                  </label>
+                ) : null}
                 <span className={`status status-${listing.status.toLowerCase()}`}>
                   {ownerListingStatusLabel(listing)}
                 </span>
@@ -180,6 +207,30 @@ export default async function MyListingsPage({ searchParams }: Props) {
             </li>
           ))}
         </ul>
+        {drafts > 0 ? (
+          <section className="panel bulk-actions" aria-labelledby="bulk-title">
+            <h2 id="bulk-title">المسودات التي اخترتها</h2>
+            <p className="notice">
+              {reviewed ? "يراجعها فريق ديارك قبل أن تظهر للزوار. " : "تظهر للزوار فوراً. "}
+              ما لا صور له يُنشر بلا صور، ويمكنك إضافتها لاحقاً.
+            </p>
+            <div className="toolbar">
+              <ChooseAll name="draft">اختر كل مسودات الصفحة ({drafts})</ChooseAll>
+              <button className="button" type="submit" name="action" value="publish">{reviewed ? "أرسلها للمراجعة" : "انشرها"}</button>
+            </div>
+            <details className="close-listing">
+              <summary>حذف المسودات المختارة…</summary>
+              <div className="danger-confirm-form">
+                <label className="checkbox-field">
+                  <input type="checkbox" name="confirm" value="yes" />
+                  أفهم أن الحذف نهائي ويشمل الصور
+                </label>
+                <button type="submit" name="action" value="delete" className="button secondary danger">احذفها</button>
+              </div>
+            </details>
+          </section>
+        ) : null}
+        </form>
         {listings.length > 0 && pages > 1 ? (
           <nav className="pagination" aria-label="الصفحات">
             {view.page > 1 ? <Link className="button secondary" href={myListingsHref({ ...view, page: view.page - 1 })}>→ السابق</Link> : null}

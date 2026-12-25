@@ -27,7 +27,7 @@ async function render(params: Record<string, string> = {}): Promise<string> {
   return renderToStaticMarkup(await MyListingsPage({ searchParams: Promise.resolve(params) }));
 }
 
-const draft = (n: number) => ({ listingId: `id-${n}`, status: "Draft", headline: `شقة ${n}`, context: null, price: null, closureReason: null });
+const draft = (n: number) => ({ listingId: `id-${n}`, version: 3, status: "Draft", headline: `شقة ${n}`, context: null, price: null, closureReason: null });
 
 beforeEach(() => {
   calls.length = 0;
@@ -40,19 +40,20 @@ beforeEach(() => {
 });
 
 describe("the account page", () => {
-  it("makes its five API calls at once", async () => {
+  it("makes its six API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
 
     await render();
 
     expect(calls.sort()).toEqual([
+      "/api/market/listings/review-before-publication",
       "/api/market/listings/statistics?days=30",
       "/api/market/listings?pageSize=20",
       "/api/market/quota",
       "/api/market/saved-searches",
       "/api/moderation/access",
     ]);
-    expect(mostInFlight).toBe(5);
+    expect(mostInFlight).toBe(6);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
   });
 
@@ -85,6 +86,30 @@ describe("the account page", () => {
     const html = await render({ q: " المزة ", status: "Sold", page: "-1" });
     expect(html).toContain("لم نجد إعلاناً بهذه الكلمات.");
     expect(html).not.toContain("لم تنشر أي إعلان بعد");
+  });
+
+  it("lets drafts be chosen, and says what became of them", async () => {
+    replies.set("/api/market/listings?status=Draft&page=2&pageSize=20", {
+      ok: true,
+      value: { items: [draft(1), { ...draft(2), status: "Published" }], hasMore: false, total: 22, statusCounts: { Draft: 21, Published: 1 } },
+    });
+
+    const html = await render({ status: "Draft", page: "2", bulk: "publish", done: "3", left: "2", reason: "market.listing.quota_exceeded" });
+
+    expect(html.match(/name="draft"/g)).toHaveLength(1);
+    expect(html).toContain('value="id-1:3"');
+    expect(html).toContain('name="page" value="2"');
+    expect(html).toContain("إعلانات نُشرت: 3.");
+    expect(html).toContain("مسودات بقيت كما هي: 2. وصلت إلى حد الإعلانات النشطة");
+    expect(html).toContain("انشرها");
+  });
+
+  it("says beforehand when chosen drafts go to the moderators first", async () => {
+    replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: false, total: 1, statusCounts: { Draft: 1 } } });
+    replies.set("/api/market/listings/review-before-publication", { ok: true, value: { required: true } });
+    const html = await render();
+    expect(html).toContain("أرسلها للمراجعة");
+    expect(html).not.toContain("انشرها");
   });
 
   it("links moderators to the review panel", async () => {
