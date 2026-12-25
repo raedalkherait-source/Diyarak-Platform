@@ -1,0 +1,33 @@
+name: Site monitor
+
+# Looks at the live site from outside the server (ADR-0121). Does nothing until the repository
+# variables PORTAL_DOMAIN and API_DOMAIN are set.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-monitor
+
+jobs:
+  check:
+    if: vars.PORTAL_DOMAIN != '' && vars.API_DOMAIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PORTAL_DOMAIN: ${{ vars.PORTAL_DOMAIN }}
+      API_DOMAIN: ${{ vars.API_DOMAIN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the site
+        # Names bash so that a check that breaks fails the run, instead of reading as "no problems".
+        shell: bash
+        run: bash deploy/monitor/check-site.sh "$PORTAL_DOMAIN" "$API_DOMAIN" | tee problems.txt
+      - name: Tell the owner
+        run: bash deploy/monitor/report.sh "$GITHUB_REPOSITORY_OWNER" < problems.txt
