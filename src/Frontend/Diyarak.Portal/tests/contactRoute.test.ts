@@ -1,0 +1,36 @@
+import { NextRequest } from "next/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const session = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock("@/lib/session", () => ({ getSessionToken: async () => session.token }));
+
+import { GET } from "@/app/api/contact/[id]/route";
+
+const id = "49dcb706-e9be-4569-80d5-fa121cd1357c";
+
+async function sentHeaders(): Promise<Record<string, string>> {
+  const api = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", api);
+  const request = new NextRequest(`http://portal/api/contact/${id}`, {
+    headers: { "x-forwarded-for": "1.1.1.1, 10.1.2.3" },
+  });
+  expect((await GET(request, { params: Promise.resolve({ id }) })).status).toBe(200);
+  return api.mock.calls[0]![1].headers as Record<string, string>;
+}
+
+describe("the phone number route", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    session.token = null;
+  });
+
+  // The API counts signed-in users apart from the others behind their address (ADR-0124).
+  it("tells the API who is signed in", async () => {
+    session.token = "token";
+    expect(await sentHeaders()).toMatchObject({ Authorization: "Bearer token", "X-Forwarded-For": "10.1.2.3" });
+  });
+
+  it("sends only the address for a visitor", async () => {
+    expect(await sentHeaders()).toEqual({ Accept: "application/json", "X-Forwarded-For": "10.1.2.3" });
+  });
+});

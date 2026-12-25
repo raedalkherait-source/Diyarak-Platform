@@ -18,7 +18,7 @@ export function ContactButton({ listingId, headline }: { listingId: string; head
     try {
       const response = await fetch(`/api/contact/${listingId}`, { cache: "no-store" });
       if (response.status === 429) {
-        setState({ kind: "error", message: "طلبات كثيرة. حاول مرة أخرى بعد قليل." });
+        setState({ kind: "error", message: "طُلبت أرقام كثيرة من شبكتك. سجّل الدخول لإظهار الرقم، أو حاول بعد ربع ساعة." });
         return;
       }
       if (!response.ok) {
