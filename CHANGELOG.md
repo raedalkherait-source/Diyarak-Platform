@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add publishing or deleting several drafts at once from the list of listings (ADR-0130)
 - Fix owners seeing only 100 of their listings in random order, and add pages, status filters and a search to their list (ADR-0129)
 - Fix the listing import refusing or garbling files saved by Excel, and add a ready file with Arabic columns (ADR-0128)
 - Fix numbers typed in Arabic digits or with thousands separators being refused, ignored or cut short in sign-in, search, listings and projects (ADR-0127)
