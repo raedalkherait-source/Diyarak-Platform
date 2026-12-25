@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the district search missing listings whose district is spelled differently or entered as the city, and count all spellings of a district together in price reports (ADR-0126)
 - Add shrinking photos on the phone before upload, which makes uploads several times faster and accepts photos of more than 10 MB (ADR-0125)
 - Fix people on one mobile network using up each other's limits, by counting signed-in users apart and giving addresses larger limits (ADR-0124)
 - Add limits on what sign-in codes can cost: ten a day per number, and a pause for new numbers when too many go unused (ADR-0123)
