@@ -46,6 +46,19 @@ public sealed class PhoneAuthenticationOptionsTests
         Assert.Equal("https://api.diyarak.app", options.Audience);
     }
 
+    [Fact]
+    public void Codes_for_new_numbers_are_limited_and_the_limit_can_be_set()
+    {
+        Dictionary<string, string?> values = ValidConfig();
+        Assert.Equal(100, PhoneAuthenticationOptions.Load(Config(values), DevEnv()).UnusedNewNumberCodesPerHour);
+
+        values["Authentication:Phone:UnusedNewNumberCodesPerHour"] = "500";
+        Assert.Equal(500, PhoneAuthenticationOptions.Load(Config(values), DevEnv()).UnusedNewNumberCodesPerHour);
+
+        values["Authentication:Phone:UnusedNewNumberCodesPerHour"] = "0";
+        Assert.Throws<InvalidOperationException>(() => PhoneAuthenticationOptions.Load(Config(values), DevEnv()));
+    }
+
     [Theory]
     [InlineData("not-a-url")]
     [InlineData("*")]

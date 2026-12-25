@@ -113,7 +113,7 @@ public sealed class MySessionsTests
 
     private async Task<PhoneSignInResult> SignInAsync(string? userAgent)
     {
-        Assert.True((await new RequestPhoneVerificationUseCase(_store, _store, _sender, _clock).ExecuteAsync(Phone)).IsSuccess);
+        Assert.True((await new RequestPhoneVerificationUseCase(_store, _store, _store, _sender, _clock, new SignInCodeBudget()).ExecuteAsync(Phone)).IsSuccess);
         Result<PhoneSignInResult> result = await new VerifyPhoneUseCase(_store, _store, _store, _issuer, _clock, _store)
             .ExecuteAsync(Phone, _sender.Sent[^1].Code, userAgent);
         Assert.True(result.IsSuccess);

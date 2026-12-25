@@ -792,6 +792,18 @@ public sealed class PhoneAuthenticationEndpointTests
             }
         }
 
+        public Task<int> CountUnusedByNewNumbersSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default)
+        {
+            lock (_gate)
+            {
+                return Task.FromResult(
+                    _challenges.Values.Count(
+                        challenge => challenge is { DeliveryFailed: false, ConsumedAt: null } &&
+                            challenge.IssuedAt >= since &&
+                            !_accounts.ContainsKey(challenge.PhoneNumber.Value)));
+            }
+        }
+
         public Task UpdateAsync(PhoneVerificationChallenge challenge, CancellationToken cancellationToken = default) =>
             Stage(() => _challenges[challenge.Id] = challenge);
 

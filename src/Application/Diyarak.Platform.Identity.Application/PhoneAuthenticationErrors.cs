@@ -19,6 +19,16 @@ public static class PhoneAuthenticationErrors
             "identity.phone.too_many_requests",
             "Too many verification codes were requested for this phone number. Try again later.");
 
+    public static Error DailyLimitReached { get; } =
+        Error.Conflict(
+            "identity.phone.daily_limit_reached",
+            "This phone number was sent the most verification codes allowed in a day. Try again tomorrow.");
+
+    public static Error NewNumbersPaused { get; } =
+        Error.Failure(
+            "identity.phone.new_numbers_paused",
+            "Verification codes for new phone numbers are paused because too many went unused. Try again in an hour.");
+
     public static Error VerificationFailed { get; } =
         Error.Validation(
             "identity.phone.verification_failed",
