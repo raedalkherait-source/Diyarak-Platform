@@ -730,7 +730,7 @@ public sealed class PhoneAuthenticationEndpointTests
             {
                 return Task.FromResult(
                     _sessions.TryGetValue(sessionId, out UserSession? s)
-                        ? UserSession.Restore(s.Id, s.UserId, s.CurrentTokenHash, s.PreviousTokenHash, s.CreatedAt, s.LastRotatedAt, s.ExpiresAt, s.RevokedAt, s.Device)
+                        ? UserSession.Restore(s.Id, s.UserId, s.CurrentTokenHash, s.PreviousTokenHash, s.ReplacedTokenHash, s.CreatedAt, s.LastRotatedAt, s.ExpiresAt, s.RevokedAt, s.Device)
                         : null);
             }
         }

@@ -43,7 +43,7 @@ public sealed class SessionUseCaseTests
     }
 
     [Fact]
-    public async Task Replaying_old_token_is_stale_briefly_then_revokes_the_session()
+    public async Task A_token_from_days_ago_revokes_the_session()
     {
         PhoneSignInResult signIn = await SignInAsync();
         string first = signIn.RefreshToken!.Value;
@@ -51,11 +51,41 @@ public sealed class SessionUseCaseTests
 
         Assert.Equal(SessionErrors.Stale, (await Refresh(first)).Error);
 
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        _clock.Advance(TimeSpan.FromDays(2));
         Assert.Equal(SessionErrors.Invalid, (await Refresh(first)).Error);
 
         // The legitimate holder of the newest token is signed out as well.
         Assert.Equal(SessionErrors.Invalid, (await Refresh(second)).Error);
+    }
+
+    [Fact]
+    public async Task A_device_that_never_got_the_answer_goes_on_with_its_old_token()
+    {
+        string first = (await SignInAsync()).RefreshToken!.Value;
+        string lost = (await Refresh(first)).Value.RefreshToken.Value;
+        _clock.Advance(TimeSpan.FromMinutes(2));
+
+        string third = (await Refresh(first)).Value.RefreshToken.Value;
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        string fourth = (await Refresh(third)).Value.RefreshToken.Value;
+
+        // Someone does hold the token that seemed lost: both are signed out.
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        Assert.Equal(SessionErrors.Invalid, (await Refresh(lost)).Error);
+        Assert.Equal(SessionErrors.Invalid, (await Refresh(fourth)).Error);
+    }
+
+    [Fact]
+    public async Task Logout_works_with_a_token_that_was_given_up_as_lost()
+    {
+        string first = (await SignInAsync()).RefreshToken!.Value;
+        string lost = (await Refresh(first)).Value.RefreshToken.Value;
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        string third = (await Refresh(first)).Value.RefreshToken.Value;
+
+        await new RevokeSessionUseCase(_store, _store, _clock).ExecuteAsync(lost);
+
+        Assert.Equal(SessionErrors.Invalid, (await Refresh(third)).Error);
     }
 
     [Theory]

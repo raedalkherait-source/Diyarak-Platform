@@ -159,6 +159,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("previous_token_hash");
 
+                    b.Property<string>("ReplacedTokenHash")
+                        .HasColumnType("text")
+                        .HasColumnName("replaced_token_hash");
+
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");

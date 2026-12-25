@@ -35,7 +35,7 @@ public sealed class SessionDeviceTests
         DateTimeOffset now = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
         var session = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "hash-1", now, device);
 
-        Assert.Equal(UserSessionRefreshOutcome.Refreshed, session.Refresh(true, false, "hash-2", now.AddMinutes(15)));
+        Assert.Equal(UserSessionRefreshOutcome.Refreshed, session.Refresh(true, false, false, "hash-2", now.AddMinutes(15)));
         Assert.Equal(device, session.Device);
         Assert.Null(UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "hash", now).Device);
     }

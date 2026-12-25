@@ -60,7 +60,7 @@ public sealed class ExpandedUserSessionTests
     public void Refresh_rejects_whitespace_new_token_hash()
     {
         UserSession session = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "h1", Now);
-        Assert.Throws<ArgumentException>(() => session.Refresh(true, false, " ", Now));
+        Assert.Throws<ArgumentException>(() => session.Refresh(true, false, false, " ", Now));
     }
 
     [Fact]
@@ -73,12 +73,13 @@ public sealed class ExpandedUserSessionTests
         DateTimeOffset expires = Now.AddDays(30);
         DateTimeOffset revoked = Now.AddDays(10);
 
-        UserSession session = UserSession.Restore(id, userId, "current", "previous", created, rotated, expires, revoked);
+        UserSession session = UserSession.Restore(id, userId, "current", "previous", "replaced", created, rotated, expires, revoked);
 
         Assert.Equal(id, session.Id);
         Assert.Equal(userId, session.UserId);
         Assert.Equal("current", session.CurrentTokenHash);
         Assert.Equal("previous", session.PreviousTokenHash);
+        Assert.Equal("replaced", session.ReplacedTokenHash);
         Assert.Equal(created, session.CreatedAt);
         Assert.Equal(rotated, session.LastRotatedAt);
         Assert.Equal(expires, session.ExpiresAt);
@@ -89,9 +90,9 @@ public sealed class ExpandedUserSessionTests
     public void Stale_outcome_does_not_rotate_token()
     {
         UserSession session = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "h1", Now);
-        session.Refresh(true, false, "h2", Now);
+        session.Refresh(true, false, false, "h2", Now);
 
-        UserSessionRefreshOutcome outcome = session.Refresh(false, true, "h3", Now.AddSeconds(10));
+        UserSessionRefreshOutcome outcome = session.Refresh(false, true, false, "h3", Now.AddSeconds(10));
 
         Assert.Equal(UserSessionRefreshOutcome.Stale, outcome);
         Assert.Equal("h2", session.CurrentTokenHash);
@@ -101,19 +102,23 @@ public sealed class ExpandedUserSessionTests
     public void Refresh_at_exact_grace_boundary_is_still_stale()
     {
         UserSession session = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "h1", Now);
-        session.Refresh(true, false, "h2", Now);
+        session.Refresh(true, false, false, "h2", Now);
 
         DateTimeOffset atBoundary = Now + UserSession.RotationGracePeriod;
-        Assert.Equal(UserSessionRefreshOutcome.Stale, session.Refresh(false, true, "h3", atBoundary));
+        Assert.Equal(UserSessionRefreshOutcome.Stale, session.Refresh(false, true, false, "h3", atBoundary));
     }
 
     [Fact]
-    public void Refresh_one_tick_after_grace_is_reuse_detected()
+    public void The_previous_token_works_until_exactly_a_day_after_the_rotation()
     {
         UserSession session = UserSession.Start(Guid.NewGuid(), Guid.NewGuid(), "h1", Now);
-        session.Refresh(true, false, "h2", Now);
+        session.Refresh(true, false, false, "h2", Now);
 
-        DateTimeOffset afterBoundary = Now + UserSession.RotationGracePeriod + TimeSpan.FromTicks(1);
-        Assert.Equal(UserSessionRefreshOutcome.ReuseDetected, session.Refresh(false, true, "h3", afterBoundary));
+        UserSession late = UserSession.Restore(session.Id, session.UserId, "h2", "h1", null, Now, Now, session.ExpiresAt, null);
+        DateTimeOffset end = Now + UserSession.LostAnswerPeriod;
+
+        Assert.Equal(TimeSpan.FromDays(1), UserSession.LostAnswerPeriod);
+        Assert.Equal(UserSessionRefreshOutcome.Refreshed, session.Refresh(false, true, false, "h3", end));
+        Assert.Equal(UserSessionRefreshOutcome.ReuseDetected, late.Refresh(false, true, false, "h3", end + TimeSpan.FromTicks(1)));
     }
 }

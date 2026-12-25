@@ -12,6 +12,9 @@ internal sealed class UserSessionRecord
 
     public string? PreviousTokenHash { get; set; }
 
+    /// <summary>The latest token given up because its answer seemed lost (ADR-0114).</summary>
+    public string? ReplacedTokenHash { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset LastRotatedAt { get; set; }

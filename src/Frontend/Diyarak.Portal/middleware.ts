@@ -1,8 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { forwardedFor } from "@/lib/contact";
+import { safeNextPath } from "@/lib/redirects";
+import { fetchTextWithDeadline, timeoutFrom } from "@/lib/resilience";
 import { accessCookie, cookieOptions, needsRenewal, refreshCookie, type SessionTokens } from "@/lib/sessionCookies";
+import { waitingPage, waitingPageRetrySeconds } from "@/lib/waitingPage";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
+/** Every page of a visitor whose access token ran out waits for this call, so it must not hang. */
+const timeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 5000);
 const protectedPrefixes = ["/my", "/admin"];
 const retryCookie = "diyarak_renew_retry";
 
@@ -15,15 +20,19 @@ type Renewal =
 
 async function renew(refreshToken: string, request: NextRequest): Promise<Renewal> {
   try {
-    const response = await fetch(`${apiUrl}/api/auth/session/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...forwardedFor(request.headers) },
-      body: JSON.stringify({ refreshToken }),
-      cache: "no-store",
-    });
-    if (response.ok) return { kind: "renewed", tokens: (await response.json()) as SessionTokens };
-    if (response.status === 401) return { kind: "invalid" };
-    if (response.status === 409) return { kind: "stale" };
+    const { status, body } = await fetchTextWithDeadline(
+      `${apiUrl}/api/auth/session/refresh`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json", ...forwardedFor(request.headers) },
+        body: JSON.stringify({ refreshToken }),
+        cache: "no-store",
+      },
+      timeoutMs,
+    );
+    if (status === 200) return { kind: "renewed", tokens: JSON.parse(body) as SessionTokens };
+    if (status === 401) return { kind: "invalid" };
+    if (status === 409) return { kind: "stale" };
     return { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
@@ -41,7 +50,8 @@ function isPrefetch(request: NextRequest): boolean {
 /**
  * Keeps sessions alive: renews the short-lived access token from the refresh token shortly before
  * it expires, and guards dashboard routes. Renewed cookies are applied to both the response and
- * the current request so server components see the new token immediately.
+ * the current request so server components see the new token immediately. Only a sign-in that has
+ * ended leads to the login page, because signing in again costs an SMS (ADR-0114).
  */
 export async function middleware(request: NextRequest) {
   // Background prefetches never rotate tokens: parallel rotations would race the real navigation.
@@ -79,9 +89,22 @@ export async function middleware(request: NextRequest) {
       return response;
     }
 
-    const login = new URL("/login", request.url);
-    login.searchParams.set("next", path);
-    response = NextResponse.redirect(login);
+    if (renewal.kind === "stale" || renewal.kind === "unavailable") {
+      // The API cannot answer now, or the answer to an earlier renewal was lost and the API accepts
+      // the old token again in a few seconds. The cookies stay as they are.
+      const formSent = request.method !== "GET" && request.method !== "HEAD";
+      response = new NextResponse(waitingPage(formSent), {
+        status: 503,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(waitingPageRetrySeconds) },
+      });
+    } else {
+      const login = new URL("/login", request.url);
+      login.searchParams.set("next", path);
+      response = NextResponse.redirect(login);
+    }
+  } else if (path === "/login" && hasAccess && request.method === "GET" && !request.nextUrl.searchParams.has("expired")) {
+    // Still signed in: a page that could not tell, during a short outage, sent them here.
+    response = NextResponse.redirect(new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.url));
   } else {
     response = NextResponse.next({ request: { headers: request.headers } });
   }

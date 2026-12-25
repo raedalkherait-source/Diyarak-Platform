@@ -78,6 +78,7 @@ public sealed class RefreshSessionUseCase(
         UserSessionRefreshOutcome outcome = session.Refresh(
             RefreshTokens.HashEquals(session.CurrentTokenHash, presentedHash),
             RefreshTokens.HashEquals(session.PreviousTokenHash, presentedHash),
+            RefreshTokens.HashEquals(session.ReplacedTokenHash, presentedHash),
             newHash,
             now);
 
@@ -124,8 +125,12 @@ public sealed class RevokeSessionUseCase(
             return;
 
         string hash = RefreshTokens.Hash(secret);
-        if (!RefreshTokens.HashEquals(session.CurrentTokenHash, hash) && !RefreshTokens.HashEquals(session.PreviousTokenHash, hash))
+        if (!RefreshTokens.HashEquals(session.CurrentTokenHash, hash) &&
+            !RefreshTokens.HashEquals(session.PreviousTokenHash, hash) &&
+            !RefreshTokens.HashEquals(session.ReplacedTokenHash, hash))
+        {
             return;
+        }
 
         session.Revoke(timeProvider.GetUtcNow());
         await sessions.UpdateAsync(session, cancellationToken);
