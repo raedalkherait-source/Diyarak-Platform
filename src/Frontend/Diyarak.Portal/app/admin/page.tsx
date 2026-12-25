@@ -54,7 +54,7 @@ export default async function AdminPage() {
       <h1>مراجعة الإعلانات</h1>
       {system.ok && system.value.problems.length > 0 ? (
         <div className="form-error system-problems" role="alert">
-          <strong>مشكلة في الخادم. أبلغ من يدير الخادم:</strong>
+          <strong>مشكلة تحتاج إلى حل. أبلغ من يدير الموقع:</strong>
           <ul>{systemProblemTexts(system.value).map((text) => <li key={text}>{text}</li>)}</ul>
         </div>
       ) : null}

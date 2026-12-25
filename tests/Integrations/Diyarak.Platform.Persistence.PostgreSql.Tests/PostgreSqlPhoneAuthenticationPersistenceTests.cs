@@ -1,7 +1,9 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Persistence.PostgreSql.Identity;
+using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -49,6 +51,61 @@ public sealed class PostgreSqlPhoneAuthenticationPersistenceTests
             Assert.Equal(2, await repository.CountIssuedSinceAsync(Phone, Now));
             Assert.Equal(1, await repository.CountIssuedSinceAsync(Phone, Now.AddSeconds(1)));
         }
+    }
+
+    [Fact]
+    public async Task Sign_in_codes_are_counted_by_phone_since_the_last_one_that_worked()
+    {
+        string database = Guid.NewGuid().ToString();
+        DateTimeOffset sentBefore = Now.AddMinutes(-1);
+        DateTimeOffset usableBefore = Now.AddMinutes(-10);
+
+        async Task AddAsync(int phone, int minutesAgo, bool failed = false, bool used = false)
+        {
+            await using PlatformDbContext context = CreateContext(database);
+            DateTimeOffset issued = Now.AddMinutes(-minutesAgo);
+            await new PostgreSqlPhoneVerificationChallengeRepository(context).AddAsync(
+                PhoneVerificationChallenge.Restore(
+                    Guid.NewGuid(),
+                    PhoneNumber.Create($"+96393333330{phone}"),
+                    "hash",
+                    issued,
+                    issued.AddMinutes(5),
+                    failedAttempts: 0,
+                    used ? issued.AddSeconds(20) : null,
+                    failed));
+            Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
+        }
+
+        async Task<SignInCodeState> CountAsync()
+        {
+            await using PlatformDbContext context = CreateContext(database);
+            return await new PostgreSqlSystemStatusStore(context).GetSignInCodesAsync(sentBefore, usableBefore);
+        }
+
+        Assert.Equal(new SignInCodeState(0, 0), await CountAsync());
+
+        // Before the last used code: not counted.
+        await AddAsync(1, minutesAgo: 60, failed: true);
+        await AddAsync(1, minutesAgo: 59);
+        await AddAsync(2, minutesAgo: 50, used: true);
+        // After it: two phones never used theirs (one asked twice), one code can still be used.
+        await AddAsync(3, minutesAgo: 40);
+        await AddAsync(3, minutesAgo: 39);
+        await AddAsync(4, minutesAgo: 30);
+        await AddAsync(5, minutesAgo: 9);
+        Assert.Equal(new SignInCodeState(0, 2), await CountAsync());
+
+        // Two phones fail, one of them twice; a code of this minute proves nothing yet.
+        await AddAsync(6, minutesAgo: 5, failed: true);
+        await AddAsync(6, minutesAgo: 4, failed: true);
+        await AddAsync(7, minutesAgo: 3, failed: true);
+        await AddAsync(8, minutesAgo: 0);
+        Assert.Equal(new SignInCodeState(2, 2), await CountAsync());
+
+        // A code somebody used proves both, however new it is.
+        await AddAsync(9, minutesAgo: 0, used: true);
+        Assert.Equal(new SignInCodeState(0, 0), await CountAsync());
     }
 
     [Fact]
