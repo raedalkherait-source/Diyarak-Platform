@@ -9,7 +9,9 @@ public sealed class UploadListingPhotoUseCase(
     IListingPhotoRepository photos,
     IListingPhotoStorage storage,
     IMarketTransactionRunner transactionRunner,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPhotoFileDeletionStore fileDeletions,
+    PhotoFileRemover fileRemover)
 {
     public async Task<Result<ListingPhoto>> ExecuteAsync(
         Guid listingId,
@@ -73,11 +75,14 @@ public sealed class UploadListingPhotoUseCase(
             position,
             timeProvider.GetUtcNow());
 
+        // Recording the photo takes the file out of the queue again. If the upload stops before that, as
+        // when the phone loses its connection, the file is deleted later (ADR-0116).
+        await fileDeletions.AddAsync(photo.StorageKey, photo.UploadedAt, cancellationToken);
         await storage.SaveAsync(photo.StorageKey, sanitized, format.ToContentType(), cancellationToken);
 
         if (!await photos.TryAddAsync(photo, cancellationToken))
         {
-            await storage.DeleteAsync(photo.StorageKey, CancellationToken.None);
+            await fileRemover.RemoveAsync([photo.StorageKey]);
             return Result.Failure<ListingPhoto>(ListingPhotoErrors.ConcurrentModification);
         }
 
@@ -129,7 +134,7 @@ public sealed class ListListingPhotosUseCase(
 public sealed class DeleteListingPhotoUseCase(
     IMarketListingRepository listings,
     IListingPhotoRepository photos,
-    IListingPhotoStorage storage,
+    PhotoFileRemover fileRemover,
     IMarketTransactionRunner transactionRunner)
 {
     public async Task<Result> ExecuteAsync(
@@ -153,7 +158,7 @@ public sealed class DeleteListingPhotoUseCase(
             return Result.Failure(ListingPhotoErrors.PhotoNotFound);
 
         await photos.DeleteAsync(photo, cancellationToken);
-        await storage.DeleteAsync(photo.StorageKey, cancellationToken);
+        await fileRemover.RemoveAsync([photo.StorageKey]);
 
         // Close the gap so the next photo becomes the cover and positions stay contiguous. If a
         // change elsewhere wins the race, the gap stays until the next reorder or upload.

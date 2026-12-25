@@ -49,6 +49,7 @@ internal sealed class PostgreSqlAccountErasureStore
 
         _context.MarketListings.RemoveRange(listings);
         _context.MarketListingPhotos.RemoveRange(photos);
+        _context.QueuePhotoFileDeletions(photos.Select(photo => photo.StorageKey));
         _context.MarketContractors.RemoveRange(contractors);
 
         // Other users' favorites of the deleted listings go too, as do the listings' statistics,

@@ -93,18 +93,36 @@ internal sealed class PostgreSqlListingPhotoRepository
             UploadedAt = photo.UploadedAt,
         };
 
+        MarketPhotoFileDeletionRecord? queued = await _context.MarketPhotoFileDeletions
+            .SingleOrDefaultAsync(deletion => deletion.StorageKey == photo.StorageKey, cancellationToken);
+
         _context.MarketListingPhotos.Add(record);
+        if (queued is not null)
+            _context.MarketPhotoFileDeletions.Remove(queued);
 
         try
         {
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The file was deleted from the queue meanwhile: the upload took far too long.
+            Forget();
+            return false;
+        }
         catch (DbUpdateException exception)
             when (exception.InnerException is Npgsql.PostgresException { SqlState: UniqueViolationSqlState })
         {
-            _context.Entry(record).State = EntityState.Detached;
+            Forget();
             return false;
+        }
+
+        void Forget()
+        {
+            _context.Entry(record).State = EntityState.Detached;
+            if (queued is not null)
+                _context.Entry(queued).State = EntityState.Detached;
         }
     }
 
@@ -124,6 +142,7 @@ internal sealed class PostgreSqlListingPhotoRepository
             return;
 
         _context.MarketListingPhotos.Remove(record);
+        _context.QueuePhotoFileDeletions([record.StorageKey]);
         await _context.SaveChangesAsync(cancellationToken);
     }
 

@@ -41,6 +41,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
+            Assert.Equal([mine.PhotoKey], await context.MarketPhotoFileDeletions.Select(queued => queued.StorageKey).ToListAsync());
             Assert.Equal([other], await context.PhoneAccounts.Select(row => row.UserId).ToListAsync());
             Assert.Equal(["+963922222222"], await context.PhoneVerificationChallenges.Select(row => row.PhoneNumber).ToListAsync());
             Assert.Equal([other], await context.UserSessions.Select(row => row.UserId).ToListAsync());

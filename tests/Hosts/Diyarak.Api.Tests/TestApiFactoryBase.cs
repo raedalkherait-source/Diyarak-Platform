@@ -134,6 +134,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
         services.RemoveAll<IPublisherPhoneLookup>();
         services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
+        services.RemoveAll<Diyarak.Market.Application.Photos.IPhotoFileDeletionStore>();
+        services.AddSingleton<Diyarak.Market.Application.Photos.IPhotoFileDeletionStore>(new InMemoryPhotoFileDeletions());
         services.RemoveAll<IStaleListingQuery>();
         services.AddSingleton<IStaleListingQuery>(new StubStaleListingQuery());
     }

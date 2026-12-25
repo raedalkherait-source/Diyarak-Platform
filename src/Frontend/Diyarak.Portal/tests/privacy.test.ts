@@ -22,6 +22,13 @@ describe("privacy policy", () => {
     expect(page).toContain(`حتى ${script} يوماً`);
   });
 
+  it("states how often the API retries deleting a photo file", () => {
+    const cleanup = repoFile("src/Hosts/Diyarak.Api/PhotoFiles/PhotoFileCleanupServices.cs");
+    expect(cleanup).toMatch(/public bool Enabled \{ get; init; \} = true;/);
+    expect(cleanup).toMatch(/public int IntervalMinutes \{ get; init; \} = 60;/);
+    expect(portalFile("app/privacy/page.tsx")).toContain("إن تعذّر حذف ملف صورة في لحظتها نعيد المحاولة كل ساعة حتى يُحذف.");
+  });
+
   it("states the sign-in data retention the API actually uses", () => {
     const retention = repoFile("src/Application/Diyarak.Platform.Identity.Application/SignInDataRetention.cs");
     expect(retention).toMatch(/ChallengeRetention = TimeSpan\.FromDays\(1\);/);

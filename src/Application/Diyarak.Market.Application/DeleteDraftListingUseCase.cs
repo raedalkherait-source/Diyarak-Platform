@@ -59,23 +59,23 @@ public static class DeleteDraftListingErrors
 public sealed class DeleteDraftListingUseCase
 {
     private readonly IMarketListingRepository _listings;
-    private readonly IListingPhotoStorage _storage;
+    private readonly PhotoFileRemover _fileRemover;
     private readonly IDraftListingDeletionStore _deletion;
     private readonly IMarketTransactionRunner _transactionRunner;
 
     public DeleteDraftListingUseCase(
         IMarketListingRepository listings,
-        IListingPhotoStorage storage,
+        PhotoFileRemover fileRemover,
         IDraftListingDeletionStore deletion,
         IMarketTransactionRunner transactionRunner)
     {
         ArgumentNullException.ThrowIfNull(listings);
-        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(fileRemover);
         ArgumentNullException.ThrowIfNull(deletion);
         ArgumentNullException.ThrowIfNull(transactionRunner);
 
         _listings = listings;
-        _storage = storage;
+        _fileRemover = fileRemover;
         _deletion = deletion;
         _transactionRunner = transactionRunner;
     }
@@ -124,10 +124,9 @@ public sealed class DeleteDraftListingUseCase
         if (!deleted.IsSuccess)
             return Result.Failure(deleted.Error);
 
-        // Binaries are removed only after the rows are gone, so a failure here leaves unreachable
-        // files rather than rows pointing at missing files.
-        foreach (string key in deleted.Value)
-            await _storage.DeleteAsync(key, CancellationToken.None);
+        // Files are deleted only after the rows are gone, so no row ever points at a missing file. A
+        // file that cannot be deleted now stays queued (ADR-0116).
+        await _fileRemover.RemoveAsync(deleted.Value);
 
         return Result.Success();
     }

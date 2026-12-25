@@ -26,6 +26,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketListingPhotoRecord> MarketListingPhotos =>
         Set<MarketListingPhotoRecord>();
 
+    internal DbSet<MarketPhotoFileDeletionRecord> MarketPhotoFileDeletions =>
+        Set<MarketPhotoFileDeletionRecord>();
+
     internal DbSet<MarketListingReportRecord> MarketListingReports =>
         Set<MarketListingReportRecord>();
 
@@ -99,6 +102,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketListingPhotoRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketPhotoFileDeletionRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketListingReportRecordConfiguration());
