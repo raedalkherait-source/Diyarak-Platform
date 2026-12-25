@@ -335,6 +335,42 @@ public sealed class PublishListingEndpointTests
         Assert.Equal(0, factory.ListingRepository.FindByPublisherCallCount);
     }
 
+    [Theory]
+    [InlineData("status=Sold")]
+    [InlineData("status=1")]
+    [InlineData("status=Draft&status=Closed")]
+    [InlineData("q=a&q=b")]
+    public async Task List_with_invalid_filter_returns_400(string query)
+    {
+        using var factory = new TestApiFactory(Guid.NewGuid());
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-user"));
+
+        HttpResponseMessage response = await client.GetAsync($"/api/market/listings?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertProblemCodeAsync(response, ListOwnedListingsErrors.InvalidFilter.Code);
+    }
+
+    [Fact]
+    public async Task List_filters_by_status_and_text_and_keeps_them_in_the_links()
+    {
+        MarketListing first = CreateReadyListing();
+        using var factory = new TestApiFactory(first.PublisherUserId, first);
+        factory.ListingRepository.AdditionalListings.Add(CreateReadyListing(first.PublisherUserId));
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-user"));
+
+        HttpResponseMessage drafts = await client.GetAsync($"/api/market/listings?status=draft&q={Uri.EscapeDataString(first.Headline!.Value)}&pageSize=1");
+        using JsonDocument found = JsonDocument.Parse(await drafts.Content.ReadAsStringAsync());
+        using JsonDocument closed = JsonDocument.Parse(await client.GetStringAsync("/api/market/listings?status=Closed"));
+
+        Assert.Equal(2, found.RootElement.GetProperty("total").GetInt32());
+        Assert.Contains("?status=draft&q=", drafts.Headers.GetValues("Link").Single());
+        Assert.Equal(0, closed.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal(2, closed.RootElement.GetProperty("statusCounts").GetProperty("Draft").GetInt32());
+    }
+
     [Fact]
     public async Task List_first_page_with_more_results_exposes_next_link()
     {

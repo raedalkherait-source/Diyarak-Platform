@@ -1,4 +1,5 @@
 using Diyarak.Market.Application;
+using Diyarak.Market.Listing;
 using Microsoft.EntityFrameworkCore;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -71,29 +72,59 @@ internal sealed class PostgreSqlMarketListingRepository
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<MarketListing>> FindPageByPublisherUserIdAsync(
+    public async Task<OwnedListingSlice> FindPageByPublisherUserIdAsync(
         Guid publisherUserId,
+        OwnedListingFilter filter,
         int skip,
         int take,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(filter);
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
-        List<MarketListingRecord> records =
-            await _context.MarketListings
-                .AsNoTracking()
-                .Where(
-                    listing =>
-                        listing.PublisherUserId == publisherUserId)
-                .OrderBy(listing => listing.Id)
-                .Skip(skip)
-                .Take(take)
-                .ToListAsync(cancellationToken);
+        // Only small columns of all of the owner's listings, so that the words are compared by the
+        // rules of PlaceName and the statuses are counted in the same pass.
+        var owned = await _context.MarketListings
+            .AsNoTracking()
+            .Where(listing => listing.PublisherUserId == publisherUserId)
+            .Select(listing => new
+            {
+                listing.Id,
+                Status = (ListingStatus)listing.Status,
+                listing.CreatedAt,
+                listing.SubjectId,
+                listing.Headline,
+            })
+            .ToListAsync(cancellationToken);
 
-        return records
-            .Select(MarketListingRecordMapper.ToDomain)
-            .ToArray();
+        Dictionary<Guid, string[]> placeWords = filter.HasText
+            ? await _context.MarketProperties
+                .AsNoTracking()
+                .Where(property => _context.MarketListings.Any(
+                    listing => listing.PublisherUserId == publisherUserId && listing.SubjectId == property.Id))
+                .Select(property => new { property.Id, property.PlaceWords })
+                .ToDictionaryAsync(property => property.Id, property => property.PlaceWords, cancellationToken)
+            : [];
+
+        Guid[] matching =
+        [
+            .. owned
+                .Where(listing => filter.Matches(listing.Status, listing.Headline, placeWords.GetValueOrDefault(listing.SubjectId)))
+                .OrderByDescending(listing => listing.CreatedAt ?? DateTimeOffset.MinValue)
+                .ThenBy(listing => listing.Id)
+                .Select(listing => listing.Id),
+        ];
+
+        Guid[] page = [.. matching.Skip(skip).Take(take)];
+        IReadOnlyDictionary<Guid, MarketListing> listings = page.Length > 0
+            ? await FindByIdsAsync(page, cancellationToken)
+            : new Dictionary<Guid, MarketListing>();
+
+        return new OwnedListingSlice(
+            [.. page.Where(listings.ContainsKey).Select(id => listings[id])],
+            matching.Length,
+            owned.CountBy(listing => listing.Status).ToDictionary());
     }
 
     public async Task AddAsync(

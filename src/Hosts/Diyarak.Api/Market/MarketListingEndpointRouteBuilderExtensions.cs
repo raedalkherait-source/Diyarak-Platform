@@ -253,6 +253,13 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
+        if (!TryParseFilter(httpContext.Request.Query, out OwnedListingFilter filter))
+        {
+            return ErrorResultMapper.ToProblemResult(
+                ListOwnedListingsErrors.InvalidFilter,
+                httpContext);
+        }
+
         Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<OwnedListingPage> result =
@@ -260,6 +267,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 actorUserId,
                 page,
                 pageSize,
+                filter,
                 cancellationToken);
 
         if (!result.IsSuccess)
@@ -270,7 +278,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
             "/api/market/listings",
             result.Value.Page,
             result.Value.PageSize,
-            result.Value.HasMore);
+            result.Value.HasMore,
+            httpContext.Request.Query);
 
         IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy =
             await ConfirmByAsync(result.Value.Items, expiry, staleListings, timeProvider, cancellationToken);
@@ -284,7 +293,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 items,
                 result.Value.Page,
                 result.Value.PageSize,
-                result.Value.HasMore));
+                result.Value.HasMore,
+                result.Value.Total,
+                result.Value.StatusCounts.ToDictionary(count => count.Key.ToString(), count => count.Value)));
     }
 
     internal static async Task<IResult> GetListingAsync(
@@ -435,6 +446,25 @@ public static class MarketListingEndpointRouteBuilderExtensions
             out page,
             out pageSize);
 
+    private static bool TryParseFilter(IQueryCollection query, out OwnedListingFilter filter)
+    {
+        filter = new OwnedListingFilter();
+        if (query["status"].Count > 1 || query["q"].Count > 1)
+            return false;
+
+        ListingStatus? status = null;
+        if (query["status"].ToString() is { Length: > 0 } name)
+        {
+            // Names only: Enum.TryParse alone would accept numbers too.
+            if (!Enum.GetNames<ListingStatus>().Contains(name, StringComparer.OrdinalIgnoreCase))
+                return false;
+            status = Enum.Parse<ListingStatus>(name, ignoreCase: true);
+        }
+
+        filter = new OwnedListingFilter(status, query["q"].ToString());
+        return true;
+    }
+
     private static MarketListingResponse ToResponse(
         MarketListing listing,
         IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy)
@@ -526,7 +556,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
         IReadOnlyCollection<MarketListingResponse> Items,
         int Page,
         int PageSize,
-        bool HasMore);
+        bool HasMore,
+        int Total,
+        IReadOnlyDictionary<string, int> StatusCounts);
 
     internal sealed record UpdateMarketListingResponse(
         Guid ListingId,

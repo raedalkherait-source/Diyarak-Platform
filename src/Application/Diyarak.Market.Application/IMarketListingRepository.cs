@@ -29,12 +29,15 @@ public interface IMarketListingRepository
         Guid publisherUserId,
         CancellationToken cancellationToken = default);
 
-    public async Task<IReadOnlyList<MarketListing>> FindPageByPublisherUserIdAsync(
+    /// <summary>Newest first, where the store knows when a listing was made (ADR-0129).</summary>
+    public async Task<OwnedListingSlice> FindPageByPublisherUserIdAsync(
         Guid publisherUserId,
+        OwnedListingFilter filter,
         int skip,
         int take,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(filter);
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
@@ -43,11 +46,17 @@ public interface IMarketListingRepository
                 publisherUserId,
                 cancellationToken);
 
-        return listings
-            .OrderBy(listing => listing.Id)
-            .Skip(skip)
-            .Take(take)
-            .ToArray();
+        MarketListing[] matching =
+        [
+            .. listings
+                .Where(listing => filter.Matches(listing.Status, listing.Headline?.Value, placeWords: null))
+                .OrderBy(listing => listing.Id),
+        ];
+
+        return new OwnedListingSlice(
+            [.. matching.Skip(skip).Take(take)],
+            matching.Length,
+            listings.CountBy(listing => listing.Status).ToDictionary());
     }
 
     public Task AddAsync(

@@ -1,5 +1,4 @@
 using Diyarak.Platform.BuildingBlocks;
-using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Market.Application;
 
@@ -8,6 +7,7 @@ public sealed class ListOwnedListingsUseCase
     public const int DefaultPage = 1;
     public const int DefaultPageSize = 20;
     public const int MaximumPageSize = 100;
+    public const int MaximumTextLength = 100;
 
     private readonly IMarketListingRepository _listingRepository;
 
@@ -22,6 +22,7 @@ public sealed class ListOwnedListingsUseCase
         Guid actorUserId,
         int page,
         int pageSize,
+        OwnedListingFilter? filter = null,
         CancellationToken cancellationToken = default)
     {
         if (actorUserId == Guid.Empty)
@@ -38,6 +39,13 @@ public sealed class ListOwnedListingsUseCase
                 ListOwnedListingsErrors.InvalidPagination);
         }
 
+        filter ??= new OwnedListingFilter();
+        if (filter.Text?.Length > MaximumTextLength)
+        {
+            return Result.Failure<OwnedListingPage>(
+                ListOwnedListingsErrors.InvalidFilter);
+        }
+
         long skip = ((long)page - 1) * pageSize;
         if (skip > int.MaxValue)
         {
@@ -45,14 +53,15 @@ public sealed class ListOwnedListingsUseCase
                 ListOwnedListingsErrors.InvalidPagination);
         }
 
-        IReadOnlyList<MarketListing> candidates =
+        OwnedListingSlice slice =
             await _listingRepository.FindPageByPublisherUserIdAsync(
                 actorUserId,
+                filter,
                 (int)skip,
-                pageSize + 1,
+                pageSize,
                 cancellationToken);
 
-        if (candidates.Any(
+        if (slice.Items.Any(
                 listing =>
                     listing.PublisherUserId != actorUserId))
         {
@@ -60,16 +69,13 @@ public sealed class ListOwnedListingsUseCase
                 "The owned Listing query returned a Listing for another publisher.");
         }
 
-        bool hasMore = candidates.Count > pageSize;
-        MarketListing[] items = candidates
-            .Take(pageSize)
-            .ToArray();
-
         return Result.Success(
             new OwnedListingPage(
-                items,
+                slice.Items,
                 page,
                 pageSize,
-                hasMore));
+                skip + slice.Items.Count < slice.Total,
+                slice.Total,
+                slice.StatusCounts));
     }
 }
