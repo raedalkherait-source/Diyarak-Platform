@@ -145,7 +145,7 @@ curl -s https://api.diyarak.app/health/ready
 خذ نسخة احتياطية أولاً، قبل `git pull`. إن انتهى الأمر بخطأ فلا تكمل التحديث:
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh once
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /scripts/backup.sh once
 ```
 
 ```bash
@@ -217,7 +217,7 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env stop api
 ```
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh restore /backups/db/diyarak-<التاريخ>.dump
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /scripts/backup.sh restore /backups/db/diyarak-<التاريخ>.dump
 ```
 
 ```bash
@@ -252,7 +252,7 @@ docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:
 **جرّبها مرة كل شهر على الأقل.** نسخة احتياطية لم تُجرَّب استعادتها لا يمكن الاعتماد عليها. يستعيد هذا الأمر أحدث نسخة في قاعدة مؤقتة ثم يحذفها، ولا يمس الموقع:
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /backup.sh verify
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /scripts/backup.sh verify
 ```
 
 ## 7. المراقبة اليومية
@@ -266,6 +266,7 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --t
 ما يجب متابعته:
 
 - **فشل إرسال الرموز:** أخطاء `identity.phone.delivery_failed` المتكررة تعني مشكلة لدى مزوّد الرسائل أو في رصيدك عنده.
+- **حالة النظام:** تعرض `/admin` في أعلاها آخر نسخة احتياطية والمساحة الحرة، وتنبّه إن تأخر النسخ أو قارب القرص الامتلاء أو تعذّر حذف ملفات صور (ADR-0119).
 - **النسخ الاحتياطي:** يجب أن تكون حاوية `backup` بحالة `healthy` (القسم 6).
 - **مساحة القرص:** الصور تكبر مع الوقت، ومعها نسختها الاحتياطية بالحجم نفسه تقريباً.
 - **بلاغات المستخدمين:** راجعها يومياً من `/admin`.

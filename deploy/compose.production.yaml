@@ -100,7 +100,7 @@ services:
   backup:
     <<: *restart
     image: postgres:17-alpine
-    entrypoint: ["/bin/sh", "/backup.sh"]
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
     environment:
       PGHOST: postgres
       PGDATABASE: diyarak
@@ -109,13 +109,14 @@ services:
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
-      - ./backup/backup.sh:/backup.sh:ro
+      # The folder, not the file: git pull replaces the file, and the container would keep the old one.
+      - ./backup:/scripts:ro
       - backups:/backups
       - media:/media:ro
     networks: [internal]
     healthcheck:
       # Unhealthy when the newest database or photo backup is too old.
-      test: ["CMD", "/bin/sh", "/backup.sh", "check"]
+      test: ["CMD", "/bin/sh", "/scripts/backup.sh", "check"]
       interval: 10m
       timeout: 30s
       start_period: 30m
