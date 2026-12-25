@@ -3,52 +3,97 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace Diyarak.Api.RateLimiting;
 
+/// <summary>
+/// Requests allowed in a window: to everybody behind one address together, and to one signed-in user
+/// wherever they are (ADR-0124).
+/// </summary>
+internal sealed record ClientLimit(int PerAddress, int PerUser, int WindowSeconds)
+{
+    /// <summary>
+    /// Reads <c>PermitLimit</c> (per address), <c>UserPermitLimit</c> and <c>WindowSeconds</c>, and
+    /// uses these values for what is not set.
+    /// </summary>
+    internal ClientLimit Read(IConfigurationSection section)
+    {
+        return new ClientLimit(
+            Positive("PermitLimit", PerAddress),
+            Positive("UserPermitLimit", PerUser),
+            Positive("WindowSeconds", WindowSeconds));
+
+        int Positive(string key, int fallback)
+        {
+            int value = section.GetValue<int?>(key) ?? fallback;
+            return value > 0
+                ? value
+                : throw new InvalidOperationException($"'{section.Path}:{key}' must be positive.");
+        }
+    }
+
+    internal RateLimitPartition<string> For(HttpContext httpContext)
+    {
+        string? user = RateLimitClient.UserKey(httpContext);
+        int permits = user is null ? PerAddress : PerUser;
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            user ?? RateLimitClient.AddressKey(httpContext.Connection.RemoteIpAddress),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permits,
+                Window = TimeSpan.FromSeconds(WindowSeconds),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+    }
+}
+
 internal static class ClientRateLimitingServiceCollectionExtensions
 {
     internal const string SectionName = "RateLimiting";
 
-    internal const int DefaultPermitLimit = 100;
-
-    internal const int DefaultWindowSeconds = 60;
-
-    /// <summary>Stricter per-client policy for endpoints that send paid OTP messages.</summary>
+    /// <summary>Asking for a sign-in code. What codes may cost is limited apart (ADR-0123).</summary>
     internal const string OtpPolicy = "otp";
 
-    internal const int DefaultOtpPermitLimit = 10;
+    /// <summary>Entering a sign-in code. Each code allows five attempts, whatever this limit says.</summary>
+    internal const string OtpVerifyPolicy = "otp-verify";
 
-    internal const int DefaultOtpWindowSeconds = 900;
-
-    /// <summary>Per-client policy for revealing publisher phone numbers, limiting scraping.</summary>
+    /// <summary>Revealing publisher phone numbers, limiting scraping.</summary>
     internal const string ContactPolicy = "contact";
 
-    internal const int DefaultContactPermitLimit = 30;
-
-    internal const int DefaultContactWindowSeconds = 900;
-
-    /// <summary>Per-client policy for anonymous listing reports.</summary>
+    /// <summary>Anonymous listing reports.</summary>
     internal const string ReportPolicy = "report";
 
-    /// <summary>Per-client policy for listing view beacons, bounding how far one client can inflate counts.</summary>
+    /// <summary>Listing view beacons, bounding how far one client can inflate counts.</summary>
     internal const string ViewPolicy = "view";
 
     /// <summary>
-    /// Per-client policy for photo content. It takes the place of the global limit: a page shows
-    /// dozens of photos, and they would use up what the visitor needs for pages and sign-in.
+    /// Photo content. It takes the place of the global limit: a page shows dozens of photos, and
+    /// they would use up what the visitor needs for pages and sign-in.
     /// </summary>
     internal const string PhotoPolicy = "photo";
 
-    internal const int DefaultPhotoPermitLimit = 600;
+    internal static readonly ClientLimit DefaultLimit = new(PerAddress: 1000, PerUser: 300, WindowSeconds: 60);
 
-    internal const int DefaultPhotoWindowSeconds = 60;
+    /// <summary>The policies' configuration sections and default limits.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Section, ClientLimit Default)> Policies =
+        new Dictionary<string, (string, ClientLimit)>(StringComparer.Ordinal)
+        {
+            [OtpPolicy] = ("Otp", new(PerAddress: 30, PerUser: 30, WindowSeconds: 900)),
+            [OtpVerifyPolicy] = ("OtpVerify", new(PerAddress: 90, PerUser: 90, WindowSeconds: 900)),
+            [ContactPolicy] = ("Contact", new(PerAddress: 150, PerUser: 30, WindowSeconds: 900)),
+            [ReportPolicy] = ("Report", new(PerAddress: 10, PerUser: 10, WindowSeconds: 3600)),
+            [ViewPolicy] = ("View", new(PerAddress: 600, PerUser: 120, WindowSeconds: 3600)),
+            [PhotoPolicy] = ("Photo", new(PerAddress: 3000, PerUser: 600, WindowSeconds: 60)),
+        };
 
     /// <summary>
-    /// Registers a global fixed-window limiter partitioned per client IP address so that a
-    /// single client cannot exhaust capacity for everyone else. Health probes are exempt, and
-    /// photos have a limit of their own.
+    /// Registers a global fixed-window limiter partitioned per client so that a single client
+    /// cannot exhaust capacity for everyone else. Health probes are exempt, and photos have a
+    /// limit of their own.
     /// </summary>
     /// <remarks>
     /// When the API runs behind a reverse proxy, forwarded headers must be configured for
-    /// trusted proxies only; otherwise every request is attributed to the proxy address.
+    /// trusted proxies only; otherwise every request is attributed to the proxy address. The
+    /// limiter must run after authentication, which tells signed-in users apart.
     /// </remarks>
     internal static IServiceCollection AddClientRateLimiting(
         this IServiceCollection services,
@@ -58,64 +103,10 @@ internal static class ClientRateLimitingServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         IConfigurationSection section = configuration.GetSection(SectionName);
-
-        int permitLimit =
-            section.GetValue<int?>("PermitLimit") ?? DefaultPermitLimit;
-        int windowSeconds =
-            section.GetValue<int?>("WindowSeconds") ?? DefaultWindowSeconds;
-
-        if (permitLimit <= 0)
-        {
-            throw new InvalidOperationException(
-                $"'{SectionName}:PermitLimit' must be positive.");
-        }
-
-        if (windowSeconds <= 0)
-        {
-            throw new InvalidOperationException(
-                $"'{SectionName}:WindowSeconds' must be positive.");
-        }
-
-        var window = TimeSpan.FromSeconds(windowSeconds);
-
-        int otpPermitLimit =
-            section.GetValue<int?>("Otp:PermitLimit") ?? DefaultOtpPermitLimit;
-        int otpWindowSeconds =
-            section.GetValue<int?>("Otp:WindowSeconds") ?? DefaultOtpWindowSeconds;
-
-        if (otpPermitLimit <= 0 || otpWindowSeconds <= 0)
-        {
-            throw new InvalidOperationException(
-                $"'{SectionName}:Otp' limits must be positive.");
-        }
-
-        var otpWindow = TimeSpan.FromSeconds(otpWindowSeconds);
-
-        int contactPermitLimit =
-            section.GetValue<int?>("Contact:PermitLimit") ?? DefaultContactPermitLimit;
-        int contactWindowSeconds =
-            section.GetValue<int?>("Contact:WindowSeconds") ?? DefaultContactWindowSeconds;
-
-        if (contactPermitLimit <= 0 || contactWindowSeconds <= 0)
-        {
-            throw new InvalidOperationException(
-                $"'{SectionName}:Contact' limits must be positive.");
-        }
-
-        var contactWindow = TimeSpan.FromSeconds(contactWindowSeconds);
-
-        int photoPermitLimit =
-            section.GetValue<int?>("Photo:PermitLimit") ?? DefaultPhotoPermitLimit;
-        int photoWindowSeconds =
-            section.GetValue<int?>("Photo:WindowSeconds") ?? DefaultPhotoWindowSeconds;
-
-        if (photoPermitLimit <= 0 || photoWindowSeconds <= 0)
-        {
-            throw new InvalidOperationException(
-                $"'{SectionName}:Photo' limits must be positive.");
-        }
-
-        var photoWindow = TimeSpan.FromSeconds(photoWindowSeconds);
+        ClientLimit global = DefaultLimit.Read(section);
+        // Read here, so that a wrong setting stops the start.
+        (string Policy, ClientLimit Limit)[] policies =
+            [.. Policies.Select(policy => (policy.Key, policy.Value.Default.Read(section.GetSection(policy.Value.Section))))];
 
         services.AddRateLimiter(options =>
         {
@@ -136,65 +127,8 @@ internal static class ClientRateLimitingServiceCollectionExtensions
                 return ValueTask.CompletedTask;
             };
 
-            options.AddPolicy(
-                OtpPolicy,
-                httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = otpPermitLimit,
-                        Window = otpWindow,
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
-
-            options.AddPolicy(
-                ContactPolicy,
-                httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = contactPermitLimit,
-                        Window = contactWindow,
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
-
-            options.AddPolicy(
-                ReportPolicy,
-                httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = section.GetValue<int?>("Report:PermitLimit") ?? 10,
-                        Window = TimeSpan.FromSeconds(section.GetValue<int?>("Report:WindowSeconds") ?? 3600),
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
-
-            options.AddPolicy(
-                ViewPolicy,
-                httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = section.GetValue<int?>("View:PermitLimit") ?? 120,
-                        Window = TimeSpan.FromSeconds(section.GetValue<int?>("View:WindowSeconds") ?? 3600),
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
-
-            options.AddPolicy(
-                PhotoPolicy,
-                httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = photoPermitLimit,
-                        Window = photoWindow,
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    }));
+            foreach ((string policy, ClientLimit limit) in policies)
+                options.AddPolicy(policy, limit.For);
 
             options.GlobalLimiter =
                 PartitionedRateLimiter.Create<HttpContext, string>(
@@ -211,19 +145,7 @@ internal static class ClientRateLimitingServiceCollectionExtensions
                             return RateLimitPartition.GetNoLimiter(PhotoPolicy);
                         }
 
-                        string partitionKey =
-                            httpContext.Connection.RemoteIpAddress?.ToString()
-                            ?? "unknown";
-
-                        return RateLimitPartition.GetFixedWindowLimiter(
-                            partitionKey,
-                            _ => new FixedWindowRateLimiterOptions
-                            {
-                                PermitLimit = permitLimit,
-                                Window = window,
-                                QueueLimit = 0,
-                                AutoReplenishment = true,
-                            });
+                        return global.For(httpContext);
                     });
         });
 

@@ -26,7 +26,7 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         endpoints
             .MapPost(VerifyPath, VerifyCodeAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpVerifyPolicy)
             .WithTags("Authentication").WithSummary("Verify a phone OTP code").WithName("VerifyPhoneCode");
 
         endpoints

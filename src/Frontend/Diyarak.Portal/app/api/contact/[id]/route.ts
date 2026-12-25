@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isListingId, nearestForwardedFor } from "@/lib/contact";
+import { getSessionToken } from "@/lib/session";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
 
@@ -14,6 +15,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const headers: Record<string, string> = { Accept: "application/json" };
   const client = nearestForwardedFor(request.headers.get("x-forwarded-for"));
   if (client) headers["X-Forwarded-For"] = client;
+  // Someone signed in has a limit of their own, however many share their address (ADR-0124).
+  const token = await getSessionToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   let response: Response;
   try {

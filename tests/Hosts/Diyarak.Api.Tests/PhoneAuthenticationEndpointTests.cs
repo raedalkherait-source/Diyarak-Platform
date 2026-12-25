@@ -299,6 +299,45 @@ public sealed class PhoneAuthenticationEndpointTests
 
         Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
         Assert.Equal(2, factory.Sender.Sent.Count);
+
+        // Whoever has a code already can still enter it.
+        HttpResponseMessage verified = await client.PostAsJsonAsync(
+            "/api/auth/phone/verify",
+            new { phoneNumber = "+963911111111", code = factory.Sender.Sent[0].Code });
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_in_users_behind_one_address_do_not_use_up_each_others_limit()
+    {
+        using var factory = new TestApiFactory(extraSettings: new()
+        {
+            ["RateLimiting:PermitLimit"] = "6",
+            ["RateLimiting:UserPermitLimit"] = "2",
+        });
+        HttpClient[] users = [factory.CreateClient(), factory.CreateClient()];
+        string[] phones = ["+963911111111", "+963922222222"];
+        for (int i = 0; i < users.Length; i++)
+        {
+            await users[i].PostAsJsonAsync("/api/auth/phone/request", new { phoneNumber = phones[i] });
+            HttpResponseMessage verified = await users[i].PostAsJsonAsync("/api/auth/phone/verify", new { phoneNumber = phones[i], code = factory.Sender.Sent[i].Code });
+            using JsonDocument body = JsonDocument.Parse(await verified.Content.ReadAsStringAsync());
+            users[i].DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
+        }
+
+        // Two requests are left for the address. A made-up token counts for it, too.
+        HttpClient visitor = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/")).StatusCode);
+        visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "made.up.token");
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await visitor.GetAsync("/")).StatusCode);
+
+        foreach (HttpClient user in users)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/")).StatusCode);
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await user.GetAsync("/")).StatusCode);
+        }
     }
 
     [Fact]
