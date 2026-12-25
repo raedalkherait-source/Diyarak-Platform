@@ -383,3 +383,22 @@ internal sealed class InMemoryModerators
             return Task.FromResult(_stored.RemoveAll(moderator => moderator.UserId == userId) > 0);
     }
 }
+
+/// <summary>Finds no due listings; listings in <see cref="FeaturedUntil"/> were featured until then (ADR-0110).</summary>
+internal sealed class StubStaleListingQuery : IStaleListingQuery
+{
+    public Dictionary<Guid, DateTimeOffset> FeaturedUntil { get; } = [];
+
+    public Task<IReadOnlyList<Guid>> ListDueForConfirmationRequestAsync(DateTimeOffset since, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    public Task<IReadOnlyList<Guid>> ListDueForExpiryAsync(DateTimeOffset since, DateTimeOffset askedBefore, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    public Task<bool> WasFeaturedSinceAsync(Guid listingId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FeaturedUntil.TryGetValue(listingId, out DateTimeOffset until) && until > since);
+
+    public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> FindFeaturedUntilAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, DateTimeOffset>>(
+            FeaturedUntil.Where(item => listingIds.Contains(item.Key)).ToDictionary(item => item.Key, item => item.Value));
+}

@@ -116,6 +116,91 @@ public sealed class MarketListingLifecycleMapperTests
             Assert.Throws<InvalidOperationException>(() => MarketListingRecordMapper.ToDomain(record));
     }
 
+    [Fact]
+    public void A_confirmation_round_trips_through_every_later_status()
+    {
+        var publishedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        DateTimeOffset confirmedAt = publishedAt.AddDays(30);
+        MarketListing published = CreatePublished(publishedAt);
+        published.ConfirmAvailable(confirmedAt);
+        MarketListing suspended = CreatePublished(publishedAt);
+        suspended.ConfirmAvailable(confirmedAt);
+        suspended.Suspend("صور مضللة");
+        MarketListing closed = CreatePublished(publishedAt);
+        closed.ConfirmAvailable(confirmedAt);
+        closed.Close(ListingClosureReason.Sold);
+
+        foreach (MarketListing listing in new[] { published, suspended, closed })
+        {
+            MarketListingRecord record = MarketListingRecordMapper.FromDomain(listing);
+            MarketListing restored = MarketListingRecordMapper.ToDomain(record);
+
+            Assert.Equal((confirmedAt, (DateTimeOffset?)null), (record.ConfirmedAt, record.ExpiredAt));
+            Assert.Equal((listing.Status, (DateTimeOffset?)confirmedAt, (DateTimeOffset?)publishedAt), (restored.Status, restored.ConfirmedAt, restored.PublishedAt));
+        }
+    }
+
+    [Fact]
+    public void An_expired_listing_round_trips_as_paused_with_its_expiry()
+    {
+        var publishedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        DateTimeOffset expiredAt = publishedAt.AddDays(61);
+        MarketListing expired = CreatePublished(publishedAt);
+        expired.Expire(expiredAt);
+        MarketListing paused = CreatePublished(publishedAt);
+        paused.Pause();
+
+        MarketListingRecord expiredRecord = MarketListingRecordMapper.FromDomain(expired);
+        MarketListing restoredExpired = MarketListingRecordMapper.ToDomain(expiredRecord);
+        MarketListing restoredPaused = MarketListingRecordMapper.ToDomain(MarketListingRecordMapper.FromDomain(paused));
+
+        Assert.Equal(((int)ListingStatus.Paused, (DateTimeOffset?)expiredAt, (DateTimeOffset?)publishedAt), (expiredRecord.Status, expiredRecord.ExpiredAt, expiredRecord.ConfirmedAt));
+        Assert.Equal((ListingStatus.Paused, (DateTimeOffset?)expiredAt, (DateTimeOffset?)publishedAt), (restoredExpired.Status, restoredExpired.ExpiredAt, restoredExpired.ConfirmedAt));
+        Assert.Equal((ListingStatus.Paused, (DateTimeOffset?)null), (restoredPaused.Status, restoredPaused.ExpiredAt));
+    }
+
+    [Fact]
+    public void A_request_to_confirm_round_trips_with_the_published_listing()
+    {
+        var publishedAt = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        DateTimeOffset requestedAt = publishedAt.AddDays(53);
+        MarketListing asked = CreatePublished(publishedAt);
+        asked.RequestConfirmation(requestedAt);
+
+        MarketListingRecord record = MarketListingRecordMapper.FromDomain(asked);
+        MarketListing restored = MarketListingRecordMapper.ToDomain(record);
+
+        Assert.Equal(requestedAt, record.ConfirmationRequestedAt);
+        Assert.Equal((ListingStatus.Published, (DateTimeOffset?)requestedAt, (DateTimeOffset?)publishedAt), (restored.Status, restored.ConfirmationRequestedAt, restored.ConfirmedAt));
+        Assert.Null(MarketListingRecordMapper.FromDomain(CreatePublished(publishedAt)).ConfirmationRequestedAt);
+    }
+
+    [Fact]
+    public void Inconsistent_confirmation_or_expiry_data_is_rejected()
+    {
+        MarketListingRecord draftWithConfirmation = MarketListingRecordMapper.FromDomain(CreateReadyDraft());
+        draftWithConfirmation.ConfirmedAt = DateTimeOffset.UtcNow;
+        MarketListing pending = CreateReadyDraft();
+        pending.SubmitForReview(DateTimeOffset.UtcNow);
+        MarketListingRecord pendingWithConfirmation = MarketListingRecordMapper.FromDomain(pending);
+        pendingWithConfirmation.ConfirmedAt = DateTimeOffset.UtcNow;
+        MarketListingRecord publishedWithExpiry = MarketListingRecordMapper.FromDomain(CreatePublished(DateTimeOffset.UtcNow));
+        publishedWithExpiry.ExpiredAt = DateTimeOffset.UtcNow;
+        MarketListing closed = CreatePublished(DateTimeOffset.UtcNow);
+        closed.Close(ListingClosureReason.Sold);
+        MarketListingRecord closedWithExpiry = MarketListingRecordMapper.FromDomain(closed);
+        closedWithExpiry.ExpiredAt = DateTimeOffset.UtcNow;
+        MarketListing paused = CreatePublished(DateTimeOffset.UtcNow);
+        paused.Pause();
+        MarketListingRecord pausedWithRequest = MarketListingRecordMapper.FromDomain(paused);
+        pausedWithRequest.ConfirmationRequestedAt = DateTimeOffset.UtcNow;
+        MarketListingRecord draftWithRequest = MarketListingRecordMapper.FromDomain(CreateReadyDraft());
+        draftWithRequest.ConfirmationRequestedAt = DateTimeOffset.UtcNow;
+
+        foreach (MarketListingRecord record in new[] { draftWithConfirmation, pendingWithConfirmation, publishedWithExpiry, closedWithExpiry, pausedWithRequest, draftWithRequest })
+            Assert.Throws<InvalidOperationException>(() => MarketListingRecordMapper.ToDomain(record));
+    }
+
     private static MarketListing CreatePublished(DateTimeOffset? publishedAt = null)
     {
         MarketListing listing = CreateReadyDraft();

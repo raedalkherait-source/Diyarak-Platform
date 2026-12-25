@@ -59,6 +59,8 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(subjectId)),
             OwnerNoticeKind.ListingApproved => ("ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.", ListingPath(subjectId)),
             OwnerNoticeKind.ListingRejected => ("ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:", ListingPath(subjectId)),
+            OwnerNoticeKind.ListingExpired => ("ديارك: أوقفنا عرض إعلانك مؤقتاً لأنك لم تؤكد منذ مدة أنه ما زال متاحاً. إن كان متاحاً فأعد تفعيله من صفحة الإعلان:", ListingPath(subjectId)),
+            OwnerNoticeKind.ListingConfirmationRequested => ("ديارك: هل ما زال إعلانك متاحاً؟ أكّد ذلك من صفحة الإعلان خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", ListingPath(subjectId)),
             OwnerNoticeKind.AgencyVerified => ("ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "/my/agency"),
             OwnerNoticeKind.AgencyRejected => ("ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "/my/agency"),
             OwnerNoticeKind.AgencyPackageAssigned => ("ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "/my"),

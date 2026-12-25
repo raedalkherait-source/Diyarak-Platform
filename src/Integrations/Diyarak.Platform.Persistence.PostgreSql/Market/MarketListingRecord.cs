@@ -36,6 +36,12 @@ internal sealed class MarketListingRecord
 
     public DateTimeOffset? FirstPublishedAt { get; set; }
 
+    public DateTimeOffset? ConfirmedAt { get; set; }
+
+    public DateTimeOffset? ExpiredAt { get; set; }
+
+    public DateTimeOffset? ConfirmationRequestedAt { get; set; }
+
     public bool? ContactAllowCalls { get; set; }
 
     public bool? ContactAllowWhatsApp { get; set; }

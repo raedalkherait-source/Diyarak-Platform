@@ -68,6 +68,11 @@ describe("ownerListingStatusLabel", () => {
     expect(ownerListingStatusLabel({ status: "Paused", closureReason: null })).toBe("متوقف مؤقتاً");
   });
 
+  it("tells a listing paused because nobody confirmed it apart from one its owner paused (ADR-0110)", () => {
+    expect(ownerListingStatusLabel({ status: "Paused", closureReason: null, expiredAt: "2026-12-25T03:00:00Z" })).toBe("متوقف · بانتظار تأكيدك");
+    expect(ownerListingStatusLabel({ status: "Paused", closureReason: null, expiredAt: null })).toBe("متوقف مؤقتاً");
+  });
+
   it("tells waiting and rejected listings apart from plain drafts (ADR-0108)", () => {
     expect(ownerListingStatusLabel({ status: "PendingReview", closureReason: null, reviewRequestedAt: "2026-12-24T10:00:00Z" })).toBe("بانتظار موافقة الإدارة");
     expect(ownerListingStatusLabel({ status: "Draft", closureReason: null, moderationNote: "الصور لعقار آخر" })).toBe("مسودة · لم توافق الإدارة على نشرها");

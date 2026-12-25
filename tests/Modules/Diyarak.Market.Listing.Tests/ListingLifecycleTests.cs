@@ -44,16 +44,16 @@ public sealed class ListingLifecycleTests
     {
         Listing draft = CreateDraft();
         Assert.Throws<InvalidOperationException>(draft.Pause);
-        Assert.Throws<InvalidOperationException>(draft.Resume);
+        Assert.Throws<InvalidOperationException>(() => draft.Resume());
         Assert.Throws<InvalidOperationException>(() => draft.Close(ListingClosureReason.Withdrawn));
 
         Listing published = CreatePublished();
-        Assert.Throws<InvalidOperationException>(published.Resume);
+        Assert.Throws<InvalidOperationException>(() => published.Resume());
         Assert.Throws<InvalidOperationException>(() => published.Publish());
 
         published.Close(ListingClosureReason.Rented);
         Assert.Throws<InvalidOperationException>(published.Pause);
-        Assert.Throws<InvalidOperationException>(published.Resume);
+        Assert.Throws<InvalidOperationException>(() => published.Resume());
         Assert.Throws<InvalidOperationException>(() => published.Close(ListingClosureReason.Sold));
         Assert.Equal(ListingClosureReason.Rented, published.ClosureReason);
     }

@@ -85,6 +85,26 @@ public sealed class Listing : AggregateRoot<Guid>
     /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
+    /// <summary>
+    /// When the publisher last showed the listing is still available (ADR-0110): its publication or
+    /// approval, an edit, resuming or reinstating it, or confirming it. Stale listings are paused once
+    /// this is old enough. <c>null</c> until the listing is first published.
+    /// </summary>
+    public DateTimeOffset? ConfirmedAt { get; private set; }
+
+    /// <summary>
+    /// When the listing was paused because nobody confirmed it in time (ADR-0110). Only set while
+    /// <see cref="ListingStatus.Paused"/>; resuming, suspending or closing it clears it.
+    /// </summary>
+    public DateTimeOffset? ExpiredAt { get; private set; }
+
+    /// <summary>
+    /// When Diyarak asked the publisher to confirm the listing is still available, at least a week
+    /// before pausing it (ADR-0110). Only set while <see cref="ListingStatus.Published"/>: confirming
+    /// the listing clears it, and so does leaving Published.
+    /// </summary>
+    public DateTimeOffset? ConfirmationRequestedAt { get; private set; }
+
     /// <summary>Publication data and photos can change in every status except <see cref="ListingStatus.Closed"/>.</summary>
     public bool IsEditable => Status != ListingStatus.Closed;
 
@@ -165,6 +185,7 @@ public sealed class Listing : AggregateRoot<Guid>
 
         Status = ListingStatus.Published;
         PublishedAt = publishedAt;
+        ConfirmedAt = publishedAt;
         ModerationNote = null;
     }
 
@@ -194,6 +215,7 @@ public sealed class Listing : AggregateRoot<Guid>
 
         Status = ListingStatus.Published;
         PublishedAt = publishedAt;
+        ConfirmedAt = publishedAt;
         ReviewRequestedAt = null;
     }
 
@@ -236,16 +258,67 @@ public sealed class Listing : AggregateRoot<Guid>
                 "Only a Published listing can be paused.");
 
         Status = ListingStatus.Paused;
+        ConfirmationRequestedAt = null;
     }
 
-    /// <summary>Makes a Paused listing public again.</summary>
-    public void Resume()
+    /// <summary>
+    /// Makes a Paused listing public again, including one paused because nobody confirmed it.
+    /// </summary>
+    /// <param name="resumedAt">
+    /// When the publisher resumed it, which also confirms it is still available (ADR-0110);
+    /// <c>null</c> keeps the last confirmation.
+    /// </param>
+    public void Resume(DateTimeOffset? resumedAt = null)
     {
         if (Status != ListingStatus.Paused)
             throw new InvalidOperationException(
                 "Only a Paused listing can be resumed.");
 
         Status = ListingStatus.Published;
+        ExpiredAt = null;
+        ConfirmedAt = resumedAt ?? ConfirmedAt;
+    }
+
+    /// <summary>
+    /// The publisher confirms a Published listing is still available (ADR-0110), which also answers
+    /// a request to confirm it.
+    /// </summary>
+    public void ConfirmAvailable(DateTimeOffset confirmedAt)
+    {
+        if (Status != ListingStatus.Published)
+            throw new InvalidOperationException(
+                "Only a Published listing can be confirmed as still available.");
+
+        ConfirmedAt = confirmedAt;
+        ConfirmationRequestedAt = null;
+    }
+
+    /// <summary>
+    /// Diyarak asks the publisher to confirm a Published listing is still available (ADR-0110). Asking
+    /// again replaces the earlier time.
+    /// </summary>
+    public void RequestConfirmation(DateTimeOffset requestedAt)
+    {
+        if (Status != ListingStatus.Published)
+            throw new InvalidOperationException(
+                "Only a Published listing can be asked to confirm it is still available.");
+
+        ConfirmationRequestedAt = requestedAt;
+    }
+
+    /// <summary>
+    /// Pauses a Published listing that nobody confirmed in time (ADR-0110). The publisher can resume
+    /// it, or close it if the property is gone.
+    /// </summary>
+    public void Expire(DateTimeOffset expiredAt)
+    {
+        if (Status != ListingStatus.Published)
+            throw new InvalidOperationException(
+                "Only a Published listing can expire.");
+
+        Status = ListingStatus.Paused;
+        ExpiredAt = expiredAt;
+        ConfirmationRequestedAt = null;
     }
 
     /// <summary>Hides a Published or Paused listing by moderator decision.</summary>
@@ -260,6 +333,8 @@ public sealed class Listing : AggregateRoot<Guid>
         Status = ListingStatus.Suspended;
         ModerationNote = trimmed;
         ReviewRequestedAt = null;
+        ExpiredAt = null;
+        ConfirmationRequestedAt = null;
     }
 
     /// <summary>
@@ -292,7 +367,11 @@ public sealed class Listing : AggregateRoot<Guid>
     }
 
     /// <summary>Lifts a moderator suspension and makes the listing public again.</summary>
-    public void Reinstate()
+    /// <param name="reinstatedAt">
+    /// When, which restarts the confirmation period (ADR-0110), so a listing suspended for longer
+    /// than it is not paused again at once; <c>null</c> keeps the last confirmation.
+    /// </param>
+    public void Reinstate(DateTimeOffset? reinstatedAt = null)
     {
         if (Status != ListingStatus.Suspended)
             throw new InvalidOperationException(
@@ -301,6 +380,7 @@ public sealed class Listing : AggregateRoot<Guid>
         Status = ListingStatus.Published;
         ModerationNote = null;
         ReviewRequestedAt = null;
+        ConfirmedAt = reinstatedAt ?? ConfirmedAt;
     }
 
     /// <summary>Ends a Published, Paused or Suspended listing permanently.</summary>
@@ -322,6 +402,8 @@ public sealed class Listing : AggregateRoot<Guid>
         ClosureReason = reason;
         ModerationNote = null;
         ReviewRequestedAt = null;
+        ExpiredAt = null;
+        ConfirmationRequestedAt = null;
     }
 
     private static string NormalizeModerationNote(string note)

@@ -1,6 +1,7 @@
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 
@@ -214,6 +215,27 @@ public sealed class UpdateListingUseCaseTests
             UpdateListingErrors.ConcurrentModification,
             result.Error);
         Assert.Equal(listing.Version, repository.LastExpectedVersion);
+    }
+
+    [Fact]
+    public async Task Editing_a_published_listing_confirms_it_is_still_available()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero));
+        MarketListing published = CreateReadyListing();
+        published.Publish(clock.GetUtcNow().AddDays(-50));
+        MarketListing paused = CreateReadyListing();
+        paused.Publish(clock.GetUtcNow().AddDays(-50));
+        paused.Pause();
+
+        foreach (MarketListing listing in new[] { published, paused })
+        {
+            var useCase = new UpdateListingUseCase(new StubMarketListingRepository(listing), new StubMarketTransactionRunner(), timeProvider: clock);
+            Assert.True((await useCase.ExecuteAsync(listing.Id, listing.PublisherUserId, HeadlinePatch(listing.Version, "Updated"))).IsSuccess);
+        }
+
+        // A paused listing is confirmed when its publisher resumes it instead.
+        Assert.Equal(clock.GetUtcNow(), published.ConfirmedAt);
+        Assert.Equal(clock.GetUtcNow().AddDays(-50), paused.ConfirmedAt);
     }
 
     private static UpdateListingPatch HeadlinePatch(

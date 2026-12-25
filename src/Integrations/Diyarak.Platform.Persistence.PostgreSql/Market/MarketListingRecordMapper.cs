@@ -42,6 +42,9 @@ internal static class MarketListingRecordMapper
             ModerationNote = listing.ModerationNote,
             ReviewRequestedAt = listing.ReviewRequestedAt,
             FirstPublishedAt = listing.PublishedAt,
+            ConfirmedAt = listing.ConfirmedAt,
+            ExpiredAt = listing.ExpiredAt,
+            ConfirmationRequestedAt = listing.ConfirmationRequestedAt,
             ContactAllowCalls = listing.Contact?.AllowCalls,
             ContactAllowWhatsApp = listing.Contact?.AllowWhatsApp,
         };
@@ -94,13 +97,42 @@ internal static class MarketListingRecordMapper
 
         // Replay the lifecycle so the aggregate enforces the same invariants on rehydration.
         if (status is ListingStatus.Published or ListingStatus.Paused or ListingStatus.Closed or ListingStatus.Suspended)
+        {
             listing.Publish(record.FirstPublishedAt);
-        else if (record.FirstPublishedAt is not null)
+
+            // Confirmed while it was Published (ADR-0110); the later steps keep the time.
+            if (record.ConfirmedAt is { } confirmedAt)
+                listing.ConfirmAvailable(confirmedAt);
+        }
+        else if (record.FirstPublishedAt is not null || record.ConfirmedAt is not null)
+        {
             throw new InvalidOperationException(
-                "A persisted Draft or pending Listing cannot have a publication time.");
+                "A persisted Draft or pending Listing cannot have a publication or confirmation time.");
+        }
+
+        if (status == ListingStatus.Published)
+        {
+            if (record.ConfirmationRequestedAt is { } confirmationRequestedAt)
+                listing.RequestConfirmation(confirmationRequestedAt);
+        }
+        else if (record.ConfirmationRequestedAt is not null)
+        {
+            throw new InvalidOperationException(
+                "Only a persisted Published Listing may record a request to confirm it.");
+        }
 
         if (status == ListingStatus.Paused)
-            listing.Pause();
+        {
+            if (record.ExpiredAt is { } expiredAt)
+                listing.Expire(expiredAt);
+            else
+                listing.Pause();
+        }
+        else if (record.ExpiredAt is not null)
+        {
+            throw new InvalidOperationException(
+                "Only a persisted Paused Listing may record that it expired.");
+        }
 
         if (status == ListingStatus.Suspended)
         {

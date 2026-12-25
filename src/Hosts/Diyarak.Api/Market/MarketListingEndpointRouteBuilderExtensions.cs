@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Diyarak.Api.ListingExpiry;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -95,6 +96,14 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     ChangeStatusAsync(listingId, ListingStatusChange.Withdraw, null, actorAccessor, useCase, httpContext, cancellationToken))
             .RequireMappedUserManagement()
             .WithTags("Listings").WithSummary("Withdraw a listing waiting for review back to Draft").WithName("WithdrawListingFromReview");
+
+        endpoints
+            .MapPost(
+                "/api/market/listings/{listingId}/confirm",
+                (string listingId, IAuthenticatedActorAccessor actorAccessor, ChangeListingStatusUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken) =>
+                    ChangeStatusAsync(listingId, ListingStatusChange.Confirm, null, actorAccessor, useCase, httpContext, cancellationToken))
+            .RequireMappedUserManagement()
+            .WithTags("Listings").WithSummary("Confirm a published listing is still available").WithName("ConfirmListingAvailable");
 
         endpoints
             .MapDelete(
@@ -228,6 +237,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
     internal static async Task<IResult> ListOwnedListingsAsync(
         IAuthenticatedActorAccessor actorAccessor,
         ListOwnedListingsUseCase useCase,
+        ListingExpiryOptions expiry,
+        IStaleListingQuery staleListings,
+        TimeProvider timeProvider,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -260,8 +272,11 @@ public static class MarketListingEndpointRouteBuilderExtensions
             result.Value.PageSize,
             result.Value.HasMore);
 
+        IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy =
+            await ConfirmByAsync(result.Value.Items, expiry, staleListings, timeProvider, cancellationToken);
+
         MarketListingResponse[] items = result.Value.Items
-            .Select(ToResponse)
+            .Select(listing => ToResponse(listing, confirmBy))
             .ToArray();
 
         return Results.Ok(
@@ -276,6 +291,9 @@ public static class MarketListingEndpointRouteBuilderExtensions
         string listingId,
         IAuthenticatedActorAccessor actorAccessor,
         GetListingUseCase useCase,
+        ListingExpiryOptions expiry,
+        IStaleListingQuery staleListings,
+        TimeProvider timeProvider,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -294,9 +312,40 @@ public static class MarketListingEndpointRouteBuilderExtensions
             actorUserId,
             cancellationToken);
 
-        return result.IsSuccess
-            ? Results.Ok(ToResponse(result.Value))
-            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy =
+            await ConfirmByAsync([result.Value], expiry, staleListings, timeProvider, cancellationToken);
+        return Results.Ok(ToResponse(result.Value, confirmBy));
+    }
+
+    /// <summary>
+    /// When each Published listing must be confirmed by so it is not paused (ADR-0110); empty while
+    /// expiry is off. Featuring counts like a confirmation until it ends.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ConfirmByAsync(
+        IReadOnlyCollection<MarketListing> listings,
+        ListingExpiryOptions expiry,
+        IStaleListingQuery staleListings,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        MarketListing[] published = [.. listings.Where(listing => listing.Status == ListingStatus.Published && listing.ConfirmedAt is not null)];
+        if (!expiry.Enabled || published.Length == 0)
+            return new Dictionary<Guid, DateTimeOffset>();
+
+        IReadOnlyDictionary<Guid, DateTimeOffset> featuredUntil =
+            await staleListings.FindFeaturedUntilAsync([.. published.Select(listing => listing.Id)], cancellationToken);
+        DateTimeOffset now = timeProvider.GetUtcNow();
+
+        return published.ToDictionary(
+            listing => listing.Id,
+            listing => expiry.ConfirmBy(
+                listing.ConfirmedAt,
+                featuredUntil.TryGetValue(listing.Id, out DateTimeOffset until) ? until : null,
+                listing.ConfirmationRequestedAt,
+                now)!.Value);
     }
 
     internal static async Task<IResult> UpdateListingAsync(
@@ -387,7 +436,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
             out pageSize);
 
     private static MarketListingResponse ToResponse(
-        MarketListing listing)
+        MarketListing listing,
+        IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy)
     {
         ArgumentNullException.ThrowIfNull(listing);
 
@@ -416,7 +466,10 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 : null,
             listing.ClosureReason?.ToString(),
             listing.ModerationNote,
-            listing.ReviewRequestedAt);
+            listing.ReviewRequestedAt,
+            listing.ConfirmedAt,
+            listing.ExpiredAt,
+            confirmBy.TryGetValue(listing.Id, out DateTimeOffset by) ? by : null);
     }
 
 
@@ -440,7 +493,10 @@ public static class MarketListingEndpointRouteBuilderExtensions
         MarketListingContactOptionsResponse? Contact,
         string? ClosureReason,
         string? ModerationNote,
-        DateTimeOffset? ReviewRequestedAt);
+        DateTimeOffset? ReviewRequestedAt,
+        DateTimeOffset? ConfirmedAt,
+        DateTimeOffset? ExpiredAt,
+        DateTimeOffset? ConfirmBy);
 
     internal sealed record CloseMarketListingRequest(
         string? Reason);

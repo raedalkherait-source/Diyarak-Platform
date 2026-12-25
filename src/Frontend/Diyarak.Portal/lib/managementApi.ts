@@ -41,6 +41,15 @@ export interface ManagementListing {
    * listing (ADR-0093), or sent a draft for review before publication (ADR-0108).
    */
   reviewRequestedAt: string | null;
+  /**
+   * When the owner last showed the listing is still available: publishing, editing, resuming or
+   * confirming it (ADR-0110).
+   */
+  confirmedAt: string | null;
+  /** When the listing was paused because nobody confirmed it in time (ADR-0110). */
+  expiredAt: string | null;
+  /** The time to confirm a Published listing by so it stays shown; null while expiry is off. */
+  confirmBy: string | null;
 }
 
 export interface ManagementPhoto {

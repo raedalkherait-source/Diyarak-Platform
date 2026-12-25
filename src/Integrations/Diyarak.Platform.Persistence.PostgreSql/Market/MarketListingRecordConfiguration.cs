@@ -30,6 +30,15 @@ internal sealed class MarketListingRecordConfiguration
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listings_first_published_at",
                     "(status IN (1, 6)) = (first_published_at IS NULL)");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_confirmed_at",
+                    "(status IN (1, 6)) = (confirmed_at IS NULL)");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_expired_at",
+                    "status = 3 OR expired_at IS NULL");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_confirmation_requested_at",
+                    "status = 2 OR confirmation_requested_at IS NULL");
             });
 
         builder.HasKey(record => record.Id);
@@ -63,6 +72,16 @@ internal sealed class MarketListingRecordConfiguration
                 })
             .HasDatabaseName(
                 "ix_market_listings_publisher_user_id");
+
+        // Published listings nobody confirmed for longest come first (ADR-0110).
+        builder.HasIndex(
+                record => new
+                {
+                    record.Status,
+                    record.ConfirmedAt,
+                })
+            .HasDatabaseName(
+                "ix_market_listings_status_confirmed_at");
 
         builder.Property(record => record.Id)
             .HasColumnName("id")
@@ -142,6 +161,18 @@ internal sealed class MarketListingRecordConfiguration
 
         builder.Property(record => record.FirstPublishedAt)
             .HasColumnName("first_published_at")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(record => record.ConfirmedAt)
+            .HasColumnName("confirmed_at")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(record => record.ExpiredAt)
+            .HasColumnName("expired_at")
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(record => record.ConfirmationRequestedAt)
+            .HasColumnName("confirmation_requested_at")
             .HasColumnType("timestamp with time zone");
     }
 }

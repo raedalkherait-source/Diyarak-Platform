@@ -225,7 +225,7 @@ public sealed class ModerateListingUseCase(
                             listing.Reject(note!);
                             break;
                         default:
-                            listing.Reinstate();
+                            listing.Reinstate(now);
                             break;
                     }
                 }

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Diyarak.Api;
 using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.ListingExpiry;
 using Diyarak.Api.Market;
 using Diyarak.Api.Moderation;
 using Diyarak.Api.OwnerNotices;
@@ -149,6 +150,7 @@ builder.Services.AddPayments();
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
 builder.Services.AddSignInDataCleanup(builder.Configuration);
+builder.Services.AddListingExpiry(builder.Configuration);
 
 builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IListingPhotoStorage>(

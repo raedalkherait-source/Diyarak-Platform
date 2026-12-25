@@ -12,7 +12,8 @@ export interface OwnerStatusCall {
 
 /**
  * Maps a status form (pause, resume, close with a reason, a review request for a suspended listing,
- * or withdrawing a listing from review before publication) to its API call; anything else is refused.
+ * withdrawing a listing from review before publication, or confirming a published listing is still
+ * available) to its API call; anything else is refused.
  */
 export function ownerStatusCall(listingId: string, action: string, reason: string): OwnerStatusCall | null {
   if (!isListingId(listingId)) return null;
@@ -30,6 +31,8 @@ export function ownerStatusCall(listingId: string, action: string, reason: strin
       return { path: `${base}/review-request`, json: {}, success: "review-requested", failure: "review-request-failed" };
     case "withdraw":
       return { path: `${base}/withdraw`, json: {}, success: "withdrawn", failure: "withdraw-failed" };
+    case "confirm":
+      return { path: `${base}/confirm`, json: {}, success: "confirmed", failure: "confirm-failed" };
     default:
       return null;
   }
