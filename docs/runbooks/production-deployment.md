@@ -179,8 +179,14 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --
 
 - النسخ موجودة في volume اسمه `diyarak_backups`:
   - قاعدة البيانات في `db/`.
-  - الصور في `media/`.
+  - الصور في `media/`: مجلد كامل لكل نسخة. الصورة التي لم تتغير تُخزَّن مرة واحدة مهما تعددت النسخ (ADR-0118).
 - **انسخها دورياً إلى مكان خارج الخادم.** النسخة على الخادم نفسه لا تحميك إن تعطّل الخادم.
+
+يجمع الأمر التالي أحدث نسخة من القاعدة ومن الصور في ملف واحد. انقله بعدها إلى خارج الخادم:
+
+```bash
+docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)"' > diyarak-backup.tar
+```
 
 عرض النسخ الموجودة:
 
@@ -232,6 +238,12 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec bac
 تعيد هذه الخطوة ملفات الصور من النسخة ولا تحذف الصور الأحدث منها:
 
 ```bash
+docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:17-alpine cp -a /backups/media/media-<التاريخ>/. /media/
+```
+
+النسخ المأخوذة قبل ADR-0118 ملفات تنتهي بـ`.tar.gz`، وتُستعاد هكذا:
+
+```bash
 docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:17-alpine tar -xzf /backups/media/media-<التاريخ>.tar.gz -C /media
 ```
 
@@ -255,7 +267,7 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --t
 
 - **فشل إرسال الرموز:** أخطاء `identity.phone.delivery_failed` المتكررة تعني مشكلة لدى مزوّد الرسائل أو في رصيدك عنده.
 - **النسخ الاحتياطي:** يجب أن تكون حاوية `backup` بحالة `healthy` (القسم 6).
-- **مساحة القرص:** الصور والنسخ الاحتياطية تكبر مع الوقت.
+- **مساحة القرص:** الصور تكبر مع الوقت، ومعها نسختها الاحتياطية بالحجم نفسه تقريباً.
 - **بلاغات المستخدمين:** راجعها يومياً من `/admin`.
 
 ## 8. ملاحظات أمنية
