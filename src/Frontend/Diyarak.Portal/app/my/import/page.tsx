@@ -23,7 +23,7 @@ export default function ImportPage() {
         <ol>
           <li>حمّل الملف الجاهز وافتحه في Excel.</li>
           <li>اكتب كل إعلان في صف، واحذف صف المثال. الحد الأقصى 200 إعلان في الملف.</li>
-          <li>احفظ الملف بصيغته (CSV) وارفعه هنا. تُحفظ الإعلانات مسودات، ثم تنشرها أنت.</li>
+          <li>احفظ الملف وارفعه هنا. نقرأ ملفات Excel ‏(xlsx) وملفات CSV. تُحفظ الإعلانات مسودات، ثم تنشرها أنت.</li>
         </ol>
         <details>
           <summary>ماذا أكتب في كل عمود؟</summary>
@@ -35,8 +35,8 @@ export default function ImportPage() {
         </details>
 
         <form action={action} className="import-form">
-          <label htmlFor="csv">ملف CSV</label>
-          <input type="file" id="csv" name="csv" accept=".csv,.txt,text/csv,text/plain" required />
+          <label htmlFor="csv">ملف Excel أو CSV</label>
+          <input type="file" id="csv" name="csv" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" required />
           <button className="button" type="submit" disabled={pending}>
             {pending ? "جارٍ الاستيراد..." : "استيراد"}
           </button>

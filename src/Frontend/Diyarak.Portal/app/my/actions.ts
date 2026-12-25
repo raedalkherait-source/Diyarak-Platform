@@ -251,7 +251,7 @@ export interface BulkImportState {
 
 export async function bulkImportCsv(_state: BulkImportState, form: FormData): Promise<BulkImportState> {
   const file = form.get("csv");
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "اختر ملف CSV." };
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "اختر ملف Excel أو CSV." };
   if (file.size > 2 * 1024 * 1024) return { status: "error", message: "حجم الملف يجب ألا يتجاوز 2 ميغابايت." };
 
   const body = new FormData();

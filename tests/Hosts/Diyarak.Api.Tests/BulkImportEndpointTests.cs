@@ -110,7 +110,7 @@ public sealed class BulkImportEndpointTests
 
     [Theory]
     [InlineData("category,city\nApartment,Damascus", "market.import.missing_columns")]
-    [InlineData("PK\u0003\u0004", "market.import.not_csv")]
+    [InlineData("PK\u0003\u0004", "market.import.unreadable_file")]
     [InlineData("category,city,headline,publishingRole,transactionIntent\n\"Apartment", "market.import.unclosed_quote")]
     [InlineData(";;;", "market.import.invalid_request")]
     [InlineData("category,city,headline,publishingRole,transactionIntent\nApartment,Damascus,Nice flat,Owner,Sell", "market.import.not_an_agency")]

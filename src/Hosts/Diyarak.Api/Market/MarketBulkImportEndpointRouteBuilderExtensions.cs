@@ -16,7 +16,7 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
             .RequireMappedUserManagement()
             .DisableAntiforgery()
             .WithRequestTimeout("Upload")
-            .WithTags("Bulk Import").WithSummary("Import listings from CSV").WithName("ImportListingsCsv");
+            .WithTags("Bulk Import").WithSummary("Import listings from an Excel workbook or a CSV file").WithName("ImportListingsCsv");
 
         return endpoints;
     }
@@ -39,11 +39,7 @@ public static class MarketBulkImportEndpointRouteBuilderExtensions
         using var buffer = new MemoryStream((int)file.Length);
         await file.CopyToAsync(buffer, cancellationToken);
 
-        Result<string> text = ImportFileText.Read(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
-        if (!text.IsSuccess)
-            return ErrorResultMapper.ToProblemResult(text.Error, http);
-
-        Result<IReadOnlyList<BulkImportRow>> rows = CsvParser.Parse(text.Value);
+        Result<IReadOnlyList<BulkImportRow>> rows = ImportFile.Read(buffer);
         if (!rows.IsSuccess)
             return ErrorResultMapper.ToProblemResult(rows.Error, http);
 
