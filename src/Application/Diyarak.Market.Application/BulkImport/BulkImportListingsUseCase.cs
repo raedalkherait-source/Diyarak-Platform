@@ -44,13 +44,13 @@ public static class BulkImportErrors
         Error.Validation("market.import.too_many_rows", "The import exceeds the maximum of 200 rows.");
 
     public static Error FileRequired { get; } =
-        Error.Validation("market.import.file_required", "A CSV file is required.");
+        Error.Validation("market.import.file_required", "A file is required.");
 
     public static Error FileTooLarge { get; } =
         Error.Validation("market.import.file_too_large", "File size must not exceed 2 MB.");
 
-    public static Error NotCsv { get; } =
-        Error.Validation("market.import.not_csv", "The file is not a CSV file.");
+    public static Error UnreadableFile { get; } =
+        Error.Validation("market.import.unreadable_file", "The file is neither an Excel workbook (.xlsx) nor a CSV file.");
 
     public static Error MissingColumns { get; } =
         Error.Validation("market.import.missing_columns", "The file lacks a required column: category, city, headline, publishingRole or transactionIntent.");

@@ -14,36 +14,39 @@ public static class CsvParser
             return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
 
         List<List<string>>? lines = ReadCells(csvContent);
-        if (lines is null)
-            return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.UnclosedQuote);
+        return lines is null
+            ? Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.UnclosedQuote)
+            : ReadRows([.. lines.Select((cells, i) => new ImportCells(i + 1, cells)).Where(line => HasContent(line.Cells))], separated: true);
+    }
 
-        int header = lines.FindIndex(HasContent);
-        if (header < 0)
+    /// <summary>The listings in the rows that have text. The first of these names the columns.</summary>
+    /// <param name="lines">The rows.</param>
+    /// <param name="separated">Whether the cells were found by separators, so that one inside a text can have moved the others.</param>
+    public static Result<IReadOnlyList<BulkImportRow>> ReadRows(IReadOnlyList<ImportCells> lines, bool separated)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Count == 0)
             return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
 
+        IReadOnlyList<string> header = lines[0].Cells;
         var columns = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (int i = 0; i < lines[header].Count; i++)
+        for (int i = 0; i < header.Count; i++)
         {
-            if (ImportWords.Column(lines[header][i]) is { } column)
+            if (ImportWords.Column(header[i]) is { } column)
                 columns.TryAdd(column, i);
         }
 
         if (!Array.TrueForAll(RequiredColumns, columns.ContainsKey))
             return Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.MissingColumns);
 
-        List<BulkImportRow> rows = [];
-        for (int i = header + 1; i < lines.Count; i++)
-        {
-            if (HasContent(lines[i]))
-                rows.Add(ReadRow(lines[i], columns, lines[header].Count, number: i + 1));
-        }
+        BulkImportRow[] rows = [.. lines.Skip(1).Select(line => ReadRow(line.Cells, columns, separated ? header.Count : int.MaxValue, line.Number))];
 
-        return rows.Count > 0
+        return rows.Length > 0
             ? Result.Success<IReadOnlyList<BulkImportRow>>(rows)
             : Result.Failure<IReadOnlyList<BulkImportRow>>(BulkImportErrors.InvalidRequest);
     }
 
-    private static BulkImportRow ReadRow(List<string> cells, Dictionary<string, int> columns, int width, int number)
+    private static BulkImportRow ReadRow(IReadOnlyList<string> cells, Dictionary<string, int> columns, int width, int number)
     {
         List<BulkImportProblem> problems = [];
 
@@ -86,7 +89,7 @@ public static class CsvParser
             problems);
     }
 
-    private static bool HasContent(List<string> cells) => cells.Exists(cell => cell.Length > 0);
+    private static bool HasContent(IReadOnlyList<string> cells) => cells.Any(cell => cell.Length > 0);
 
     /// <summary>The rows with their cells, empty rows included; null when a quoted cell never ends.</summary>
     private static List<List<string>>? ReadCells(string text)

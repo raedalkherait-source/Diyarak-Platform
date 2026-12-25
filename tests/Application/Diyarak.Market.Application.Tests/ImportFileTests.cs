@@ -1,5 +1,6 @@
 using System.Text;
 using Diyarak.Market.Application.BulkImport;
+using Diyarak.Platform.BuildingBlocks;
 using Xunit;
 
 namespace Diyarak.Market.Application.Tests;
@@ -8,6 +9,13 @@ namespace Diyarak.Market.Application.Tests;
 public sealed class ImportFileTests
 {
     private const string Header = "category,city,headline,publishingRole,transactionIntent,price,currency,isOnRequest,allowCalls";
+
+    private static Result<IReadOnlyList<BulkImportRow>> Read(ReadOnlySpan<byte> file)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(file);
+        return ImportFile.Read(stream);
+    }
 
     // The same cases as in the portal's tests/typedNumber.test.ts.
     [Theory]
@@ -52,16 +60,16 @@ public sealed class ImportFileTests
     public void Arabic_text_survives_every_encoding_of_Excel(string name)
     {
         Encoding encoding = name == "windows-1256" ? CodePagesEncodingProvider.Instance.GetEncoding(name)! : Encoding.GetEncoding(name);
-        byte[] file = [.. encoding.GetPreamble(), .. encoding.GetBytes("المدينة;طرطوس")];
-        Assert.Equal("المدينة;طرطوس", ImportFileText.Read(file).Value);
+        byte[] file = [.. encoding.GetPreamble(), .. encoding.GetBytes(Header + "\nPlot,طرطوس,أرض للبيع,Owner,Sell")];
+        Assert.Equal("طرطوس", Assert.Single(Read(file).Value).City);
     }
 
     [Fact]
-    public void Workbooks_and_binary_files_are_not_csv()
+    public void Other_files_are_refused()
     {
-        Assert.Equal(BulkImportErrors.NotCsv, ImportFileText.Read([0x50, 0x4B, 3, 4, 20]).Error);
-        Assert.Equal(BulkImportErrors.NotCsv, ImportFileText.Read([0xD0, 0xCF, 0x11, 0xE0, 1]).Error);
-        Assert.Equal(BulkImportErrors.NotCsv, ImportFileText.Read("a\0b"u8).Error);
+        Assert.Equal(BulkImportErrors.UnreadableFile, Read([0x50, 0x4B, 3, 4, 20]).Error);
+        Assert.Equal(BulkImportErrors.UnreadableFile, Read([0xD0, 0xCF, 0x11, 0xE0, 1]).Error);
+        Assert.Equal(BulkImportErrors.UnreadableFile, Read("a\0b"u8).Error);
     }
 
     [Theory]

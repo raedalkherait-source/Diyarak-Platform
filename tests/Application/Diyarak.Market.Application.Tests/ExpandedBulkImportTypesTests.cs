@@ -93,7 +93,7 @@ public sealed class ExpandedBulkImportTypesTests
             BulkImportErrors.TooManyRows.Code,
             BulkImportErrors.FileRequired.Code,
             BulkImportErrors.FileTooLarge.Code,
-            BulkImportErrors.NotCsv.Code,
+            BulkImportErrors.UnreadableFile.Code,
             BulkImportErrors.MissingColumns.Code,
             BulkImportErrors.UnclosedQuote.Code,
         };
