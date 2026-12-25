@@ -3,6 +3,10 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix resized listing photos staying available after the listing ended, and one visitor's photos counting against everyone; phones download about half as much (ADR-0112)
+- Fix public pages still showing listings, agencies and contractors that were no longer public; pages are now at most 30 seconds old (ADR-0111)
+- Fix pages wider than the phone screen, such as every listing with four photos or more
+- Fix the app icons, the manifest and the offline page missing from the deployed portal (ADR-0074)
 - Add optional pausing of listings nobody confirms, after asking their publishers by SMS a week before (ADR-0110)
 - Add withdrawing a listing from review, and tell publishers before they publish that it will be reviewed (ADR-0109)
 - Add optional review before publication, so moderators approve or reject the first listings of new publishers (ADR-0108)
