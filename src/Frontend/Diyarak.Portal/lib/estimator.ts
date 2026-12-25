@@ -1,5 +1,5 @@
 import type { PriceReportEntry } from "./api";
-import { toWesternDigits } from "./phone";
+import { typedNumber } from "./typedNumber";
 
 /** The property kinds the price report covers (PostgreSqlAreaPriceReportQuery). */
 export const estimatorCategories = ["Apartment", "House", "Plot", "CommercialProperty"] as const;
@@ -17,10 +17,10 @@ export interface Estimate {
   listings: number;
 }
 
-/** Reads the area field: Western or Arabic digits, separators allowed; null when not usable. */
+/** Reads the area field; null when not usable. */
 export function parseArea(input: string): number | null {
-  const text = toWesternDigits(input.trim()).replace(/[\s,٬]/g, "").replace("٫", ".");
-  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  const text = typedNumber(input);
+  if (text === null) return null;
   const value = Number(text);
   return value >= 1 && value <= maximumArea ? value : null;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepInput } from "@/lib/keepInput";
 import { createOffPlanProject, updateOffPlanProject, type OffPlanProjectFormState } from "@/app/my/actions";
 import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
 
@@ -28,7 +29,7 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
   const idPrefix = project ? `project-${project.id}` : "project-new";
 
   return (
-    <form action={formAction} className="form-stack" aria-describedby={`${idPrefix}-status`}>
+    <form action={formAction} onSubmit={keepInput(formAction)} className="form-stack" aria-describedby={`${idPrefix}-status`}>
       {project ? <input type="hidden" name="version" value={project.version} /> : null}
       <label className="field">
         اسم المشروع

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { typedNumber } from "@/lib/typedNumber";
 
 type Currency = "USD" | "SYP";
 
@@ -52,10 +53,13 @@ const governorates: Record<string, string> = {
 /** Preferences kept in this browser only: currency, default governorate and alerts. */
 export function PreferencesForm() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
+  const [rate, setRate] = useState(String(DEFAULTS.exchangeRate));
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setPrefs(load());
+    const loaded = load();
+    setPrefs(loaded);
+    setRate(String(loaded.exchangeRate));
   }, []);
 
   function update(partial: Partial<Prefs>) {
@@ -65,6 +69,8 @@ export function PreferencesForm() {
 
   function save() {
     persist(prefs);
+    // What was not a number has not been saved.
+    setRate(String(prefs.exchangeRate));
     setSaved(true);
   }
 
@@ -84,11 +90,14 @@ export function PreferencesForm() {
           <input
             type="text"
             inputMode="numeric"
-            value={prefs.exchangeRate}
+            maxLength={20}
+            value={rate}
             onChange={(e) => {
-              const n = Number(e.target.value.replace(/[,\s]/g, ""));
-              if (!isNaN(n)) update({ exchangeRate: n });
+              setRate(e.target.value);
+              const n = Number(typedNumber(e.target.value) ?? NaN);
+              if (n > 0) update({ exchangeRate: n });
             }}
+            aria-invalid={!(Number(typedNumber(rate) ?? NaN) > 0)}
           />
         </label>
       </section>

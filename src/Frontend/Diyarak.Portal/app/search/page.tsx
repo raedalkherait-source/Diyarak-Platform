@@ -19,7 +19,7 @@ import {
   transactionIntentLabels,
 } from "@/lib/labels";
 import { isIndexableSearch } from "@/lib/seo";
-import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, sortOptions, toApiQuery, type RawSearchParams } from "@/lib/search";
+import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { CurrencyToggle } from "@/components/CurrencyToggle";
 import type { PublicListingPage } from "@/lib/types";
@@ -62,6 +62,7 @@ export default async function SearchPage({ searchParams }: Props) {
   }
 
   const value = (key: string) => firstValue(params[key]);
+  const ignored = unreadNumbers(params);
   const activeFilters = [...new Set([...query.keys()])].filter(
     (key) => !["page", "pageSize", "priceCurrency", "livingAreaUnit"].includes(key),
   ).length;
@@ -180,6 +181,10 @@ export default async function SearchPage({ searchParams }: Props) {
             returnTo={savedSearchHref(savedSearchQuery(params))}
           />
         </div>
+
+        {ignored.length > 0 ? (
+          <p className="form-error" role="alert">لم نستطع قراءة: {ignored.join("، ")}. اكتبها بالأرقام، مثل 50000.</p>
+        ) : null}
 
         {unavailable ? (
           <div className="empty">تعذر تحميل النتائج حالياً. حاول مرة أخرى بعد قليل.</div>

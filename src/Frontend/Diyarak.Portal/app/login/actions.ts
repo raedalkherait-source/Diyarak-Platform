@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
 import { publicPost } from "@/lib/managementApi";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, toWesternDigits } from "@/lib/phone";
 import { safeNextPath } from "@/lib/redirects";
 import { setSessionTokens } from "@/lib/session";
 import type { SessionTokens } from "@/lib/sessionCookies";
@@ -26,7 +26,7 @@ export async function requestCode(_state: LoginState, form: FormData): Promise<L
 }
 
 export async function verifyCode(state: LoginState, form: FormData): Promise<LoginState> {
-  const code = String(form.get("code") ?? "").replace(/\s/g, "");
+  const code = toWesternDigits(String(form.get("code") ?? "")).replace(/[\s\u061c\u200e\u200f]/g, "");
   const result = await publicPost<SessionTokens>(
     "/api/auth/phone/verify",
     { phoneNumber: state.phone, code },
