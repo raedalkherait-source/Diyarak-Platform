@@ -79,7 +79,7 @@ export function faqStructuredData(items: Array<{ question: string; answer: strin
 
 /**
  * The photo that WhatsApp and others show for a shared listing: a resized copy of the cover. WhatsApp
- * shows none above 600 KB, and an upload can have 10 MB.
+ * may show no preview when it has 600 KB or more, and an upload can have 10 MB.
  */
 export function linkPreviewPhoto(listing: PublicListing): string | null {
   const cover = listing.photos[0];

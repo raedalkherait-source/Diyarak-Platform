@@ -93,7 +93,7 @@ describe("structured data", () => {
 });
 
 describe("previews of shared listings", () => {
-  // WhatsApp shows no photo above 600 KB, and an upload can have 10 MB.
+  // WhatsApp may show no preview when the photo has 600 KB or more, and an upload can have 10 MB.
   it("offer a resized cover photo, in a width the photo route has", () => {
     const listing = { listingId: "a", photos: [{ photoId: "b" }, { photoId: "c" }] } as PublicListing;
     expect(linkPreviewPhoto(listing)).toBe("/media/listings/a/photos/b?w=1080");
