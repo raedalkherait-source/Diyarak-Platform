@@ -1,0 +1,53 @@
+/**
+ * Now and then a pressed link does nothing: the data of the next page arrives, but the page is not
+ * changed. It happened to about one press in 400 on a busy computer, inside Next.js or React, and a
+ * second press works. This opens such a page the plain way (ADR-0165).
+ */
+
+/** How long a page may take to appear once its data is there. Only the slowest phones come near it. */
+export const appearsWithinMs = 3000;
+
+/** The part of the window that is used here. */
+export interface NavigationWindow {
+  location: { href: string; assign(url: string): void };
+  performance: { now(): number };
+  setTimeout(handler: () => void, ms: number): unknown;
+}
+
+interface Press {
+  from: string;
+  to: string;
+  time: number;
+}
+
+/** The address without the parameter that Next.js adds to its own requests, and without the place on the page. */
+function plainAddress(address: string): string {
+  const url = new URL(address);
+  // Not with searchParams, which would write the other parameters differently.
+  const query = url.search.slice(1).split("&").filter((part) => part && !part.startsWith("_rsc=")).join("&");
+  return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`;
+}
+
+export function createNavigationGuard(window: NavigationWindow) {
+  let press: Press | null = null;
+
+  return {
+    /** A link was pressed, and the page itself takes care of it instead of the browser. */
+    pressed(href: string): void {
+      const from = window.location.href;
+      const sameSite = new URL(href).origin === new URL(from).origin;
+      press = sameSite && plainAddress(href) !== plainAddress(from) ? { from, to: href, time: window.performance.now() } : null;
+    },
+
+    /** The page has received something. */
+    received(address: string, startTime: number): void {
+      const waiting = press;
+      if (!waiting || startTime < waiting.time || !address.includes("_rsc=") || plainAddress(address) !== plainAddress(waiting.to)) return;
+      window.setTimeout(() => {
+        if (press !== waiting) return;
+        press = null;
+        if (window.location.href === waiting.from) window.location.assign(waiting.to);
+      }, appearsWithinMs);
+    },
+  };
+}
