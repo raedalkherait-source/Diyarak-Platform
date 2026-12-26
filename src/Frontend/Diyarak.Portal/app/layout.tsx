@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { AddListingLink } from "@/components/AddListing";
 import { NavLink } from "@/components/NavLink";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -73,9 +74,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <NavLink href="/contractors">مقاولون</NavLink>
             </nav>
             <ThemeToggle />
-            <Link className="button header-cta desktop-only" href={signedIn ? "/my" : "/login"}>
-              {signedIn ? "إعلاناتي" : "أضف إعلانك"}
-            </Link>
+            {signedIn ? (
+              <Link className="button header-cta desktop-only" href="/my">إعلاناتي</Link>
+            ) : (
+              <div className="header-account desktop-only">
+                <Link href="/login">تسجيل الدخول</Link>
+                <AddListingLink className="button header-cta" />
+              </div>
+            )}
             <MobileNav signedIn={signedIn} />
           </div>
         </header>

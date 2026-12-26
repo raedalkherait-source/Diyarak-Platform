@@ -462,6 +462,10 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 
 /* Quick links */
 .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.invitation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.invitation h2 { margin: 0 0 4px; }
+.invitation p { margin: 0; color: var(--muted); }
+.header-account { align-items: center; gap: 16px; white-space: nowrap; }
 .quick-link-card { display: flex; flex-direction: column; gap: 0.25rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 10px; text-decoration: none; color: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
 .quick-link-card:hover { border-color: var(--brand); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
 .quick-link-card strong { font-size: 1.05rem; }

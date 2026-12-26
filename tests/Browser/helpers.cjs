@@ -33,14 +33,14 @@ async function codeFor(phone) {
   return code;
 }
 
-async function signIn(page, phone = newPhone()) {
-  await page.goto("/login");
+async function signIn(page, phone = newPhone(), next = "/my") {
+  await page.goto(`/login?next=${next}`);
   await ready(page.locator("main form"));
   await page.fill("[name=phone]", phone);
   await page.getByRole("button", { name: "إرسال الرمز" }).click();
   await page.fill("[name=code]", await codeFor(phone));
   await page.getByRole("button", { name: "دخول", exact: true }).click();
-  await page.waitForURL("**/my");
+  await page.waitForURL((url) => url.pathname === next);
   return phone;
 }
 
