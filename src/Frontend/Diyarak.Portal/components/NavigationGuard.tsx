@@ -17,7 +17,8 @@ export function NavigationGuard() {
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) guard.received(entry.name, entry.startTime);
     });
-    observer.observe({ type: "resource" });
+    // Not { type }, which fails before Chrome 77 and Safari 14, and the whole page with it (ADR-0167).
+    observer.observe({ entryTypes: ["resource"] });
     window.addEventListener("click", onClick);
     return () => {
       observer.disconnect();

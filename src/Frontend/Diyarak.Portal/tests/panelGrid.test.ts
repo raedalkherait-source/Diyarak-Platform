@@ -11,8 +11,8 @@ const panelGrids = ["contact-grid", "tools-grid", "contractor-grid", "project-gr
 describe("panels in grids", () => {
   it.each(panelGrids)("%s is a grid whose panels do not get the stacking margin", (grid) => {
     expect(css).toMatch(new RegExp(`\\.${grid} \\{[^}]*display: grid`));
-    const reset = css.match(/:is\(([^)]*)\) > \.panel \{ margin-block-start: 0; \}/);
-    expect(reset?.[1]).toContain(`.${grid}`);
+    const reset = css.match(/\n([^{]*) \{ margin-top: 0; \}/);
+    expect(reset?.[1]).toContain(`.${grid} > .panel`);
     expect(css.indexOf(reset![0])).toBeGreaterThan(css.indexOf(".panel + .panel"));
   });
 });
