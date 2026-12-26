@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EarlyButton } from "@/components/EarlyButton";
 
 interface ShareButtonsProps {
   url: string;
@@ -61,9 +62,9 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
       >
         تلغرام
       </a>
-      <button type="button" className="button secondary share-btn" onClick={handleCopyLink} title="نسخ الرابط">
+      <EarlyButton className="button secondary share-btn" onClick={handleCopyLink} title="نسخ الرابط">
         {copied ? "تم النسخ ✓" : "نسخ الرابط"}
-      </button>
+      </EarlyButton>
       <span role="status" aria-live="polite" className="sr-only">{copied ? "تم نسخ الرابط" : ""}</span>
       {canShare && (
         <button type="button" className="button secondary share-btn" onClick={handleNativeShare} title="مشاركة">

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { EarlyButton } from "@/components/EarlyButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { photoSrc } from "@/lib/format";
 import { fullScreenPhotoSizes, galleryPhotoSizes } from "@/lib/photoPreview";
@@ -53,9 +54,8 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
   return (
     <div onKeyDown={handleKeyDown} role="region" aria-roledescription="معرض صور" aria-label={title}>
       <div className="gallery-main">
-        <button
+        <EarlyButton
           ref={openRef}
-          type="button"
           className="gallery-open"
           aria-label={`تكبير الصورة: ${title} — صورة ${index + 1} من ${photos.length}`}
           onClick={() => setLightbox(true)}
@@ -67,12 +67,12 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
             priority={index === 0}
             sizes={galleryPhotoSizes}
           />
-        </button>
+        </EarlyButton>
         {photos.length > 1 ? (
           <div className="gallery-nav">
-            <button type="button" onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="الصورة السابقة">→</button>
+            <EarlyButton onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="الصورة السابقة">→</EarlyButton>
             <span>{index + 1} / {photos.length}</span>
-            <button type="button" onClick={(e) => { e.stopPropagation(); next(); }} aria-label="الصورة التالية">←</button>
+            <EarlyButton onClick={(e) => { e.stopPropagation(); next(); }} aria-label="الصورة التالية">←</EarlyButton>
           </div>
         ) : null}
       </div>
@@ -80,14 +80,13 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
         <div className="gallery-thumbs" role="list">
           {photos.map((photo, photoIndex) => (
             <div key={photo.photoId} role="listitem">
-              <button
-                type="button"
+              <EarlyButton
                 aria-current={photoIndex === index}
                 aria-label={`عرض الصورة ${photoIndex + 1}`}
                 onClick={() => setIndex(photoIndex)}
               >
                 <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" />
-              </button>
+              </EarlyButton>
             </div>
           ))}
         </div>

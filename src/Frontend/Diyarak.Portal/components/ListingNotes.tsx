@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EarlyButton } from "@/components/EarlyButton";
 
 const STORAGE_KEY = "diyarak_notes";
 
@@ -65,10 +66,10 @@ export function ListingNotes({ listingId }: { listingId: string }) {
 
   return (
     <section className="panel listing-notes">
-      <button type="button" className="notes-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <EarlyButton className="notes-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? "▾" : "▸"} ملاحظاتي الخاصة
         {!open && note ? <span className="notes-indicator" aria-label="يوجد ملاحظات محفوظة">●</span> : null}
-      </button>
+      </EarlyButton>
       {open ? (
         <div className="notes-body">
           <textarea

@@ -891,3 +891,8 @@ address { font-style: normal; }
 
 /* What was typed and not saved, brought back above its form. */
 .unsaved-edits { margin: 8px 0 20px; }
+
+/* Pressed before the page's script has arrived: it is done as soon as that is here. */
+button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation: early-press 1s ease-in-out infinite alternate; }
+@keyframes early-press { to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { button[data-early][aria-busy="true"] { animation: none; } }

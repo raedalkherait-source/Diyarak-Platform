@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { AddListingLink } from "@/components/AddListing";
+import { EarlyButton } from "@/components/EarlyButton";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -52,9 +53,8 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
 
   return (
     <>
-      <button
+      <EarlyButton
         ref={toggleRef}
-        type="button"
         className="mobile-nav-toggle"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -63,7 +63,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
         <span className="hamburger-line" />
         <span className="hamburger-line" />
         <span className="hamburger-line" />
-      </button>
+      </EarlyButton>
       {open && (
         <div className="mobile-nav-overlay" onClick={close}>
           <nav
