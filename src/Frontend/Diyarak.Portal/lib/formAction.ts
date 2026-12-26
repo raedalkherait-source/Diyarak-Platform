@@ -1,0 +1,34 @@
+import { useActionState } from "react";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
+
+const connectionLost = "انقطع الاتصال قبل أن يصل الرد. تحقق من الاتصال وحاول مجدداً.";
+const siteUpdated = "حدّثنا الموقع بعد أن فتحت هذه الصفحة. انسخ ما كتبته، ثم حدّث الصفحة.";
+
+/**
+ * Runs a form's action, and turns a lost connection into an answer (ADR-0139). Otherwise React would
+ * replace the whole page with the error page, and what somebody typed would be gone.
+ */
+export async function answerOrFailure<State>(
+  run: () => State | Promise<State>,
+  failed: (message: string) => State,
+): Promise<State> {
+  try {
+    return await run();
+  } catch (error) {
+    // Redirects are errors too, which Next.js has to see.
+    unstable_rethrow(error);
+    return failed(unstable_isUnrecognizedActionError(error) ? siteUpdated : connectionLost);
+  }
+}
+
+/** useActionState for a form that sends to the server. */
+export function useFormAction<State extends object>(
+  action: (state: State, form: FormData) => Promise<State>,
+  failed: (message: string, state: State, form: FormData) => State,
+  initial: State = {} as State,
+) {
+  return useActionState<State, FormData>(
+    (state, form) => answerOrFailure(() => action(state as State, form), (message) => failed(message, state as State, form)),
+    initial as Awaited<State>,
+  );
+}

@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
 import { keepInput } from "@/lib/keepInput";
 import { createOffPlanProject, updateOffPlanProject, type OffPlanProjectFormState } from "@/app/my/actions";
 import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
+import { useFormAction } from "@/lib/formAction";
 
 /** An off-plan project as its agency sees it (GET /api/market/offplan). */
 export interface ManagedOffPlanProject {
@@ -25,7 +25,7 @@ export interface ManagedOffPlanProject {
 /** Creates a project, or edits one when `project` is given. */
 export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProject }) {
   const action = project ? updateOffPlanProject.bind(null, project.id) : createOffPlanProject;
-  const [state, formAction, pending] = useActionState<OffPlanProjectFormState, FormData>(action, {});
+  const [state, formAction, pending] = useFormAction<OffPlanProjectFormState>(action, (message) => ({ status: "error", message }));
   const idPrefix = project ? `project-${project.id}` : "project-new";
 
   return (

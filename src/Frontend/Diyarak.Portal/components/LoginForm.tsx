@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
 import { requestCode, verifyCode, type LoginState } from "@/app/login/actions";
+import { useFormAction } from "@/lib/formAction";
 
 const initial: LoginState = { step: "phone", phone: "" };
 
 export function LoginForm({ next }: { next: string }) {
-  const [state, setState] = useActionState(
+  const [state, setState] = useFormAction<LoginState>(
     async (previous: LoginState, form: FormData) =>
       form.get("intent") === "verify" ? verifyCode(previous, form) : requestCode(previous, form),
+    (error, previous, form) => ({ ...previous, phone: String(form.get("phone") ?? previous.phone), error }),
     initial,
   );
 

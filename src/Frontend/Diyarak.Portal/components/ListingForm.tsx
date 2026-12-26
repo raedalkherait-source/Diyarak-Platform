@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { createListing, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
@@ -8,9 +8,10 @@ import { keepInput } from "@/lib/keepInput";
 import { useShownAnswer } from "@/lib/formErrors";
 import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
+import { useFormAction } from "@/lib/formAction";
 
 export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
-  const [state, action, pending] = useActionState<CreateListingState, FormData>(createListing, {});
+  const [state, action, pending] = useFormAction<CreateListingState>(createListing, (formError, { values }) => ({ formError, values }));
   const form = useShownAnswer(state);
   const values = state.values ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");

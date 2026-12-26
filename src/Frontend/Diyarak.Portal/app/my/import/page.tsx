@@ -1,14 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
 import Link from "next/link";
 import { importColumns, importProblemText, importRepeatedText } from "@/lib/importFile";
 import { bulkImportCsv, type BulkImportState } from "../actions";
-
-const initialState: BulkImportState = {};
+import { useFormAction } from "@/lib/formAction";
 
 export default function ImportPage() {
-  const [state, action, pending] = useActionState(bulkImportCsv, initialState);
+  const [state, action, pending] = useFormAction<BulkImportState>(bulkImportCsv, (message) => ({ status: "error", message }));
   const problems = state.problems ?? [];
   const repeated = state.repeated ?? [];
 

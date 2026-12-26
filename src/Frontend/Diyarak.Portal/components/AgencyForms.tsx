@@ -1,17 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
 import { requestAgencyVerification, saveAgency, type AgencyFormState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import type { OwnerAgency } from "@/lib/agency";
 import { keepInput } from "@/lib/keepInput";
 import { useShownAnswer } from "@/lib/formErrors";
 import { governorateLabels } from "@/lib/labels";
+import { useFormAction } from "@/lib/formAction";
 
 export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
-  const [state, action, pending] = useActionState<AgencyFormState, FormData>(
+  const [state, action, pending] = useFormAction<AgencyFormState>(
     (previous, form) => saveAgency(agency?.version ?? null, previous, form),
-    {},
+    (message) => ({ status: "error", message }),
   );
   const answered = useShownAnswer(state);
   const value = (name: keyof OwnerAgency & string) =>
@@ -51,9 +51,9 @@ export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
 }
 
 export function VerificationRequestForm({ agency }: { agency: OwnerAgency }) {
-  const [state, action, pending] = useActionState<AgencyFormState, FormData>(
+  const [state, action, pending] = useFormAction<AgencyFormState>(
     (previous, form) => requestAgencyVerification(agency.version, previous, form),
-    {},
+    (message) => ({ status: "error", message }),
   );
   const answered = useShownAnswer(state);
 

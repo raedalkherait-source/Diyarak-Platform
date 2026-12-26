@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
 import { useShownAnswer } from "@/lib/formErrors";
 import { keepInput } from "@/lib/keepInput";
 import { createContractor, updateContractor, type ContractorFormState } from "@/app/my/actions";
 import { contractorSpecialtyLabels, governorateLabels } from "@/lib/labels";
+import { useFormAction } from "@/lib/formAction";
 
 /** The signed-in user's contractor profile (GET /api/market/contractor). */
 export interface OwnerContractor {
@@ -22,7 +22,7 @@ export interface OwnerContractor {
 /** Creates the profile, or edits it when `existing` is given. */
 export function ContractorForm({ existing }: { existing: OwnerContractor | null }) {
   const action = existing ? updateContractor.bind(null, existing.id) : createContractor;
-  const [state, formAction, pending] = useActionState<ContractorFormState, FormData>(action, {});
+  const [state, formAction, pending] = useFormAction<ContractorFormState>(action, (message) => ({ status: "error", message }));
   const form = useShownAnswer(state);
 
   return (
