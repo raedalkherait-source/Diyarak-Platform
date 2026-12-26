@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix new listings that were added twice when the form was sent again after a lost connection (ADR-0140)
 - Fix forms that lost what was typed when the connection dropped (ADR-0139)
 - Fix forms that hid their errors and lost what was entered, and four faults for screen readers and keyboards (ADR-0138)
 - Add the area, rooms, floor, finishing and legal status of a property to imports (ADR-0137)
