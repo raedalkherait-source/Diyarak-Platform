@@ -46,9 +46,16 @@ internal sealed class PostgreSqlMarketTransactionRunner
         var executionStrategy =
             _context.Database.CreateExecutionStrategy();
 
+        bool retry = false;
+
         return await executionStrategy.ExecuteAsync(
             async () =>
             {
+                // What the failed attempt added is not in the database, and would be in the way now.
+                if (retry)
+                    _context.ChangeTracker.Clear();
+                retry = true;
+
                 await using var transaction =
                     await _context.Database.BeginTransactionAsync(
                         IsolationLevel.ReadCommitted,

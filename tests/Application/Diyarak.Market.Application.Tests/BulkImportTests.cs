@@ -258,10 +258,19 @@ public sealed class BulkImportTests
         Assert.Equal(others.Length, result.Created);
     }
 
+    private sealed class DirectRunner : IMarketTransactionRunner
+    {
+        public Task<Result> ExecuteAsync(Func<CancellationToken, Task<Result>> operation, CancellationToken cancellationToken = default) =>
+            operation(cancellationToken);
+
+        public Task<Result<T>> ExecuteAsync<T>(Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) =>
+            operation(cancellationToken);
+    }
+
     /// <summary>What the import saved, as the database would list it.</summary>
     private sealed class StoredListings(List<MarketProperty> properties, List<MarketListing> listings) : IImportedListingQuery
     {
-        public Task<IReadOnlyList<ImportedListing>> ListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<ImportedListing>> HoldAndListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ImportedListing>>(
             [
                 .. listings
@@ -285,7 +294,7 @@ public sealed class BulkImportTests
     private static BulkImportListingsUseCase CreateUseCase(bool withAgency)
     {
         var agencies = new InMemoryAgencyRepo();
-        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo(), new StoredListings([], []));
+        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo(), new StoredListings([], []), new DirectRunner());
     }
 
     private static (BulkImportListingsUseCase, Guid, InMemoryPropertyRepo, InMemoryListingRepo) CreateUseCaseWithAgency()
@@ -296,7 +305,7 @@ public sealed class BulkImportTests
         agencies.Add(agency);
         var props = new InMemoryPropertyRepo();
         var listings = new InMemoryListingRepo();
-        return (new BulkImportListingsUseCase(agencies, props, listings, new StoredListings(props.All, listings.All)), userId, props, listings);
+        return (new BulkImportListingsUseCase(agencies, props, listings, new StoredListings(props.All, listings.All), new DirectRunner()), userId, props, listings);
     }
 
     private sealed class InMemoryAgencyRepo : IAgencyRepository

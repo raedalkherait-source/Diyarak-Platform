@@ -22,6 +22,12 @@ public interface IAgencyPackageRepository
 public interface IActiveListingCounter
 {
     public Task<int> CountActiveByPublisherAsync(Guid publisherUserId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same count, for a transaction that adds to it: the publisher's other transactions that ask
+    /// for it wait until this one ends (ADR-0133).
+    /// </summary>
+    public Task<int> HoldAndCountActiveAsync(Guid publisherUserId, CancellationToken cancellationToken = default);
 }
 
 public static class AgencyPackageErrors

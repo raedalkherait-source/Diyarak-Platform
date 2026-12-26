@@ -15,7 +15,16 @@ internal sealed class PostgreSqlImportedListingQuery : IImportedListingQuery
         _context = context;
     }
 
-    public async Task<IReadOnlyList<ImportedListing>> ListOpenAsync(
+    public async Task<IReadOnlyList<ImportedListing>> HoldAndListOpenAsync(
+        Guid publisherUserId,
+        IReadOnlyCollection<string> headlines,
+        CancellationToken cancellationToken = default)
+    {
+        await AdvisoryLock.HoldPublisherAsync(_context, publisherUserId, cancellationToken);
+        return await ListOpenAsync(publisherUserId, headlines, cancellationToken);
+    }
+
+    internal async Task<IReadOnlyList<ImportedListing>> ListOpenAsync(
         Guid publisherUserId,
         IReadOnlyCollection<string> headlines,
         CancellationToken cancellationToken = default)

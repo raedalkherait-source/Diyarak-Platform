@@ -11,6 +11,7 @@ using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Market.Application.Statistics;
+using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
 using Diyarak.Platform.Identity.Application;
@@ -859,6 +860,9 @@ public sealed class PhoneAuthenticationEndpointTests
                     _accounts[account.PhoneNumber.Value] = account;
                     Mappings[tokenIdentity] = account.UserId;
                 });
+
+        public Task<Result<T>> ExecuteAloneAsync<T>(PhoneNumber phoneNumber, Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) =>
+            operation(cancellationToken);
 
         public Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

@@ -58,6 +58,17 @@ public sealed class PhoneAuthenticationUseCaseTests
     }
 
     [Fact]
+    public async Task Requests_at_the_same_moment_do_not_pass_the_limit()
+    {
+        RequestPhoneVerificationUseCase useCase = CreateRequest();
+
+        Result<DateTimeOffset>[] results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => useCase.ExecuteAsync(Phone)));
+
+        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, results.Count(result => result.IsSuccess));
+        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, _sender.Sent.Count);
+    }
+
+    [Fact]
     public async Task One_number_gets_ten_codes_a_day()
     {
         RequestPhoneVerificationUseCase useCase = CreateRequest();

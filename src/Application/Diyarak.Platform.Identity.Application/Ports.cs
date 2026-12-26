@@ -1,3 +1,4 @@
+using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Platform.Identity.Application;
@@ -97,4 +98,13 @@ public interface IIdentityUnitOfWork
 {
     /// <returns><c>false</c> when a concurrent change (unique or concurrency conflict) prevented the commit.</returns>
     public Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs the operation in a transaction, while others for the same phone number wait, and undoes it
+    /// when it fails (ADR-0133). It may run again after a lost connection.
+    /// </summary>
+    public Task<Result<T>> ExecuteAloneAsync<T>(
+        PhoneNumber phoneNumber,
+        Func<CancellationToken, Task<Result<T>>> operation,
+        CancellationToken cancellationToken = default);
 }
