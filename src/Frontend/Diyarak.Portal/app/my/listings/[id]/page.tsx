@@ -323,7 +323,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>النشر</h2>
           <PublishButton listingId={id} version={value.version} photoCount={items.length} reviewBeforePublication={reviewBeforePublication} />
-          <p className="notice">يمكنك إكمال تفاصيل العقار أدناه قبل النشر أو بعده. احفظها قبل أن تضغط النشر.</p>
+          <p className="notice">يمكنك إكمال تفاصيل العقار أدناه قبل النشر أو بعده. ما كتبته فيها ولم تحفظه نحفظه عند النشر.</p>
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
             <p className="notice">ستُحذف المسودة وصورها وتفاصيل العقار نهائياً، ولا يمكن التراجع عن ذلك.</p>

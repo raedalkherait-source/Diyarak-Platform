@@ -1,4 +1,4 @@
-const { test, expect, signIn, newListing, openNewListing, fillListing, save, loseAnswers } = require("./helpers.cjs");
+const { ready, test, expect, signIn, newListing, openNewListing, fillListing, save, loseAnswers } = require("./helpers.cjs");
 
 const lost = "انقطع الاتصال قبل أن يصل الرد";
 const restored = "أعدنا ما كتبته في هذا النموذج";
@@ -92,6 +92,76 @@ test("the form stays while offline, and comes back after the sign-in has ended",
   await openNewListing(page);
   await expect(page.locator("[name=headline]")).toHaveValue("");
   await expect(page.getByText(restored)).toHaveCount(0);
+});
+
+test("details typed on a draft survive a photo, and publishing saves them", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "تفاصيل كُتبت ولم تُحفظ");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const details = page.locator("form.listing-form");
+  const kept = page.getByText("أعدنا ما كتبته هنا ولم يُحفظ بعد.");
+  await ready(details);
+  await expect(kept).toHaveCount(0);
+  await page.fill("[name=district]", "الحمدانية");
+  await page.fill("[name=livingArea]", "abc");
+
+  // The page loads afresh to show the photo (ADR-0157).
+  await page.setInputFiles("input[type=file]", { name: "flat.jpg", mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg" }) });
+  await expect(page.locator(".photo-grid img")).toHaveCount(1);
+  await expect(kept).toBeVisible();
+  await expect(page.locator("[name=district]")).toHaveValue("الحمدانية");
+
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("لم يُنشر الإعلان")).toBeVisible();
+  await expect(page.locator("[name=livingArea]")).toBeFocused();
+
+  // Publishing is refused after the details are saved: the form can still save again.
+  await page.fill("[name=livingArea]", "120");
+  await page.route("**/publish", (route) => route.abort());
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("تعذّر النشر")).toBeVisible();
+  await page.unroute("**/publish");
+  await page.fill("[name=totalRooms]", "4");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  await expect(page.locator("[name=district]")).toHaveValue("الحمدانية");
+  await expect(page.locator("[name=livingArea]")).toHaveValue("120");
+  await expect(page.locator("[name=totalRooms]")).toHaveValue("4");
+  await expect(kept).toHaveCount(0);
+
+  // The other form of a published listing, and dropping what was typed.
+  await page.fill("[name=headline]", "عنوان لم يُحفظ");
+  await page.reload();
+  await expect(kept).toBeVisible();
+  await expect(page.locator("[name=headline]")).toHaveValue("عنوان لم يُحفظ");
+  await page.getByRole("button", { name: "تجاهل ما كتبته" }).click();
+  await expect(page.locator("[name=headline]")).toHaveValue("تفاصيل كُتبت ولم تُحفظ");
+  await page.reload();
+  await ready(page.locator("form.listing-form").first());
+  await expect(kept).toHaveCount(0);
+});
+
+test("a button pressed before the page's script has arrived does its work", async ({ page, context, browser }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "نشر قبل اكتمال الصفحة");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+
+  const early = await (await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState() })).newPage();
+  await early.goto(new URL(page.url()).pathname);
+  await early.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(early.locator(".status-published")).toBeVisible();
+  await early.fill("[name=headline]", "عنوان جديد قبل الاكتمال");
+  await early.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await expect(early.locator("h1")).toHaveText("عنوان جديد قبل الاكتمال");
+  await early.fill("[name=district]", "الحمدانية");
+  await early.getByRole("button", { name: "حفظ تفاصيل العقار" }).click();
+  await expect(early.getByText("تم حفظ تفاصيل العقار.")).toBeVisible();
+  await expect(early.locator("[name=district]")).toHaveValue("الحمدانية");
+  await early.context().close();
 });
 
 test("the form works without the map when its files do not arrive, and the map can be asked for again", async ({ page }) => {

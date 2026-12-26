@@ -104,7 +104,7 @@ export function FeatureListingPanel({
           <PendingOrderText order={order} /> سيُفعّل التمييز بعد تأكيد وصول المبلغ.
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="listing-form" noValidate>
+        <form method="post" action={listingFormUrl(listingId, "payment")} onSubmit={onSubmit} className="listing-form" noValidate>
           <RejectedOrder order={order} />
           {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
           <div className="intent-tabs" role="radiogroup" aria-label="مدة التمييز">

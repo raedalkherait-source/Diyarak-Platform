@@ -9,6 +9,7 @@ import {
   transactionIntentLabels,
 } from "./labels";
 import { parseCoordinates } from "./geo";
+import type { ManagementListing } from "./managementApi";
 import { typedNumber } from "./typedNumber";
 
 export type FormValues = Record<string, string | string[]>;
@@ -261,6 +262,22 @@ export function parsePropertyEditForm(form: FormData, existing: ManagementProper
 
   if (Object.keys(errors).length > 0) return { ok: false, errors, values };
   return { ok: true, values, replacement: mergePropertyReplacement(existing, edited) };
+}
+
+/** What the edit form shows for a listing, as the form itself sends it. */
+export function listingEditValues(listing: Pick<ManagementListing, "context" | "headline" | "price" | "contact">): FormValues {
+  const known = listing.price?.isOnRequest === false;
+  return {
+    transactionIntent: listing.context?.transactionIntent ?? "",
+    publishingRole: listing.context?.publishingRole ?? "Owner",
+    headline: listing.headline ?? "",
+    priceMode: known ? "known" : "onRequest",
+    // Not in the form while the price is on request.
+    priceAmount: known ? String(listing.price?.amount ?? "") : "",
+    priceCurrency: known ? (listing.price?.currency ?? "USD") : "",
+    allowCalls: listing.contact?.allowCalls ? "on" : "",
+    allowWhatsApp: listing.contact?.allowWhatsApp ? "on" : "",
+  };
 }
 
 export interface ListingEdit {

@@ -113,7 +113,7 @@ describe("edit form route", () => {
   it("saves with the version the form was rendered from and loads the page with a notice", async () => {
     api.managementFetch.mockResolvedValue({ ok: true, value: {} });
 
-    expect(await reply(post("edit", validEdit))).toEqual({ location: `/my/listings/${id}?notice=updated` });
+    expect(await reply(post("edit", validEdit))).toEqual({ location: `/my/listings/${id}?notice=updated`, saved: true });
     const [path, init] = api.managementFetch.mock.calls[0]!;
     expect(path).toBe(`/api/market/listings/${id}`);
     expect(init.method).toBe("PATCH");
@@ -145,9 +145,9 @@ describe("edit form route", () => {
 
 describe("property form route", () => {
   it("re-reads the property, replaces it and loads the page with a notice", async () => {
-    api.managementFetch.mockResolvedValueOnce({ ok: true, value: stored }).mockResolvedValueOnce({ ok: true, value: {} });
+    api.managementFetch.mockResolvedValueOnce({ ok: true, value: stored }).mockResolvedValueOnce({ ok: true, value: { ...stored, version: 5 } });
 
-    expect(await reply(post("property", propertyForm({ floorNumber: "3" })))).toEqual({ location: `/my/listings/${id}?notice=property-updated` });
+    expect(await reply(post("property", propertyForm({ floorNumber: "3" })))).toEqual({ location: `/my/listings/${id}?notice=property-updated`, saved: true, version: 5 });
     expect(api.managementFetch.mock.calls[0]![0]).toBe(`/api/market/properties/${propertyId}`);
     const [path, init] = api.managementFetch.mock.calls[1]!;
     expect(path).toBe(`/api/market/properties/${propertyId}`);

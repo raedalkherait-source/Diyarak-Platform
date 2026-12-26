@@ -1,50 +1,58 @@
 "use client";
 
 import { useState } from "react";
+import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
 import { useFormPost } from "@/lib/formClient";
 import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/listingFormStates";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
+import { listingEditValues } from "@/lib/listingForm";
 import type { ManagementListing } from "@/lib/managementApi";
 
 /** Edits offer, headline, price and contact of a Draft, Published or Paused listing. */
 export function EditListingForm({ listing }: { listing: ManagementListing }) {
-  const { state, pending, onSubmit } = useFormPost<ListingFormState>(listingFormUrl(listing.listingId, "edit"), listingFormFailed);
+  return (
+    <KeepEdits listingId={listing.listingId} form="edit" saved={listingEditValues(listing)}>
+      {(edits) => <ListingForm listing={listing} edits={edits} />}
+    </KeepEdits>
+  );
+}
+
+function ListingForm({ listing, edits }: { listing: ManagementListing; edits: EditsHelp }) {
+  const { state, pending, onSubmit } = useFormPost<ListingFormState>(listingFormUrl(listing.listingId, "edit"), listingFormFailed, {
+    onSaved: edits.onSaved,
+  });
   const form = useShownAnswer(state);
 
-  const submitted = state.values;
-  const value = (name: string, fallback: string) =>
-    submitted && typeof submitted[name] === "string" ? (submitted[name] as string) : fallback;
-  const [priceMode, setPriceMode] = useState(
-    value("priceMode", listing.price?.isOnRequest === false ? "known" : "onRequest"),
-  );
-  const checked = (name: string, fallback: boolean) => (submitted ? submitted[name] === "on" : fallback);
+  const values = state.values ?? edits.values;
+  const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
+  const [priceMode, setPriceMode] = useState(value("priceMode"));
   const error = (name: string) =>
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
   return (
-    <form ref={form} onSubmit={onSubmit} className="listing-form" noValidate>
+    <form ref={form} method="post" action={listingFormUrl(listing.listingId, "edit")} onSubmit={onSubmit} className="listing-form" noValidate>
       <input type="hidden" name="version" value={listing.version} />
       {state.formError ? <p className="form-error" role="alert">{state.formError}</p> : null}
       <div className="form-grid">
         <label className="field">
           نوع العرض
-          <select name="transactionIntent" defaultValue={value("transactionIntent", listing.context?.transactionIntent ?? "")}>
+          <select name="transactionIntent" defaultValue={value("transactionIntent")}>
             <Options labels={transactionIntentLabels} placeholder="اختر" />
           </select>
           {error("transactionIntent")}
         </label>
         <label className="field">
           صفتك
-          <select name="publishingRole" defaultValue={value("publishingRole", listing.context?.publishingRole ?? "Owner")}>
+          <select name="publishingRole" defaultValue={value("publishingRole")}>
             <Options labels={publishingRoleLabels} placeholder="اختر" />
           </select>
           {error("publishingRole")}
         </label>
         <label className="field wide">
           عنوان الإعلان
-          <input name="headline" maxLength={120} defaultValue={value("headline", listing.headline ?? "")} />
+          <input name="headline" maxLength={120} defaultValue={value("headline")} />
           {error("headline")}
         </label>
       </div>
@@ -63,12 +71,12 @@ export function EditListingForm({ listing }: { listing: ManagementListing }) {
         <div className="form-grid">
           <label className="field">
             السعر
-            <input name="priceAmount" inputMode="decimal" maxLength={20} defaultValue={value("priceAmount", listing.price?.amount?.toString() ?? "")} />
+            <input name="priceAmount" inputMode="decimal" maxLength={20} defaultValue={value("priceAmount")} />
             {error("priceAmount")}
           </label>
           <label className="field">
             العملة
-            <select name="priceCurrency" defaultValue={value("priceCurrency", listing.price?.currency ?? "USD")}>
+            <select name="priceCurrency" defaultValue={value("priceCurrency") || "USD"}>
               <option value="USD">دولار أمريكي</option>
               <option value="SYP">ليرة سورية</option>
             </select>
@@ -78,10 +86,10 @@ export function EditListingForm({ listing }: { listing: ManagementListing }) {
       ) : null}
 
       <label className="checkbox">
-        <input type="checkbox" name="allowCalls" defaultChecked={checked("allowCalls", listing.contact?.allowCalls ?? false)} /> السماح بالاتصال الهاتفي
+        <input type="checkbox" name="allowCalls" defaultChecked={value("allowCalls") === "on"} /> السماح بالاتصال الهاتفي
       </label>
       <label className="checkbox">
-        <input type="checkbox" name="allowWhatsApp" defaultChecked={checked("allowWhatsApp", listing.contact?.allowWhatsApp ?? false)} /> السماح بالمراسلة عبر واتساب
+        <input type="checkbox" name="allowWhatsApp" defaultChecked={value("allowWhatsApp") === "on"} /> السماح بالمراسلة عبر واتساب
       </label>
 
       <button className="button" type="submit" disabled={pending}>
