@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the retry button of the error page, which never helped when a file of the page was missing, and add a message on pages that did not load completely (ADR-0144)
 - Add tests of the portal in a browser to CI, and fix pages and forms that disappeared when their map did not load (ADR-0143)
 - Add keeping what was typed for a new listing after a reload or a new sign-in, and fix forms that blamed the connection when the session had ended (ADR-0142)
 - Fix buttons that hid failures or claimed success, and Enter in a reason for refusing, which approved an agency or a payment (ADR-0141)
