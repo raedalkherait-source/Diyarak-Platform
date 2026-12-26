@@ -126,6 +126,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlActiveListingCounter>();
 
         services.AddScoped<
+            Diyarak.Market.Application.BulkImport.IImportedListingQuery,
+            PostgreSqlImportedListingQuery>();
+
+        services.AddScoped<
             Diyarak.Market.Application.OffPlanProjects.IOffPlanProjectRepository,
             PostgreSqlOffPlanProjectRepository>();
 

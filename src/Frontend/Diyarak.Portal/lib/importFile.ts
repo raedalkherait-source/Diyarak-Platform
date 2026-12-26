@@ -34,6 +34,12 @@ export function importProblemText({ row, column, value }: ImportProblem): string
   return shown ? `الصف ${row}: «${shown}» غير مقبول في عمود «${label}».${hint}` : `الصف ${row}: عمود «${label}» فارغ أو غير صالح.${hint}`;
 }
 
+/** Which rows were left out because the agency already has these listings (ADR-0132). */
+export function importRepeatedText(rows: number[]): string {
+  const shown = rows.slice(0, 10).join("، ");
+  return `إعلانات موجودة لديك أصلاً ولم نكررها: ${rows.length} (${rows.length === 1 ? "الصف" : "الصفوف"} ${shown}${rows.length > 10 ? "، وغيرها" : ""}).`;
+}
+
 /**
  * A file to fill in, with one example. Tabs and UTF-16 are what Excel opens in columns and with
  * readable Arabic whatever the computer's region is, and what it keeps when saving.

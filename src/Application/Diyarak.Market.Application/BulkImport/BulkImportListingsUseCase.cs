@@ -30,7 +30,11 @@ public sealed record BulkImportRow(
 /// <summary>What is wrong in a row: its number in the spreadsheet, the column, and the text in it.</summary>
 public sealed record BulkImportProblem(int Row, string Column, string? Value);
 
-public sealed record BulkImportResult(int Created, int Failed, IReadOnlyList<BulkImportProblem> Problems);
+/// <param name="Created">Rows that became drafts.</param>
+/// <param name="Failed">Rows with a mistake.</param>
+/// <param name="Problems">The mistakes.</param>
+/// <param name="Repeated">The numbers of the rows that the agency already has a listing for (ADR-0132).</param>
+public sealed record BulkImportResult(int Created, int Failed, IReadOnlyList<BulkImportProblem> Problems, IReadOnlyList<int> Repeated);
 
 public static class BulkImportErrors
 {
@@ -62,7 +66,8 @@ public static class BulkImportErrors
 public sealed class BulkImportListingsUseCase(
     IAgencyRepository agencies,
     IMarketPropertyRepository properties,
-    IMarketListingRepository listings)
+    IMarketListingRepository listings,
+    IImportedListingQuery importedListings)
 {
     public const int MaximumRows = 200;
 
@@ -90,8 +95,8 @@ public sealed class BulkImportListingsUseCase(
         if (agency is null)
             return Result.Failure<BulkImportResult>(BulkImportErrors.NotAnAgency);
 
-        int created = 0;
         int failed = 0;
+        List<(int Number, MarketProperty Property, MarketListing Listing)> ready = [];
         List<BulkImportProblem> problems = [];
 
         for (int i = 0; i < rows.Count; i++)
@@ -106,12 +111,36 @@ public sealed class BulkImportListingsUseCase(
                 continue;
             }
 
-            await properties.AddAsync(property!, cancellationToken);
-            await listings.AddAsync(listing!, cancellationToken);
-            created++;
+            ready.Add((row.Number, property!, listing!));
         }
 
-        return Result.Success(new BulkImportResult(created, failed, problems));
+        Dictionary<ImportedListing, int> existing = ready.Count == 0
+            ? []
+            : (await importedListings.ListOpenAsync(
+                    actorUserId,
+                    [.. ready.Select(row => row.Listing.Headline!.Value).Distinct(StringComparer.Ordinal)],
+                    cancellationToken))
+                .CountBy(listing => listing)
+                .ToDictionary();
+        List<int> repeated = [];
+
+        foreach ((int number, MarketProperty property, MarketListing listing) in ready)
+        {
+            // Each listing stands for one row, so equal rows in one file, such as two alike flats in a
+            // building, become as many listings.
+            var key = ImportedListing.Of(listing, property);
+            if (existing.GetValueOrDefault(key) is > 0 and int left)
+            {
+                existing[key] = left - 1;
+                repeated.Add(number);
+                continue;
+            }
+
+            await properties.AddAsync(property, cancellationToken);
+            await listings.AddAsync(listing, cancellationToken);
+        }
+
+        return Result.Success(new BulkImportResult(ready.Count - repeated.Count, failed, problems, repeated));
     }
 
     /// <summary>Builds the property and its draft listing, or returns everything that is wrong in the row.</summary>

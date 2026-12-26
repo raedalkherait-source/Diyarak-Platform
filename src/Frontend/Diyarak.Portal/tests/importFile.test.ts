@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importColumns, importProblemText, importTemplate } from "@/lib/importFile";
+import { importColumns, importProblemText, importRepeatedText, importTemplate } from "@/lib/importFile";
 import { categoryLabels, governorateLabels, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 
 const api = join(__dirname, "../../../Application/Diyarak.Market.Application/BulkImport");
@@ -21,6 +21,13 @@ describe("import files", () => {
     expect([...importTemplate().slice(0, 2)]).toEqual([0xff, 0xfe]);
     expect(rows.map((row) => row.length)).toEqual([12, 12]);
     expect(rows[1]!.every((cell) => cell !== "")).toBe(true);
+  });
+
+  it("rows left out are counted, and the first ten named", () => {
+    expect(importRepeatedText([4])).toBe("إعلانات موجودة لديك أصلاً ولم نكررها: 1 (الصف 4).");
+    const many = importRepeatedText(Array.from({ length: 12 }, (_, i) => i + 2));
+    expect(many).toContain(": 12 (الصفوف 2، 3،");
+    expect(many).toContain("11، وغيرها).");
   });
 
   it("mistakes name the row, the column and what is accepted", () => {

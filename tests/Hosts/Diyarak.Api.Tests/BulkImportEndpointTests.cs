@@ -4,7 +4,10 @@ using System.Text;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.BulkImport;
 using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -66,6 +69,22 @@ public sealed class BulkImportEndpointTests
         using JsonDocument body = JsonDocument.Parse(json);
         Assert.Equal(1, body.RootElement.GetProperty("created").GetInt32());
         Assert.Equal(0, body.RootElement.GetProperty("failed").GetInt32());
+    }
+
+    [Fact]
+    public async Task Import_names_the_rows_that_the_agency_already_has()
+    {
+        using var factory = new TestApiFactory();
+        factory.SeedAgency(UserId);
+        using HttpClient client = factory.ClientFor(UserId);
+
+        const string csv = "category,city,headline,publishingRole,transactionIntent,isOnRequest\nApartment,Damascus,Other flat,Owner,Sell,true\nApartment,Damascus,Stored flat,Owner,Sell,true";
+        using var content = CreateCsvContent(csv);
+        HttpResponseMessage response = await client.PostAsync("/api/market/import/csv", content);
+
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, body.RootElement.GetProperty("created").GetInt32());
+        Assert.Equal(3, Assert.Single(body.RootElement.GetProperty("repeated").EnumerateArray()).GetInt32());
     }
 
     [Fact]
@@ -160,7 +179,16 @@ public sealed class BulkImportEndpointTests
             services.AddSingleton<IMarketPropertyRepository>(new StubPropertyRepository());
             services.RemoveAll<IAgencyRepository>();
             services.AddSingleton<IAgencyRepository>(_agencies);
+            services.RemoveAll<IImportedListingQuery>();
+            services.AddSingleton<IImportedListingQuery>(new OneStoredListing());
         }
+    }
+
+    private sealed class OneStoredListing : IImportedListingQuery
+    {
+        public Task<IReadOnlyList<ImportedListing>> ListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ImportedListing>>(
+                [new("Stored flat", PublishingRole.Owner, TransactionIntent.Sell, null, null, PropertyCategory.Apartment, null, "Damascus", null)]);
     }
 
     private sealed class StubListingRepository : IMarketListingRepository
