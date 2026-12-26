@@ -1,11 +1,11 @@
-import { importTemplate } from "@/lib/importFile";
+import { importTemplate } from "@/lib/importTemplate";
 
-/** The import file to fill in (ADR-0128). It holds nothing private. */
+/** The import file to fill in (ADR-0136). It holds nothing private. */
 export function GET(): Response {
   return new Response(importTemplate(), {
     headers: {
-      "Content-Type": "text/csv; charset=utf-16le",
-      "Content-Disposition": 'attachment; filename="diyarak-import.csv"',
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="diyarak-import.xlsx"',
     },
   });
 }

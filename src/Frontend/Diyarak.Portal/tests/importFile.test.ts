@@ -1,11 +1,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importColumns, importProblemText, importRepeatedText, importTemplate } from "@/lib/importFile";
+import { importColumns, importProblemText, importRepeatedText } from "@/lib/importFile";
 import { categoryLabels, governorateLabels, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
+import { importTemplate } from "@/lib/importTemplate";
 
 const api = join(__dirname, "../../../Application/Diyarak.Market.Application/BulkImport");
 const words = readFileSync(join(api, "ImportWords.cs"), "utf8");
+
+/** One file of the ready workbook, which holds them uncompressed. */
+function part(name: string): string {
+  const text = new TextDecoder().decode(importTemplate());
+  const start = text.indexOf(`${name}<?xml`);
+  expect(start).toBeGreaterThan(0);
+  return text.slice(start + name.length, text.indexOf("PK", start));
+}
 
 describe("import files", () => {
   it("the API reads every name that the page and the ready file use", () => {
@@ -16,11 +25,34 @@ describe("import files", () => {
   });
 
   it("the ready file has one example with a cell for each column", () => {
-    const text = new TextDecoder("utf-16le").decode(importTemplate());
-    const rows = text.trimEnd().split("\r\n").map((row) => row.split("\t"));
-    expect([...importTemplate().slice(0, 2)]).toEqual([0xff, 0xfe]);
-    expect(rows.map((row) => row.length)).toEqual([12, 12]);
-    expect(rows[1]!.every((cell) => cell !== "")).toBe(true);
+    const sheet = part("xl/worksheets/sheet1.xml");
+    const rows = [...sheet.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map(([, row]) => [...row!.matchAll(/<c r="([A-Z]\d)".*?<(?:t|v)>(.+?)</g)].map(([, at, text]) => [at, text]));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.map(([, text]) => text)).toEqual(Object.values(importColumns).map(({ label }) => label));
+    expect(rows[1]!.map(([at]) => at)).toEqual([..."ABCDEFGHIJKL"].map((column) => `${column}2`));
+  });
+
+  it("the ready file offers the words that the API reads, and room for 200 listings", () => {
+    const lists = part("xl/worksheets/sheet2.xml");
+    const rules = [...part("xl/worksheets/sheet1.xml").matchAll(/<dataValidation .*?<\/dataValidation>/g)].map(([rule]) => rule);
+    expect(rules).toHaveLength(12);
+    const chosen = rules.flatMap((rule) => {
+      const [, column, last] = /<formula1>Lists!\$([A-Z])\$1:\$\1\$(\d+)</.exec(rule) ?? [];
+      if (!column) return [];
+      const all = [...lists.matchAll(new RegExp(`<c r="${column}(\\d+)".*?<t>(.+?)</t>`, "g"))];
+      expect(all.map(([, row]) => row)).toEqual(Array.from({ length: Number(last) }, (_, i) => String(i + 1)));
+      return [column, ...all.map(([, , word]) => word!)];
+    });
+    expect(chosen.filter((word) => /^[A-Z]$/.test(word)).join("")).toBe("ABCEIJKL");
+    expect(chosen).toEqual(expect.arrayContaining([categoryLabels, governorateLabels, publishingRoleLabels, transactionIntentLabels].flatMap(Object.values)));
+    for (const word of chosen.filter((word) => word.length > 1)) expect(words).toContain(`"${word}"`);
+    for (const rule of rules) {
+      expect(rule).toMatch(/sqref="([A-Z])2:(?:\1)202"/);
+      // Excel calls the whole file damaged when a text is longer.
+      expect(/ prompt="([^"]+)"/.exec(rule)![1]!.length).toBeLessThanOrEqual(255);
+      expect(/ error="([^"]+)"/.exec(rule)![1]!.length).toBeLessThanOrEqual(225);
+      expect(/ promptTitle="([^"]+)"/.exec(rule)![1]!.length).toBeLessThanOrEqual(32);
+    }
   });
 
   it("rows left out are counted, and the first ten named", () => {

@@ -39,30 +39,3 @@ export function importRepeatedText(rows: number[]): string {
   const shown = rows.slice(0, 10).join("، ");
   return `إعلانات موجودة لديك أصلاً ولم نكررها: ${rows.length} (${rows.length === 1 ? "الصف" : "الصفوف"} ${shown}${rows.length > 10 ? "، وغيرها" : ""}).`;
 }
-
-/**
- * A file to fill in, with one example. Tabs and UTF-16 are what Excel opens in columns and with
- * readable Arabic whatever the computer's region is, and what it keeps when saving.
- */
-export function importTemplate(): Uint8Array<ArrayBuffer> {
-  const example: Record<string, string> = {
-    category: "شقة",
-    transactionIntent: "للبيع",
-    publishingRole: "مكتب عقاري",
-    headline: "مثال: شقة ثلاث غرف مع شرفة",
-    governorate: "دمشق",
-    city: "دمشق",
-    district: "المزة",
-    price: "50000",
-    currency: "دولار",
-    isOnRequest: "لا",
-    allowCalls: "نعم",
-    allowWhatsApp: "نعم",
-  };
-  const rows = [Object.values(importColumns).map(({ label }) => label), Object.keys(importColumns).map((name) => example[name] ?? "")];
-  const text = `\uFEFF${rows.map((cells) => cells.join("\t")).join("\r\n")}\r\n`;
-  const bytes = new Uint8Array(text.length * 2);
-  const view = new DataView(bytes.buffer);
-  for (let i = 0; i < text.length; i++) view.setUint16(i * 2, text.charCodeAt(i), true);
-  return bytes;
-}
