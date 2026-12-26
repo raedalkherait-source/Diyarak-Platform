@@ -1,18 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadPage, postForm } from "@/lib/formClient";
 import { isLocation } from "@/lib/formReply";
 import { listingFormUrl, photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
 import { photosPage } from "@/lib/photoOrder";
+import { sendWithRetries } from "@/lib/photoSending";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 
 /** Where the refusals of the last uploads wait while the page loads afresh to show the new photos. */
 const failuresKey = (listingId: string) => `diyarak.photo-upload-failures.${listingId}`;
 
+interface ChosenPhoto {
+  /** The same each time the photo is sent, so that it is added once. */
+  id: string;
+  file: File;
+  small?: File;
+}
+
 /**
  * Shrinks and uploads the chosen photos one by one, then loads the page afresh at the photos (ADR-0100): as a
- * server action and a refresh in place, the new photos often never appeared on published listings.
+ * server action and a refresh in place, the new photos often never appeared on published listings. When the
+ * connection is lost it stops, keeps the rest in their order, and goes on when it is back (ADR-0146).
  */
 export function PhotoUploader({ listingId, remaining }: { listingId: string; remaining: number }) {
   const [progress, setProgress] = useState<string | null>(null);
@@ -30,27 +39,61 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     }
   }, [listingId]);
 
-  async function onChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, remaining);
-    event.target.value = "";
-    if (files.length === 0) return;
+  const waiting = useRef<ChosenPhoto[]>([]);
+  const done = useRef({ uploaded: 0, failures: [] as string[] });
+  const [stopped, setStopped] = useState(0);
+  const leaving = useRef(false);
 
-    const failures: string[] = [];
-    let uploaded = 0;
-    for (const [index, file] of files.entries()) {
-      setProgress(`جارٍ رفع الصورة ${index + 1} من ${files.length}…`);
+  // On another page of the site the upload goes on, but must not bring people back here at its end.
+  const elsewhere = useRef(false);
+  useEffect(() => {
+    elsewhere.current = false;
+    return () => {
+      elsewhere.current = true;
+    };
+  }, []);
+
+  async function upload() {
+    setStopped(0);
+    setErrors([]);
+    while (waiting.current.length > 0) {
+      const photo = waiting.current[0]!;
+      const { uploaded, failures } = done.current;
+      const number = uploaded + failures.length + 1;
+      const total = uploaded + failures.length + waiting.current.length;
+      photo.small ??= await shrinkPhoto(photo.file);
       const form = new FormData();
-      form.set("photo", await shrinkPhoto(file));
-      const reply = (await postForm<PhotoUploadState>(listingFormUrl(listingId, "photos/upload"), form)) ?? photoUploadFailed;
+      form.set("photo", photo.small);
+      form.set("photoId", photo.id);
+      const reply = await sendWithRetries(
+        async () => (await postForm<PhotoUploadState>(listingFormUrl(listingId, "photos/upload"), form)) ?? photoUploadFailed,
+        (again) => setProgress(`جارٍ رفع الصورة ${number} من ${total}…${again ? " لم تصل، نعيد المحاولة." : ""}`),
+      );
       if (isLocation(reply)) {
         // Signed out meanwhile.
+        if (elsewhere.current) return;
+        leaving.current = true;
         loadPage(reply.location);
         return;
       }
-      if (reply.ok) uploaded += 1;
-      else failures.push(`${file.name}: ${reply.error ?? photoUploadFailed.error}`);
+      if (!reply.ok && reply.retry) {
+        setProgress(null);
+        setStopped(waiting.current.length);
+        return;
+      }
+      waiting.current.shift();
+      if (reply.ok) done.current.uploaded += 1;
+      else failures.push(`${photo.file.name}: ${reply.error ?? photoUploadFailed.error}`);
     }
+    finish();
+  }
 
+  function finish() {
+    if (elsewhere.current) return;
+    const { uploaded, failures } = done.current;
+    done.current = { uploaded: 0, failures: [] };
+    waiting.current = [];
+    setStopped(0);
     if (uploaded === 0) {
       setProgress(null);
       setErrors(failures);
@@ -62,8 +105,37 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     } catch {
       // No storage: the page still shows the new photos.
     }
+    leaving.current = true;
     loadPage(photosPage(listingId));
   }
+
+  function onChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []).slice(0, remaining);
+    event.target.value = "";
+    if (files.length === 0) return;
+    waiting.current = files.map((file) => ({ id: crypto.randomUUID(), file }));
+    void upload();
+  }
+
+  const goOn = useRef(upload);
+  goOn.current = upload;
+  useEffect(() => {
+    if (stopped === 0) return;
+    const online = () => void goOn.current();
+    window.addEventListener("online", online, { once: true });
+    return () => window.removeEventListener("online", online);
+  }, [stopped]);
+
+  // The chosen photos are only in this page.
+  const unsent = progress !== null || stopped > 0;
+  useEffect(() => {
+    if (!unsent) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      if (!leaving.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsent]);
 
   if (remaining <= 0) return <p className="notice">وصلت إلى الحد الأقصى من الصور.</p>;
 
@@ -71,10 +143,21 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     <div className="uploader">
       <label className="button secondary upload-label">
         + إضافة صور
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onChange} disabled={progress !== null} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onChange} disabled={unsent} />
       </label>
       <p className="notice">JPEG أو PNG أو WebP. نصغّر الصور الكبيرة على جهازك قبل رفعها لتوفير الإنترنت، ونحذف بيانات الموقع (GPS) من كل الصور.</p>
       {progress ? <p className="notice" aria-live="polite">{progress}</p> : null}
+      {stopped > 0 ? (
+        <div className="form-error upload-stopped" role="alert">
+          <p>
+            توقف الرفع. صور لم تُرفع بعد: {stopped}. نتابع رفعها وحدنا عند عودة الاتصال، فاترك هذه الصفحة مفتوحة.
+          </p>
+          <div className="toolbar">
+            <button type="button" className="button" onClick={() => void upload()}>متابعة الرفع</button>
+            <button type="button" className="button secondary" onClick={finish}>إلغاء الباقي</button>
+          </div>
+        </div>
+      ) : null}
       {errors.map((message) => (
         <p key={message} className="form-error" role="alert">{message}</p>
       ))}

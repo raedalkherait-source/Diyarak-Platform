@@ -71,6 +71,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
 
     internal static async Task<IResult> UploadAsync(
         string listingId,
+        string? photoId,
         IAuthenticatedActorAccessor actorAccessor,
         UploadListingPhotoUseCase useCase,
         HttpContext httpContext,
@@ -79,10 +80,21 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         if (!TryParseId(listingId, out Guid parsedListingId))
             return ToProblem(ListingPhotoErrors.InvalidIdentifier, httpContext);
 
+        Guid? requestedId = null;
+
+        if (photoId is not null)
+        {
+            if (!TryParseId(photoId, out Guid parsedPhotoId))
+                return ToProblem(ListingPhotoErrors.InvalidIdentifier, httpContext);
+
+            requestedId = parsedPhotoId;
+        }
+
         Result<ListingPhoto> result = await useCase.ExecuteAsync(
             parsedListingId,
             GetActor(actorAccessor),
             httpContext.Request.Body,
+            requestedId,
             cancellationToken);
 
         if (!result.IsSuccess)

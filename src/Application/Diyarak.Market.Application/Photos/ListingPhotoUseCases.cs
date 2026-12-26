@@ -13,13 +13,19 @@ public sealed class UploadListingPhotoUseCase(
     IPhotoFileDeletionStore fileDeletions,
     PhotoFileRemover fileRemover)
 {
+    // The sender chooses requestedId, and sends the same one with each attempt, so that a photo whose
+    // answer was lost is not added twice (ADR-0146).
     public async Task<Result<ListingPhoto>> ExecuteAsync(
         Guid listingId,
         Guid actorUserId,
         Stream content,
+        Guid? requestedId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
+
+        if (requestedId == Guid.Empty)
+            return Result.Failure<ListingPhoto>(ListingPhotoErrors.InvalidIdentifier);
 
         Result<MarketListing> owned = await ListingPhotoAccess.LoadOwnedEditableAsync(
             listings, listingId, actorUserId, cancellationToken);
@@ -29,6 +35,9 @@ public sealed class UploadListingPhotoUseCase(
 
         IReadOnlyList<ListingPhoto> existing =
             await photos.ListByListingAsync(listingId, cancellationToken);
+
+        if (existing.FirstOrDefault(photo => photo.Id == requestedId) is { } alreadyAdded)
+            return Result.Success(alreadyAdded);
 
         if (existing.Count >= ListingPhoto.MaximumPhotosPerListing)
             return Result.Failure<ListingPhoto>(ListingPhotoErrors.LimitReached);
@@ -51,7 +60,9 @@ public sealed class UploadListingPhotoUseCase(
                 return Result.Failure<ListingPhoto>(ListingPhotoErrors.TooManyPixels);
         }
 
-        Guid photoId = Guid.NewGuid();
+        // Each attempt has a file of its own: one that fails removes its file, never that of another attempt.
+        Guid fileId = Guid.NewGuid();
+        Guid photoId = requestedId ?? fileId;
         int position = existing.Count == 0 ? 0 : existing.Max(photo => photo.Position) + 1;
 
         if (position >= ListingPhoto.MaximumPhotosPerListing)
@@ -69,7 +80,7 @@ public sealed class UploadListingPhotoUseCase(
         var photo = new ListingPhoto(
             photoId,
             listingId,
-            ListingPhoto.CreateStorageKey(listingId, photoId, format),
+            ListingPhoto.CreateStorageKey(listingId, fileId, format),
             format,
             sanitized.Length,
             position,
@@ -83,7 +94,11 @@ public sealed class UploadListingPhotoUseCase(
         if (!await photos.TryAddAsync(photo, cancellationToken))
         {
             await fileRemover.RemoveAsync([photo.StorageKey]);
-            return Result.Failure<ListingPhoto>(ListingPhotoErrors.ConcurrentModification);
+
+            // Another attempt with the same photo may have been faster.
+            return await photos.FindAsync(listingId, photoId, cancellationToken) is { } added
+                ? Result.Success(added)
+                : Result.Failure<ListingPhoto>(ListingPhotoErrors.ConcurrentModification);
         }
 
         return Result.Success(photo);

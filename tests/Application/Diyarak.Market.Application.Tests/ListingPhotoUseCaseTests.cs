@@ -50,6 +50,37 @@ public sealed class ListingPhotoUseCaseTests
     }
 
     [Fact]
+    public async Task Upload_adds_a_photo_sent_again_once()
+    {
+        MarketListing listing = AddListing(published: false);
+        var id = Guid.NewGuid();
+
+        Result<ListingPhoto> first = await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), id);
+        Result<ListingPhoto> again = await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), id);
+
+        Assert.Equal(id, first.Value.Id);
+        Assert.Equal(first.Value.StorageKey, again.Value.StorageKey);
+        Assert.Single(_photos.Photos);
+        Assert.Equal(first.Value.StorageKey, Assert.Single(_storage.Objects).Key);
+        Assert.Equal(ListingPhotoErrors.InvalidIdentifier, (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), Guid.Empty)).Error);
+    }
+
+    [Fact]
+    public async Task Upload_sent_again_succeeds_when_the_listing_is_full()
+    {
+        MarketListing listing = AddListing(published: false);
+        var last = Guid.NewGuid();
+
+        for (int i = 1; i < ListingPhoto.MaximumPhotosPerListing; i++)
+            Assert.True((await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"))).IsSuccess);
+
+        Assert.True((await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), last)).IsSuccess);
+
+        Assert.True((await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), last)).IsSuccess);
+        Assert.Equal(ListingPhotoErrors.LimitReached, (await UploadAsync(listing.Id, Owner, Fixture("exif-gps.jpg"), Guid.NewGuid())).Error);
+    }
+
+    [Fact]
     public async Task Upload_conceals_missing_and_non_owned_listings()
     {
         MarketListing listing = AddListing(published: false);
@@ -336,9 +367,9 @@ public sealed class ListingPhotoUseCaseTests
         Assert.Equal([0, 1], result.Value.Photos.Select(photo => photo.Position));
     }
 
-    private Task<Result<ListingPhoto>> UploadAsync(Guid listingId, Guid actor, byte[] content) =>
+    private Task<Result<ListingPhoto>> UploadAsync(Guid listingId, Guid actor, byte[] content, Guid? requestedId = null) =>
         new UploadListingPhotoUseCase(_listings, _photos, _storage, _transactions, _timeProvider, _queue, new PhotoFileRemover(_queue, _storage))
-            .ExecuteAsync(listingId, actor, new MemoryStream(content));
+            .ExecuteAsync(listingId, actor, new MemoryStream(content), requestedId);
 
     private Task<Result> ReorderAsync(Guid listingId, Guid actor, IReadOnlyList<Guid>? photoIds) =>
         new ReorderListingPhotosUseCase(_listings, _photos, _transactions).ExecuteAsync(listingId, actor, photoIds);

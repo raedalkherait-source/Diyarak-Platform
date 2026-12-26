@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { isListingId } from "@/lib/contact";
 import { errorMessage } from "@/lib/errors";
 import { listingPage } from "@/lib/formPost";
 import type { FormReply } from "@/lib/formReply";
@@ -100,12 +101,19 @@ export async function uploadFromForm(listingId: string, form: FormData): Promise
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "اختر صورة." };
   if (file.size > 10 * 1024 * 1024) return { ok: false, error: errorMessage("market.listing_photo.too_large") };
 
-  const result = await managementFetch(`/api/market/listings/${listingId}/photos`, {
+  // The same each time this photo is sent, so that it is added once (ADR-0146).
+  const photoId = String(form.get("photoId") ?? "");
+  const query = isListingId(photoId) ? `?photoId=${photoId}` : "";
+
+  const result = await managementFetch(`/api/market/listings/${listingId}/photos${query}`, {
     method: "POST",
     body: Buffer.from(await file.arrayBuffer()),
     contentType: "application/octet-stream",
   });
-  if (!result.ok) return { ok: false, error: errorMessage(result.code, result.status) };
+  if (!result.ok) {
+    const retry = result.status >= 500 || result.status === 429 || result.code === "market.listing_photo.concurrent_modification";
+    return { ok: false, error: errorMessage(result.code, result.status), ...(retry ? { retry } : {}) };
+  }
 
   listingChanged(listingId);
   return { ok: true };
