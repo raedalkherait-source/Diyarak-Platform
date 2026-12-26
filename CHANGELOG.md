@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix signing in, new listings, the comparison and the layout on phones without updates (ADR-0167)
 - Fix pages that keep old texts or fail while the browser translates them (ADR-0166)
 - Fix a pressed link sometimes doing nothing until it was pressed again (ADR-0165)
 - Fix deleted accounts, signed-out devices and removed moderators coming back with a restored backup (ADR-0164)
