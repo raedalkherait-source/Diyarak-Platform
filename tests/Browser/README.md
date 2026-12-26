@@ -1,0 +1,23 @@
+# Browser tests
+
+They open the built portal in Chromium, with the API and PostgreSQL behind it (ADR-0143).
+
+```bash
+export ConnectionStrings__Postgres="Host=localhost;Database=diyarak_browser;Username=postgres;Password=..."
+P=src/Integrations/Diyarak.Platform.Persistence.PostgreSql
+dotnet tool restore
+dotnet build src/Hosts/Diyarak.Api -c Release
+dotnet ef database update --project $P --startup-project $P --configuration Release --no-build
+
+cd src/Frontend/Diyarak.Portal
+npm ci && NEXT_OUTPUT=standalone npm run build
+cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
+
+cd ../../../tests/Browser
+npm ci && npx playwright install chromium && npm test
+```
+
+Use a database of its own: the tests add accounts and listings, and leave them there. After a failure,
+`test-results/` holds screenshots and the log of the API.
+To repeat them, run `npm test` again. With `--repeat-each` the test of the agency fails, because its
+moderator then asks for more sign-in codes than one number may.

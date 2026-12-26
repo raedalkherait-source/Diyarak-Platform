@@ -65,6 +65,58 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
 
+  browser:
+    runs-on: ubuntu-latest
+    # The portal in a browser, with the API and the database behind it (ADR-0143).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      ConnectionStrings__Postgres: Host=localhost;Database=diyarak;Username=postgres;Password=ci-only
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_OUTPUT: standalone
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            src/Frontend/Diyarak.Portal/package-lock.json
+            tests/Browser/package-lock.json
+      - name: Build the API and create the database
+        run: |
+          dotnet tool restore
+          dotnet build src/Hosts/Diyarak.Api -c Release
+          project=src/Integrations/Diyarak.Platform.Persistence.PostgreSql
+          dotnet ef database update --project $project --startup-project $project --configuration Release --no-build
+      - name: Build the portal as in its container
+        working-directory: src/Frontend/Diyarak.Portal
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/
+          cp -r public .next/standalone/
+      - name: Test in the browser
+        working-directory: tests/Browser
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+          npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-test-failures
+          path: tests/Browser/test-results
+          retention-days: 7
+
   container-images:
     runs-on: ubuntu-latest
     steps:

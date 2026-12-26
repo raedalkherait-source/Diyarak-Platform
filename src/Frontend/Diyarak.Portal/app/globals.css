@@ -398,6 +398,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 /* Maps */
 .leaflet-host { position: relative; isolation: isolate; z-index: 0; width: 100%; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
 .map-loading { animation: none; }
+.map-missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; cursor: auto; }
 .location-picker .leaflet-host { height: 280px; cursor: crosshair; }
 .location-picker .toolbar { align-items: center; justify-content: space-between; margin-block-start: 8px; }
 .results-map { margin-block-end: 16px; }
