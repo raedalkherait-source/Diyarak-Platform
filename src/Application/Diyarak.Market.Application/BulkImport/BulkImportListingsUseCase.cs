@@ -25,7 +25,8 @@ public sealed record BulkImportRow(
     bool AllowCalls,
     bool AllowWhatsApp,
     int Number = 0,
-    IReadOnlyList<BulkImportProblem>? Problems = null);
+    IReadOnlyList<BulkImportProblem>? Problems = null,
+    BulkImportDetails? Details = null);
 
 /// <summary>What is wrong in a row: its number in the spreadsheet, the column, and the text in it.</summary>
 public sealed record BulkImportProblem(int Row, string Column, string? Value);
@@ -184,6 +185,9 @@ public sealed class BulkImportListingsUseCase(
         Check(row.District is null || row.District.Length <= MaximumPlaceLength, "district", row.District);
         Check(!string.IsNullOrWhiteSpace(row.Headline) && row.Headline.Length is >= MinimumHeadlineLength and <= MaximumHeadlineLength, "headline", row.Headline);
 
+        Func<PropertyAddress, Guid, MarketProperty> createProperty =
+            (row.Details ?? new BulkImportDetails()).Read(category, (column, value) => Check(false, column, value));
+
         ListingPrice price = ListingPrice.OnRequest();
         if (!row.IsOnRequest)
         {
@@ -201,7 +205,7 @@ public sealed class BulkImportListingsUseCase(
             return problems;
 
         var address = new PropertyAddress(null, null, null, row.City, governorate: governorate, district: row.District);
-        property = new MarketProperty(Guid.NewGuid(), category!.Value, address, ownerUserId: actorUserId);
+        property = createProperty(address, actorUserId);
 
         var subjectReference = new ListingSubjectReference(property.Id, MarketListingSubjectTypes.Property);
         listing = new MarketListing(Guid.NewGuid(), actorUserId, subjectReference);

@@ -86,7 +86,17 @@ public static class CsvParser
             GetAnswer("allowCalls"),
             GetAnswer("allowWhatsApp"),
             number,
-            problems);
+            problems,
+            new BulkImportDetails(
+                Get("livingArea"),
+                Get("totalRooms"),
+                Get("bedroomCount"),
+                Get("bathroomCount"),
+                Get("floorNumber"),
+                Get("buildingFloorCount"),
+                Get("finishingLevel"),
+                Get("legalTitleType"),
+                Get("commercialSubtype")));
     }
 
     private static bool HasContent(IReadOnlyList<string> cells) => cells.Any(cell => cell.Length > 0);

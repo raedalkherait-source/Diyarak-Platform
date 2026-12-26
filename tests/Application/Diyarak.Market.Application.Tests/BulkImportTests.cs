@@ -2,7 +2,9 @@ using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.BulkImport;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
+using Diyarak.Platform.Domain.Primitives;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;
@@ -177,6 +179,67 @@ public sealed class BulkImportTests
 
         Assert.Equal(wrongColumn is null ? [] : [wrongColumn], result.Problems.Select(problem => problem.Column));
         Assert.Equal(wrongColumn is null ? 1 : 0, result.Created);
+    }
+
+    [Fact]
+    public async Task A_row_describes_the_property()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, InMemoryPropertyRepo properties, _) = CreateUseCaseWithAgency();
+        const string csv = """
+            نوع العقار;المدينة;عنوان الإعلان;صفة المعلن;نوع العرض;السعر عند الطلب;المساحة (م²);عدد الغرف;غرف النوم;الحمامات;الطابق;عدد طوابق البناء;الإكساء;الوضع القانوني;نوع العقار التجاري
+            عقار تجاري;حلب;مكتب للبيع;المالك;للبيع;نعم;١٢٠٫٥;4;3;1;قبو;6;سوبر ديلوكس;طابو أخضر;مكتب / عيادة
+            شقة;حلب;شقة للبيع;المالك;للبيع;نعم;;;;;;;;;
+            """;
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, CsvParser.Parse(csv).Value)).Value;
+
+        Assert.Empty(result.Problems);
+        MarketProperty office = properties.All[0];
+        Assert.Equal(new Area(120.5m, AreaUnit.SquareMeter), office.LivingArea);
+        Assert.Equal((4m, 3, 1), (office.TotalRooms, office.BedroomCount, office.BathroomCount));
+        Assert.Equal((-1, 6), (office.FloorNumber, office.BuildingFloorCount));
+        Assert.Equal((FinishingLevel.SuperDeluxe, LegalTitleType.GreenTitleDeed), (office.FinishingLevel, office.LegalTitleType));
+        Assert.Equal(CommercialPropertySubtype.OfficeOrPractice, office.CommercialSubtype);
+        Assert.Null(properties.All[1].LivingArea);
+        Assert.Null(properties.All[1].FloorNumber);
+    }
+
+    [Fact]
+    public async Task Every_wrong_fact_about_the_property_is_named()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
+        BulkImportRow[] rows =
+        [
+            MakeRow() with { Details = new("0.5", "3.5", "101", "كثير", "201", "0", "فاخر", "ملك", "قلعة") },
+            MakeRow() with { Details = new("100001", FloorNumber: "4", BuildingFloorCount: "3", CommercialSubtype: "محل") },
+            MakeRow() with { Details = new("85.5555", "-1", FloorNumber: "-6") },
+        ];
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, rows)).Value;
+
+        Assert.Equal(3, result.Failed);
+        Assert.Equal(
+            ["livingArea", "totalRooms", "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "finishingLevel", "legalTitleType", "commercialSubtype"],
+            result.Problems.Where(problem => problem.Row == 1).Select(problem => problem.Column));
+        Assert.Equal(["livingArea", "floorNumber", "commercialSubtype"], result.Problems.Where(problem => problem.Row == 2).Select(problem => problem.Column));
+        Assert.Equal(["livingArea", "totalRooms", "floorNumber"], result.Problems.Where(problem => problem.Row == 3).Select(problem => problem.Column));
+    }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("أرضي", 0)]
+    [InlineData("الطابق الارضي", 0)]
+    [InlineData("قبو", -1)]
+    [InlineData("-2", -2)]
+    [InlineData("\u200E\u2212\u0662", -2)]
+    [InlineData("200", 200)]
+    public async Task Floors_are_numbers_or_words(string text, int floor)
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, InMemoryPropertyRepo properties, _) = CreateUseCaseWithAgency();
+
+        await useCase.ExecuteAsync(userId, [MakeRow() with { Details = new(FloorNumber: text) }]);
+
+        Assert.Equal(floor, Assert.Single(properties.All).FloorNumber);
     }
 
     [Fact]
