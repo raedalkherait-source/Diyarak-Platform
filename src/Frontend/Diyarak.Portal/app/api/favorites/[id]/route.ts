@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isListingId, nearestForwardedFor } from "@/lib/contact";
+import { fetchFromApi } from "@/lib/resilience";
 import { getSessionToken } from "@/lib/session";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
@@ -21,7 +22,7 @@ async function forward(request: NextRequest, context: Context, method: "GET" | "
 
   let response: Response;
   try {
-    response = await fetch(`${apiUrl}/api/market/favorites/${id}`, { method, headers, cache: "no-store" });
+    response = await fetchFromApi(`${apiUrl}/api/market/favorites/${id}`, { method, headers, cache: "no-store" });
   } catch {
     return NextResponse.json({ error: "unavailable" }, { status: 503, headers: noStore });
   }

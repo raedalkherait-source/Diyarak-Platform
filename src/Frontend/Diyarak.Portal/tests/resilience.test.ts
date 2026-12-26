@@ -53,6 +53,87 @@ describe("fetchWithDeadline", () => {
   });
 });
 
+describe("fetchFromApi", () => {
+  const notConnected = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+  const cutOff = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+
+  /** The function as it is in production, with an API that fails `failures` times. */
+  async function setUp(failures: number, error: () => Error) {
+    vi.useFakeTimers();
+    vi.stubEnv("DIYARAK_API_RESTART_MS", "15000");
+    vi.resetModules();
+    let left = failures;
+    const calls = vi.fn(async (_url: string, _init: RequestInit) => {
+      if (left-- > 0) throw error();
+      return new Response("{}", { status: 200 });
+    });
+    vi.stubGlobal("fetch", calls);
+    const { fetchFromApi } = await import("@/lib/resilience");
+    const send = async (init: RequestInit) => {
+      const answer = fetchFromApi("http://api.test/api/x", init).then((response) => response.status, () => "failed");
+      await vi.runAllTimersAsync();
+      return answer;
+    };
+    return { calls, send, isUp: () => (left = 0) };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("waits for an API that is being replaced, also with what somebody sends", async () => {
+    for (const method of ["GET", "POST", "PUT", "DELETE"]) {
+      const { calls, send } = await setUp(12, notConnected);
+      expect(await send({ method, body: method === "POST" ? "{}" : undefined })).toBe(200);
+      expect(calls).toHaveBeenCalledTimes(13);
+    }
+  });
+
+  it("does not send again what the API may have received", async () => {
+    const { calls, send } = await setUp(1, cutOff);
+    expect(await send({ method: "POST", body: "{}" })).toBe("failed");
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again after a cut connection", async () => {
+    const { send } = await setUp(1, cutOff);
+    expect(await send({})).toBe(200);
+  });
+
+  it("does not send a stream again, which can be read once", async () => {
+    const { calls, send } = await setUp(1, notConnected);
+    expect(await send({ method: "POST", body: new Blob(["x"]).stream() })).toBe("failed");
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails at once in a longer outage, and waits again after the API was back", async () => {
+    const { calls, send, isUp } = await setUp(Infinity, notConnected);
+    const start = performance.now();
+    expect(await send({})).toBe("failed");
+    expect(performance.now() - start).toBeGreaterThanOrEqual(15_000);
+
+    calls.mockClear();
+    expect(await send({})).toBe("failed");
+    expect(calls).toHaveBeenCalledTimes(1);
+
+    isUp();
+    expect(await send({})).toBe(200);
+    calls.mockImplementationOnce(async () => {
+      throw notConnected();
+    });
+    expect(await send({})).toBe(200);
+  });
+
+  it("stops waiting when the deadline passes", async () => {
+    const { calls, send } = await setUp(Infinity, notConnected);
+    const deadline = new AbortController();
+    setTimeout(() => deadline.abort(), 1000);
+    expect(await send({ signal: deadline.signal })).toBe("failed");
+    expect(calls.mock.calls.length).toBeLessThan(6);
+  });
+});
+
 describe("fetchTextWithDeadline", () => {
   it("returns the status and the body", async () => {
     vi.stubGlobal("fetch", async () => new Response("missing", { status: 404 }));

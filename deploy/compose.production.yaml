@@ -59,6 +59,8 @@ services:
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=diyarak;Username=diyarak;Password=${POSTGRES_PASSWORD}
       ReverseProxy__KnownNetworks__0: 172.28.0.0/24
+    # The API finishes running requests for up to 30 seconds. Docker would stop it after 10.
+    stop_grace_period: 35s
     volumes: [media:/var/lib/diyarak/media]
     networks: [internal]
     depends_on:
@@ -75,6 +77,7 @@ services:
       PORTAL_PUBLIC_URL: https://${PORTAL_DOMAIN:?set PORTAL_DOMAIN in deploy/.env}
       MAP_TILE_URL: ${MAP_TILE_URL:-}
       MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
+    stop_grace_period: 35s
     networks: [internal]
     depends_on:
       api:
@@ -83,13 +86,16 @@ services:
   caddy:
     <<: *restart
     image: caddy:2-alpine
+    # --watch takes over a changed Caddyfile without a restart. A faulty one is refused and logged.
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile", "--watch"]
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       PORTAL_DOMAIN: ${PORTAL_DOMAIN}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in deploy/.env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The folder, not the file: git pull replaces the file, and the container would keep the old one.
+      - ./caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     networks: [internal]

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isListingId, nearestForwardedFor } from "@/lib/contact";
 import { apiBaseUrl } from "@/lib/managementApi";
+import { fetchFromApi } from "@/lib/resilience";
 import { isSiteOrigin } from "@/lib/site";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -37,7 +38,7 @@ export async function forwardReport(
   if (client) headers["X-Forwarded-For"] = client;
 
   try {
-    const response = await fetch(`${apiBaseUrl()}${apiPath(id)}`, {
+    const response = await fetchFromApi(`${apiBaseUrl()}${apiPath(id)}`, {
       method: "POST",
       headers,
       body: JSON.stringify({ reason, comment }),
