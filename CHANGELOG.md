@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix error pages for visitors during an update, and Caddy settings that an update did not take over (ADR-0152)
 - Fix photos taking many seconds to appear when several visitors come right after a restart (ADR-0151)
 - Fix the API taking every database connection when very many requests arrive at once, and add measured numbers of visitors (ADR-0150)
 - Fix the stars of a review for keyboards and fingers, and the focus after reporting a listing, and add a browser test of a moderator's work (ADR-0149)
