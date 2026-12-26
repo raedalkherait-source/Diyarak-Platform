@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix buttons that ignored presses while a page was still loading, and the light flash before the dark theme (ADR-0158)
 - Fix edits of a listing that were lost by adding photos or publishing, and a publish button that did nothing while the page was loading (ADR-0157)
 - Add share buttons for the owner of a listing, put photos and publishing before the long form, and correct the highest number of views (ADR-0156)
 - Add invitations to publish on the home page and in empty lists, and a sign-in link in the header and menu (ADR-0155)
