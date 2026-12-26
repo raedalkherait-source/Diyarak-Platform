@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
@@ -42,13 +43,26 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         return [.. records.Select(ToDomain)];
     }
 
-    public async Task AddAsync(OffPlanProject project, CancellationToken cancellationToken = default)
+    public async Task<bool> TryAddAsync(OffPlanProject project, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(project);
         MarketOffPlanProjectRecord record = FromDomain(project);
         context.MarketOffPlanProjects.Add(record);
-        await context.SaveChangesAsync(cancellationToken);
-        context.Entry(record).State = EntityState.Detached;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return false;
+        }
+        finally
+        {
+            context.Entry(record).State = EntityState.Detached;
+        }
     }
 
     public async Task<bool> TrySaveAsync(OffPlanProject project, long expectedVersion, CancellationToken cancellationToken = default)

@@ -64,13 +64,20 @@ describe("package actions", () => {
   });
 
   it("assigns a package and refreshes the agency page", async () => {
-    await assignPackage(agencyId, form({ listingQuota: "50", durationDays: "30", note: " إيصال 123 " }));
+    await assignPackage(agencyId, packageId, form({ listingQuota: "50", durationDays: "30", note: " إيصال 123 " }));
 
     expect(managementFetch).toHaveBeenCalledWith(`/api/moderation/agencies/${agencyId}/packages`, {
       method: "POST",
-      json: { listingQuota: 50, durationDays: 30, note: "إيصال 123" },
+      json: { listingQuota: 50, durationDays: 30, note: "إيصال 123", packageId },
       allowForbidden: true,
     });
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/agencies/${agencyId}`);
+  });
+
+  it("shows a package that an earlier attempt added, and says so", async () => {
+    managementFetch.mockResolvedValue({ ok: false, status: 409, code: "market.agency_package.identifier_taken" });
+    const answer = await assignPackage(agencyId, packageId, form({ listingQuota: "50", durationDays: "30" }));
+    expect(answer.error).toContain("أُضيفت هذه الباقة");
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/agencies/${agencyId}`);
   });
 
@@ -81,7 +88,7 @@ describe("package actions", () => {
     { listingQuota: "50", durationDays: "" },
     { listingQuota: "50", durationDays: "30", note: "x".repeat(501) },
   ])("refuses an invalid package %o without calling the API", async (fields) => {
-    await assignPackage(agencyId, form(fields));
+    await assignPackage(agencyId, packageId, form(fields));
     expect(managementFetch).not.toHaveBeenCalled();
   });
 
@@ -99,7 +106,8 @@ describe("package actions", () => {
 
   it("refuses malformed ids", async () => {
     await revokePackage("../agency", packageId, form({ confirm: "on" }));
-    await assignPackage("not-an-id", form({ listingQuota: "5", durationDays: "5" }));
+    await assignPackage("not-an-id", packageId, form({ listingQuota: "5", durationDays: "5" }));
+    await assignPackage(agencyId, "not-an-id", form({ listingQuota: "5", durationDays: "5" }));
     expect(managementFetch).not.toHaveBeenCalled();
   });
 });

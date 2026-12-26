@@ -73,7 +73,7 @@ export default async function AgencyPackagesPage({ params }: Props) {
 
           <section>
             <h2>إضافة باقة</h2>
-            <ActionForm action={assignPackage.bind(null, agency.value.agencyId)} className="panel package-form">
+            <ActionForm action={assignPackage.bind(null, agency.value.agencyId, crypto.randomUUID())} className="panel package-form">
               <label className="field">
                 عدد الإعلانات النشطة
                 <input name="listingQuota" type="number" inputMode="numeric" min={1} step={1} required />

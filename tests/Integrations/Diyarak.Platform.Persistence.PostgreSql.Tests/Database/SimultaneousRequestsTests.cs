@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.BulkImport;
+using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
@@ -104,6 +106,36 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         Assert.Equal(photoId, photo.Id);
         Assert.All(results, result => Assert.Equal(photo.StorageKey, result.Value.StorageKey));
         Assert.Equal(photo.StorageKey, Assert.Single(storage.Files).Key);
+    }
+
+    [PostgreSqlFact]
+    public async Task One_project_and_one_package_sent_several_times_are_added_once()
+    {
+        Guid owner = await AddAgencyAsync();
+        Agency agency = (await InScopeAsync(services => services.GetRequiredService<IAgencyRepository>().FindByOwnerAsync(owner)))!;
+        Guid projectId = Guid.NewGuid(), packageId = Guid.NewGuid();
+        var command = new SaveOffPlanProjectCommand("مشروع", null, "Aleppo", "الشهباء", ConstructionStatus.Planned, 10, null, null, null);
+
+        Result<OffPlanProject>[] projects = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreateOffPlanProjectUseCase(
+                services.GetRequiredService<IAgencyRepository>(),
+                services.GetRequiredService<IOffPlanProjectRepository>(),
+                TimeProvider.System).ExecuteAsync(owner, command, projectId))));
+        Result<AgencyPackage>[] packages = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new AssignAgencyPackageUseCase(
+                services.GetRequiredService<IAgencyRepository>(),
+                services.GetRequiredService<IAgencyPackageRepository>(),
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                services.GetRequiredService<IModerationLog>(),
+                services.GetRequiredService<IOwnerNoticeOutbox>(),
+                TimeProvider.System).ExecuteAsync(agency.Id, Guid.NewGuid(), 50, 30, null, packageId))));
+
+        Assert.Equal(projectId, Assert.Single(projects, result => result.IsSuccess).Value.Id);
+        Assert.All(projects.Where(result => !result.IsSuccess), result => Assert.Equal(OffPlanProjectErrors.IdentifierTaken, result.Error));
+        Assert.Equal(packageId, Assert.Single(packages, result => result.IsSuccess).Value.Id);
+        Assert.All(packages.Where(result => !result.IsSuccess), result => Assert.Equal(AgencyPackageErrors.IdentifierTaken, result.Error));
+        Assert.Single(await InScopeAsync(services => services.GetRequiredService<IOffPlanProjectRepository>().ListByAgencyAsync(agency.Id)));
+        Assert.Single(await InScopeAsync(services => services.GetRequiredService<IAgencyPackageRepository>().ListByAgencyAsync(agency.Id)));
     }
 
     [PostgreSqlFact]

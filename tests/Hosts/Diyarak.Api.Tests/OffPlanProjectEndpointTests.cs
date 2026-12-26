@@ -92,6 +92,24 @@ public sealed class OffPlanProjectEndpointTests
     }
 
     [Fact]
+    public async Task Create_with_an_id_in_use_returns_409()
+    {
+        using var factory = new TestApiFactory();
+        factory.SeedAgency(UserId);
+        using HttpClient client = factory.ClientFor(UserId);
+        var projectId = Guid.NewGuid();
+        var project = new { ProjectId = projectId, Name = "Test Project", Governorate = "Damascus", District = "Mezzeh", ConstructionStatus = 1, TotalUnits = 50 };
+
+        HttpResponseMessage first = await client.PostAsJsonAsync("/api/market/offplan", project);
+        HttpResponseMessage second = await client.PostAsJsonAsync("/api/market/offplan", project);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(projectId, (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Contains("market.offplan.identifier_taken", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Toggle_publish_returns_200()
     {
         using var factory = new TestApiFactory();
@@ -288,11 +306,8 @@ public sealed class OffPlanProjectEndpointTests
         public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Values.Where(p => p.IsPublished).Skip(offset).Take(take)]);
 
-        public Task AddAsync(OffPlanProject project, CancellationToken cancellationToken = default)
-        {
-            Items[project.Id] = project;
-            return Task.CompletedTask;
-        }
+        public Task<bool> TryAddAsync(OffPlanProject project, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.TryAdd(project.Id, project));
 
         public Task<bool> TrySaveAsync(OffPlanProject project, long expectedVersion, CancellationToken cancellationToken = default)
         {

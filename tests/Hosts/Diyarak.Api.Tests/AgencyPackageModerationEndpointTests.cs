@@ -152,11 +152,8 @@ public sealed class AgencyPackageModerationEndpointTests
         public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AgencyPackage>>([.. Items.Values.Where(p => p.AgencyId == agencyId)]);
 
-        public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default)
-        {
-            Items[package.Id] = package;
-            return Task.CompletedTask;
-        }
+        public Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.TryAdd(package.Id, package));
 
         public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default)
         {

@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Company;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
@@ -39,11 +40,26 @@ internal sealed class PostgreSqlAgencyPackageRepository : IAgencyPackageReposito
         return [.. records.Select(ToDomain)];
     }
 
-    public async Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default)
+    public async Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(package);
-        _context.MarketAgencyPackages.Add(FromDomain(package));
-        await _context.SaveChangesAsync(cancellationToken);
+        MarketAgencyPackageRecord record = FromDomain(package);
+        _context.MarketAgencyPackages.Add(record);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return false;
+        }
+        finally
+        {
+            _context.Entry(record).State = EntityState.Detached;
+        }
     }
 
     public async Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default)

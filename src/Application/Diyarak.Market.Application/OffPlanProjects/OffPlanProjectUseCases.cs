@@ -12,7 +12,8 @@ public interface IOffPlanProjectRepository
 
     public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken cancellationToken = default);
 
-    public Task AddAsync(OffPlanProject project, CancellationToken cancellationToken = default);
+    /// <summary>Adds it, and returns <see langword="false"/> when its identifier is in use already.</summary>
+    public Task<bool> TryAddAsync(OffPlanProject project, CancellationToken cancellationToken = default);
 
     public Task<bool> TrySaveAsync(OffPlanProject project, long expectedVersion, CancellationToken cancellationToken = default);
 
@@ -33,6 +34,9 @@ public static class OffPlanProjectErrors
     public static Error ConcurrentModification { get; } =
         Error.Conflict("market.offplan.concurrent_modification", "The project changed meanwhile; reload and try again.");
 
+    public static Error IdentifierTaken { get; } =
+        Error.Conflict("market.offplan.identifier_taken", "A project with this identifier already exists.");
+
     public static Error InvalidTransition { get; } =
         Error.Conflict("market.offplan.invalid_transition", "This action is not possible in the project's current state.");
 }
@@ -50,11 +54,12 @@ public sealed record SaveOffPlanProjectCommand(
 
 public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, TimeProvider timeProvider)
 {
-    public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, SaveOffPlanProjectCommand command, CancellationToken cancellationToken = default)
+    // The caller may choose the identifier, so that sending a project again does not add another (ADR-0147).
+    public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, SaveOffPlanProjectCommand command, Guid? projectId = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (actorUserId == Guid.Empty)
+        if (actorUserId == Guid.Empty || projectId == Guid.Empty)
             return Result.Failure<OffPlanProject>(OffPlanProjectErrors.InvalidRequest);
 
         Agency? agency = await agencies.FindByOwnerAsync(actorUserId, cancellationToken);
@@ -64,7 +69,7 @@ public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
         try
         {
             OffPlanProject project = OffPlanProject.Create(
-                Guid.NewGuid(),
+                projectId ?? Guid.NewGuid(),
                 agency.Id,
                 command.Name,
                 command.Description,
@@ -77,8 +82,9 @@ public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
                 command.ExpectedCompletion,
                 timeProvider.GetUtcNow());
 
-            await projects.AddAsync(project, cancellationToken);
-            return Result.Success(project);
+            return await projects.TryAddAsync(project, cancellationToken)
+                ? Result.Success(project)
+                : Result.Failure<OffPlanProject>(OffPlanProjectErrors.IdentifierTaken);
         }
         catch (ArgumentException)
         {

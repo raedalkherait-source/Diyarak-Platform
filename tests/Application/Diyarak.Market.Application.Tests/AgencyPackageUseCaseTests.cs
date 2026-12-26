@@ -62,6 +62,29 @@ public sealed class AgencyPackageUseCaseTests
     }
 
     [Fact]
+    public async Task Assigning_a_package_again_adds_logs_and_announces_it_once()
+    {
+        Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "Test Agency", null, null, "دمشق");
+        var agencies = new InMemoryAgencyRepository();
+        await agencies.TryAddAsync(agency);
+        var packages = new InMemoryPackageRepository();
+        var log = new RecordingModerationLog();
+        var notices = new InMemoryOwnerNoticeOutbox();
+        var useCase = new AssignAgencyPackageUseCase(agencies, packages, new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
+        var packageId = Guid.NewGuid();
+
+        Result<AgencyPackage> first = await useCase.ExecuteAsync(agency.Id, Moderator, 50, 90, null, packageId);
+        Result<AgencyPackage> second = await useCase.ExecuteAsync(agency.Id, Moderator, 50, 90, null, packageId);
+
+        Assert.Equal(packageId, first.Value.Id);
+        Assert.Equal(AgencyPackageErrors.IdentifierTaken, second.Error);
+        Assert.Equal(AgencyPackageErrors.InvalidRequest, (await useCase.ExecuteAsync(agency.Id, Moderator, 50, 90, null, Guid.Empty)).Error);
+        Assert.Single(await packages.ListByAgencyAsync(agency.Id));
+        Assert.Single(log.Entries);
+        Assert.Single(notices.Items);
+    }
+
+    [Fact]
     public async Task Assign_package_to_existing_agency()
     {
         Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "Test Agency", null, null, "دمشق");
@@ -242,7 +265,7 @@ public sealed class AgencyPackageUseCaseTests
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
         AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 100, Now.AddDays(30), null, Now);
-        await packages.AddAsync(package);
+        await packages.TryAddAsync(package);
         var counter = new FakeCounter(50);
         var clock = new FakeTimeProvider(Now);
 
@@ -310,7 +333,7 @@ public sealed class AgencyPackageUseCaseTests
         await agencies.TryAddAsync(agency);
         var packages = new InMemoryPackageRepository();
         AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 100, Now.AddDays(30), null, Now);
-        await packages.AddAsync(package);
+        await packages.TryAddAsync(package);
         var counter = new FakeCounter(50);
         var clock = new FakeTimeProvider(Now);
         var txRunner = new FakeTransactionRunner();
@@ -388,10 +411,11 @@ public sealed class AgencyPackageUseCaseTests
         public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AgencyPackage>>([.. _packages.Where(p => p.AgencyId == agencyId)]);
 
-        public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default)
         {
+            if (_packages.Exists(p => p.Id == package.Id)) return Task.FromResult(false);
             _packages.Add(package);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default)

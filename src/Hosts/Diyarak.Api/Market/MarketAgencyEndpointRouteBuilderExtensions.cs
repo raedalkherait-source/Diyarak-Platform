@@ -147,7 +147,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         if (!Guid.TryParse(agencyId, out Guid parsed) || request is null || request.ListingQuota is not > 0 || request.DurationDays is not > 0)
             return ErrorResultMapper.ToProblemResult(AgencyPackageErrors.InvalidRequest, http);
 
-        Result<AgencyPackage> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), request.ListingQuota.Value, request.DurationDays.Value, request.Note, token);
+        Result<AgencyPackage> result = await useCase.ExecuteAsync(parsed, actor.GetRequiredUserId(), request.ListingQuota.Value, request.DurationDays.Value, request.Note, request.PackageId, token);
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, http);
 
@@ -287,7 +287,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         int Page,
         bool HasMore);
 
-    internal sealed record AssignPackageRequest(int? ListingQuota, int? DurationDays, string? Note);
+    internal sealed record AssignPackageRequest(int? ListingQuota, int? DurationDays, string? Note, Guid? PackageId = null);
 
     internal sealed record PackageResponse(Guid PackageId, int ListingQuota, DateTimeOffset ExpiresAt, string? Note, DateTimeOffset CreatedAt);
 
