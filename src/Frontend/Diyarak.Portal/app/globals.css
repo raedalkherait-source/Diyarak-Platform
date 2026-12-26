@@ -799,7 +799,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .review-report summary { font-size: 0.8rem; }
 .review-report-count { margin: 12px 0 0; }
 .review-report-actions { display: grid; gap: 12px; align-content: start; }
-.star.interactive { cursor: pointer; font-size: 1.5rem; }
+.star.interactive { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; font-size: 1.75rem; }
+.star.interactive:not(.filled) { color: var(--muted); }
+.star.interactive:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 
 /* Recently viewed */
 .recently-viewed { margin-block-start: 1.5rem; }

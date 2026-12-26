@@ -14,6 +14,8 @@ const pressable = "a[href], button:not([disabled]), summary";
 export function watchFocus(): () => void {
   let last: { element: HTMLElement; around: HTMLElement[] } | null = null;
   let shown: Element | null = null;
+  // The message that appeared last since the focus moved. Older ones answered something else.
+  let message: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const lost = () => !document.activeElement || document.activeElement === document.body;
@@ -43,10 +45,10 @@ export function watchFocus(): () => void {
 
     const near = around.find((parent) => parent.isConnected) ?? document.querySelector<HTMLElement>("main");
     if (!near) return;
-    const inside = near.tagName === "MAIN" ? null : near.querySelector<HTMLElement>(messages);
+    if (message && near.contains(message)) return focus(message, false);
     const others = near.querySelectorAll<HTMLElement>(pressable);
     const next = others.length > 0 && others.length <= 3 && !near.querySelector("h1, h2, h3") ? others[0] : near;
-    focus(inside ?? next ?? near, false);
+    focus(next ?? near, false);
   }
 
   // Not at once: a dialog that closes moves the focus itself.
@@ -60,6 +62,7 @@ export function watchFocus(): () => void {
     const around: HTMLElement[] = [];
     for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) around.push(parent);
     last = { element, around };
+    message = null;
   }
 
   // Somebody left it on purpose, unless it was switched off or removed.
@@ -76,7 +79,14 @@ export function watchFocus(): () => void {
     if (!last?.element.contains(event.target as Node)) last = null;
   }
 
-  const observer = new MutationObserver(() => lost() && check());
+  const observer = new MutationObserver((changes) => {
+    for (const { addedNodes } of changes) {
+      for (const node of addedNodes) {
+        if (node instanceof HTMLElement) message = node.matches(messages) ? node : (node.querySelector<HTMLElement>(messages) ?? message);
+      }
+    }
+    if (lost()) check();
+  });
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("focusout", onFocusOut);

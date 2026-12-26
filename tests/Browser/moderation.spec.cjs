@@ -1,0 +1,121 @@
+const { test, expect, signIn, ready, openNewListing, fillListing, save } = require("./helpers.cjs");
+
+test("a moderator confirms a payment, suspends a reported listing and lets it back, and removes a review", async ({ page, browser }) => {
+  test.setTimeout(80_000);
+  const phone = await signIn(page);
+  const digits = phone.slice(-7);
+  const headline = `للمراجعة ${digits}`;
+  await openNewListing(page);
+  await fillListing(page, headline);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const manage = new URL(page.url()).pathname;
+  const id = manage.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+
+  // The owner pays for a featured place, and corrects the price.
+  const payment = page.locator("form", { has: page.locator("[name=reference]") });
+  await ready(payment);
+  await payment.locator("[name=reference]").fill(`TX${digits}`);
+  await payment.locator("button").click();
+  await expect(page.getByText("تم إرسال طلب التمييز")).toBeFocused();
+  const edit = page.locator("form.listing-form", { has: page.locator("[name=headline]") });
+  await ready(edit);
+  await edit.locator("[name=priceAmount]").fill("٤٧٬٥٠٠");
+  await edit.locator("button[type=submit]").click();
+  await expect(page.getByText("تم حفظ التعديلات")).toBeFocused();
+  await expect(page.locator(".panel").first()).toContainText("47,500");
+
+  // A contractor, who somebody else rates.
+  await page.goto("/my/contractor");
+  const profile = page.locator("form.form-stack");
+  await ready(profile);
+  await profile.locator("[name=name]").fill(`مقاول ${digits}`);
+  await profile.locator("[name=governorate]").selectOption("Aleppo");
+  await profile.locator("[name=phone]").fill(phone);
+  await profile.locator("button[type=submit]").click();
+  const publish = page.getByRole("button", { name: /نشر/ });
+  await expect(publish).toBeVisible();
+  await ready(page.locator("form", { has: publish }));
+  await publish.click();
+  await expect(page.getByRole("button", { name: /إلغاء النشر|إخفاء/ })).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await signIn(visitor);
+  await visitor.goto("/contractors");
+  await visitor.getByRole("link", { name: `مقاول ${digits}` }).first().click();
+  await visitor.waitForURL("**/contractors/*-*");
+  const contractor = new URL(visitor.url()).pathname;
+  const review = visitor.locator(".review-form");
+  await ready(review);
+  await review.locator("label.star").nth(4).click();
+  await expect(visitor.getByRole("radio", { name: "5 نجوم" })).toBeChecked();
+  await visitor.getByRole("radio", { name: "3 نجوم" }).press("Space");
+  await visitor.keyboard.press("ArrowDown");
+  await expect(visitor.getByRole("radio", { name: "4 نجوم" })).toBeChecked();
+  await review.locator("textarea").fill(`تعليق ${digits}`);
+  await review.locator("button").click();
+  await expect(visitor.getByText("تم إرسال تقييمك")).toBeVisible();
+  await expect(visitor.locator(".review-card")).toContainText(`تعليق ${digits}`);
+  await expect(visitor.locator(".review-card").getByRole("img", { name: "4 من 5 نجوم" })).toBeVisible();
+  const report = async (of, reason) => {
+    await of.locator("summary").click();
+    await of.locator("[name=reason]").selectOption(reason);
+    await of.locator("[name=comment]").fill(`بلاغ ${digits}`);
+    await of.locator("button").click();
+    await expect(visitor.getByText("وصل بلاغك")).toBeFocused();
+  };
+  await report(visitor.locator(".review-card .report"), "Fake");
+  await visitor.goto(`/listings/${id}`);
+  await report(visitor.locator("details.report"), "IncorrectInformation");
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.SECOND_MODERATOR_PHONE);
+  await moderator.goto("/admin");
+  const item = (text) => moderator.locator("li.moderation-item, li.my-item", { hasText: text });
+  await ready(item(`TX${digits}`).locator("form").first());
+  await item(`TX${digits}`).getByRole("button", { name: "وصل المبلغ" }).click();
+  await expect(item(`TX${digits}`)).toHaveCount(0);
+  await item(headline).locator("[name=note]").fill("السعر غير واقعي");
+  await item(headline).getByRole("button", { name: "إيقاف الإعلان" }).click();
+  await expect(item(headline)).toContainText("السبب: السعر غير واقعي");
+
+  expect((await visitor.goto(`/listings/${id}`)).status()).toBe(404);
+  await page.goto(manage);
+  await expect(page.getByText("السعر غير واقعي")).toBeVisible();
+  await page.getByRole("button", { name: "اطلب المراجعة" }).click();
+  await expect(page.getByText("تم إرسال طلب المراجعة")).toBeFocused();
+
+  await moderator.reload();
+  await expect(item(headline)).toContainText("طلب المعلن المراجعة");
+  await ready(item(headline).locator("form"));
+  await item(headline).getByRole("button", { name: "إعادة النشر" }).click();
+  await expect(item(headline)).toHaveCount(0);
+  expect((await visitor.goto(`/listings/${id}`)).status()).toBe(200);
+  await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
+  await expect(visitor.locator(".featured-badge")).toBeVisible();
+
+  await moderator.goto("/admin/reviews");
+  const reported = item(`تعليق ${digits}`).first();
+  await ready(reported.locator("form").first());
+  await reported.locator("[name=note]").fill("وهمي");
+  await reported.getByRole("button", { name: "حذف التقييم" }).click();
+  await expect(item(`تعليق ${digits}`)).toHaveCount(0);
+  await visitor.goto(contractor);
+  await expect(visitor.getByText("لا توجد تقييمات بعد")).toBeVisible();
+  await moderator.goto("/admin/log");
+  await expect(moderator.getByText("السعر غير واقعي").first()).toBeVisible();
+
+  // The account goes, and everything of it.
+  await page.goto("/my/settings");
+  await page.locator("[name=confirm]").check();
+  await page.getByRole("button", { name: "احذف حسابي نهائياً" }).click();
+  await expect(page.getByText("حُذف حسابك وبياناتك نهائياً")).toBeVisible();
+  expect((await visitor.goto(`/listings/${id}`)).status()).toBe(404);
+  expect((await visitor.goto(contractor)).status()).toBe(404);
+  await page.goto("/my");
+  await expect(page).toHaveURL(/\/login/);
+  await moderator.context().close();
+  await visitor.context().close();
+});
