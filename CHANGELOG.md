@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the buttons for the phone number, saving and comparing, which gave a wrong reason when the server did not answer (ADR-0145)
 - Fix the retry button of the error page, which never helped when a file of the page was missing, and add a message on pages that did not load completely (ADR-0144)
 - Add tests of the portal in a browser to CI, and fix pages and forms that disappeared when their map did not load (ADR-0143)
 - Add keeping what was typed for a new listing after a reload or a new sign-in, and fix forms that blamed the connection when the session had ended (ADR-0142)
