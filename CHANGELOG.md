@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add invitations to publish on the home page and in empty lists, and a sign-in link in the header and menu (ADR-0155)
 - Add suggestions to searches that find nothing: which condition to drop, and listings without it (ADR-0154)
 - Fix logs that could fill the server's disk (ADR-0153)
 - Fix error pages for visitors during an update, and Caddy settings that an update did not take over (ADR-0152)
