@@ -22,4 +22,10 @@ internal sealed class PostgreSqlActiveListingCounter : IActiveListingCounter
             .CountAsync(
                 listing => listing.PublisherUserId == publisherUserId && ActiveStatuses.Contains(listing.Status),
                 cancellationToken);
+
+    public async Task<int> HoldAndCountActiveAsync(Guid publisherUserId, CancellationToken cancellationToken = default)
+    {
+        await AdvisoryLock.HoldPublisherAsync(_context, publisherUserId, cancellationToken);
+        return await CountActiveByPublisherAsync(publisherUserId, cancellationToken);
+    }
 }

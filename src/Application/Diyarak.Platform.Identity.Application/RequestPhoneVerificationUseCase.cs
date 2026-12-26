@@ -68,50 +68,16 @@ public sealed class RequestPhoneVerificationUseCase
                 PhoneAuthenticationErrors.InvalidPhoneNumber);
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-
-        int recentCount = await _challenges.CountIssuedSinceAsync(
+        // Requests at the same moment would otherwise all pass the limits, and each message costs money.
+        Result<(PhoneVerificationChallenge Challenge, string Code)> issued = await _unitOfWork.ExecuteAloneAsync(
             phone,
-            now - ThrottleWindow,
+            token => IssueAsync(phone, token),
             cancellationToken);
 
-        if (recentCount >= MaximumCodesPerWindow)
-        {
-            return Result.Failure<DateTimeOffset>(
-                PhoneAuthenticationErrors.TooManyRequests);
-        }
+        if (!issued.IsSuccess)
+            return Result.Failure<DateTimeOffset>(issued.Error);
 
-        if (await _challenges.CountIssuedSinceAsync(phone, now - DailyWindow, cancellationToken) >= MaximumCodesPerDay)
-        {
-            return Result.Failure<DateTimeOffset>(
-                PhoneAuthenticationErrors.DailyLimitReached);
-        }
-
-        // People with an account can always sign in, whatever somebody does with other numbers.
-        if (await _accounts.FindAsync(phone, cancellationToken) is null &&
-            await _challenges.CountUnusedByNewNumbersSinceAsync(now - BudgetWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerHour)
-        {
-            return Result.Failure<DateTimeOffset>(
-                PhoneAuthenticationErrors.NewNumbersPaused);
-        }
-
-        Guid challengeId = Guid.NewGuid();
-        string code = PhoneVerificationCode.Generate();
-
-        var challenge = PhoneVerificationChallenge.Issue(
-            challengeId,
-            phone,
-            PhoneVerificationCode.Hash(challengeId, code),
-            now,
-            CodeLifetime);
-
-        await _challenges.AddAsync(challenge, cancellationToken);
-
-        if (!await _unitOfWork.SaveChangesAsync(cancellationToken))
-        {
-            return Result.Failure<DateTimeOffset>(
-                PhoneAuthenticationErrors.ConcurrentModification);
-        }
+        (PhoneVerificationChallenge challenge, string code) = issued.Value;
 
         try
         {
@@ -131,5 +97,58 @@ public sealed class RequestPhoneVerificationUseCase
         }
 
         return Result.Success(challenge.ExpiresAt);
+    }
+
+    /// <summary>Stores a new code when the limits allow another message.</summary>
+    private async Task<Result<(PhoneVerificationChallenge Challenge, string Code)>> IssueAsync(
+        PhoneNumber phone,
+        CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
+        int recentCount = await _challenges.CountIssuedSinceAsync(
+            phone,
+            now - ThrottleWindow,
+            cancellationToken);
+
+        if (recentCount >= MaximumCodesPerWindow)
+        {
+            return Result.Failure<(PhoneVerificationChallenge, string)>(
+                PhoneAuthenticationErrors.TooManyRequests);
+        }
+
+        if (await _challenges.CountIssuedSinceAsync(phone, now - DailyWindow, cancellationToken) >= MaximumCodesPerDay)
+        {
+            return Result.Failure<(PhoneVerificationChallenge, string)>(
+                PhoneAuthenticationErrors.DailyLimitReached);
+        }
+
+        // People with an account can always sign in, whatever somebody does with other numbers.
+        if (await _accounts.FindAsync(phone, cancellationToken) is null &&
+            await _challenges.CountUnusedByNewNumbersSinceAsync(now - BudgetWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerHour)
+        {
+            return Result.Failure<(PhoneVerificationChallenge, string)>(
+                PhoneAuthenticationErrors.NewNumbersPaused);
+        }
+
+        Guid challengeId = Guid.NewGuid();
+        string code = PhoneVerificationCode.Generate();
+
+        var challenge = PhoneVerificationChallenge.Issue(
+            challengeId,
+            phone,
+            PhoneVerificationCode.Hash(challengeId, code),
+            now,
+            CodeLifetime);
+
+        await _challenges.AddAsync(challenge, cancellationToken);
+
+        if (!await _unitOfWork.SaveChangesAsync(cancellationToken))
+        {
+            return Result.Failure<(PhoneVerificationChallenge, string)>(
+                PhoneAuthenticationErrors.ConcurrentModification);
+        }
+
+        return Result.Success((challenge, code));
     }
 }

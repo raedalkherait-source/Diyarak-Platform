@@ -438,7 +438,11 @@ public sealed class PublishListingUseCaseTests
 
     private sealed class PermissiveCounter : IActiveListingCounter
     {
+        // Counting without holding others off lets publications at the same moment pass the quota.
         public Task<int> CountActiveByPublisherAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Publishing must hold off the publisher's other publications.");
+
+        public Task<int> HoldAndCountActiveAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
             Task.FromResult(0);
     }
 

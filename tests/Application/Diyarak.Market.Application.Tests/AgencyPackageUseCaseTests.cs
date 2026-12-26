@@ -432,6 +432,9 @@ public sealed class AgencyPackageUseCaseTests
     {
         public Task<int> CountActiveByPublisherAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
             Task.FromResult(count);
+
+        public Task<int> HoldAndCountActiveAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(count);
     }
 
 

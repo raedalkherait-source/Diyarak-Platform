@@ -67,7 +67,8 @@ public sealed class BulkImportListingsUseCase(
     IAgencyRepository agencies,
     IMarketPropertyRepository properties,
     IMarketListingRepository listings,
-    IImportedListingQuery importedListings)
+    IImportedListingQuery importedListings,
+    IMarketTransactionRunner transactionRunner)
 {
     public const int MaximumRows = 200;
 
@@ -114,14 +115,30 @@ public sealed class BulkImportListingsUseCase(
             ready.Add((row.Number, property!, listing!));
         }
 
-        Dictionary<ImportedListing, int> existing = ready.Count == 0
-            ? []
-            : (await importedListings.ListOpenAsync(
-                    actorUserId,
-                    [.. ready.Select(row => row.Listing.Headline!.Value).Distinct(StringComparer.Ordinal)],
-                    cancellationToken))
-                .CountBy(listing => listing)
-                .ToDictionary();
+        if (ready.Count == 0)
+            return Result.Success(new BulkImportResult(0, failed, problems, []));
+
+        // All or nothing: after a failure on the way, the same file can simply be uploaded again.
+        Result<List<int>> repeated = await transactionRunner.ExecuteAsync(
+            token => AddNewAsync(actorUserId, ready, token),
+            cancellationToken);
+
+        return repeated.IsSuccess
+            ? Result.Success(new BulkImportResult(ready.Count - repeated.Value.Count, failed, problems, repeated.Value))
+            : Result.Failure<BulkImportResult>(repeated.Error);
+    }
+
+    /// <summary>Saves the listings that the agency does not have yet, and returns the row numbers of the others.</summary>
+    private async Task<Result<List<int>>> AddNewAsync(
+        Guid actorUserId,
+        List<(int Number, MarketProperty Property, MarketListing Listing)> ready,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ImportedListing> open = await importedListings.HoldAndListOpenAsync(
+            actorUserId,
+            [.. ready.Select(row => row.Listing.Headline!.Value).Distinct(StringComparer.Ordinal)],
+            cancellationToken);
+        Dictionary<ImportedListing, int> existing = open.CountBy(listing => listing).ToDictionary();
         List<int> repeated = [];
 
         foreach ((int number, MarketProperty property, MarketListing listing) in ready)
@@ -140,7 +157,7 @@ public sealed class BulkImportListingsUseCase(
             await listings.AddAsync(listing, cancellationToken);
         }
 
-        return Result.Success(new BulkImportResult(ready.Count - repeated.Count, failed, problems, repeated));
+        return Result.Success(repeated);
     }
 
     /// <summary>Builds the property and its draft listing, or returns everything that is wrong in the row.</summary>

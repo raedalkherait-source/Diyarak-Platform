@@ -32,8 +32,11 @@ public sealed record ImportedListing(
 
 public interface IImportedListingQuery
 {
-    /// <summary>The publisher's listings under these headlines that are not closed, once for each listing.</summary>
-    public Task<IReadOnlyList<ImportedListing>> ListOpenAsync(
+    /// <summary>
+    /// The publisher's listings under these headlines that are not closed, once for each listing. The
+    /// publisher's other imports wait until this transaction ends (ADR-0133).
+    /// </summary>
+    public Task<IReadOnlyList<ImportedListing>> HoldAndListOpenAsync(
         Guid publisherUserId,
         IReadOnlyCollection<string> headlines,
         CancellationToken cancellationToken = default);

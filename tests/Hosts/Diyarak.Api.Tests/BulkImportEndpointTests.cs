@@ -186,7 +186,7 @@ public sealed class BulkImportEndpointTests
 
     private sealed class OneStoredListing : IImportedListingQuery
     {
-        public Task<IReadOnlyList<ImportedListing>> ListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<ImportedListing>> HoldAndListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ImportedListing>>(
                 [new("Stored flat", PublishingRole.Owner, TransactionIntent.Sell, null, null, PropertyCategory.Apartment, null, "Damascus", null)]);
     }

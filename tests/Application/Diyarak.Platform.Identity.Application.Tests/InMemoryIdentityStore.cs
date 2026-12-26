@@ -1,3 +1,4 @@
+using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Platform.Identity.Application.Tests;
@@ -17,7 +18,8 @@ internal sealed class CapturingOtpSender : IOtpSender
         if (Fail)
             throw new OtpDeliveryException("gateway down");
 
-        Sent.Add((phoneNumber, code));
+        lock (Sent)
+            Sent.Add((phoneNumber, code));
         return Task.CompletedTask;
     }
 }
@@ -107,10 +109,14 @@ internal sealed class InMemoryIdentityStore
                 .OrderByDescending(challenge => challenge.IssuedAt)
                 .FirstOrDefault());
 
-    public Task<int> CountIssuedSinceAsync(PhoneNumber phoneNumber, DateTimeOffset since, CancellationToken cancellationToken = default) =>
-        Task.FromResult(
-            Challenges.Values.Count(
-                challenge => challenge.PhoneNumber == phoneNumber && challenge.IssuedAt >= since));
+    public async Task<int> CountIssuedSinceAsync(PhoneNumber phoneNumber, DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        int count = Challenges.Values.Count(challenge => challenge.PhoneNumber == phoneNumber && challenge.IssuedAt >= since);
+
+        // Lets requests at the same moment go on, as a database would, unless they wait for each other.
+        await Task.Yield();
+        return count;
+    }
 
     public Task<int> CountUnusedByNewNumbersSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
         Task.FromResult(
@@ -151,6 +157,27 @@ internal sealed class InMemoryIdentityStore
 
         RetentionBatches.Add(ids.Length);
         return ids.Length;
+    }
+
+    private readonly Lock _gate = new();
+    private Task _previous = Task.CompletedTask;
+
+    public async Task<Result<T>> ExecuteAloneAsync<T>(PhoneNumber phoneNumber, Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task previous;
+        lock (_gate)
+            (previous, _previous) = (_previous, finished.Task);
+
+        await previous;
+        try
+        {
+            return await operation(cancellationToken);
+        }
+        finally
+        {
+            finished.SetResult();
+        }
     }
 
     public Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default)

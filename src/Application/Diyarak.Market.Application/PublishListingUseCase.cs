@@ -102,7 +102,7 @@ public sealed class PublishListingUseCase
                 }
 
                 int activeCount = await _activeListingCounter
-                    .CountActiveByPublisherAsync(actorUserId, transactionalCancellationToken);
+                    .HoldAndCountActiveAsync(actorUserId, transactionalCancellationToken);
 
                 int quota = await ResolveQuotaAsync(actorUserId, transactionalCancellationToken);
 

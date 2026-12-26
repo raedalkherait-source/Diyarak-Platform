@@ -195,6 +195,9 @@ internal sealed class ZeroActiveListingCounter : IActiveListingCounter
 {
     public Task<int> CountActiveByPublisherAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
         Task.FromResult(0);
+
+    public Task<int> HoldAndCountActiveAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
 }
 
 internal sealed class EmptyContractorRepository : IContractorRepository
