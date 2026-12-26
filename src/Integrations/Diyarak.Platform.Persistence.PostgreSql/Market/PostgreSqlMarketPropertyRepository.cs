@@ -7,6 +7,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 internal sealed class PostgreSqlMarketPropertyRepository
     : IMarketPropertyRepository
 {
+    private const string UniqueViolationSqlState = "23505";
+
     private readonly PlatformDbContext _context;
 
     public PostgreSqlMarketPropertyRepository(
@@ -81,6 +83,31 @@ internal sealed class PostgreSqlMarketPropertyRepository
 
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<bool> TryAddAsync(
+        MarketProperty property,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+
+        MarketPropertyRecord record =
+            MarketPropertyRecordMapper.FromDomain(property);
+
+        _context.MarketProperties.Add(record);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is Npgsql.PostgresException { SqlState: UniqueViolationSqlState })
+        {
+            _context.Entry(record).State = EntityState.Detached;
+            return false;
+        }
+    }
+
     public async Task<bool> TrySaveAsync(
         MarketProperty property,
         long expectedVersion,

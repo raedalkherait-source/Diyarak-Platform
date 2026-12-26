@@ -3,6 +3,7 @@ using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.BulkImport;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity.Application;
@@ -49,6 +50,28 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
 
         Assert.Equal([0, 0, 0, 20], results.Select(result => result.Value.Created).Order());
         Assert.Equal(20, (await ListingsAsync(agent)).Count);
+    }
+
+    [PostgreSqlFact]
+    public async Task One_new_listing_sent_several_times_is_added_once()
+    {
+        var owner = Guid.NewGuid();
+        Guid propertyId = Guid.NewGuid(), listingId = Guid.NewGuid();
+        var command = new CreatePropertyCommand(PropertyCategory.Apartment, new PropertyAddress(null, null, null, "حلب"), PropertyId: propertyId);
+
+        Result<Guid>[] properties = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreatePropertyUseCase(services.GetRequiredService<IMarketPropertyRepository>()).ExecuteAsync(command, owner))));
+        Result<Guid>[] listings = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreateListingUseCase(
+                services.GetRequiredService<IMarketListingRepository>(),
+                services.GetRequiredService<IPropertyListingAuthorizationChecker>(),
+                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(propertyId, owner, listingId))));
+
+        Assert.Equal(propertyId, Assert.Single(properties, result => result.IsSuccess).Value);
+        Assert.All(properties.Where(result => !result.IsSuccess), result => Assert.Equal(CreatePropertyErrors.IdentifierTaken, result.Error));
+        Assert.Equal(listingId, Assert.Single(listings, result => result.IsSuccess).Value);
+        Assert.All(listings.Where(result => !result.IsSuccess), result => Assert.Equal(CreateListingErrors.IdentifierTaken, result.Error));
+        Assert.Equal(listingId, Assert.Single(await ListingsAsync(owner)).Id);
     }
 
     [PostgreSqlFact]

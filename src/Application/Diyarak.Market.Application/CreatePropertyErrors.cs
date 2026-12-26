@@ -13,4 +13,9 @@ public static class CreatePropertyErrors
         Error.Validation(
             "market.property.invalid_create_request",
             "The Property creation request is invalid.");
+
+    public static Error IdentifierTaken { get; } =
+        Error.Conflict(
+            "market.property.identifier_taken",
+            "A Property with this identifier already exists.");
 }

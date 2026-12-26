@@ -36,7 +36,7 @@ public sealed class CreatePropertyUseCase
         try
         {
             property = new MarketProperty(
-                Guid.NewGuid(),
+                command.PropertyId ?? Guid.NewGuid(),
                 command.Category,
                 command.Address,
                 command.LivingArea,
@@ -64,9 +64,10 @@ public sealed class CreatePropertyUseCase
                 CreatePropertyErrors.InvalidRequest);
         }
 
-        await _propertyRepository.AddAsync(
-            property,
-            cancellationToken);
+        if (command.PropertyId is null)
+            await _propertyRepository.AddAsync(property, cancellationToken);
+        else if (!await _propertyRepository.TryAddAsync(property, cancellationToken))
+            return Result.Failure<Guid>(CreatePropertyErrors.IdentifierTaken);
 
         return Result.Success(property.Id);
     }

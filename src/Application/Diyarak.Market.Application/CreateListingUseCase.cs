@@ -29,15 +29,26 @@ public sealed class CreateListingUseCase
         _transactionRunner = transactionRunner;
     }
 
+    /// <summary>
+    /// Creates a draft. A <paramref name="listingId"/> chosen by the sender makes sending again safe:
+    /// the second time answers that the listing exists (ADR-0140).
+    /// </summary>
     public async Task<Result<Guid>> ExecuteAsync(
         Guid propertyId,
         Guid actorUserId,
+        Guid? listingId = null,
         CancellationToken cancellationToken = default)
     {
         if (propertyId == Guid.Empty)
         {
             return Result.Failure<Guid>(
                 CreateListingErrors.InvalidPropertyIdentifier);
+        }
+
+        if (listingId == Guid.Empty)
+        {
+            return Result.Failure<Guid>(
+                CreateListingErrors.InvalidListingIdentifier);
         }
 
         if (actorUserId == Guid.Empty)
@@ -63,15 +74,16 @@ public sealed class CreateListingUseCase
                 }
 
                 var listing = new MarketListing(
-                    Guid.NewGuid(),
+                    listingId ?? Guid.NewGuid(),
                     actorUserId,
                     new ListingSubjectReference(
                         propertyId,
                         MarketListingSubjectTypes.Property));
 
-                await _listingRepository.AddAsync(
-                    listing,
-                    transactionalCancellationToken);
+                if (listingId is null)
+                    await _listingRepository.AddAsync(listing, transactionalCancellationToken);
+                else if (!await _listingRepository.TryAddAsync(listing, transactionalCancellationToken))
+                    return Result.Failure<Guid>(CreateListingErrors.IdentifierTaken);
 
                 return Result.Success(listing.Id);
             },

@@ -37,6 +37,20 @@ public interface IMarketPropertyRepository
         MarketProperty property,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Adds nothing and answers false when the id is already in use (ADR-0140).</summary>
+    public async Task<bool> TryAddAsync(
+        MarketProperty property,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+
+        if (await FindByIdAsync(property.Id, cancellationToken) is not null)
+            return false;
+
+        await AddAsync(property, cancellationToken);
+        return true;
+    }
+
     public Task<bool> TrySaveAsync(
         MarketProperty property,
         long expectedVersion,

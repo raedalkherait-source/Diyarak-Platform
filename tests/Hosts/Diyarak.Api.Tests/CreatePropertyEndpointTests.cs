@@ -109,6 +109,27 @@ public sealed class CreatePropertyEndpointTests
         Assert.Null(factory.Repository.AddedProperty);
     }
 
+    [Theory]
+    [InlineData("\"4b0f1a53-6f0e-4b0e-9a52-0d8f0c1c2d3e\"", HttpStatusCode.Created)]
+    [InlineData("null", HttpStatusCode.Created)]
+    [InlineData("\"00000000-0000-0000-0000-000000000000\"", HttpStatusCode.BadRequest)]
+    [InlineData("\"x\"", HttpStatusCode.BadRequest)]
+    [InlineData("7", HttpStatusCode.BadRequest)]
+    public async Task The_sender_may_choose_the_identifier(string propertyId, HttpStatusCode expected)
+    {
+        using var factory = new TestApiFactory(Guid.NewGuid());
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken("mapped-user"));
+        using var body = new StringContent(
+            $$"""{"propertyId":{{propertyId}},"category":"Apartment","address":{"city":"Aleppo"} }""", Encoding.UTF8, "application/json");
+
+        HttpResponseMessage response = await client.PostAsync("/api/market/properties", body);
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.Created && Guid.TryParse(propertyId.Trim('"'), out Guid chosen))
+            Assert.Equal(chosen, factory.Repository.AddedProperty?.Id);
+    }
+
     [Fact]
     public async Task Create_with_mapped_user_returns_201_and_persists_actor_owned_property()
     {

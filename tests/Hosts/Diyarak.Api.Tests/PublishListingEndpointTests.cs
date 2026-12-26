@@ -156,6 +156,22 @@ public sealed class PublishListingEndpointTests
         Assert.Null(factory.ListingRepository.AddedListing);
     }
 
+    [Theory]
+    [InlineData("4b0f1a53-6f0e-4b0e-9a52-0d8f0c1c2d3e", HttpStatusCode.Created)]
+    [InlineData("00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("x", HttpStatusCode.BadRequest)]
+    public async Task The_sender_may_choose_the_identifier(string listingId, HttpStatusCode expected)
+    {
+        using var factory = new TestApiFactory(Guid.NewGuid());
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-user"));
+
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/market/listings", new { propertyId = Guid.NewGuid(), listingId });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(expected == HttpStatusCode.Created ? Guid.Parse(listingId) : null, factory.ListingRepository.AddedListing?.Id);
+    }
+
     [Fact]
     public async Task Create_with_mapped_user_returns_201_and_persists_owned_draft()
     {
