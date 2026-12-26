@@ -76,6 +76,7 @@ public sealed class ListOwnedListingsUseCase
                 pageSize,
                 skip + slice.Items.Count < slice.Total,
                 slice.Total,
-                slice.StatusCounts));
+                slice.StatusCounts,
+                slice.FoundCounts));
     }
 }

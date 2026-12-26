@@ -216,12 +216,16 @@ public sealed class PostgreSqlMarketListingRepositoryTests
         OwnedListingSlice all = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(), 0, 10);
         OwnedListingSlice found = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(Text: "مزه"), 0, 1);
         OwnedListingSlice none = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(ListingStatus.Closed), 0, 10);
+        OwnedListingSlice both = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(ListingStatus.Closed, "مزه"), 0, 10);
 
         Assert.Equal([recent.Id, old.Id, unknown.Id], all.Items.Select(listing => listing.Id));
         Assert.Equal(recent.Id, Assert.Single(found.Items).Id);
         Assert.Equal(2, found.Total);
         Assert.Empty(none.Items);
         Assert.Equal(3, none.StatusCounts[ListingStatus.Draft]);
+        Assert.Empty(both.Items);
+        Assert.Equal(3, both.StatusCounts[ListingStatus.Draft]);
+        Assert.Equal(2, both.FoundCounts[ListingStatus.Draft]);
     }
 
     [Fact]

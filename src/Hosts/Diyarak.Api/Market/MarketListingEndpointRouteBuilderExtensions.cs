@@ -295,7 +295,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 result.Value.PageSize,
                 result.Value.HasMore,
                 result.Value.Total,
-                result.Value.StatusCounts.ToDictionary(count => count.Key.ToString(), count => count.Value)));
+                result.Value.StatusCounts.ToDictionary(count => count.Key.ToString(), count => count.Value),
+                result.Value.FoundCounts.ToDictionary(count => count.Key.ToString(), count => count.Value)));
     }
 
     internal static async Task<IResult> GetListingAsync(
@@ -558,7 +559,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
         int PageSize,
         bool HasMore,
         int Total,
-        IReadOnlyDictionary<string, int> StatusCounts);
+        IReadOnlyDictionary<string, int> StatusCounts,
+        IReadOnlyDictionary<string, int> FoundCounts);
 
     internal sealed record UpdateMarketListingResponse(
         Guid ListingId,

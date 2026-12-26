@@ -35,7 +35,7 @@ beforeEach(() => {
   mostInFlight = 0;
   replies.clear();
   replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null } });
-  replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {} } });
+  replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {}, foundCounts: {} } });
   managementFetch.mockClear();
 });
 
@@ -60,7 +60,7 @@ describe("the account page", () => {
   it("counts all listings and leads to every page", async () => {
     replies.set("/api/market/listings?page=2&pageSize=20", {
       ok: true,
-      value: { items: [draft(21)], hasMore: true, total: 150, statusCounts: { Draft: 148, Published: 2 } },
+      value: { items: [draft(21)], hasMore: true, total: 150, statusCounts: { Draft: 148, Published: 2 }, foundCounts: { Draft: 148, Published: 2 } },
     });
     replies.set("/api/market/listings/statistics?days=30", { ok: true, value: { items: [{ listingId: "elsewhere", views: 7, contactReveals: 3 }] } });
 
@@ -78,20 +78,40 @@ describe("the account page", () => {
   });
 
   it("keeps the filter while paging, and says when nothing matches", async () => {
-    replies.set("/api/market/listings?status=Draft&pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: true, total: 21, statusCounts: { Draft: 21 } } });
+    replies.set("/api/market/listings?status=Draft&pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: true, total: 21, statusCounts: { Draft: 21 }, foundCounts: { Draft: 21 } } });
     expect(await render({ status: "Draft" })).toContain('href="/my?status=Draft&amp;page=2#list"');
 
     const query = new URLSearchParams({ q: "المزة", pageSize: "20" });
-    replies.set(`/api/market/listings?${query}`, { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: { Draft: 21 } } });
+    replies.set(`/api/market/listings?${query}`, { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: { Draft: 21 }, foundCounts: {} } });
     const html = await render({ q: " المزة ", status: "Sold", page: "-1" });
     expect(html).toContain("لم نجد إعلاناً بهذه الكلمات.");
     expect(html).not.toContain("لم تنشر أي إعلان بعد");
   });
 
+  it("searches within a status, and says where else the words are", async () => {
+    const counts = { statusCounts: { Draft: 21, Published: 4, Closed: 1 }, foundCounts: { Draft: 2, Closed: 1 } };
+    const text = encodeURIComponent("المزة");
+    replies.set(`/api/market/listings?status=Draft&q=${text}&pageSize=20`, { ok: true, value: { items: [draft(1), draft(2)], hasMore: false, total: 2, ...counts } });
+    replies.set(`/api/market/listings?status=Published&q=${text}&pageSize=20`, { ok: true, value: { items: [], hasMore: false, total: 0, ...counts } });
+
+    const drafts = await render({ q: "المزة", status: "Draft" });
+    expect(drafts).toContain('<input type="hidden" name="status" value="Draft"/><input type="search"');
+    expect(drafts).toContain(`class="chip" href="/my?q=${text}#list">الكل (3)`);
+    expect(drafts).toContain(`class="chip" href="/my?status=Closed&amp;q=${text}#list">منتهية (1)`);
+    expect(drafts).not.toContain("منشورة (");
+    expect(drafts).toContain("نتائج البحث عن «المزة» في «مسودات»: 2");
+    expect(drafts).toContain('href="/my?status=Draft#list">امسح البحث');
+
+    const published = await render({ q: "المزة", status: "Published" });
+    expect(published).toContain("الكلمات موجودة في إعلانات بحالة أخرى.");
+    expect(published).toContain(`href="/my?q=${text}#list">اعرضها (3)`);
+    expect(published).toContain("منشورة (0)");
+  });
+
   it("lets drafts be chosen, and says what became of them", async () => {
     replies.set("/api/market/listings?status=Draft&page=2&pageSize=20", {
       ok: true,
-      value: { items: [draft(1), { ...draft(2), status: "Published" }], hasMore: false, total: 22, statusCounts: { Draft: 21, Published: 1 } },
+      value: { items: [draft(1), { ...draft(2), status: "Published" }], hasMore: false, total: 22, statusCounts: { Draft: 21, Published: 1 }, foundCounts: { Draft: 21, Published: 1 } },
     });
 
     const html = await render({ status: "Draft", page: "2", bulk: "publish", done: "3", left: "2", reason: "market.listing.quota_exceeded" });
@@ -105,7 +125,7 @@ describe("the account page", () => {
   });
 
   it("says beforehand when chosen drafts go to the moderators first", async () => {
-    replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: false, total: 1, statusCounts: { Draft: 1 } } });
+    replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [draft(1)], hasMore: false, total: 1, statusCounts: { Draft: 1 }, foundCounts: { Draft: 1 } } });
     replies.set("/api/market/listings/review-before-publication", { ok: true, value: { required: true } });
     const html = await render();
     expect(html).toContain("أرسلها للمراجعة");

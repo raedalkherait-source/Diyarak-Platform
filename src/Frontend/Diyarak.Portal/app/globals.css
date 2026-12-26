@@ -691,6 +691,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .my-search { display: flex; gap: 8px; margin-block: 16px 12px; }
 .my-list-top { scroll-margin-top: 80px; }
+.my-search-result { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.my-search-result a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .choose-draft { min-height: 44px; }
 .bulk-actions { margin-block-start: 16px; }
 @media (max-width: 640px) {

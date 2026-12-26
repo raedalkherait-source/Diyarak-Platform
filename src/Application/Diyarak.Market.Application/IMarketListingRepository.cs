@@ -46,17 +46,19 @@ public interface IMarketListingRepository
                 publisherUserId,
                 cancellationToken);
 
+        MarketListing[] found = [.. listings.Where(listing => filter.MatchesText(listing.Headline?.Value, placeWords: null))];
         MarketListing[] matching =
         [
-            .. listings
-                .Where(listing => filter.Matches(listing.Status, listing.Headline?.Value, placeWords: null))
+            .. found
+                .Where(listing => filter.MatchesStatus(listing.Status))
                 .OrderBy(listing => listing.Id),
         ];
 
         return new OwnedListingSlice(
             [.. matching.Skip(skip).Take(take)],
             matching.Length,
-            listings.CountBy(listing => listing.Status).ToDictionary());
+            listings.CountBy(listing => listing.Status).ToDictionary(),
+            found.CountBy(listing => listing.Status).ToDictionary());
     }
 
     public Task AddAsync(
