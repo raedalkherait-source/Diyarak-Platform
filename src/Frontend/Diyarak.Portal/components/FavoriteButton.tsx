@@ -17,12 +17,14 @@ export function FavoriteButton({ listingId }: { listingId: string }) {
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/favorites/${listingId}`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : { signedIn: false }))
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`status ${response.status}`))))
       .then((body: { signedIn: boolean; isFavorite?: boolean }) => {
         if (cancelled) return;
         setState(body.signedIn ? { status: "ready", isFavorite: Boolean(body.isFavorite), busy: false } : { status: "signedOut" });
       })
-      .catch(() => !cancelled && setState({ status: "signedOut" }));
+      // Nobody knows then who is signed in. The button answers that when it is pressed; saving a listing
+      // twice does no harm (ADR-0145).
+      .catch(() => !cancelled && setState({ status: "ready", isFavorite: false, busy: false }));
     return () => {
       cancelled = true;
     };

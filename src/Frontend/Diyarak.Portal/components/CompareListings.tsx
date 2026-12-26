@@ -12,7 +12,7 @@ interface CompareItem {
   price: string;
 }
 
-function load(): CompareItem[] {
+export function storedForComparison(): CompareItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -31,37 +31,46 @@ function save(items: CompareItem[]) {
 
 export function CompareToggle({ id, headline, price }: CompareItem) {
   const [active, setActive] = useState(false);
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
-    setActive(load().some((item) => item.id === id));
+    // The bar at the bottom removes listings too.
+    const refresh = () => {
+      setActive(storedForComparison().some((item) => item.id === id));
+      setFull(false);
+    };
+    refresh();
+    window.addEventListener("diyarak_compare_change", refresh);
+    return () => window.removeEventListener("diyarak_compare_change", refresh);
   }, [id]);
 
   function toggle() {
-    const items = load();
+    const items = storedForComparison();
     const index = items.findIndex((item) => item.id === id);
     if (index >= 0) {
       items.splice(index, 1);
-      setActive(false);
     } else {
-      if (items.length >= MAX_COMPARE) return;
+      if (items.length >= MAX_COMPARE) return setFull(true);
       items.push({ id, headline, price });
-      setActive(true);
     }
     save(items);
     window.dispatchEvent(new Event("diyarak_compare_change"));
   }
 
   return (
-    <button type="button" onClick={toggle} className="compare-toggle" aria-pressed={active}>
-      {active ? "✓ في المقارنة" : "⊞ قارن"}
-    </button>
+    <>
+      <button type="button" onClick={toggle} className="compare-toggle" aria-pressed={active}>
+        {active ? "✓ في المقارنة" : "⊞ قارن"}
+      </button>
+      {full ? <p className="notice compare-full" role="alert">تتسع المقارنة لأربعة إعلانات. أزل واحداً منها أولاً.</p> : null}
+    </>
   );
 }
 
 export function CompareBar() {
   const [items, setItems] = useState<CompareItem[]>([]);
 
-  const refresh = useCallback(() => setItems(load()), []);
+  const refresh = useCallback(() => setItems(storedForComparison()), []);
 
   useEffect(() => {
     refresh();
@@ -70,7 +79,7 @@ export function CompareBar() {
   }, [refresh]);
 
   function remove(id: string) {
-    const updated = load().filter((item) => item.id !== id);
+    const updated = storedForComparison().filter((item) => item.id !== id);
     save(updated);
     setItems(updated);
     window.dispatchEvent(new Event("diyarak_compare_change"));

@@ -27,7 +27,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   }
 
   if (response.status === 429) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: noStore });
-  if (!response.ok) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
+  if (response.status === 404) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
+  // Not the same as a listing without a number: trying again helps (ADR-0145).
+  if (!response.ok) return NextResponse.json({ error: "unavailable" }, { status: 503, headers: noStore });
 
   return NextResponse.json(await response.json(), { headers: noStore });
 }

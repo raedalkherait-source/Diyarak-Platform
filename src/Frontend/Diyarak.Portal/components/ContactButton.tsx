@@ -21,8 +21,12 @@ export function ContactButton({ listingId, headline }: { listingId: string; head
         setState({ kind: "error", message: "طُلبت أرقام كثيرة من شبكتك. سجّل الدخول لإظهار الرقم، أو حاول بعد ربع ساعة." });
         return;
       }
-      if (!response.ok) {
+      if (response.status === 404) {
         setState({ kind: "error", message: "معلومات التواصل غير متاحة لهذا الإعلان." });
+        return;
+      }
+      if (!response.ok) {
+        setState({ kind: "error", message: "تعذر إظهار الرقم الآن. انتظر قليلاً ثم حاول مجدداً." });
         return;
       }
       setState({ kind: "shown", contact: (await response.json()) as PublicListingContact });

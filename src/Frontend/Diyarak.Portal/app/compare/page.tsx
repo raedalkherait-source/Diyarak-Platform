@@ -3,12 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCurrency, convertPrice } from "@/components/CurrencyToggle";
-
-interface CompareItem {
-  id: string;
-  headline: string;
-  price: string;
-}
+import { storedForComparison } from "@/components/CompareListings";
+import { loadCompared, type Compared } from "@/lib/compare";
 
 interface ListingDetail {
   listingId: string;
@@ -69,42 +65,35 @@ function formatConvertedPrice(
 }
 
 export default function ComparePage() {
-  const [listings, setListings] = useState<ListingDetail[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [compared, setCompared] = useState<Compared<ListingDetail> | null>(null);
   const { currency, rate } = useCurrency();
 
-  useEffect(() => {
-    const stored: CompareItem[] = (() => {
-      try {
-        const raw = localStorage.getItem("diyarak_compare");
-        return raw ? JSON.parse(raw) : [];
-      } catch { return []; }
-    })();
+  const load = () => {
+    setCompared(null);
+    void loadCompared<ListingDetail>(storedForComparison()).then(setCompared);
+  };
+  useEffect(load, []);
 
-    if (stored.length === 0) {
-      setLoading(false);
-      return;
-    }
-
-    Promise.all(
-      stored.map((item) =>
-        fetch(`/api/listings/${encodeURIComponent(item.id)}`)
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
-      ),
-    ).then((results) => {
-      setListings(results.filter(Boolean));
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) return <div className="container"><p>جارٍ التحميل...</p></div>;
+  if (!compared) return <div className="container"><p>جارٍ التحميل...</p></div>;
+  const { listings, gone, failed } = compared;
+  const missing = (
+    <>
+      {failed > 0 ? (
+        <div className="form-error compare-failed" role="alert">
+          <p>{listings.length > 0 ? `إعلانات تعذر تحميلها: ${failed}.` : "تعذر تحميل إعلانات المقارنة. ما زالت محفوظة لديك."}</p>
+          <button type="button" className="button secondary" onClick={load}>إعادة المحاولة</button>
+        </div>
+      ) : null}
+      {gone.length > 0 ? <p className="notice">لم تعد متاحة: {gone.map((headline) => `«${headline}»`).join("، ")}</p> : null}
+    </>
+  );
   if (listings.length === 0) {
     return (
       <div className="container">
         <h1>مقارنة الإعلانات</h1>
-        <p>لم تُضف أي إعلانات للمقارنة بعد.</p>
-        <Link href="/search" className="button">تصفح الإعلانات</Link>
+        {missing}
+        {failed + gone.length === 0 ? <p>لم تُضف أي إعلانات للمقارنة بعد.</p> : null}
+        {failed === 0 ? <Link href="/search" className="button">تصفح الإعلانات</Link> : null}
       </div>
     );
   }
@@ -134,6 +123,7 @@ export default function ComparePage() {
         <span>مقارنة الإعلانات</span>
       </nav>
       <h1>مقارنة الإعلانات</h1>
+      {missing}
       <div className="compare-table-wrapper">
         <table className="compare-table">
           <caption className="sr-only">مقارنة الإعلانات</caption>

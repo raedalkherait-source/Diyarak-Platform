@@ -491,6 +491,9 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 /* Compare */
 .compare-toggle { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 0.85rem; cursor: pointer; color: var(--text); }
 .compare-toggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.compare-full { margin: 6px 0 0; }
+.compare-failed { margin-block-end: 16px; }
+.compare-failed p { margin: 0 0 8px; }
 .compare-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
 .compare-bar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .compare-bar-items { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
