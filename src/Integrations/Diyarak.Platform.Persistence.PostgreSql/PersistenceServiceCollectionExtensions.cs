@@ -9,16 +9,24 @@ using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Diyarak.Platform.Persistence.PostgreSql;
 
 public static class PersistenceServiceCollectionExtensions
 {
+    /// <summary>
+    /// PostgreSQL accepts 100 connections by default, and the driver would take all of them. Then the
+    /// server refuses the next ones, those of the backup too. With fewer, requests wait for their turn (ADR-0150).
+    /// </summary>
+    internal const int DefaultMaximumConnections = 40;
+
     public static IServiceCollection AddPostgreSqlPersistence(
         this IServiceCollection services,
         string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        connectionString = LimitConnections(connectionString);
 
         services.AddDbContext<PlatformDbContext>(
             options =>
@@ -210,5 +218,15 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlMarketTransactionRunner>();
 
         return services;
+    }
+
+    /// <summary>Sets the limit, unless the connection string has one of its own.</summary>
+    internal static string LimitConnections(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (!builder.Keys.Contains("Maximum Pool Size", StringComparer.OrdinalIgnoreCase))
+            builder.MaxPoolSize = DefaultMaximumConnections;
+
+        return builder.ConnectionString;
     }
 }
