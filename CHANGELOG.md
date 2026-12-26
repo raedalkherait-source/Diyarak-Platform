@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add going on with an upload of photos after the connection was lost, without choosing them again and without adding one twice (ADR-0146)
 - Fix the buttons for the phone number, saving and comparing, which gave a wrong reason when the server did not answer (ADR-0145)
 - Fix the retry button of the error page, which never helped when a file of the page was missing, and add a message on pages that did not load completely (ADR-0144)
 - Add tests of the portal in a browser to CI, and fix pages and forms that disappeared when their map did not load (ADR-0143)
