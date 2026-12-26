@@ -229,6 +229,41 @@ public sealed class PostgreSqlMarketListingRepositoryTests
     }
 
     [Fact]
+    public async Task FindPageByPublisherUserIdAsync_finds_the_listings_that_wait_for_the_owner()
+    {
+        await using PlatformDbContext context = CreateContext();
+        Guid ownerUserId = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UnixEpoch.AddYears(56);
+
+        Guid Add(ListingStatus status, DateTimeOffset? askedAt = null, DateTimeOffset? expiredAt = null)
+        {
+            MarketListingRecord record = MarketListingRecordMapper.FromDomain(CreateReadyDraftListing());
+            record.PublisherUserId = ownerUserId;
+            record.Status = (int)status;
+            record.ConfirmationRequestedAt = askedAt;
+            record.ExpiredAt = expiredAt;
+            context.MarketListings.Add(record);
+            return record.Id;
+        }
+
+        Guid asked = Add(ListingStatus.Published, askedAt: now);
+        Guid expired = Add(ListingStatus.Paused, expiredAt: now);
+        Add(ListingStatus.Published);
+        Add(ListingStatus.Paused);
+        Add(ListingStatus.Draft);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        var repository = new PostgreSqlMarketListingRepository(context);
+
+        OwnedListingSlice waiting = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(AwaitingConfirmation: true), 0, 10);
+        OwnedListingSlice all = await repository.FindPageByPublisherUserIdAsync(ownerUserId, new OwnedListingFilter(), 0, 10);
+
+        Assert.Equal(new[] { asked, expired }.Order(), waiting.Items.Select(listing => listing.Id).Order());
+        Assert.Equal(2, waiting.Total);
+        Assert.Equal((5, 2), (all.Total, all.AwaitingConfirmation));
+    }
+
+    [Fact]
     public async Task AddAsync_inserts_new_draft_listing()
     {
         await using PlatformDbContext context = CreateContext();

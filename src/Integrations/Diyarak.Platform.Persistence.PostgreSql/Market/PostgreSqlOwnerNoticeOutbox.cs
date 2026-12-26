@@ -43,6 +43,9 @@ internal sealed class PostgreSqlOwnerNoticeOutbox
             Apply(null, OwnerNoticeRules.Merge(null, decision), subjectId, recordedAt);
             await _context.SaveChangesAsync(cancellationToken);
         }
+
+        // The same run may send it next, and attaches it again to do so (ADR-0163).
+        DetachAll([.. _context.MarketOwnerNotices.Local.Where(record => record.SubjectId == subjectId)]);
     }
 
     public async Task<int> ExpireAsync(

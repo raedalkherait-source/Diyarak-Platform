@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { projectCompletion } from "@/lib/projectCompletion";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
@@ -87,9 +88,7 @@ export default async function ProjectsPage({
                   {project.agency.name}
                   {project.agency.isVerified && <span className="verified-badge" title="مكتب موثّق من ديارك"> ✓ <span className="sr-only">موثّق</span></span>}
                 </p>
-                {project.expectedCompletion ? (
-                  <p className="project-completion">التسليم المتوقع: {project.expectedCompletion}</p>
-                ) : null}
+                <Completion date={project.expectedCompletion} />
               </Link>
             ))}
           </div>
@@ -110,4 +109,9 @@ export default async function ProjectsPage({
       )}
     </div>
   );
+}
+
+function Completion({ date }: { date: string | null }) {
+  const completion = projectCompletion(date, new Date());
+  return completion ? <p className="project-completion">{completion.name}: {completion.day}{completion.passed ? " (مضى)" : ""}</p> : null;
 }

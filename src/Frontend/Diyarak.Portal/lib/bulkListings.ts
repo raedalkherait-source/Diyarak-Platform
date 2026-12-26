@@ -4,13 +4,21 @@ import { managementFetch } from "./managementApi";
 import { myListingsHref, myListingsPageSize, type MyListingsView } from "./myListings";
 import { firstValue, type RawSearchParams } from "./search";
 
-/** Publishing or deleting several drafts from the owner's list (ADR-0130). */
+/** The name of the boxes that each action reads: drafts, listings to confirm, or listings nobody confirmed. */
+export const bulkBoxes = { publish: "draft", delete: "draft", confirm: "unconfirmed", resume: "expired" } as const;
+export type BulkAction = keyof typeof bulkBoxes;
+
+export function parseBulkAction(value: string): BulkAction | null {
+  return Object.hasOwn(bulkBoxes, value) ? (value as BulkAction) : null;
+}
+
+/** An action on several listings of the owner's list (ADR-0130, ADR-0163). */
 export interface BulkResult {
-  action: "publish" | "delete";
+  action: BulkAction;
   done: number;
   /** Drafts that wait for a moderator instead of being published (ADR-0108). */
   submitted: number;
-  /** Chosen drafts that stay as they were. */
+  /** Chosen listings that stay as they were. */
   left: number;
   /** Why the first of those stayed: a problem code, or an HTTP status without one. */
   reason: string;
@@ -31,7 +39,9 @@ export async function runBulk(action: BulkResult["action"], chosen: string[]): P
     const reply =
       action === "publish"
         ? await managementFetch(`/api/market/listings/${id}/publish`, { method: "POST", json: { version: Number(version) } })
-        : await managementFetch(`/api/market/listings/${id}?version=${version}`, { method: "DELETE" });
+        : action === "delete"
+          ? await managementFetch(`/api/market/listings/${id}?version=${version}`, { method: "DELETE" })
+          : await managementFetch(`/api/market/listings/${id}/${action}`, { method: "POST", json: {} });
     if (reply.ok) {
       if (reply.status === 202) result.submitted++;
       else result.done++;
@@ -60,10 +70,18 @@ export function bulkResultHref(view: MyListingsView, result: BulkResult): string
   return `/my?${query}#${hash}`;
 }
 
+const bulkWords: Record<BulkAction, { done: string; left: string; none: string }> = {
+  publish: { done: "إعلانات نُشرت", left: "مسودات بقيت كما هي", none: "لم تختر أي مسودة." },
+  delete: { done: "مسودات حُذفت", left: "مسودات بقيت كما هي", none: "لم تختر أي مسودة." },
+  confirm: { done: "إعلانات أكّدت أنها ما زالت متاحة", left: "إعلانات لم تُؤكَّد", none: "لم تختر أي إعلان لتأكيده." },
+  resume: { done: "إعلانات عادت إلى الظهور للزوار", left: "إعلانات بقيت متوقفة", none: "لم تختر أي إعلان لإعادة تفعيله." },
+};
+
 /** What happened, as lines to show above the list; null when nothing was asked. */
 export function bulkResultText(params: RawSearchParams): { lines: string[]; failed: boolean } | null {
-  const action = firstValue(params.bulk);
-  if (action !== "publish" && action !== "delete") return null;
+  const action = parseBulkAction(firstValue(params.bulk));
+  if (!action) return null;
+  const words = bulkWords[action];
 
   const count = (key: string) => (/^\d{1,2}$/.test(firstValue(params[key])) ? Number(firstValue(params[key])) : 0);
   const done = count("done");
@@ -71,11 +89,11 @@ export function bulkResultText(params: RawSearchParams): { lines: string[]; fail
   const left = count("left");
   const reason = firstValue(params.reason);
   const lines: string[] = [];
-  if (done > 0) lines.push(action === "publish" ? `إعلانات نُشرت: ${done}.` : `مسودات حُذفت: ${done}.`);
+  if (done > 0) lines.push(`${words.done}: ${done}.`);
   if (submitted > 0) lines.push(`إعلانات أُرسلت إلى فريق ديارك ليراجعها قبل نشرها: ${submitted}.`);
   if (left > 0) {
-    lines.push(`مسودات بقيت كما هي: ${left}. ${errorMessage(reason, Number(reason) || undefined)}`);
+    lines.push(`${words.left}: ${left}. ${errorMessage(reason, Number(reason) || undefined)}`);
   }
-  if (lines.length === 0) lines.push("لم تختر أي مسودة.");
+  if (lines.length === 0) lines.push(words.none);
   return { lines, failed: left > 0 || done + submitted === 0 };
 }

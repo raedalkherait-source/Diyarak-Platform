@@ -112,7 +112,8 @@ async function continueSession(request: NextRequest, nonce: string): Promise<Nex
       });
     } else {
       const login = new URL("/login", request.url);
-      login.searchParams.set("next", path);
+      // With what the address asks for: a message leads to the listings that wait for the owner (ADR-0163).
+      login.searchParams.set("next", request.method === "GET" ? path + request.nextUrl.search : path);
       if (request.headers.has("next-action")) {
         // The form would follow a plain redirect, and take the sign-in page for a lost connection.
         // This is how Next.js itself sends a page to another one (ADR-0142).

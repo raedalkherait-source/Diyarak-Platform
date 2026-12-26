@@ -204,6 +204,9 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<
             Diyarak.Market.Application.IStaleListingQuery,
             PostgreSqlStaleListingQuery>();
+        services.AddScoped<
+            Diyarak.Market.Application.Agencies.IEndingPackageQuery,
+            PostgreSqlEndingPackageQuery>();
 
         services.AddScoped<
             Diyarak.Market.Application.Agencies.IAgencyModerationQuery,

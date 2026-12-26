@@ -85,6 +85,16 @@ describe("the drafts chosen in the owner's list", () => {
     expect(api.managementFetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["confirm", "unconfirmed", ["إعلانات أكّدت أنها ما زالت متاحة: 2."]],
+    ["resume", "expired", ["إعلانات عادت إلى الظهور للزوار: 2."]],
+  ])("or the listings that wait for the owner, with %s", async (action, box, lines) => {
+    const query = await next([["action", action], ["status", "AwaitingConfirmation"], ...choose(3), [box, `${id(1)}:4`], [box, `${id(2)}:5`]]);
+    expect(query).toEqual({ status: "AwaitingConfirmation", bulk: action, done: "2" });
+    expect(api.managementFetch.mock.calls).toEqual([1, 2].map((n) => [`/api/market/listings/${id(n)}/${action}`, { method: "POST", json: {} }]));
+    expect(bulkResultText(query)).toEqual({ lines, failed: false });
+  });
+
   it("have a result that never shows text from the address", () => {
     expect(bulkResultText({})).toBeNull();
     expect(bulkResultText({ bulk: "publish" })).toEqual({ lines: ["لم تختر أي مسودة."], failed: true });
