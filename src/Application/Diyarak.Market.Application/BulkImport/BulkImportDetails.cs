@@ -1,0 +1,77 @@
+using Diyarak.Market.Property;
+using Diyarak.Platform.Domain.Primitives;
+using MarketProperty = Diyarak.Market.Property.Property;
+
+namespace Diyarak.Market.Application.BulkImport;
+
+/// <summary>The optional facts about the property in a row, as text (ADR-0137).</summary>
+public sealed record BulkImportDetails(
+    string? LivingArea = null,
+    string? TotalRooms = null,
+    string? BedroomCount = null,
+    string? BathroomCount = null,
+    string? FloorNumber = null,
+    string? BuildingFloorCount = null,
+    string? FinishingLevel = null,
+    string? LegalTitleType = null,
+    string? CommercialSubtype = null)
+{
+    // The limits of the portal's listing form.
+    private const int MaximumArea = 100_000;
+    private const int MaximumCount = 100;
+
+    /// <summary>Makes the property with these facts, or reports each that is wrong.</summary>
+    /// <param name="category">The category, or null when the row has none that is valid.</param>
+    /// <param name="report">Takes the column and the text of a mistake.</param>
+    internal Func<PropertyAddress, Guid, MarketProperty> Read(PropertyCategory? category, Action<string, string?> report)
+    {
+        decimal? area = Number("livingArea", LivingArea, 1, MaximumArea, decimals: 2);
+        int? rooms = Count("totalRooms", TotalRooms, 0, MaximumCount);
+        int? bedrooms = Count("bedroomCount", BedroomCount, 0, MaximumCount);
+        int? bathrooms = Count("bathroomCount", BathroomCount, 0, MaximumCount);
+        int? floor = Valid("floorNumber", FloorNumber, ImportWords.Floor(FloorNumber));
+        int? floors = Count("buildingFloorCount", BuildingFloorCount, 1, MarketProperty.MaximumFloorNumber);
+        FinishingLevel? finishing = Valid("finishingLevel", FinishingLevel, ImportWords.Finishing(FinishingLevel));
+        LegalTitleType? title = Valid("legalTitleType", LegalTitleType, ImportWords.LegalTitle(LegalTitleType));
+        CommercialPropertySubtype? subtype = Valid("commercialSubtype", CommercialSubtype, ImportWords.CommercialSubtype(CommercialSubtype));
+
+        if (floor > floors)
+            report("floorNumber", FloorNumber);
+        if (subtype is not null && category is not null and not PropertyCategory.CommercialProperty)
+            report("commercialSubtype", CommercialSubtype);
+
+        return (address, ownerUserId) => new MarketProperty(
+            Guid.NewGuid(),
+            category!.Value,
+            address,
+            livingArea: area is { } squareMeters ? new Area(squareMeters, AreaUnit.SquareMeter) : null,
+            totalRooms: rooms,
+            bedroomCount: bedrooms,
+            bathroomCount: bathrooms,
+            commercialSubtype: subtype,
+            ownerUserId: ownerUserId,
+            legalTitleType: title,
+            finishingLevel: finishing,
+            floorNumber: floor,
+            buildingFloorCount: floors);
+
+        T? Valid<T>(string column, string? text, T? value)
+            where T : struct
+        {
+            if (value is null && !string.IsNullOrWhiteSpace(text))
+                report(column, text);
+            return value;
+        }
+
+        decimal? Number(string column, string? text, int minimum, int maximum, int decimals) =>
+            Valid<decimal>(
+                column,
+                text,
+                TypedNumber.Read(text) is { } number && number >= minimum && number <= maximum && decimal.Round(number, decimals) == number
+                    ? number
+                    : null);
+
+        int? Count(string column, string? text, int minimum, int maximum) =>
+            (int?)Number(column, text, minimum, maximum, decimals: 0);
+    }
+}

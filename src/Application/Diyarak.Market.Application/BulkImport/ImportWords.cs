@@ -21,7 +21,16 @@ internal static class ImportWords
         ("currency", ["currency", "العملة"]),
         ("isOnRequest", ["isOnRequest", "السعر عند الطلب"]),
         ("allowCalls", ["allowCalls", "اتصال"]),
-        ("allowWhatsApp", ["allowWhatsApp", "واتساب"]));
+        ("allowWhatsApp", ["allowWhatsApp", "واتساب"]),
+        ("livingArea", ["livingArea", "المساحة (م²)", "المساحة"]),
+        ("totalRooms", ["totalRooms", "عدد الغرف", "الغرف"]),
+        ("bedroomCount", ["bedroomCount", "غرف النوم"]),
+        ("bathroomCount", ["bathroomCount", "الحمامات"]),
+        ("floorNumber", ["floorNumber", "الطابق"]),
+        ("buildingFloorCount", ["buildingFloorCount", "عدد طوابق البناء"]),
+        ("finishingLevel", ["finishingLevel", "الإكساء"]),
+        ("legalTitleType", ["legalTitleType", "الوضع القانوني"]),
+        ("commercialSubtype", ["commercialSubtype", "نوع العقار التجاري"]));
 
     private static readonly Dictionary<string, PropertyCategory> Categories = Index<PropertyCategory>(
         (PropertyCategory.Apartment, ["شقة"]),
@@ -57,6 +66,33 @@ internal static class ImportWords
         (SyrianGovernorate.Raqqa, ["الرقة"]),
         (SyrianGovernorate.AlHasakah, ["الحسكة"]));
 
+    private static readonly Dictionary<string, FinishingLevel> FinishingLevels = Index<FinishingLevel>(
+        (FinishingLevel.Unfinished, ["على العظم"]),
+        (FinishingLevel.PartiallyFinished, ["إكساء جزئي", "جزئي"]),
+        (FinishingLevel.Standard, ["إكساء عادي", "عادي"]),
+        (FinishingLevel.Deluxe, ["ديلوكس"]),
+        (FinishingLevel.SuperDeluxe, ["سوبر ديلوكس"]));
+
+    private static readonly Dictionary<string, LegalTitleType> LegalTitles = Index<LegalTitleType>(
+        (LegalTitleType.GreenTitleDeed, ["طابو أخضر"]),
+        (LegalTitleType.AgriculturalTitleDeed, ["طابو زراعي"]),
+        (LegalTitleType.TitleDeedShares, ["طابو أسهم"]),
+        (LegalTitleType.CourtRuling, ["حكم محكمة"]),
+        (LegalTitleType.NotarizedPowerOfAttorney, ["وكالة كاتب عدل"]),
+        (LegalTitleType.HousingCooperativeAllocation, ["جمعية سكنية / تخصص", "جمعية سكنية"]),
+        (LegalTitleType.KeyMoneyTenancy, ["فروغ"]));
+
+    private static readonly Dictionary<string, CommercialPropertySubtype> CommercialSubtypes = Index<CommercialPropertySubtype>(
+        (CommercialPropertySubtype.OfficeOrPractice, ["مكتب / عيادة", "مكتب", "عيادة"]),
+        (CommercialPropertySubtype.RestaurantOrHotel, ["مطعم / فندق", "مطعم", "فندق"]),
+        (CommercialPropertySubtype.HallOrProduction, ["مستودع / صالة إنتاج", "مستودع"]),
+        (CommercialPropertySubtype.Retail, ["محل تجاري", "محل"]),
+        (CommercialPropertySubtype.CommercialPlot, ["أرض تجارية"]));
+
+    private static readonly Dictionary<string, int> Floors = Index<int>(
+        (0, ["أرضي", "الطابق الأرضي"]),
+        (-1, ["قبو"]));
+
     private static readonly Dictionary<string, string> Currencies = Index<string>(
         ("USD", ["USD", "دولار", "دولار أمريكي"]),
         ("SYP", ["SYP", "ليرة", "ليرة سورية", "ل.س"]),
@@ -75,6 +111,28 @@ internal static class ImportWords
     public static TransactionIntent? Intent(string? text) => Find(Intents, text);
 
     public static SyrianGovernorate? Governorate(string? text) => Find(Governorates, text);
+
+    public static FinishingLevel? Finishing(string? text) => Find(FinishingLevels, text);
+
+    public static LegalTitleType? LegalTitle(string? text) => Find(LegalTitles, text);
+
+    public static CommercialPropertySubtype? CommercialSubtype(string? text) => Find(CommercialSubtypes, text);
+
+    /// <summary>The floor as a word or a number, negative for basements.</summary>
+    public static int? Floor(string? text)
+    {
+        if (Find(Floors, text) is { } named)
+            return named;
+
+        // Marks for the direction of writing may stand before the sign.
+        string number = (text ?? "").Trim(' ', '\u200E', '\u200F', '\u061C');
+        bool below = number.StartsWith('-') || number.StartsWith('\u2212');
+        decimal? floor = TypedNumber.Read(below ? number[1..] : number) is { } value ? below ? -value : value : null;
+
+        return floor is >= Property.Property.MinimumFloorNumber and <= Property.Property.MaximumFloorNumber && decimal.Truncate(floor.Value) == floor
+            ? (int)floor.Value
+            : null;
+    }
 
     public static bool? Answer(string? text) => Find(Answers, text);
 

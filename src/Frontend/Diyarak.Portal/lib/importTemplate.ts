@@ -1,5 +1,8 @@
 import { importColumns } from "./importFile";
-import { categoryLabels, governorateLabels, publishingRoleLabels, transactionIntentLabels } from "./labels";
+import {
+  categoryLabels, commercialSubtypeLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels,
+  transactionIntentLabels,
+} from "./labels";
 import { storedZip } from "./storedZip";
 
 /** The rows to fill in: 200 listings, and the example that is deleted first. */
@@ -7,15 +10,18 @@ const lastRow = 202;
 const yesOrNo = ["نعم", "لا"];
 
 /** Positions in the cellXfs of the styles below. */
-const styles = { text: 1, number: 2, required: 3, optional: 4 };
+const styles = { text: 1, price: 2, required: 3, optional: 4 };
 
 interface TemplateColumn {
-  example: string | number;
+  /** Left out where the example has no such thing. */
+  example?: string | number;
   width: number;
   /** The words to choose from. */
   choices?: string[];
   /** The fewest and the most characters. */
   length?: [number, number];
+  /** Whether to show separators of thousands. Other numbers are shown as they are typed. */
+  price?: boolean;
 }
 
 const columns: Record<string, TemplateColumn> = {
@@ -26,7 +32,16 @@ const columns: Record<string, TemplateColumn> = {
   governorate: { example: "دمشق", width: 14, choices: Object.values(governorateLabels) },
   city: { example: "دمشق", width: 16, length: [1, 100] },
   district: { example: "المزة", width: 16, length: [1, 100] },
-  price: { example: 50000, width: 14 },
+  livingArea: { example: 120, width: 13 },
+  totalRooms: { example: 3, width: 11 },
+  bedroomCount: { example: 2, width: 11 },
+  bathroomCount: { example: 1, width: 11 },
+  floorNumber: { example: 2, width: 10 },
+  buildingFloorCount: { example: 5, width: 17 },
+  finishingLevel: { example: "إكساء عادي", width: 14, choices: Object.values(finishingLevelLabels) },
+  legalTitleType: { example: "طابو أخضر", width: 20, choices: Object.values(legalTitleLabels) },
+  commercialSubtype: { width: 20, choices: Object.values(commercialSubtypeLabels) },
+  price: { example: 50000, width: 14, price: true },
   currency: { example: "دولار", width: 12, choices: ["دولار", "ليرة سورية", "يورو"] },
   isOnRequest: { example: "لا", width: 17, choices: yesOrNo },
   allowCalls: { example: "نعم", width: 10, choices: yesOrNo },
@@ -43,7 +58,7 @@ function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Twelve columns, so one letter is enough. */
+/** Fewer than 27 columns, so one letter is enough. */
 function letter(column: number): string {
   return String.fromCharCode(65 + column);
 }
@@ -57,6 +72,11 @@ function cell(column: number, row: number, value: string | number, style?: numbe
 
 const entries = Object.entries(importColumns).map(([name, column]) => ({ ...column, ...columns[name]! }));
 
+/** Cells for texts keep what is typed, instead of taking it for a date. */
+function styleOf({ example, price }: (typeof entries)[number]): number | undefined {
+  return price ? styles.price : typeof example === "number" ? undefined : styles.text;
+}
+
 /** Shows what is accepted beside the chosen cell, and stops anything else. */
 function validation({ label, hint, required, choices, length }: (typeof entries)[number], column: number): string {
   const [type, formulas] = choices
@@ -69,9 +89,9 @@ function validation({ label, hint, required, choices, length }: (typeof entries)
 }
 
 function listingsSheet(): string {
-  const widths = entries.map(({ width, example }, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" style="${typeof example === "number" ? styles.number : styles.text}" customWidth="1"/>`);
+  const widths = entries.map((entry, i) => `<col min="${i + 1}" max="${i + 1}" width="${entry.width}" style="${styleOf(entry) ?? 0}" customWidth="1"/>`);
   const names = entries.map(({ label, required }, i) => cell(i, 1, label, required ? styles.required : styles.optional));
-  const example = entries.map(({ example }, i) => cell(i, 2, example, typeof example === "number" ? styles.number : styles.text));
+  const example = entries.map((entry, i) => (entry.example === undefined ? "" : cell(i, 2, entry.example, styleOf(entry))));
   return `${declaration}<worksheet xmlns="${main}"><sheetViews><sheetView rightToLeft="1" tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.join("")}</cols><sheetData><row r="1">${names.join("")}</row><row r="2">${example.join("")}</row></sheetData><dataValidations count="${entries.length}">${entries.map(validation).join("")}</dataValidations></worksheet>`;
 }
 

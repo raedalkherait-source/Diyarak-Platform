@@ -1,4 +1,7 @@
-import { categoryLabels, governorateLabels, publishingRoleLabels, transactionIntentLabels } from "./labels";
+import {
+  categoryLabels, commercialSubtypeLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels,
+  transactionIntentLabels,
+} from "./labels";
 
 /** A mistake in an import file, as the API reports it (ADR-0128). */
 export interface ImportProblem {
@@ -17,6 +20,15 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   governorate: { label: "المحافظة", hint: Object.values(governorateLabels).join("، ") },
   city: { label: "المدينة", required: true, hint: "حتى 100 حرف" },
   district: { label: "الحي", hint: "حتى 100 حرف" },
+  livingArea: { label: "المساحة (م²)", hint: "رقم بين 1 و 100,000" },
+  totalRooms: { label: "عدد الغرف", hint: "رقم بين 0 و 100" },
+  bedroomCount: { label: "غرف النوم", hint: "رقم بين 0 و 100" },
+  bathroomCount: { label: "الحمامات", hint: "رقم بين 0 و 100" },
+  floorNumber: { label: "الطابق", hint: "رقم بين -5 و 200، أو أرضي أو قبو، ولا يزيد على عدد طوابق البناء" },
+  buildingFloorCount: { label: "عدد طوابق البناء", hint: "رقم بين 1 و 200" },
+  finishingLevel: { label: "الإكساء", hint: Object.values(finishingLevelLabels).join("، ") },
+  legalTitleType: { label: "الوضع القانوني", hint: Object.values(legalTitleLabels).join("، ") },
+  commercialSubtype: { label: "نوع العقار التجاري", hint: `للعقار التجاري فقط: ${Object.values(commercialSubtypeLabels).join("، ")}` },
   price: { label: "السعر", hint: "رقم، مثل 50,000" },
   currency: { label: "العملة", hint: "دولار، ليرة سورية، يورو" },
   isOnRequest: { label: "السعر عند الطلب", hint: "نعم أو لا. إن كتبت نعم، فاترك السعر والعملة فارغين" },
