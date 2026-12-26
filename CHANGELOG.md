@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the stars of a review for keyboards and fingers, and the focus after reporting a listing, and add a browser test of a moderator's work (ADR-0149)
 - Fix the keyboard focus, which was lost after most buttons, so that people without a mouse and with a screen reader keep their place (ADR-0148)
 - Fix a project or an agency package that was added twice when the form was sent again after a lost answer (ADR-0147)
 - Add going on with an upload of photos after the connection was lost, without choosing them again and without adding one twice (ADR-0146)
