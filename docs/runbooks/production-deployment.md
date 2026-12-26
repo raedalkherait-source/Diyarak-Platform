@@ -307,6 +307,12 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --t
 - **حالة النظام:** تعرض `/admin` في أعلاها آخر نسخة احتياطية والمساحة الحرة، وتنبّه إن تأخر النسخ أو قارب القرص الامتلاء أو تعذّر حذف ملفات صور (ADR-0119)، أو كانت رموز الدخول لا تُرسل أو لا يستعملها أحد (ADR-0120).
 - **النسخ الاحتياطي:** يجب أن تكون حاوية `backup` بحالة `healthy` (القسم 6).
 - **مساحة القرص:** الصور تكبر مع الوقت، ومعها نسختها الاحتياطية بالحجم نفسه تقريباً.
+- **صفحات تعطلت عند الزوار:** تظهر في صفحة المراجعة خلال آخر 24 ساعة، بلا أي بيانات عن الزائر (ADR-0168). نص العطل في سجل البوابة:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs portal | grep "failed in a browser"
+```
+
 - **السجلات:** يحتفظ Docker بآخر 100 MB لكل حاوية ويحذف الأقدم (ADR-0153). استعلامات قاعدة البيانات الناجحة لا تُسجَّل.
   لإظهارها مؤقتاً أضف إلى `deploy/api.env` السطر
   `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information`.

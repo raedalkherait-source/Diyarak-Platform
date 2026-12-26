@@ -9,6 +9,7 @@ import { label } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
+import { recentPageErrors, timesText } from "@/lib/pageErrors";
 import { reportedCountText } from "@/lib/reviewReports";
 import { listingStatusLabels } from "@/lib/status";
 import { systemHealthyText, systemProblemTexts, type SystemStatus } from "@/lib/systemStatus";
@@ -48,6 +49,7 @@ export default async function AdminPage() {
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
+  const pageErrors = queue.ok ? recentPageErrors() : [];
   const awaitingReview = awaitingReviewCount(suspendedItems);
 
   return (
@@ -58,6 +60,19 @@ export default async function AdminPage() {
           <strong>مشكلة تحتاج إلى حل. أبلغ من يدير الموقع:</strong>
           <ul>{systemProblemTexts(system.value).map((text) => <li key={text}>{text}</li>)}</ul>
         </div>
+      ) : null}
+      {pageErrors.length > 0 ? (
+        <details className="warning system-problems">
+          <summary>صفحات تعطلت عند زوار خلال آخر 24 ساعة ({pageErrors.length})</summary>
+          <p>إن تكرر العطل فأرسل هذه الأسطر إلى مطوّر الموقع. لا نحفظ شيئاً عن الزائر.</p>
+          <ul>
+            {pageErrors.slice(0, 20).map(({ page, browser, count }) => (
+              <li key={`${page} ${browser}`}>
+                <bdi dir="ltr" translate="no">{page}</bdi> — <bdi translate="no">{browser}</bdi> — {timesText(count)}
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
       <p className="notice">

@@ -1,11 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportFailedPage } from "@/lib/pageErrors";
+
 /**
  * The button loads the page again. The reset() of Next only draws it again: with the same missing file
  * or the same failed answer of the server, so that it never helped (ADR-0144).
  */
 export default function ErrorPage({ error }: { error: Error }) {
   const incomplete = error.name === "ChunkLoadError";
+  useEffect(() => reportFailedPage(error), [error]);
 
   return (
     <div className="container section">
