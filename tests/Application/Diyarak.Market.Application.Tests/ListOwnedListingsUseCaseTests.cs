@@ -126,6 +126,14 @@ public sealed class ListOwnedListingsUseCaseTests
         Assert.Equal(3, page.Total);
         Assert.Equal(3, page.StatusCounts[ListingStatus.Draft]);
         Assert.Equal(1, page.StatusCounts[ListingStatus.Published]);
+
+        // With a text, the counts say where it is found, whatever the status asked for.
+        OwnedListingPage search = (await useCase.ExecuteAsync(actorUserId, 1, 20, new OwnedListingFilter(ListingStatus.Draft, "شقه"))).Value;
+
+        Assert.Equal(0, search.Total);
+        Assert.Equal(1, Assert.Single(search.FoundCounts).Value);
+        Assert.Equal(1, search.FoundCounts[ListingStatus.Published]);
+        Assert.Equal(3, search.StatusCounts[ListingStatus.Draft]);
     }
 
     [Fact]
@@ -148,7 +156,7 @@ public sealed class ListOwnedListingsUseCaseTests
     [InlineData("شقة حلب", false)]
     [InlineData("طابق ٣", true)]
     public void Filter_finds_words_of_the_headline_and_the_place_in_any_spelling(string? text, bool found) =>
-        Assert.Equal(found, new OwnedListingFilter(Text: text).Matches(ListingStatus.Draft, "شقة مطلّة، طابق 3", ["مزه"]));
+        Assert.Equal(found, new OwnedListingFilter(Text: text).MatchesText("شقة مطلّة، طابق 3", ["مزه"]));
 
     private static MarketListing CreateListing(
         Guid id,

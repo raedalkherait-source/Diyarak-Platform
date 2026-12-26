@@ -13,11 +13,10 @@ public sealed record OwnedListingFilter(ListingStatus? Status = null, string? Te
 
     public bool HasText => _words.Length > 0;
 
-    public bool Matches(ListingStatus status, string? headline, IEnumerable<string>? placeWords)
-    {
-        if (Status is { } wanted && status != wanted)
-            return false;
+    public bool MatchesStatus(ListingStatus status) => Status is not { } wanted || status == wanted;
 
+    public bool MatchesText(string? headline, IEnumerable<string>? placeWords)
+    {
         if (!HasText)
             return true;
 
@@ -26,8 +25,12 @@ public sealed record OwnedListingFilter(ListingStatus? Status = null, string? Te
     }
 }
 
-/// <summary>Some of the listings that match, how many match, and how many the owner has of each status.</summary>
+/// <summary>
+/// Some of the listings that match, how many match, and how many the owner has of each status:
+/// StatusCounts whatever the filter, FoundCounts those that the text finds (ADR-0135).
+/// </summary>
 public sealed record OwnedListingSlice(
     IReadOnlyList<MarketListing> Items,
     int Total,
-    IReadOnlyDictionary<ListingStatus, int> StatusCounts);
+    IReadOnlyDictionary<ListingStatus, int> StatusCounts,
+    IReadOnlyDictionary<ListingStatus, int> FoundCounts);

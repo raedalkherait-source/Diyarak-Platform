@@ -107,10 +107,14 @@ internal sealed class PostgreSqlMarketListingRepository
                 .ToDictionaryAsync(property => property.Id, property => property.PlaceWords, cancellationToken)
             : [];
 
+        var found = owned
+            .Where(listing => filter.MatchesText(listing.Headline, placeWords.GetValueOrDefault(listing.SubjectId)))
+            .ToArray();
+
         Guid[] matching =
         [
-            .. owned
-                .Where(listing => filter.Matches(listing.Status, listing.Headline, placeWords.GetValueOrDefault(listing.SubjectId)))
+            .. found
+                .Where(listing => filter.MatchesStatus(listing.Status))
                 .OrderByDescending(listing => listing.CreatedAt ?? DateTimeOffset.MinValue)
                 .ThenBy(listing => listing.Id)
                 .Select(listing => listing.Id),
@@ -124,7 +128,8 @@ internal sealed class PostgreSqlMarketListingRepository
         return new OwnedListingSlice(
             [.. page.Where(listings.ContainsKey).Select(id => listings[id])],
             matching.Length,
-            owned.CountBy(listing => listing.Status).ToDictionary());
+            owned.CountBy(listing => listing.Status).ToDictionary(),
+            found.CountBy(listing => listing.Status).ToDictionary());
     }
 
     public async Task AddAsync(

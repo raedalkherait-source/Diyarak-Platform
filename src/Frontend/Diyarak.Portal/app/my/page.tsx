@@ -18,7 +18,7 @@ const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "mediu
 
 type Props = { searchParams: Promise<RawSearchParams> };
 
-type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number> };
+type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number>; foundCounts: Record<string, number> };
 
 type QuotaInfo = { quota: number; activeListings: number; remaining: number; activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null };
 
@@ -41,6 +41,9 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const statusCounts = result.ok ? result.value.statusCounts : {};
   // Everything the owner has, whatever this page shows.
   const owned = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
+  // Where the words of the search are found; without a search, the same as above.
+  const foundCounts = result.ok ? result.value.foundCounts : {};
+  const found = Object.values(foundCounts).reduce((sum, count) => sum + count, 0);
   const pages = Math.max(1, Math.ceil(total / myListingsPageSize));
   const drafts = listings.filter((listing) => listing.status === "Draft").length;
   const reviewed = review.ok && review.value.required === true;
@@ -134,25 +137,33 @@ export default async function MyListingsPage({ searchParams }: Props) {
         ) : null}
         <form action="/my#list" className="my-search" role="search">
           <label htmlFor="my-q" className="sr-only">ابحث في إعلاناتك</label>
+          {view.status ? <input type="hidden" name="status" value={view.status} /> : null}
           <input type="search" id="my-q" name="q" defaultValue={view.text} maxLength={100} placeholder="ابحث بالعنوان أو الحي أو المدينة" />
           <button className="button secondary" type="submit">بحث</button>
         </form>
         <nav className="filter-chips" aria-label="حالة الإعلانات">
-          <Link href="/my#list" className={`chip${view.status || view.text ? "" : " active"}`} aria-current={view.status || view.text ? undefined : "page"}>الكل ({owned})</Link>
+          <Link href={myListingsHref({ ...view, status: "", page: 1 })} className={`chip${view.status ? "" : " active"}`} aria-current={view.status ? undefined : "page"}>الكل ({found})</Link>
           {Object.entries(myListingFilters).map(([status, name]) =>
-            statusCounts[status] || view.status === status ? (
-              <Link key={status} href={myListingsHref({ status, text: "", page: 1 })} className={`chip${view.status === status ? " active" : ""}`} aria-current={view.status === status ? "page" : undefined}>
-                {name} ({statusCounts[status] ?? 0})
+            foundCounts[status] || view.status === status ? (
+              <Link key={status} href={myListingsHref({ ...view, status, page: 1 })} className={`chip${view.status === status ? " active" : ""}`} aria-current={view.status === status ? "page" : undefined}>
+                {name} ({foundCounts[status] ?? 0})
               </Link>
             ) : null)}
         </nav>
         </div>
-        {view.text ? <p role="status">نتائج البحث عن «{view.text}»: {total}</p> : null}
+        {view.text ? (
+          <p className="my-search-result">
+            <span role="status">نتائج البحث عن «{view.text}»{view.status ? ` في «${myListingFilters[view.status]}»` : ""}: {total}</span>
+            <Link href={myListingsHref({ ...view, text: "", page: 1 })}>امسح البحث</Link>
+          </p>
+        ) : null}
         {listings.length === 0 ? (
           <div className="empty">
-            <p>{total > 0 ? "لا توجد إعلانات في هذه الصفحة." : view.text ? "لم نجد إعلاناً بهذه الكلمات." : "لا توجد إعلانات بهذه الحالة."}</p>
+            <p>{total > 0 ? "لا توجد إعلانات في هذه الصفحة." : view.text && found > 0 ? "الكلمات موجودة في إعلانات بحالة أخرى." : view.text ? "لم نجد إعلاناً بهذه الكلمات." : "لا توجد إعلانات بهذه الحالة."}</p>
             {total > 0 ? (
               <Link className="button secondary" href={myListingsHref({ ...view, page: pages })}>آخر صفحة</Link>
+            ) : view.text && found > 0 ? (
+              <Link className="button secondary" href={myListingsHref({ ...view, status: "", page: 1 })}>اعرضها ({found})</Link>
             ) : (
               <Link className="button secondary" href="/my">كل إعلاناتي</Link>
             )}
