@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Installs the production stack with the commands of docs/runbooks/production-deployment.md and
+# visits it. For CI only: it writes deploy/.env and deploy/api.env (ADR-0171).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[ "${CI:-}" = true ] || { echo "Only for CI: this would replace the settings of a real server."; exit 1; }
+for file in deploy/.env deploy/api.env; do
+  [ ! -e "$file" ] || { echo "$file exists already."; exit 1; }
+done
+
+compose() { docker compose -f deploy/compose.production.yaml --env-file deploy/.env "$@"; }
+
+finish() {
+  local status=$?
+  if [ "$status" != 0 ]; then
+    compose ps --all || true
+    compose logs --tail 40 || true
+  fi
+  compose down --volumes || true
+  rm -f deploy/.env deploy/api.env
+  exit "$status"
+}
+trap finish EXIT
+
+# Caddy issues its own certificates for names under localhost.
+cat > deploy/.env <<ENV
+PORTAL_DOMAIN=diyarak.localhost
+API_DOMAIN=api.diyarak.localhost
+ACME_EMAIL=ops@diyarak.example
+POSTGRES_PASSWORD=ci-only
+ENV
+sed -e "s|SigningKey=\$|SigningKey=$(openssl rand -base64 32)|" \
+  -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
+  -e 's|+9639XXXXXXXX|+963900000000|' deploy/api.env.example > deploy/api.env
+
+compose pull --ignore-buildable
+compose build --pull
+compose up -d
+
+# visit <address> <expected status> <expected text>
+visit() {
+  local answer="" i
+  for i in $(seq 30); do
+    answer=$(curl -sk --max-time 10 --write-out '\n%{http_code}' "$1" || true)
+    if [ "${answer##*$'\n'}" = "$2" ] && [[ "$answer" == *"$3"* ]]; then
+      echo "ok: $1"
+      return
+    fi
+    sleep 2
+  done
+  echo "$1 did not answer with $2 and \"$3\", but with:"
+  echo "${answer: -600}"
+  return 1
+}
+
+visit https://api.diyarak.localhost/health/ready 200 ""
+visit https://diyarak.localhost/ 200 "ديارك"
+# From the database, through the API.
+visit https://diyarak.localhost/search 200 "</html>"
+visit https://www.diyarak.localhost/faq 301 ""
+
+compose exec -T backup sh /scripts/backup.sh once
+compose exec -T backup ls /backups/db
+echo "node $(compose exec -T portal node --version), $(compose exec -T postgres postgres --version), caddy $(compose exec -T caddy caddy version)"

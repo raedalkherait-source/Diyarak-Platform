@@ -158,16 +158,32 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec bac
 git pull
 ```
 
+ثم نزّل أحدث إصلاحات PostgreSQL وCaddy، وابنِ صور المنصة فوق أحدث إصلاحات .NET وNode.js. لا يتغير الموقع أثناء هذين
+الأمرين. إن فشل أحدهما فلا تكمل:
+
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --build
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env pull --ignore-buildable
 ```
 
-خطوات النشر بالترتيب:
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env build --pull
+```
 
-1. تُبنى الصور الجديدة.
+ثم شغّل الجديد:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
+```
+
+خطوات التشغيل بالترتيب:
+
+1. يُعاد تشغيل PostgreSQL إن صدر له إصلاح، ويتوقف الموقع أثناء ذلك لحظات.
 2. تُطبَّق الـmigrations الجديدة.
 3. إن فشلت الـmigrations، لا يتغيّر الـAPI.
 4. إن نجحت، يُعاد تشغيل الـAPI ثم الواجهة.
+
+**كرّر هذا القسم مرة كل شهر على الأقل، حتى إن لم يصدر جديد للمنصة.** الأمر `up -d --build` وحده يعيد استعمال ما نزّله
+الخادم أول مرة، فلا تصل إليه الإصلاحات الأمنية (ADR-0171).
 
 بعد نجاح التحديث احذف ما بقي من بناء الإصدارات السابقة، فكل تحديث يترك منه على القرص. لا يمسّ هذا البيانات ولا
 الصور ولا النسخ الاحتياطية:

@@ -139,11 +139,8 @@ jobs:
         run: sh deploy/backup/test-backup.sh
       - name: Test the site monitor
         run: bash deploy/monitor/test-monitor.sh
-      - name: Validate production compose file
-        run: |
-          printf 'PORTAL_DOMAIN=diyarak.example\nAPI_DOMAIN=api.diyarak.example\nACME_EMAIL=ops@diyarak.example\nPOSTGRES_PASSWORD=ci-only\n' > /tmp/ci.env
-          cp deploy/api.env.example deploy/api.env
-          docker compose -f deploy/compose.production.yaml --env-file /tmp/ci.env config --quiet
+      - name: Install and start the production stack as the runbook says
+        run: bash deploy/test-production.sh
 
   coverage:
     runs-on: ubuntu-latest
