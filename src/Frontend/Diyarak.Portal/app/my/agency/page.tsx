@@ -27,7 +27,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
     <div className="container section narrow">
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>مكتبي العقاري</h1>
-      {notice && notices[notice] ? <p className="success" role="status">{notices[notice]}</p> : null}
+      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
       {!agency ? (
         <p className="notice">إن كنت مكتباً عقارياً، أنشئ صفحة لمكتبك تظهر عليها كل إعلاناتك، ويظهر اسم المكتب على كل إعلان. يمكنك بعدها طلب التوثيق.</p>
       ) : (

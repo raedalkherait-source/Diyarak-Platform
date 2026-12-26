@@ -85,7 +85,7 @@ describe("saved listings", () => {
   });
 
   it("confirms a removal where the browser returns to", async () => {
-    expect(await render({ [firstPage]: items(), [endedPath]: items() }, "removed")).toContain('<p id="notice" class="success" role="status">تمت إزالة الإعلان من المفضلة.</p>');
+    expect(await render({ [firstPage]: items(), [endedPath]: items() }, "removed")).toContain('<p id="notice" class="success" role="status" data-answer="true">تمت إزالة الإعلان من المفضلة.</p>');
     expect(await render({ [firstPage]: items(), [endedPath]: items() }, "other")).not.toContain('id="notice"');
   });
 });

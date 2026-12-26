@@ -119,7 +119,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
         </div>
       ) : null}
 
-      {notice === "deleted" ? <p className="success" role="status">تم حذف المسودة.</p> : null}
+      {notice === "deleted" ? <p className="success" role="status" data-answer>تم حذف المسودة.</p> : null}
 
       {!result.ok ? (
         <div className="empty">تعذر تحميل إعلاناتك. حاول مجدداً.</div>
@@ -132,7 +132,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
         <>
         <div id="list" className="my-list-top">
         {bulk ? (
-          <div className={bulk.failed ? "form-error" : "success"} role="status">
+          <div className={bulk.failed ? "form-error" : "success"} role="status" data-answer>
             {bulk.lines.map((line) => <p key={line}>{line}</p>)}
           </div>
         ) : null}
