@@ -3,8 +3,15 @@
 #   docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --build
 name: diyarak
 
-x-restart: &restart
+# For every service. Docker keeps a container's log without limit unless told otherwise, on the disk
+# that also holds the database and the photos (ADR-0153).
+x-service: &service
   restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: "5"
 
 networks:
   internal:
@@ -22,7 +29,7 @@ volumes:
 
 services:
   postgres:
-    <<: *restart
+    <<: *service
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: diyarak
@@ -37,6 +44,8 @@ services:
       retries: 10
 
   migrations:
+    <<: *service
+    restart: "no"
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
@@ -50,7 +59,7 @@ services:
         condition: service_healthy
 
   api:
-    <<: *restart
+    <<: *service
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
@@ -68,7 +77,7 @@ services:
         condition: service_completed_successfully
 
   portal:
-    <<: *restart
+    <<: *service
     build:
       context: ../src/Frontend/Diyarak.Portal
       dockerfile: ../../../deploy/Dockerfile.portal
@@ -84,7 +93,7 @@ services:
         condition: service_healthy
 
   caddy:
-    <<: *restart
+    <<: *service
     image: caddy:2-alpine
     # --watch takes over a changed Caddyfile without a restart. A faulty one is refused and logged.
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile", "--watch"]
@@ -104,7 +113,7 @@ services:
         condition: service_healthy
 
   backup:
-    <<: *restart
+    <<: *service
     image: postgres:17-alpine
     entrypoint: ["/bin/sh", "/scripts/backup.sh"]
     environment:
