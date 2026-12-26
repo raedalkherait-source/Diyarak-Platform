@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const signedIn = (await getSessionToken()) !== null;
 
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
         <meta name="format-detection" content="telephone=no" />

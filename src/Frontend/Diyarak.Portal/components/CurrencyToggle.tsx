@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { EarlyButton } from "@/components/EarlyButton";
 import type { Currency } from "@/lib/currency";
 import { typedNumber } from "@/lib/typedNumber";
 export { convertPrice } from "@/lib/currency";
@@ -58,17 +59,16 @@ export function CurrencyToggle() {
 
   return (
     <div className="currency-toggle">
-      <button type="button" onClick={toggle} className="currency-toggle-btn" aria-label={`العملة: ${currency === "USD" ? "دولار" : "ليرة سورية"} — اضغط للتبديل`}>
+      <EarlyButton onClick={toggle} className="currency-toggle-btn" aria-label={`العملة: ${currency === "USD" ? "دولار" : "ليرة سورية"} — اضغط للتبديل`}>
         {currency === "USD" ? "$ دولار" : "ل.س ليرة"}
-      </button>
-      <button
-        type="button"
+      </EarlyButton>
+      <EarlyButton
         onClick={() => { setDraft(String(rate)); setEditing(!editing); }}
         className="currency-rate-btn"
         aria-expanded={editing}
       >
         <span className="sr-only">تعديل سعر الصرف: </span>⇄ {new Intl.NumberFormat("ar-SY-u-nu-latn").format(rate)}
-      </button>
+      </EarlyButton>
       {editing ? (
         <div className="currency-rate-editor">
           <label>

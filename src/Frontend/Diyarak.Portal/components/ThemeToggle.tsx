@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { EarlyButton } from "@/components/EarlyButton";
 
 type Theme = "system" | "light" | "dark";
 
@@ -43,14 +44,13 @@ export function ThemeToggle() {
   const icons: Record<Theme, string> = { system: "◐", light: "☀", dark: "☾" };
 
   return (
-    <button
-      type="button"
+    <EarlyButton
       onClick={cycle}
       className="theme-toggle"
       title={`الوضع: ${labels[theme]}`}
       aria-label={`تبديل السمة — الحالي: ${labels[theme]}`}
     >
       {icons[theme]}
-    </button>
+    </EarlyButton>
   );
 }

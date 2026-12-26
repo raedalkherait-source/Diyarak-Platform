@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EarlyButton } from "@/components/EarlyButton";
 import { displayPhone, whatsAppLink } from "@/lib/contact";
 import type { PublicListingContact } from "@/lib/types";
 
@@ -61,9 +62,9 @@ export function ContactButton({ listingId, headline }: { listingId: string; head
 
   return (
     <div className="contact-actions">
-      <button className="button" type="button" onClick={reveal} disabled={state.kind === "loading"}>
+      <EarlyButton className="button" onClick={reveal} disabled={state.kind === "loading"}>
         {state.kind === "loading" ? "جارٍ التحميل…" : "إظهار رقم التواصل"}
-      </button>
+      </EarlyButton>
       {state.kind === "error" ? <p className="notice" role="alert">{state.message}</p> : null}
     </div>
   );

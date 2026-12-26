@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { EarlyButton } from "@/components/EarlyButton";
 
 const STORAGE_KEY = "diyarak_compare";
 const MAX_COMPARE = 4;
@@ -59,9 +60,9 @@ export function CompareToggle({ id, headline, price }: CompareItem) {
 
   return (
     <>
-      <button type="button" onClick={toggle} className="compare-toggle" aria-pressed={active}>
+      <EarlyButton onClick={toggle} className="compare-toggle" aria-pressed={active}>
         {active ? "✓ في المقارنة" : "⊞ قارن"}
-      </button>
+      </EarlyButton>
       {full ? <p className="notice compare-full" role="alert">تتسع المقارنة لأربعة إعلانات. أزل واحداً منها أولاً.</p> : null}
     </>
   );
