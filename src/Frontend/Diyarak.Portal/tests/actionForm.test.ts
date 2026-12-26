@@ -27,7 +27,7 @@ const buttons: Record<string, () => Promise<{ error?: string } | void>> = {
   moderate: () => admin.moderate(id, form({ action: "suspend", note: "سبب" })),
   decideAgency: () => admin.decideAgency(id, form({ decision: "verify" })),
   decidePayment: () => admin.decidePayment(id, form({ decision: "confirm" })),
-  assignPackage: () => admin.assignPackage(id, form({ listingQuota: "10", durationDays: "30" })),
+  assignPackage: () => admin.assignPackage(id, id, form({ listingQuota: "10", durationDays: "30" })),
   revokePackage: () => admin.revokePackage(id, id, form({ confirm: "on" })),
   removeReview: () => admin.removeReview(id, form({ note: "سبب" })),
   dismissReviewReports: () => admin.dismissReviewReports(id),

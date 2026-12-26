@@ -515,7 +515,7 @@ public sealed class OwnerNoticeTests
 
         public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

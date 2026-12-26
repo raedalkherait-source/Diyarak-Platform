@@ -175,8 +175,8 @@ internal sealed class EmptyPackageRepository : IAgencyPackageRepository
     public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<AgencyPackage>>([]);
 
-    public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 
     public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);

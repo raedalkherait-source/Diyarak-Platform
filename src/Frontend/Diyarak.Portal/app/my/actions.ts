@@ -341,10 +341,20 @@ function parseOffPlanForm(form: FormData): OffPlanProjectPayload | string {
   };
 }
 
-export async function createOffPlanProject(_state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
+/** The form chose the id. Sending it again changes the project that the first time saved (ADR-0147). */
+export async function createOffPlanProject(projectId: string, _state: OffPlanProjectFormState, form: FormData): Promise<OffPlanProjectFormState> {
   const payload = parseOffPlanForm(form);
   if (typeof payload === "string") return { status: "error", message: payload };
-  const result = await managementFetch("/api/market/offplan", { method: "POST", json: payload });
+  let result = await managementFetch("/api/market/offplan", { method: "POST", json: { ...payload, projectId } });
+  if (!result.ok && result.code === "market.offplan.identifier_taken") {
+    const mine = await managementFetch<{ items: { id: string; version: number; isPublished: boolean }[] }>("/api/market/offplan");
+    if (!mine.ok) return { status: "error", message: errorMessage(mine.code, mine.status) };
+    const saved = mine.value.items.find((item) => item.id === projectId);
+    if (!saved) return { status: "error", message: errorMessage("market.offplan.not_found") };
+    // Published in the meantime, perhaps from another tab: leave it as it is, and show it.
+    if (saved.isPublished) redirect("/my/projects");
+    result = await managementFetch(`/api/market/offplan/${projectId}`, { method: "PUT", json: { ...payload, expectedVersion: saved.version } });
+  }
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   revalidatePath("/my/projects");
   redirect("/my/projects?notice=created");

@@ -61,7 +61,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
           <details className="panel new-project" open={projects.length === 0}>
             <summary>مشروع جديد</summary>
             {/* A new form after each project, so that the last one is not sent twice. */}
-            <OffPlanProjectForm key={projects.length} />
+            <OffPlanProjectForm key={projects[0]?.id ?? "first"} />
           </details>
 
           {projects.length === 0 ? (

@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready } = require("./helpers.cjs");
+const { test, expect, signIn, ready, loseAnswers } = require("./helpers.cjs");
 
 const file = [
   "نوع العقار,نوع العرض,صفة المعلن,عنوان الإعلان,المحافظة,المدينة,السعر,العملة",
@@ -48,8 +48,41 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   // Enter in the reason refuses. It used to verify the agency.
   await note.press("Enter");
   await expect(item).toHaveCount(0);
+
+  // A package whose answer was lost is there once, and the page says so (ADR-0147).
+  await moderator.goto(`/admin/agencies?q=${encodeURIComponent(name)}`);
+  await moderator.getByRole("link", { name }).click();
+  const newPackage = moderator.locator(".package-form");
+  await ready(newPackage);
+  await newPackage.locator("[name=listingQuota]").fill("40");
+  let restore = await loseAnswers(moderator, "**/admin/agencies/*");
+  await newPackage.locator("button").click();
+  await expect(newPackage.locator(".form-error")).toContainText("انقطع الاتصال");
+  await restore();
+  await newPackage.locator("button").click();
+  await expect(newPackage.locator(".form-error")).toContainText("أُضيفت هذه الباقة");
+  await moderator.reload();
+  await expect(moderator.locator("li.moderation-item")).toHaveCount(1);
   await moderator.context().close();
 
   await page.goto("/my/agency");
   await expect(page.getByText("سبب الرفض: السجل غير واضح")).toBeVisible();
+
+  // So is a project, with what the form held the last time.
+  await page.goto("/my/projects");
+  const project = page.locator(".new-project form");
+  await ready(project);
+  await project.locator("[name=name]").fill("برج التجربة");
+  await project.locator("[name=governorate]").selectOption("Aleppo");
+  await project.locator("[name=district]").fill("الشهباء");
+  await project.locator("[name=totalUnits]").fill("10");
+  restore = await loseAnswers(page, "**/my/projects");
+  await project.locator("button").click();
+  await expect(project.getByText("انقطع الاتصال")).toBeVisible();
+  await restore();
+  await project.locator("[name=name]").fill("برج التجربة الثاني");
+  await project.locator("button").click();
+  await page.waitForURL("**/my/projects?notice=created");
+  await expect(page.locator(".my-list > li")).toHaveCount(1);
+  await expect(page.locator(".my-list h2")).toHaveText("برج التجربة الثاني");
 });

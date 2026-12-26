@@ -13,7 +13,8 @@ public interface IAgencyPackageRepository
 
     public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default);
 
-    public Task AddAsync(AgencyPackage package, CancellationToken cancellationToken = default);
+    /// <summary>Adds it, and returns <see langword="false"/> when its identifier is in use already.</summary>
+    public Task<bool> TryAddAsync(AgencyPackage package, CancellationToken cancellationToken = default);
 
     public Task<bool> TrySaveAsync(AgencyPackage package, CancellationToken cancellationToken = default);
 }
@@ -41,6 +42,9 @@ public static class AgencyPackageErrors
     public static Error PackageNotFound { get; } =
         Error.NotFound("market.agency_package.not_found", "The package does not exist.");
 
+    public static Error IdentifierTaken { get; } =
+        Error.Conflict("market.agency_package.identifier_taken", "A package with this identifier already exists.");
+
     public static Error AlreadyRevoked { get; } =
         Error.Conflict("market.agency_package.already_revoked", "The package is already revoked.");
 }
@@ -54,11 +58,12 @@ public sealed class AssignAgencyPackageUseCase(
     IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
+    // The caller may choose the identifier, so that sending a package again does not add another (ADR-0147).
     public async Task<Result<AgencyPackage>> ExecuteAsync(
         Guid agencyId, Guid moderatorUserId, int listingQuota, int durationDays, string? note,
-        CancellationToken cancellationToken = default)
+        Guid? packageId = null, CancellationToken cancellationToken = default)
     {
-        if (agencyId == Guid.Empty || moderatorUserId == Guid.Empty || listingQuota <= 0 || durationDays <= 0 || durationDays > 365)
+        if (agencyId == Guid.Empty || moderatorUserId == Guid.Empty || listingQuota <= 0 || durationDays <= 0 || durationDays > 365 || packageId == Guid.Empty)
             return Result.Failure<AgencyPackage>(AgencyPackageErrors.InvalidRequest);
 
         return await transactionRunner.ExecuteAsync(
@@ -74,7 +79,7 @@ public sealed class AssignAgencyPackageUseCase(
                 try
                 {
                     package = AgencyPackage.Create(
-                        Guid.NewGuid(), agencyId, listingQuota,
+                        packageId ?? Guid.NewGuid(), agencyId, listingQuota,
                         now.AddDays(durationDays), note, now);
                 }
                 catch (ArgumentException)
@@ -82,7 +87,9 @@ public sealed class AssignAgencyPackageUseCase(
                     return Result.Failure<AgencyPackage>(AgencyPackageErrors.InvalidRequest);
                 }
 
-                await packages.AddAsync(package, token);
+                if (!await packages.TryAddAsync(package, token))
+                    return Result.Failure<AgencyPackage>(AgencyPackageErrors.IdentifierTaken);
+
                 await log.AppendAsync(
                     ModerationLogEntries.Create(
                         now, moderatorUserId, ModerationLogAction.AgencyPackageAssigned, ModerationLogSubject.Agency, agencyId, note,

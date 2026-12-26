@@ -90,6 +90,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
                 request.MinPriceUsd,
                 request.MaxPriceUsd,
                 request.ExpectedCompletion),
+            request.ProjectId,
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -210,7 +211,8 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         int TotalUnits,
         decimal? MinPriceUsd,
         decimal? MaxPriceUsd,
-        DateOnly? ExpectedCompletion);
+        DateOnly? ExpectedCompletion,
+        Guid? ProjectId = null);
 
     internal sealed record UpdateProjectRequest(
         long ExpectedVersion,

@@ -77,23 +77,26 @@ export async function decidePayment(orderId: string, form: FormData): Promise<Ac
   return {};
 }
 
-export async function assignPackage(agencyId: string, form: FormData): Promise<ActionAnswer> {
+/** The page chooses the id each time it is shown, so that sending the form again adds nothing (ADR-0147). */
+export async function assignPackage(agencyId: string, packageId: string, form: FormData): Promise<ActionAnswer> {
   const listingQuota = Number(form.get("listingQuota") ?? "0");
   const durationDays = Number(form.get("durationDays") ?? "0");
   const note = String(form.get("note") ?? "").trim() || null;
-  if (!/^[0-9a-f-]{36}$/i.test(agencyId)) return outdated;
+  if (!isListingId(agencyId) || !isListingId(packageId)) return outdated;
   if (!Number.isInteger(listingQuota) || listingQuota <= 0) return outdated;
   if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return outdated;
   if (note && note.length > 500) return outdated;
 
   const result = await managementFetch(`/api/moderation/agencies/${agencyId}/packages`, {
     method: "POST",
-    json: { listingQuota, durationDays, note },
+    json: { listingQuota, durationDays, note, packageId },
     allowForbidden: true,
   });
-  if (!result.ok) return failure(result);
+  // An earlier attempt did add it, and only its answer was lost: show it in the list.
+  if (!result.ok && result.code !== "market.agency_package.identifier_taken") return failure(result);
   revalidatePath(`/admin/agencies/${agencyId}`);
   revalidatePath("/admin/agencies");
+  if (!result.ok) return failure(result);
   return {};
 }
 
