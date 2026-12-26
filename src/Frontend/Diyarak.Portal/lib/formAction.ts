@@ -21,14 +21,17 @@ export async function answerOrFailure<State>(
   }
 }
 
-/** useActionState for a form that sends to the server. */
+/**
+ * useActionState for a form that sends to the server. There is no answer when the browser is on its
+ * way to another page, such as the sign-in page.
+ */
 export function useFormAction<State extends object>(
   action: (state: State, form: FormData) => Promise<State>,
   failed: (message: string, state: State, form: FormData) => State,
   initial: State = {} as State,
 ) {
   return useActionState<State, FormData>(
-    (state, form) => answerOrFailure(() => action(state as State, form), (message) => failed(message, state as State, form)),
+    (state, form) => answerOrFailure(async () => (await action(state as State, form)) ?? (state as State), (message) => failed(message, state as State, form)),
     initial as Awaited<State>,
   );
 }

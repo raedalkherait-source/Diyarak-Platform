@@ -1,3 +1,4 @@
+import { ForgetUnsentListing } from "@/components/ForgetUnsentListing";
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -106,6 +107,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
 
   return (
     <div className="container section narrow">
+      <ForgetUnsentListing listingId={id} />
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       {shownNotice ? <p className={shownNotice[1]} role="status">{shownNotice[0]}</p> : null}
 

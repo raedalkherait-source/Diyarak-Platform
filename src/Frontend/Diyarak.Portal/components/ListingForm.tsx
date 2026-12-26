@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createListing, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
@@ -9,19 +9,51 @@ import { useShownAnswer } from "@/lib/formErrors";
 import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { useFormAction } from "@/lib/formAction";
+import { readValues } from "@/lib/listingForm";
+import { forgetUnsent, keepUnsent, readUnsent, type UnsentListing } from "@/lib/unsentListing";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
 const newListingIds = () => ({ propertyId: crypto.randomUUID(), listingId: crypto.randomUUID() });
 
-export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
-  const [ids] = useState(newListingIds);
+/** The form for a new listing. What was typed comes back after a reload or a new sign-in (ADR-0142). */
+export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner: string }) {
+  const [start, setStart] = useState<{ round: number; unsent: UnsentListing | null }>({ round: 0, unsent: null });
+  useEffect(() => {
+    const unsent = readUnsent(owner);
+    if (unsent) setStart({ round: 1, unsent });
+  }, [owner]);
+
+  const startOver = () => {
+    forgetUnsent();
+    setStart(({ round }) => ({ round: round + 1, unsent: null }));
+  };
+
+  return (
+    <>
+      {start.unsent ? (
+        <div className="panel toolbar" role="status">
+          <span>أعدنا ما كتبته في هذا النموذج ولم يُحفظ بعد.</span>
+          <button type="button" className="button secondary" onClick={startOver}>ابدأ من جديد</button>
+        </div>
+      ) : null}
+      <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} />
+    </>
+  );
+}
+
+function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; owner: string; unsent: UnsentListing | null }) {
+  const [ids] = useState(() => unsent?.ids ?? newListingIds());
   const send = (previous: CreateListingState, form: FormData) => {
     for (const [name, id] of Object.entries(ids)) form.set(name, id);
     return createListing(previous, form);
   };
   const [state, action, pending] = useFormAction<CreateListingState>(send, (formError, { values }) => ({ formError, values }));
   const form = useShownAnswer(state);
-  const values = state.values ?? {};
+  const keep = () => {
+    if (form.current) keepUnsent({ owner, ids, values: readValues(new FormData(form.current)) });
+  };
+  const given = state.values ?? unsent?.values;
+  const values = given ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
   const [category, setCategory] = useState(value("category"));
   const [priceMode, setPriceMode] = useState(value("priceMode") || "known");
@@ -31,7 +63,7 @@ export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
   return (
-    <form ref={form} action={action} onSubmit={keepInput(action)} className="listing-form" noValidate>
+    <form ref={form} action={action} onSubmit={keepInput(action)} onChange={keep} onClick={() => setTimeout(keep)} className="listing-form" noValidate>
       {state.formError ? <p className="form-error" role="alert">{state.formError}</p> : null}
 
       <fieldset className="panel">
@@ -103,10 +135,10 @@ export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
         <legend>التواصل</legend>
         <p className="notice">يظهر للزوار رقمك الموثّق الذي سجّلت الدخول به، فقط عند ضغطهم على زر إظهار الرقم.</p>
         <label className="checkbox">
-          <input type="checkbox" name="allowCalls" defaultChecked={value("allowCalls") === "on" || !state.values} /> السماح بالاتصال الهاتفي
+          <input type="checkbox" name="allowCalls" defaultChecked={value("allowCalls") === "on" || !given} /> السماح بالاتصال الهاتفي
         </label>
         <label className="checkbox">
-          <input type="checkbox" name="allowWhatsApp" defaultChecked={value("allowWhatsApp") === "on" || !state.values} /> السماح بالمراسلة عبر واتساب
+          <input type="checkbox" name="allowWhatsApp" defaultChecked={value("allowWhatsApp") === "on" || !given} /> السماح بالمراسلة عبر واتساب
         </label>
       </fieldset>
 

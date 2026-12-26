@@ -34,7 +34,7 @@ const singleFields = [
   "priceCurrency", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
 
-function readValues(form: FormData): FormValues {
+export function readValues(form: FormData): FormValues {
   const values: FormValues = {};
   for (const name of singleFields) {
     const value = form.get(name);
