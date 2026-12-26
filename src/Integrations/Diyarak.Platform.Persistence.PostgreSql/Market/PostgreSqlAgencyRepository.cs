@@ -107,6 +107,7 @@ internal sealed class PostgreSqlAgencyRepository
         try
         {
             await _context.SaveChangesAsync(cancellationToken);
+            agency.SavedAs(record.Version);
             return true;
         }
         catch (DbUpdateConcurrencyException)

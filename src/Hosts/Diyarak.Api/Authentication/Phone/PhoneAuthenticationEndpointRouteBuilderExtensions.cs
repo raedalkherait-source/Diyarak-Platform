@@ -69,7 +69,7 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         httpContext.Response.Headers.CacheControl = "no-store";
         IReadOnlyList<MySession> sessions = await useCase.ExecuteAsync(
             RequireUserId(actorAccessor),
-            CurrentSessionId(httpContext),
+            httpContext.User.FindSessionId(),
             cancellationToken);
 
         return Results.Ok(new SessionListResponse([.. sessions.Select(session => new SessionResponse(
@@ -98,12 +98,6 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
         actorAccessor.UserId is { } userId && userId != Guid.Empty
             ? userId
             : throw new InvalidOperationException("The mapped-user policy succeeded without a user identifier.");
-
-    // Tokens issued before ADR-0098, or by an external identity provider, name no session.
-    private static Guid? CurrentSessionId(HttpContext httpContext) =>
-        Guid.TryParse(httpContext.User.FindFirst(JwtAccessTokenIssuer.SessionIdClaim)?.Value, out Guid sessionId)
-            ? sessionId
-            : null;
 
     internal static async Task<IResult> RefreshAsync(
         JsonElement request,

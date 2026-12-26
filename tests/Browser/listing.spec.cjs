@@ -132,6 +132,7 @@ test("details typed on a draft survive a photo, and publishing saves them", asyn
   await expect(kept).toHaveCount(0);
 
   // The other form of a published listing, and dropping what was typed.
+  await ready(page.locator("form.listing-form").first());
   await page.fill("[name=headline]", "عنوان لم يُحفظ");
   await page.reload();
   await expect(kept).toBeVisible();

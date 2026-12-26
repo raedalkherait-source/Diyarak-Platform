@@ -31,7 +31,7 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
 
     public Guid AgencyId { get; }
 
-    public long Version { get; }
+    public long Version { get; private set; }
 
     public string Name { get; private set; }
 
@@ -195,5 +195,12 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
             throw new ArgumentException("The value contains control characters.", parameter);
 
         return trimmed;
+    }
+
+    /// <summary>Takes the version its changes were stored under, so that the next change can build on it.</summary>
+    public void SavedAs(long version)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(version, Version);
+        Version = version;
     }
 }

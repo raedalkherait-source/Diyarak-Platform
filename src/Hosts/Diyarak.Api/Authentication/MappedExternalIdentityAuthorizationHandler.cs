@@ -23,6 +23,7 @@ internal sealed class MappedExternalIdentityAuthorizationHandler(
         Guid? userId =
             await identityResolver.ResolveUserIdAsync(
                 identity,
+                context.User.FindSessionId(),
                 httpContext.RequestAborted);
 
         if (userId is null)

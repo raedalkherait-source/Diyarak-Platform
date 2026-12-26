@@ -17,6 +17,7 @@ internal sealed class PostgreSqlExternalIdentityResolver
 
     public async Task<Guid?> ResolveUserIdAsync(
         ExternalIdentity identity,
+        Guid? sessionId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -27,7 +28,10 @@ internal sealed class PostgreSqlExternalIdentityResolver
                 .Where(
                     mapping =>
                         mapping.Issuer == identity.Issuer &&
-                        mapping.Subject == identity.Subject)
+                        mapping.Subject == identity.Subject &&
+                        // Only sessions known to have ended count: an outside provider's tokens name its own.
+                        !_context.UserSessions.Any(
+                            session => session.Id == sessionId && session.RevokedAt != null))
                 .Select(mapping => (Guid?)mapping.UserId)
                 .SingleOrDefaultAsync(cancellationToken);
 

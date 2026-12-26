@@ -64,6 +64,7 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            contractor.SavedAs(record.Version);
             return true;
         }
         catch (DbUpdateConcurrencyException)

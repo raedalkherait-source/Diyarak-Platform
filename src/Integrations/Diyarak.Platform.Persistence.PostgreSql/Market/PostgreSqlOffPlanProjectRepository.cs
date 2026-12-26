@@ -78,6 +78,7 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            project.SavedAs(record.Version);
             return true;
         }
         catch (DbUpdateConcurrencyException)

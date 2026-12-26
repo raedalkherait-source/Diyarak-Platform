@@ -193,6 +193,9 @@ public sealed class PhoneAuthenticationEndpointTests
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Delete, $"/api/auth/sessions/{laptopSession}", phoneAccess)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/session/refresh", new { refreshToken = laptopRefresh })).StatusCode);
 
+        // The device's access token ends with its session, not up to an hour later (ADR-0162).
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Get, "/api/auth/sessions", laptopAccess)).StatusCode);
+
         HttpResponseMessage again = await SendAsync(client, HttpMethod.Delete, $"/api/auth/sessions/{laptopSession}", phoneAccess);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
         await AssertProblemCodeAsync(again, SessionErrors.NotFound.Code);
@@ -877,12 +880,15 @@ public sealed class PhoneAuthenticationEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, CancellationToken cancellationToken = default)
+        public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, Guid? sessionId = null, CancellationToken cancellationToken = default)
         {
             lock (_gate)
             {
                 return Task.FromResult(
-                    Mappings.TryGetValue(identity, out Guid userId) ? userId : (Guid?)null);
+                    Mappings.TryGetValue(identity, out Guid userId) &&
+                    (sessionId is not { } id || _sessions.GetValueOrDefault(id)?.RevokedAt is null)
+                        ? userId
+                        : (Guid?)null);
             }
         }
 
