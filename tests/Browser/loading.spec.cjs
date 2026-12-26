@@ -46,3 +46,14 @@ for (const [path, part] of [["/search", "main-app"], ["/login", "webpack"]]) {
     await expect(banner(page)).toBeHidden();
   });
 }
+
+test("a link whose page arrives but does not appear is opened by the browser", async ({ page }) => {
+  // The fault itself comes about once in a few hundred presses, so the address is held back instead.
+  await page.addInitScript(() => {
+    history.pushState = () => {};
+  });
+  await page.goto("/search?bedroomCountMin=50&sort=newest");
+  await page.getByRole("link", { name: "الرئيسية" }).first().click();
+  await page.waitForURL((url) => url.pathname === "/", { timeout: 10_000 });
+  await expect(page.locator("h1")).toBeVisible();
+});

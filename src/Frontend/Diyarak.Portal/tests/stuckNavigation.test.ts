@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { appearsWithinMs, createNavigationGuard } from "@/lib/stuckNavigation";
+
+const here = "https://diyarak.app/search?q=%D8%AD%D9%84%D8%A8&beds=50";
+const there = "https://diyarak.app/search?q=%D8%AD%D9%84%D8%A8";
+
+describe("a pressed link whose page does not appear", () => {
+  let now: number;
+  const assign = vi.fn();
+  const location = { href: here, assign };
+  let guard: ReturnType<typeof createNavigationGuard>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    now = 1000;
+    assign.mockReset();
+    location.href = here;
+    guard = createNavigationGuard({ location, performance: { now: () => now }, setTimeout: (handler, ms) => setTimeout(handler, ms) });
+  });
+
+  it("is opened by the browser once its data has been there for a while", () => {
+    guard.pressed(there);
+    guard.received(`${there}&_rsc=1a2b`, now + 5);
+    vi.advanceTimersByTime(appearsWithinMs - 1);
+    expect(assign).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(assign).toHaveBeenCalledExactlyOnceWith(there);
+  });
+
+  it("is waited for while its data is on the way, however long that takes", () => {
+    guard.pressed(there);
+    vi.advanceTimersByTime(60_000);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("is left alone when a page appeared, or another link was pressed meanwhile", () => {
+    guard.pressed(there);
+    guard.received(`${there}&_rsc=1`, now + 5);
+    location.href = there;
+    vi.advanceTimersByTime(appearsWithinMs);
+    location.href = here;
+    guard.pressed(there);
+    guard.received(`${there}&_rsc=1`, now + 5);
+    guard.pressed("https://diyarak.app/my");
+    vi.advanceTimersByTime(appearsWithinMs);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["data asked for before the press", there, `${there}&_rsc=1`, -5],
+    ["data of another page", there, "https://diyarak.app/my?_rsc=1", 5],
+    ["something else at the address", there, there, 5],
+    ["a link to a place on the same page", `${here}#list`, `${here}&_rsc=1`, 5],
+    ["a link to another site", "https://wa.me/963", "https://wa.me/963?_rsc=1", 5],
+  ])("is not mistaken for %s", (_, pressed, received, after) => {
+    guard.pressed(pressed);
+    guard.received(received, now + after);
+    vi.advanceTimersByTime(appearsWithinMs);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
