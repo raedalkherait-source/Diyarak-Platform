@@ -7,6 +7,11 @@ test("somebody with an old phone signs in and saves a listing", async ({ page })
     delete Crypto.prototype.randomUUID;
     delete Object.hasOwn;
     delete Array.prototype.at;
+    const NewFormData = FormData;
+    window.FormData = function (form) {
+      return form ? new NewFormData(form) : new NewFormData();
+    };
+    FormData.prototype = NewFormData.prototype;
     const observe = PerformanceObserver.prototype.observe;
     PerformanceObserver.prototype.observe = function (options) {
       if (!options.entryTypes) throw new TypeError("required member entryTypes is undefined");

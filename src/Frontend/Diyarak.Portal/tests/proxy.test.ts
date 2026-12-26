@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 vi.stubEnv("DIYARAK_API_TIMEOUT_MS", "50");
-const { middleware } = await import("@/middleware");
+const { proxy } = await import("@/proxy");
 
 const origin = "http://localhost:3000";
 const fetchMock = vi.fn<typeof fetch>();
@@ -16,7 +16,7 @@ function token(minutes: number): string {
 
 function visit(path: string, cookies: Record<string, string>, method = "GET") {
   const cookie = Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; ");
-  return middleware(new NextRequest(`${origin}${path}`, { method, headers: { cookie } }));
+  return proxy(new NextRequest(`${origin}${path}`, { method, headers: { cookie } }));
 }
 
 const location = (response: Response) => response.headers.get("location");
@@ -114,7 +114,7 @@ it("the waiting page looks like the offline page", () => {
 });
 
 describe("a form sent after the sign-in has ended (ADR-0142)", () => {
-  const send = (headers: Record<string, string>) => middleware(new NextRequest(`${origin}/my/new`, { method: "POST", headers }));
+  const send = (headers: Record<string, string>) => proxy(new NextRequest(`${origin}/my/new`, { method: "POST", headers }));
 
   it("leads to the sign-in page and back, in the way that the form understands", async () => {
     const response = await send({ "next-action": "a" });

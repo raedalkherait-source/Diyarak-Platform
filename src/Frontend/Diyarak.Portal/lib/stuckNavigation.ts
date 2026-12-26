@@ -10,7 +10,6 @@ export const appearsWithinMs = 3000;
 /** The part of the window that is used here. */
 export interface NavigationWindow {
   location: { href: string; assign(url: string): void };
-  performance: { now(): number };
   setTimeout(handler: () => void, ms: number): unknown;
 }
 
@@ -32,11 +31,14 @@ export function createNavigationGuard(window: NavigationWindow) {
   let press: Press | null = null;
 
   return {
-    /** A link was pressed, and the page itself takes care of it instead of the browser. */
-    pressed(href: string): void {
+    /**
+     * A link was pressed, and the page itself takes care of it instead of the browser. The time is that
+     * of the press: Next.js 16 asks for the page before this is called (ADR-0170).
+     */
+    pressed(href: string, time: number): void {
       const from = window.location.href;
       const sameSite = new URL(href).origin === new URL(from).origin;
-      press = sameSite && plainAddress(href) !== plainAddress(from) ? { from, to: href, time: window.performance.now() } : null;
+      press = sameSite && plainAddress(href) !== plainAddress(from) ? { from, to: href, time } : null;
     },
 
     /** The page has received something. */

@@ -76,7 +76,7 @@ describe("off-plan project actions", () => {
 
     expect(await redirectOf(actions.toggleOffPlanPublish(id, 2, true))).toBe("/my/projects?notice=published");
     expect(revalidatePath).toHaveBeenCalledWith("/my/projects");
-    expect(revalidateTag).toHaveBeenCalledWith("public-pages");
+    expect(revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });
   });
 
   it("deletes only after the box is ticked", async () => {
@@ -131,7 +131,7 @@ describe("contractor profile actions", () => {
     await actions.updateContractor(id, {}, form({ version: "5", name: "ورشة", governorate: "Damascus", phone: "0944111222" }));
 
     expect(managementFetch.mock.calls[0]?.[1]?.json).toMatchObject({ version: 5, name: "ورشة" });
-    expect(revalidateTag).toHaveBeenCalledWith("public-pages");
+    expect(revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });
   });
 });
 

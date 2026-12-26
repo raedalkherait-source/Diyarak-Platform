@@ -49,7 +49,7 @@ function isPrefetch(request: NextRequest): boolean {
 }
 
 /** Every page gets its own policy and nonce (ADR-0122). */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const nonce = createNonce();
   const policy = contentSecurityPolicy(nonce);
   // Next.js reads the nonce from the request's policy and puts it on the scripts it writes.

@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forwardedFor } from "@/lib/contact";
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 
 vi.mock("server-only", () => ({}));
 
@@ -34,7 +34,7 @@ describe("the visitor's address", () => {
   it("goes with the renewal of a session", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
 
-    await middleware(
+    await proxy(
       new NextRequest("http://portal.test/my", {
         headers: { Cookie: `diyarak_session=${expired}; diyarak_refresh=refresh-1`, "X-Forwarded-For": "203.0.113.7" },
       }),
@@ -51,7 +51,7 @@ describe("the visitor's address", () => {
         .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
         .map((entry) => join(entry.parentPath, entry.name)),
     );
-    const callsApi = [join(portal, "middleware.ts"), ...sources]
+    const callsApi = [join(portal, "proxy.ts"), ...sources]
       .map((path) => ({ path: relative(portal, path), source: readFileSync(path, "utf8") }))
       .filter(({ source }) => /\$\{(apiUrl|apiBaseUrl\(\))\}/.test(source));
 

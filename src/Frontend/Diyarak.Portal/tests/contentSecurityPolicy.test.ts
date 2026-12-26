@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contentSecurityPolicy, createNonce } from "@/lib/contentSecurityPolicy";
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 
 vi.mock("server-only", () => ({}));
 
@@ -43,8 +43,8 @@ describe("the content security policy (ADR-0122)", () => {
   });
 });
 
-describe("the middleware", () => {
-  const visit = (path: string, headers: Record<string, string> = {}) => middleware(new NextRequest(`http://localhost:3000${path}`, { headers }));
+describe("the proxy", () => {
+  const visit = (path: string, headers: Record<string, string> = {}) => proxy(new NextRequest(`http://localhost:3000${path}`, { headers }));
 
   it.each([
     ["a page", "/faq", {}],

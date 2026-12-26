@@ -118,7 +118,7 @@ describe("edit form route", () => {
     expect(path).toBe(`/api/market/listings/${id}`);
     expect(init.method).toBe("PATCH");
     expect(init.json).toMatchObject({ version: 7, headline: "شقة للبيع في حلب", price: { isOnRequest: false, amount: 75000, currency: "USD" } });
-    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages");
+    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });
   });
 
   it("returns field errors and the typed values without calling the API", async () => {

@@ -65,7 +65,7 @@ describe("photo buttons route", () => {
     expect(response.headers.get("location")).toBe(`/my/listings/${id}#photos`);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(api.managementFetch).toHaveBeenLastCalledWith(`${photosUrl}/order`, { method: "PUT", json: { photoIds: [c, a, b] } });
-    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages");
+    expect(cache.revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });
   });
 
   it("saves nothing when the photo is already where it was asked to go", async () => {

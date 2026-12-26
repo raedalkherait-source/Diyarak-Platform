@@ -14,11 +14,14 @@ const nextConfig = {
     deviceSizes: [360, 480, 640, 828, 1080, 1280, 1600],
     imageSizes: [96, 160, 256],
   },
+  // No AGENTS.md written into the project by the development server.
+  agentRules: false,
   experimental: {
+    agentUpgrade: false,
     // Photo uploads post one file per request to a route handler (API limit: 10 MB, ADR-0100).
-    // Requests pass through the middleware, which keeps only the first 10 MiB of a body unless
+    // Requests pass through proxy.ts, which keeps only the first 10 MiB of a body unless
     // told otherwise, and a 10 MiB photo is a little more than that as a form post.
-    middlewareClientMaxBodySize: "11mb",
+    proxyClientMaxBodySize: "11mb",
     // The bulk CSV import is still a server action.
     serverActions: { bodySizeLimit: "11mb" },
   },
@@ -37,7 +40,7 @@ const nextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
-          // For what the middleware skips. Pages get the full policy there (ADR-0122).
+          // For what proxy.ts skips. Pages get the full policy there (ADR-0122).
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
           { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
         ],
