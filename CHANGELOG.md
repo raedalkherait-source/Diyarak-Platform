@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add suggestions to searches that find nothing: which condition to drop, and listings without it (ADR-0154)
 - Fix logs that could fill the server's disk (ADR-0153)
 - Fix error pages for visitors during an update, and Caddy settings that an update did not take over (ADR-0152)
 - Fix photos taking many seconds to appear when several visitors come right after a restart (ADR-0151)
