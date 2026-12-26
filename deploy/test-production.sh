@@ -16,7 +16,6 @@ finish() {
   if [ "$status" != 0 ]; then
     compose ps --all || true
     compose logs --tail 40 || true
-    sudo ss -ltnup 'sport = :80 or sport = :443' || true
   fi
   compose down --volumes || true
   rm -f deploy/.env deploy/api.env
@@ -37,7 +36,12 @@ sed -e "s|SigningKey=\$|SigningKey=$(openssl rand -base64 32)|" \
 
 compose pull --ignore-buildable
 compose build --pull
-compose up -d
+# Port 443 of GitHub's machine was taken once in the first two runs, by something unknown.
+compose up -d || {
+  sudo ss -tunap 'sport = :80 or sport = :443' || true
+  sleep 10
+  compose up -d
+}
 
 # visit <address> <expected status> <expected text>
 visit() {
