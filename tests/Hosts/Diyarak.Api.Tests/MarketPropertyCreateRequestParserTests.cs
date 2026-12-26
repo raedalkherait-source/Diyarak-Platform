@@ -54,6 +54,11 @@ public sealed class MarketPropertyCreateRequestParserTests
     [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "finishingLevel": 3 }""")]
     [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "floorNumber": -6 }""")]
     [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "buildingFloorCount": 0 }""")]
+    [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "floorNumber": "3" }""")]
+    [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "bathroomCount": "2" }""")]
+    [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus" }, "livingArea": { "value": "90", "unit": "SquareMeter" } }""")]
+    [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus", "location": { "latitude": "33.5", "longitude": 36.3 } } }""")]
+    [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus", "location": { "latitude": 33.5, "longitude": "36.3" } } }""")]
     public void TryParse_rejects_invalid_syrian_market_values(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);

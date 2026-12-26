@@ -14,6 +14,7 @@ internal static class MarketListingUpdateRequestParser
 
         if (request.ValueKind != JsonValueKind.Object ||
             !request.TryGetProperty("version", out JsonElement versionElement) ||
+            versionElement.ValueKind != JsonValueKind.Number ||
             !versionElement.TryGetInt64(out long version) ||
             version <= 0)
         {
@@ -178,6 +179,7 @@ internal static class MarketListingUpdateRequestParser
         }
 
         if (!hasAmount ||
+            amountElement.ValueKind != JsonValueKind.Number ||
             !amountElement.TryGetDecimal(out decimal amount) ||
             amount < 0m ||
             !hasCurrency ||

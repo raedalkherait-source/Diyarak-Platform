@@ -174,4 +174,15 @@ public sealed class MarketListingUpdateRequestParserTests
 
         Assert.False(ok);
     }
+
+    [Theory]
+    [InlineData("""{"version":"3"}""")]
+    [InlineData("""{"version":null}""")]
+    [InlineData("""{"version":3,"price":{"isOnRequest":false,"amount":"5000","currency":"USD"}}""")]
+    public void Rejects_text_in_place_of_a_number(string json)
+    {
+        bool ok = MarketListingUpdateRequestParser.TryParse(Parse(json), out _);
+
+        Assert.False(ok);
+    }
 }
