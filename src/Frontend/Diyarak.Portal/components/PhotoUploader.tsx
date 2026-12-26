@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { newId } from "@/lib/newId";
 import { loadPage, postForm } from "@/lib/formClient";
 import { isLocation } from "@/lib/formReply";
 import { listingFormUrl, photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
@@ -113,7 +114,7 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     const files = Array.from(event.target.files ?? []).slice(0, remaining);
     event.target.value = "";
     if (files.length === 0) return;
-    waiting.current = files.map((file) => ({ id: crypto.randomUUID(), file }));
+    waiting.current = files.map((file) => ({ id: newId(), file }));
     void upload();
   }
 

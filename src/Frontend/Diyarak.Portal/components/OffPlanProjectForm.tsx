@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { newId as createId } from "@/lib/newId";
 import { keepInput } from "@/lib/keepInput";
 import { createOffPlanProject, updateOffPlanProject, type OffPlanProjectFormState } from "@/app/my/actions";
 import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
@@ -26,7 +27,7 @@ export interface ManagedOffPlanProject {
 /** Creates a project, or edits one when `project` is given. */
 export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProject }) {
   // The same id each time this form is sent, so that a project is added once (ADR-0147).
-  const [newId] = useState(() => crypto.randomUUID());
+  const [newId] = useState(createId);
   const action = project ? updateOffPlanProject.bind(null, project.id) : createOffPlanProject.bind(null, newId);
   const [state, formAction, pending] = useFormAction<OffPlanProjectFormState>(action, (message) => ({ status: "error", message }));
   const idPrefix = project ? `project-${project.id}` : "project-new";

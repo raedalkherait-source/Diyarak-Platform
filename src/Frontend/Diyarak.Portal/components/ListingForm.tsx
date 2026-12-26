@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createListing, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
+import { newId } from "@/lib/newId";
 import { keepInput } from "@/lib/keepInput";
 import { useShownAnswer } from "@/lib/formErrors";
 import type { MapConfig } from "@/lib/map";
@@ -13,7 +14,7 @@ import { readValues } from "@/lib/listingForm";
 import { forgetUnsent, keepUnsent, readUnsent, type UnsentListing } from "@/lib/unsentListing";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
-const newListingIds = () => ({ propertyId: crypto.randomUUID(), listingId: crypto.randomUUID() });
+const newListingIds = () => ({ propertyId: newId(), listingId: newId() });
 
 /** The form for a new listing. What was typed comes back after a reload or a new sign-in (ADR-0142). */
 export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner: string }) {
