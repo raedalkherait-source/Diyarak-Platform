@@ -3,7 +3,7 @@ export const waitingPageRetrySeconds = 10;
 
 /**
  * Shown instead of the login page while a sign-in that is still valid cannot be renewed (ADR-0114).
- * The middleware sends it as a finished page, so it carries its own styles (those of public/sw.js)
+ * proxy.ts sends it as a finished page, so it carries its own styles (those of public/sw.js)
  * and tries again without a script.
  */
 export function waitingPage(formSent: boolean, nonce: string): string {

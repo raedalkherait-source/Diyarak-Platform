@@ -12,7 +12,7 @@ export function NavigationGuard() {
     // On the window, so after React and Next.js: they have prevented the browser's own way by now.
     const onClick = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest("a") : null;
-      if (link?.href && event.defaultPrevented) guard.pressed(link.href);
+      if (link?.href && event.defaultPrevented) guard.pressed(link.href, event.timeStamp);
     };
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) guard.received(entry.name, entry.startTime);

@@ -1,4 +1,4 @@
-/** Cookie names and helpers shared by middleware and server code (no server-only imports). */
+/** Cookie names and helpers shared by proxy.ts and server code (no server-only imports). */
 export const accessCookie = "diyarak_session";
 export const refreshCookie = "diyarak_refresh";
 

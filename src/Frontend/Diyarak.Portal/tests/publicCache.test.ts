@@ -76,7 +76,7 @@ describe("kept public answers", () => {
 
     expect(await publicAnswer("/a", async () => "after")).toBe("after");
     expect(await publicAnswer("/b", async () => "after")).toBe("after");
-    expect(next.revalidateTag).toHaveBeenCalledWith("public-pages");
+    expect(next.revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });
   });
 
   it("stay within the size limit by dropping the oldest", async () => {

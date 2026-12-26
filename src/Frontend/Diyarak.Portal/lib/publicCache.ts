@@ -55,7 +55,7 @@ export function refreshPublicPages(): void {
   kept.byPath.clear();
   kept.characters = 0;
   kept.changes++;
-  revalidateTag("public-pages");
+  revalidateTag("public-pages", { expire: 0 });
 }
 
 function keep(path: string, answer: KeptAnswer): void {

@@ -15,11 +15,11 @@ describe("a pressed link whose page does not appear", () => {
     now = 1000;
     assign.mockReset();
     location.href = here;
-    guard = createNavigationGuard({ location, performance: { now: () => now }, setTimeout: (handler, ms) => setTimeout(handler, ms) });
+    guard = createNavigationGuard({ location, setTimeout: (handler, ms) => setTimeout(handler, ms) });
   });
 
   it("is opened by the browser once its data has been there for a while", () => {
-    guard.pressed(there);
+    guard.pressed(there, now);
     guard.received(`${there}&_rsc=1a2b`, now + 5);
     vi.advanceTimersByTime(appearsWithinMs - 1);
     expect(assign).not.toHaveBeenCalled();
@@ -28,20 +28,20 @@ describe("a pressed link whose page does not appear", () => {
   });
 
   it("is waited for while its data is on the way, however long that takes", () => {
-    guard.pressed(there);
+    guard.pressed(there, now);
     vi.advanceTimersByTime(60_000);
     expect(assign).not.toHaveBeenCalled();
   });
 
   it("is left alone when a page appeared, or another link was pressed meanwhile", () => {
-    guard.pressed(there);
+    guard.pressed(there, now);
     guard.received(`${there}&_rsc=1`, now + 5);
     location.href = there;
     vi.advanceTimersByTime(appearsWithinMs);
     location.href = here;
-    guard.pressed(there);
+    guard.pressed(there, now);
     guard.received(`${there}&_rsc=1`, now + 5);
-    guard.pressed("https://diyarak.app/my");
+    guard.pressed("https://diyarak.app/my", now);
     vi.advanceTimersByTime(appearsWithinMs);
     expect(assign).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe("a pressed link whose page does not appear", () => {
     ["a link to a place on the same page", `${here}#list`, `${here}&_rsc=1`, 5],
     ["a link to another site", "https://wa.me/963", "https://wa.me/963?_rsc=1", 5],
   ])("is not mistaken for %s", (_, pressed, received, after) => {
-    guard.pressed(pressed);
+    guard.pressed(pressed, now);
     guard.received(received, now + after);
     vi.advanceTimersByTime(appearsWithinMs);
     expect(assign).not.toHaveBeenCalled();

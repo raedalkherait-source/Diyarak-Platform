@@ -1,6 +1,6 @@
 # Diyarak Platform
 
-**Diyarak** (ديارك) is a modular platform for the Syrian real-estate and construction sector, built with .NET 10 and Next.js 15. It provides a full-stack solution for property listings, agency management, contractor directories, and market analytics.
+**Diyarak** (ديارك) is a modular platform for the Syrian real-estate and construction sector, built with .NET 10 and Next.js 16. It provides a full-stack solution for property listings, agency management, contractor directories, and market analytics.
 
 ## Features
 
@@ -38,7 +38,7 @@
 - Meziantou.Analyzer for code quality enforcement
 
 ### Portal
-- Next.js 15 Arabic RTL portal with SSR
+- Next.js 16 Arabic RTL portal with SSR
 - Home page, search, listing detail
 - Publisher dashboard (login, my listings, create, photos, publish)
 - PWA support
@@ -48,7 +48,7 @@
 | Layer | Technology |
 |-------|-----------|
 | Backend | .NET 10, ASP.NET Core Minimal APIs |
-| Frontend | Next.js 15, React, TypeScript |
+| Frontend | Next.js 16, React, TypeScript |
 | Database | PostgreSQL 17 (EF Core, Npgsql) |
 | Auth | JWT Bearer, Phone OTP (Twilio) |
 | Architecture | DDD, Modular Monolith, Result Pattern |
