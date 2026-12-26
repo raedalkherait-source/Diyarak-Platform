@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add keeping what was typed for a new listing after a reload or a new sign-in, and fix forms that blamed the connection when the session had ended (ADR-0142)
 - Fix buttons that hid failures or claimed success, and Enter in a reason for refusing, which approved an agency or a payment (ADR-0141)
 - Fix new listings that were added twice when the form was sent again after a lost connection (ADR-0140)
 - Fix forms that lost what was typed when the connection dropped (ADR-0139)
