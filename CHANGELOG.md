@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix public pages failing for everyone when a contractor or project was stored with a reserved word as its governorate, and errors after a double press on payments, photos, reviews and moderators (ADR-0161)
 - Fix the API answering 500 to a double press on saving a search, a contractor profile or a review, and to text that cannot be stored (ADR-0160)
 - Fix the API answering 500 to text in place of a number, and build its request handlers ahead of time so that it starts and is tested faster (ADR-0159)
 - Fix buttons that ignored presses while a page was still loading, and the light flash before the dark theme (ADR-0158)
