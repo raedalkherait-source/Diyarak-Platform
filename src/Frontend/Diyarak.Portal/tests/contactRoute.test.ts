@@ -30,6 +30,12 @@ describe("the phone number route", () => {
     expect(await sentHeaders()).toMatchObject({ Authorization: "Bearer token", "X-Forwarded-For": "10.1.2.3" });
   });
 
+  // "This listing has no number" makes a visitor give up; an API that is down does not (ADR-0145).
+  it.each([[404, 404], [500, 503], [502, 503], [429, 429]])("answers an API status of %i with %i", async (api, answer) => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: api }));
+    expect((await GET(new NextRequest(`http://portal/api/contact/${id}`), { params: Promise.resolve({ id }) })).status).toBe(answer);
+  });
+
   it("sends only the address for a visitor", async () => {
     expect(await sentHeaders()).toEqual({ Accept: "application/json", "X-Forwarded-For": "10.1.2.3" });
   });
