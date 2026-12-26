@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContractorForm, type OwnerContractor } from "@/components/ContractorForm";
@@ -39,11 +40,11 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
               {contractor.isPublished ? "منشور في دليل المقاولين" : "مسودة — لا يظهر في الدليل"}
             </span>
             {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
-            <form action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
+            <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
               <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
                 {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
               </button>
-            </form>
+            </ActionForm>
           </div>
           <section className="panel">
             <h2>بيانات الملف</h2>
@@ -53,13 +54,13 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
             <section className="panel" aria-labelledby="delete-contractor-title">
               <h2 id="delete-contractor-title">حذف الملف</h2>
               <p className="notice">يُزال ملفك والتقييمات المكتوبة عنه من ديارك نهائياً، ولا يمكن استرجاعها. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
-              <form action={deleteContractor.bind(null, contractor.id)} className="danger-confirm-form">
+              <ActionForm action={deleteContractor.bind(null, contractor.id)} className="danger-confirm-form">
                 <label className="checkbox-field">
                   <input type="checkbox" name="confirm" value="yes" required />
                   أفهم أن حذف الملف نهائي
                 </label>
                 <button type="submit" className="button secondary danger">احذف الملف نهائياً</button>
-              </form>
+              </ActionForm>
             </section>
           )}
         </>

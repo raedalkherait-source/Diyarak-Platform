@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import { logoutEverywhere } from "@/app/my/actions";
 import { currentFirst, deviceLabel, type MySession } from "@/lib/devices";
 import { SignOutDeviceForm } from "./SignOutDeviceForm";
@@ -37,9 +38,9 @@ export function DevicesSection({ sessions }: { sessions: MySession[] | null }) {
         يبقى كل جهاز مسجّلاً حتى 30 يوماً من آخر استخدام. إن رأيت جهازاً لا تعرفه فسجّل الخروج منه، أو اخرج من كل الأجهزة.
         قد يبقى الجهاز مفتوحاً بضع دقائق بعد الخروج منه، حتى تنتهي صلاحية دخوله الحالي.
       </p>
-      <form action={logoutEverywhere}>
+      <ActionForm action={logoutEverywhere}>
         <button className="button secondary" type="submit">الخروج من كل الأجهزة</button>
-      </form>
+      </ActionForm>
     </section>
   );
 }

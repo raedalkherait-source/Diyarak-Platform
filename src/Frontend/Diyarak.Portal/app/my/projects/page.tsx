@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OffPlanProjectForm, type ManagedOffPlanProject } from "@/components/OffPlanProjectForm";
@@ -86,11 +87,11 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                       ].filter(Boolean).join(" · ")}
                     </p>
                     <div className="card-actions">
-                      <form action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
+                      <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
                         <button type="submit" className={`button${project.isPublished ? " secondary" : ""}`}>
                           {project.isPublished ? "إلغاء النشر" : "نشر"}
                         </button>
-                      </form>
+                      </ActionForm>
                     </div>
                     <details className="manage-disclosure">
                       <summary>تعديل المشروع</summary>
@@ -99,13 +100,13 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                     {project.isPublished ? null : (
                       <details className="close-listing">
                         <summary>حذف المشروع…</summary>
-                        <form action={deleteOffPlanProject.bind(null, project.id)} className="danger-confirm-form">
+                        <ActionForm action={deleteOffPlanProject.bind(null, project.id)} className="danger-confirm-form">
                           <label className="checkbox-field">
                             <input type="checkbox" name="confirm" value="yes" required />
                             أفهم أن حذف المشروع نهائي
                           </label>
                           <button type="submit" className="button secondary danger">احذف المشروع</button>
-                        </form>
+                        </ActionForm>
                       </details>
                     )}
                   </li>

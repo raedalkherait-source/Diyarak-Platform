@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { addModerator, removeModerator } from "./actions";
@@ -39,13 +40,13 @@ export default async function ModeratorsPage({ searchParams }: Props) {
 
       <section>
         <h2>إضافة مشرف</h2>
-        <form action={addModerator} className="panel toolbar">
+        <ActionForm action={addModerator} className="panel toolbar">
           <label>
             رقم الهاتف{" "}
             <input name="phone" type="tel" inputMode="tel" dir="ltr" required maxLength={20} placeholder="09xxxxxxxx" autoComplete="off" />
           </label>
           <button className="button" type="submit">إضافة</button>
-        </form>
+        </ActionForm>
         <p className="notice">يجب أن يكون صاحب الرقم قد سجّل الدخول إلى ديارك مرة واحدة على الأقل. تنتهي صلاحيته إذا حذف حسابه.</p>
       </section>
 
@@ -65,12 +66,12 @@ export default async function ModeratorsPage({ searchParams }: Props) {
                       أُضيف <time dateTime={moderator.addedAt}>{dateFormat.format(new Date(moderator.addedAt))}</time>
                     </p>
                   </div>
-                  <form action={removeModerator.bind(null, moderator.userId)} className="toolbar">
+                  <ActionForm action={removeModerator.bind(null, moderator.userId)} className="toolbar">
                     <label>
                       <input type="checkbox" name="confirm" required /> تأكيد الإزالة
                     </label>
                     <button className="button secondary danger" type="submit">إزالة</button>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>

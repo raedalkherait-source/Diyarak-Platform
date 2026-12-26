@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteSavedSearch, openSavedSearch, setSavedSearchAlerts } from "@/app/my/actions";
@@ -65,17 +66,17 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
                   <span className="notice">لا جديد</span>
                 )}
                 <div className="toolbar">
-                  <form action={openSavedSearch.bind(null, search.searchId, href)}>
+                  <ActionForm action={openSavedSearch.bind(null, search.searchId, href)}>
                     <button className="button" type="submit">عرض النتائج</button>
-                  </form>
-                  <form action={setSavedSearchAlerts.bind(null, search.searchId, !search.alertsEnabled)}>
+                  </ActionForm>
+                  <ActionForm action={setSavedSearchAlerts.bind(null, search.searchId, !search.alertsEnabled)}>
                     <button className="button secondary" type="submit" aria-pressed={search.alertsEnabled}>
                       {search.alertsEnabled ? "🔔 التنبيه مفعّل — إيقاف" : "🔕 تفعيل تنبيه SMS"}
                     </button>
-                  </form>
-                  <form action={deleteSavedSearch.bind(null, search.searchId)}>
+                  </ActionForm>
+                  <ActionForm action={deleteSavedSearch.bind(null, search.searchId)}>
                     <button className="button secondary danger" type="submit" aria-label={`حذف ${search.name}`}>حذف</button>
-                  </form>
+                  </ActionForm>
                 </div>
               </li>
             );

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -152,52 +153,52 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       <section className="panel moderation-actions">
         <h2>القرار</h2>
         {canSuspend ? (
-          <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+          <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
             <input type="hidden" name="action" value="suspend" />
             <label className="field">
               سبب الإيقاف (يظهر للمعلن)
               <input name="note" required maxLength={500} />
             </label>
             <button className="button" type="submit">إيقاف الإعلان</button>
-          </form>
+          </ActionForm>
         ) : null}
         {listing.status === "PendingReview" ? (
           <>
-            <form action={moderate.bind(null, listing.listingId)}>
+            <ActionForm action={moderate.bind(null, listing.listingId)}>
               <input type="hidden" name="action" value="approve" />
               <button className="button" type="submit">موافقة ونشر</button>
-            </form>
-            <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+            </ActionForm>
+            <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
               <input type="hidden" name="action" value="reject" />
               <label className="field">
                 سبب الرفض وما يجب تصحيحه (يظهر للمعلن)
                 <input name="note" required maxLength={500} />
               </label>
               <button className="button secondary" type="submit">رفض النشر</button>
-            </form>
+            </ActionForm>
           </>
         ) : null}
         {listing.status === "Suspended" ? (
-          <form action={moderate.bind(null, listing.listingId)}>
+          <ActionForm action={moderate.bind(null, listing.listingId)}>
             <input type="hidden" name="action" value="reinstate" />
             <button className="button" type="submit">إعادة النشر</button>
-          </form>
+          </ActionForm>
         ) : null}
         {listing.status === "Suspended" ? (
-          <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+          <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
             <input type="hidden" name="action" value="keep-suspended" />
             <label className="field">
               ما الذي ما زال يحتاج تصحيحاً؟ (يحلّ محل سبب الإيقاف ويظهر للمعلن)
               <input name="note" required maxLength={500} />
             </label>
             <button className="button secondary" type="submit">إبقاء الإعلان موقوفاً</button>
-          </form>
+          </ActionForm>
         ) : null}
         {openReports.length > 0 ? (
-          <form action={moderate.bind(null, listing.listingId)}>
+          <ActionForm action={moderate.bind(null, listing.listingId)}>
             <input type="hidden" name="action" value="dismiss-reports" />
             <button className="button secondary" type="submit">رفض البلاغات</button>
-          </form>
+          </ActionForm>
         ) : null}
         {!canSuspend && listing.status !== "Suspended" && listing.status !== "PendingReview" && openReports.length === 0 ? (
           <p className="notice">لا يوجد قرار متاح لإعلان بهذه الحالة.</p>

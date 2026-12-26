@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { decideAgency, decidePayment, moderate } from "./actions";
@@ -88,18 +89,18 @@ export default async function AdminPage() {
                   </p>
                 </div>
                 <div className="moderation-actions">
-                  <form action={moderate.bind(null, listing.listingId)}>
+                  <ActionForm action={moderate.bind(null, listing.listingId)}>
                     <input type="hidden" name="action" value="approve" />
                     <button className="button" type="submit">موافقة ونشر</button>
-                  </form>
-                  <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+                  </ActionForm>
+                  <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
                     <input type="hidden" name="action" value="reject" />
                     <label className="field">
                       سبب الرفض (يظهر للمعلن)
                       <input name="note" required maxLength={500} />
                     </label>
                     <button className="button secondary" type="submit">رفض النشر</button>
-                  </form>
+                  </ActionForm>
                 </div>
               </li>
             ))}
@@ -128,13 +129,20 @@ export default async function AdminPage() {
                   </p>
                 )}
               </div>
-              <form action={decidePayment.bind(null, order.orderId)} className="toolbar">
+              {/* Two forms, so that Enter in the reason cannot press the other button (ADR-0141). */}
+              <div className="moderation-actions">
                 {order.listingStatus === "Published" ? (
-                  <button className="button" type="submit" name="decision" value="confirm">وصل المبلغ — تفعيل</button>
+                  <ActionForm action={decidePayment.bind(null, order.orderId)}>
+                    <input type="hidden" name="decision" value="confirm" />
+                    <button className="button" type="submit">وصل المبلغ — تفعيل</button>
+                  </ActionForm>
                 ) : null}
-                <input name="note" placeholder="سبب الرفض" maxLength={300} aria-label="سبب الرفض" />
-                <button className="button secondary" type="submit" name="decision" value="reject">رفض</button>
-              </form>
+                <ActionForm action={decidePayment.bind(null, order.orderId)} className="toolbar">
+                  <input type="hidden" name="decision" value="reject" />
+                  <input name="note" placeholder="سبب الرفض" required maxLength={300} aria-label="سبب الرفض" />
+                  <button className="button secondary" type="submit">رفض</button>
+                </ActionForm>
+              </div>
             </li>
           ))}
         </ul>
@@ -150,11 +158,17 @@ export default async function AdminPage() {
                 <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
                 <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong> · <Link href={`/admin/agencies/${agency.agencyId}`}>الباقات</Link></p>
               </div>
-              <form action={decideAgency.bind(null, agency.agencyId)} className="toolbar">
-                <button className="button" type="submit" name="decision" value="verify">توثيق</button>
-                <input name="note" placeholder="سبب الرفض" maxLength={500} aria-label="سبب الرفض" />
-                <button className="button secondary" type="submit" name="decision" value="reject">رفض</button>
-              </form>
+              <div className="moderation-actions">
+                <ActionForm action={decideAgency.bind(null, agency.agencyId)}>
+                  <input type="hidden" name="decision" value="verify" />
+                  <button className="button" type="submit">توثيق</button>
+                </ActionForm>
+                <ActionForm action={decideAgency.bind(null, agency.agencyId)} className="toolbar">
+                  <input type="hidden" name="decision" value="reject" />
+                  <input name="note" placeholder="سبب الرفض" required maxLength={500} aria-label="سبب الرفض" />
+                  <button className="button secondary" type="submit">رفض</button>
+                </ActionForm>
+              </div>
             </li>
           ))}
         </ul>
@@ -182,19 +196,19 @@ export default async function AdminPage() {
               </div>
               <div className="moderation-actions">
                 {listing.status === "Published" || listing.status === "Paused" ? (
-                  <form action={moderate.bind(null, listing.listingId)} className="suspend-form">
+                  <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
                     <input type="hidden" name="action" value="suspend" />
                     <label className="field">
                       سبب الإيقاف (يظهر للمعلن)
                       <input name="note" required maxLength={500} />
                     </label>
                     <button className="button" type="submit">إيقاف الإعلان</button>
-                  </form>
+                  </ActionForm>
                 ) : null}
-                <form action={moderate.bind(null, listing.listingId)}>
+                <ActionForm action={moderate.bind(null, listing.listingId)}>
                   <input type="hidden" name="action" value="dismiss-reports" />
                   <button className="button secondary" type="submit">رفض البلاغات</button>
-                </form>
+                </ActionForm>
               </div>
             </li>
           ))}
@@ -224,10 +238,10 @@ export default async function AdminPage() {
                     : "راجع الإعلان بعد تعديل المعلن قبل إعادة نشره."}
                 </p>
               </div>
-              <form action={moderate.bind(null, listing.listingId)}>
+              <ActionForm action={moderate.bind(null, listing.listingId)}>
                 <input type="hidden" name="action" value="reinstate" />
                 <button className="button secondary" type="submit">إعادة النشر</button>
-              </form>
+              </ActionForm>
             </li>
           ))}
         </ul>
