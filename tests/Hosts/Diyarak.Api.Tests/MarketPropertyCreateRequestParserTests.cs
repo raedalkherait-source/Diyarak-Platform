@@ -46,6 +46,16 @@ public sealed class MarketPropertyCreateRequestParserTests
         Assert.Equal(3, command.Features!.Count);
     }
 
+    [Fact]
+    public void Minus_zero_is_an_area_of_zero()
+    {
+        using JsonDocument document = JsonDocument.Parse(
+            """{ "category": "Apartment", "address": { "city": "Damascus" }, "livingArea": { "value": -0, "unit": "SquareMeter" } }""");
+
+        Assert.True(MarketPropertyCreateRequestParser.TryParse(document.RootElement, out CreatePropertyCommand command));
+        Assert.Equal(0m, command.LivingArea!.Value.Value);
+    }
+
     [Theory]
     [InlineData("""{ "category": "Apartment", "address": { "district": "Mezzeh" } }""")]
     [InlineData("""{ "category": "Apartment", "address": { "city": "Damascus", "street": " " } }""")]

@@ -346,10 +346,10 @@ public sealed class ContractorEndpointTests
                 .Where(c => specialty is null || c.Specialty == specialty)
                 .Skip(offset).Take(take)]);
 
-        public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default)
         {
             Items[contractor.Id] = contractor;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default)

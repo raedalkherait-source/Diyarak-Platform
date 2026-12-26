@@ -211,8 +211,8 @@ internal sealed class EmptyContractorRepository : IContractorRepository
     public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Contractor>>([]);
 
-    public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
@@ -238,8 +238,8 @@ internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerati
     public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) =>
         Task.FromResult<(double, int)?>(null);
 
-    public Task AddAsync(Review review, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;

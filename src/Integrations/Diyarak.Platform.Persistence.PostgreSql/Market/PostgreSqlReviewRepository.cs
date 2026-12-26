@@ -55,11 +55,8 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
         return (stats.Average, stats.Count);
     }
 
-    public async Task AddAsync(Review review, CancellationToken cancellationToken)
-    {
-        db.MarketReviews.Add(FromDomain(review));
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken) =>
+        db.TryInsertAsync(FromDomain(review), cancellationToken);
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {

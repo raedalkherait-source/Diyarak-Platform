@@ -15,7 +15,7 @@ internal sealed class PostgreSqlSavedSearchStore
         _context = context;
     }
 
-    public async Task AddAsync(SavedSearch search, CancellationToken cancellationToken = default)
+    public Task<bool> TryAddAsync(SavedSearch search, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(search);
 
@@ -31,16 +31,7 @@ internal sealed class PostgreSqlSavedSearchStore
             LastAlertedAt = search.LastAlertedAt,
         };
 
-        _context.MarketSavedSearches.Add(record);
-
-        try
-        {
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        finally
-        {
-            _context.Entry(record).State = EntityState.Detached;
-        }
+        return _context.TryInsertAsync(record, cancellationToken);
     }
 
     public async Task<IReadOnlyList<SavedSearch>> ListAsync(Guid userId, CancellationToken cancellationToken = default)

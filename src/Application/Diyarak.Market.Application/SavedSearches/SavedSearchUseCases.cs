@@ -24,7 +24,11 @@ public sealed record SavedSearchSummary(
 
 public interface ISavedSearchStore
 {
-    public Task AddAsync(SavedSearch search, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Returns <see langword="false"/>, and keeps nothing, when the user already saved this search. The caller has looked before, but
+    /// two requests at the same moment both find nothing (ADR-0160).
+    /// </summary>
+    public Task<bool> TryAddAsync(SavedSearch search, CancellationToken cancellationToken = default);
 
     /// <summary>The user's saved searches, newest first.</summary>
     public Task<IReadOnlyList<SavedSearch>> ListAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -124,8 +128,9 @@ public sealed class CreateSavedSearchUseCase(
 
                 DateTimeOffset now = timeProvider.GetUtcNow();
                 var search = new SavedSearch(Guid.NewGuid(), actorUserId, trimmedName, query, now, now);
-                await store.AddAsync(search, token);
-                return Result.Success(search);
+                return await store.TryAddAsync(search, token)
+                    ? Result.Success(search)
+                    : Result.Failure<SavedSearch>(SavedSearchErrors.Duplicate);
             },
             cancellationToken);
     }

@@ -49,11 +49,8 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         return records.Select(ToDomain).ToArray();
     }
 
-    public async Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default)
-    {
-        context.MarketContractors.Add(FromDomain(contractor));
-        await context.SaveChangesAsync(cancellationToken);
-    }
+    public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default) =>
+        context.TryInsertAsync(FromDomain(contractor), cancellationToken);
 
     public async Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default)
     {
