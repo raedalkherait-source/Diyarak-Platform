@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { closeAgency, type CloseAgencyState } from "@/app/my/actions";
+import { useFormAction } from "@/lib/formAction";
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
@@ -13,9 +13,9 @@ export function CloseAgencyForm({
   version: number;
   activePackage: { listingQuota: number; expiresAt: string } | null;
 }) {
-  const [state, action, pending] = useActionState<CloseAgencyState, FormData>(
+  const [state, action, pending] = useFormAction<CloseAgencyState>(
     (previous, form) => closeAgency(version, previous, form),
-    {},
+    (error) => ({ error }),
   );
 
   return (

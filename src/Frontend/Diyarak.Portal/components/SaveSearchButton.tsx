@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { saveSearch, type SaveSearchState } from "@/app/my/actions";
+import { useFormAction } from "@/lib/formAction";
 
 interface Props {
   query: string;
@@ -13,9 +13,9 @@ interface Props {
 
 /** "Save this search": signed-in users save it in place; others sign in first and come back. */
 export function SaveSearchButton({ query, name, signedIn, returnTo }: Props) {
-  const [state, action, pending] = useActionState<SaveSearchState, FormData>(
+  const [state, action, pending] = useFormAction<SaveSearchState>(
     (previous) => saveSearch(query, name, previous),
-    {},
+    (message) => ({ status: "error", message }),
   );
 
   if (!signedIn)

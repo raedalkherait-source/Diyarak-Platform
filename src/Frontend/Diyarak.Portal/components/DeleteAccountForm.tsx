@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
 import { deleteAccount, type DeleteAccountState } from "@/app/my/actions";
+import { useFormAction } from "@/lib/formAction";
 
 /** Permanently deletes the account after an explicit confirmation. */
 export function DeleteAccountForm() {
-  const [state, action, pending] = useActionState<DeleteAccountState, FormData>(deleteAccount, {});
+  const [state, action, pending] = useFormAction<DeleteAccountState>(deleteAccount, (error) => ({ error }));
 
   return (
     <section className="panel settings-section" aria-labelledby="delete-account-title">

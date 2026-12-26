@@ -1,10 +1,11 @@
 "use client";
 
 import { keepInput } from "@/lib/keepInput";
-import { useState, useActionState } from "react";
+import { useState } from "react";
 import { submitReview, type ReviewFormState } from "@/app/my/actions";
 import { ReportForm } from "@/components/ReportForm";
 import { reviewReportReasonLabels } from "@/lib/moderation";
+import { useFormAction } from "@/lib/formAction";
 
 function StarRating({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
   return (
@@ -46,7 +47,7 @@ interface ReviewSectionProps {
 }
 
 export function ReviewSection({ subjectId, subjectType, reviews, average, count, hasMore, signedIn }: ReviewSectionProps) {
-  const [state, action, pending] = useActionState<ReviewFormState, FormData>(submitReview, {});
+  const [state, action, pending] = useFormAction<ReviewFormState>(submitReview, (formError) => ({ formError }));
   const [rating, setRating] = useState(0);
 
   return (
