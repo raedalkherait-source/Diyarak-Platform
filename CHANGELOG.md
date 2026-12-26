@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add share buttons for the owner of a listing, put photos and publishing before the long form, and correct the highest number of views (ADR-0156)
 - Add invitations to publish on the home page and in empty lists, and a sign-in link in the header and menu (ADR-0155)
 - Add suggestions to searches that find nothing: which condition to drop, and listings without it (ADR-0154)
 - Fix logs that could fill the server's disk (ADR-0153)
