@@ -1,6 +1,11 @@
 "use client";
 
-export default function GlobalError() {
+import { useEffect } from "react";
+import { reportFailedPage } from "@/lib/pageErrors";
+
+export default function GlobalError({ error }: { error: Error }) {
+  useEffect(() => reportFailedPage(error), [error]);
+
   return (
     <html lang="ar" dir="rtl">
       <head>

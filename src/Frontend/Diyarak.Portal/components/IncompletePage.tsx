@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { rememberEarlyPress } from "@/lib/earlyPress";
 import { olderBrowsers } from "@/lib/olderBrowsers";
+import { reportPageErrors } from "@/lib/pageErrors";
 
 /**
  * Runs before the files of the page arrive. The map's files are asked for later, carry data-webpack,
@@ -20,7 +21,7 @@ export async function IncompletePage() {
 
   return (
     <>
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `${olderBrowsers};${watch};${theme};${rememberEarlyPress}` }} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `${olderBrowsers};${reportPageErrors};${watch};${theme};${rememberEarlyPress}` }} />
       <div className="incomplete-page" role="alert" hidden>
         <p>لم تصل كل ملفات الصفحة، وقد لا تستجيب بعض الأزرار.</p>
         {/* An empty address is the page itself. */}
