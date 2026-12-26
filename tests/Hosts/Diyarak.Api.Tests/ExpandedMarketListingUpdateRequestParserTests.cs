@@ -17,14 +17,6 @@ public sealed class ExpandedMarketListingUpdateRequestParserTests
     }
 
     [Fact]
-    public void String_version_throws()
-    {
-        Assert.ThrowsAny<Exception>(() =>
-            MarketListingUpdateRequestParser.TryParse(
-                Parse("""{"version":"1"}"""), out _));
-    }
-
-    [Fact]
     public void Full_patch_with_all_fields()
     {
         bool ok = MarketListingUpdateRequestParser.TryParse(

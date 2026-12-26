@@ -220,10 +220,12 @@ internal static class MarketPropertyCreateRequestParser
             !element.TryGetProperty(
                 "latitude",
                 out JsonElement latitudeElement) ||
+            latitudeElement.ValueKind != JsonValueKind.Number ||
             !latitudeElement.TryGetDouble(out double latitude) ||
             !element.TryGetProperty(
                 "longitude",
                 out JsonElement longitudeElement) ||
+            longitudeElement.ValueKind != JsonValueKind.Number ||
             !longitudeElement.TryGetDouble(out double longitude))
         {
             return false;
@@ -258,6 +260,7 @@ internal static class MarketPropertyCreateRequestParser
             !element.TryGetProperty(
                 "value",
                 out JsonElement valueElement) ||
+            valueElement.ValueKind != JsonValueKind.Number ||
             !valueElement.TryGetDecimal(out decimal value) ||
             value < 0m ||
             !TryParseEnum(
@@ -323,7 +326,8 @@ internal static class MarketPropertyCreateRequestParser
             return true;
         }
 
-        if (!element.TryGetDecimal(out decimal parsed) ||
+        if (element.ValueKind != JsonValueKind.Number ||
+            !element.TryGetDecimal(out decimal parsed) ||
             parsed < 0m)
         {
             return false;
@@ -348,7 +352,8 @@ internal static class MarketPropertyCreateRequestParser
             return true;
         }
 
-        if (!element.TryGetInt32(out int parsed) ||
+        if (element.ValueKind != JsonValueKind.Number ||
+            !element.TryGetInt32(out int parsed) ||
             parsed < minimum)
         {
             return false;
