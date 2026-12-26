@@ -101,7 +101,7 @@ export default async function HomePage() {
           <div className="container">
             <div className="section-title">
               <h2>★ إعلانات مميزة</h2>
-              <Link href="/search" aria-label="عرض كل الإعلانات المميزة">عرض الكل ←</Link>
+              <Link href="/search">عرض الكل<span className="sr-only"> من الإعلانات المميزة</span> ←</Link>
             </div>
             <div className="grid">
               {featured.map((listing) => (
@@ -136,7 +136,7 @@ export default async function HomePage() {
         <div className="container">
           <div className="section-title">
             <h2>أحدث الإعلانات</h2>
-            <Link href="/search" aria-label="عرض كل الإعلانات الأحدث">عرض الكل ←</Link>
+            <Link href="/search">عرض الكل<span className="sr-only"> من أحدث الإعلانات</span> ←</Link>
           </div>
           {listings === null ? (
             <div className="empty">تعذر تحميل الإعلانات حالياً. حاول مرة أخرى بعد قليل.</div>

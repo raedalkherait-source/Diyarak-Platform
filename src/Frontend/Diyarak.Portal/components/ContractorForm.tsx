@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useShownAnswer } from "@/lib/formErrors";
 import { keepInput } from "@/lib/keepInput";
 import { createContractor, updateContractor, type ContractorFormState } from "@/app/my/actions";
 import { contractorSpecialtyLabels, governorateLabels } from "@/lib/labels";
@@ -22,9 +23,10 @@ export interface OwnerContractor {
 export function ContractorForm({ existing }: { existing: OwnerContractor | null }) {
   const action = existing ? updateContractor.bind(null, existing.id) : createContractor;
   const [state, formAction, pending] = useActionState<ContractorFormState, FormData>(action, {});
+  const form = useShownAnswer(state);
 
   return (
-    <form action={formAction} onSubmit={keepInput(formAction)} className="form-stack">
+    <form ref={form} action={formAction} onSubmit={keepInput(formAction)} className="form-stack">
       {existing ? <input type="hidden" name="version" value={existing.version} /> : null}
       {state.status === "error" && <p className="form-error" role="alert">{state.message}</p>}
       {state.status === "saved" && <p className="form-success" role="status">{state.message}</p>}

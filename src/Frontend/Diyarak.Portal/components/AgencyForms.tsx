@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import { requestAgencyVerification, saveAgency, type AgencyFormState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import type { OwnerAgency } from "@/lib/agency";
+import { keepInput } from "@/lib/keepInput";
+import { useShownAnswer } from "@/lib/formErrors";
 import { governorateLabels } from "@/lib/labels";
 
 export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
@@ -11,11 +13,12 @@ export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
     (previous, form) => saveAgency(agency?.version ?? null, previous, form),
     {},
   );
+  const answered = useShownAnswer(state);
   const value = (name: keyof OwnerAgency & string) =>
     state.values?.[name] ?? (agency ? String(agency[name] ?? "") : "");
 
   return (
-    <form action={action} className="listing-form" noValidate>
+    <form ref={answered} action={action} onSubmit={keepInput(action)} className="listing-form" noValidate>
       {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
       <div className="form-grid">
         <label className="field wide">
@@ -52,9 +55,10 @@ export function VerificationRequestForm({ agency }: { agency: OwnerAgency }) {
     (previous, form) => requestAgencyVerification(agency.version, previous, form),
     {},
   );
+  const answered = useShownAnswer(state);
 
   return (
-    <form action={action} className="listing-form" noValidate>
+    <form ref={answered} action={action} onSubmit={keepInput(action)} className="listing-form" noValidate>
       {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
       <label className="field">
         رقم السجل التجاري أو ترخيص المكتب *

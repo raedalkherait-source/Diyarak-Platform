@@ -110,7 +110,7 @@ export default async function PricesPage({
                 </Link>
               )}
             </h2>
-            <div className="table-wrap">
+            <div className="table-wrap" role="region" aria-label={`جدول أسعار ${isDistrict ? area : label(governorateLabels, area)}`} tabIndex={0}>
               <table className="price-table">
                 <caption className="sr-only">أسعار العقارات في {isDistrict ? area : label(governorateLabels, area)}</caption>
                 <thead>
