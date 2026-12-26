@@ -59,8 +59,8 @@ describe("a search without results", () => {
 
   it("says that there are no listings when nothing was asked for", async () => {
     const html = await render({});
-    expect(html).toContain("لا توجد إعلانات منشورة حالياً");
-    expect(links(html)).toEqual([]);
+    expect(html).toContain("لا توجد إعلانات منشورة بعد");
+    expect(html).toContain('href="/my/new"');
     expect(api.searchListings).not.toHaveBeenCalled();
   });
 

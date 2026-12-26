@@ -72,7 +72,11 @@ export default async function ContractorsPage({
       </div>
 
       {items.length === 0 ? (
-        <div className="empty">لا يوجد مقاولون مسجلون حالياً بهذا التصنيف.</div>
+        <div className="empty">
+          <p>{governorate || specialty ? "لا يوجد مقاولون مسجلون حالياً بهذا التصنيف." : "لا يوجد مقاولون مسجلون بعد."}</p>
+          <p>هل أنت مقاول؟ أضف نفسك إلى الدليل.</p>
+          <Link className="button" href="/my/contractor" prefetch={false}>انضم إلى الدليل</Link>
+        </div>
       ) : (
         <div className="contractor-grid">
           {items.map((c) => (

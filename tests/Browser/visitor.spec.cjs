@@ -61,3 +61,19 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await page.waitForURL((url) => url.pathname === "/search" && !url.searchParams.has("bedroomCountMin"));
   await expect(page.locator(".results-count")).toBeVisible();
 });
+
+test("an owner on a phone finds where to add a listing, and gets there after signing in", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.locator(".invitation").getByRole("link", { name: "أضف إعلانك" }).click();
+  await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("next") === "/my/new");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /القائمة/ }).click();
+  const menu = page.getByRole("navigation", { name: "القائمة الرئيسية" });
+  await expect(menu.getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", "/login");
+  await menu.getByRole("link", { name: "أضف إعلانك" }).click();
+  await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("next") === "/my/new");
+  await signIn(page, undefined, "/my/new");
+  await expect(page.getByRole("heading", { name: "إعلان جديد" })).toBeVisible();
+});

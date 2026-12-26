@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddListingInvitation, AddListingLink } from "@/components/AddListing";
 import { ListingCard } from "@/components/ListingCard";
 import { Options } from "@/components/Options";
 import { SearchHistory } from "@/components/SearchHistory";
@@ -76,6 +77,8 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <AddListingInvitation />
+
       <section className="section">
         <div className="container">
           <h2 className="sr-only">خدمات ديارك</h2>
@@ -141,7 +144,10 @@ export default async function HomePage() {
           {listings === null ? (
             <div className="empty">تعذر تحميل الإعلانات حالياً. حاول مرة أخرى بعد قليل.</div>
           ) : listings.length === 0 ? (
-            <div className="empty">لا توجد إعلانات منشورة بعد.</div>
+            <div className="empty">
+              <p>لا توجد إعلانات منشورة بعد. كن أول من ينشر.</p>
+              <AddListingLink />
+            </div>
           ) : (
             <div className="grid">
               {listings.map((listing) => (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddListingLink } from "@/components/AddListing";
 import { ListingCard } from "@/components/ListingCard";
 import { searchListings } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
@@ -25,8 +26,8 @@ export async function NoResults({ params, page }: { params: RawSearchParams; pag
   if (!closest)
     return (
       <div className="empty">
-        <p>{filtered ? "لا توجد نتائج مطابقة، ولا إعلانات قريبة من بحثك حالياً." : "لا توجد إعلانات منشورة حالياً."}</p>
-        {filtered ? <Link className="button secondary" href="/search">كل الإعلانات</Link> : null}
+        <p>{filtered ? "لا توجد نتائج مطابقة، ولا إعلانات قريبة من بحثك حالياً." : "لا توجد إعلانات منشورة بعد. كن أول من ينشر."}</p>
+        {filtered ? <Link className="button secondary" href="/search">كل الإعلانات</Link> : <AddListingLink />}
       </div>
     );
 

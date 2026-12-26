@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { AddListingLink } from "@/components/AddListing";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -81,9 +82,14 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
               );
             })}
             <hr className="mobile-nav-divider" />
-            <Link href={signedIn ? "/my" : "/login"} className="mobile-nav-link mobile-nav-cta">
-              {signedIn ? "إعلاناتي" : "أضف إعلانك"}
-            </Link>
+            {signedIn ? (
+              <Link href="/my" className="mobile-nav-link mobile-nav-cta">إعلاناتي</Link>
+            ) : (
+              <>
+                <AddListingLink className="mobile-nav-link mobile-nav-cta" />
+                <Link href="/login" className="mobile-nav-link">تسجيل الدخول</Link>
+              </>
+            )}
           </nav>
         </div>
       )}

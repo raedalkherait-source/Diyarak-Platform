@@ -61,7 +61,11 @@ export default async function ProjectsPage({
       </div>
 
       {!data || data.items.length === 0 ? (
-        <div className="empty">لا توجد مشاريع حالياً.</div>
+        <div className="empty">
+          <p>{params.governorate ? "لا توجد مشاريع في هذه المحافظة حالياً." : "لا توجد مشاريع بعد."}</p>
+          <p>هل لديك مكتب عقاري؟ أضف مشاريعه هنا.</p>
+          <Link className="button" href="/my/projects" prefetch={false}>أضف مشروعاً</Link>
+        </div>
       ) : (
         <>
           <div className="project-grid">
