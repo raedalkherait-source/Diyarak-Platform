@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix eight known vulnerabilities by updating Next.js, and watch the portal's packages every day (ADR-0169)
 - Add a list for moderators of the pages that failed in visitors' browsers (ADR-0168)
 - Fix signing in, new listings, the comparison and the layout on phones without updates (ADR-0167)
 - Fix pages that keep old texts or fail while the browser translates them (ADR-0166)
