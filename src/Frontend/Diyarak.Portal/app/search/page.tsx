@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FiltersDisclosure } from "@/components/FiltersDisclosure";
 import { ListingCard } from "@/components/ListingCard";
 import { ResultsMap } from "@/components/ListingMaps";
+import { NoResults } from "@/components/NoResults";
 import { SaveSearchButton } from "@/components/SaveSearchButton";
 import { getSessionToken } from "@/lib/session";
 import { mapConfig } from "@/lib/map";
@@ -14,7 +15,6 @@ import {
   categoryLabels,
   finishingLevelLabels,
   governorateLabels,
-  label,
   legalTitleLabels,
   transactionIntentLabels,
 } from "@/lib/labels";
@@ -23,20 +23,13 @@ import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, sor
 import { SearchRecorder } from "@/components/SearchHistory";
 import { CurrencyToggle } from "@/components/CurrencyToggle";
 import type { PublicListingPage } from "@/lib/types";
+import { describeSearch } from "@/lib/widerSearch";
 
 type Props = { searchParams: Promise<RawSearchParams> };
 
-function describe(params: RawSearchParams): string {
-  const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
-  const category = label(categoryLabels, firstValue(params.propertyCategory)) || "عقارات";
-  const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
-  if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ");
-  return [category, intent, "في", place].filter(Boolean).join(" ");
-}
-
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = await searchParams;
-  const title = describe(params);
+  const title = describeSearch(params);
   return {
     title,
     alternates: { canonical: "/search" },
@@ -82,7 +75,7 @@ export default async function SearchPage({ searchParams }: Props) {
         <span>›</span>
         <span>البحث</span>
       </nav>
-      {activeFilters > 0 && <SearchRecorder query={searchQuery} label={describe(params)} />}
+      {activeFilters > 0 && <SearchRecorder query={searchQuery} label={describeSearch(params)} />}
       <FiltersDisclosure activeCount={activeFilters}>
       <form className="filters" action="/search" method="get" aria-label="تصفية النتائج">
         <h2>تصفية النتائج</h2>
@@ -166,7 +159,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
       <section>
         <div className="results-header">
-          <h1>{describe(params)}</h1>
+          <h1>{describeSearch(params)}</h1>
           <CurrencyToggle />
           {result && result.items.length > 0 ? (
             <span className="results-count" role="status" aria-live="polite">
@@ -176,7 +169,7 @@ export default async function SearchPage({ searchParams }: Props) {
           ) : page > 1 ? <span className="notice">الصفحة {page}</span> : null}
           <SaveSearchButton
             query={savedSearchQuery(params)}
-            name={describe(params)}
+            name={describeSearch(params)}
             signedIn={Boolean(await getSessionToken())}
             returnTo={savedSearchHref(savedSearchQuery(params))}
           />
@@ -195,7 +188,7 @@ export default async function SearchPage({ searchParams }: Props) {
             {parseBbox(firstValue(params.bbox)) ? (
               <ResultsMap config={mapConfig()} markers={[]} query={savedSearchQuery(params)} area={parseBbox(firstValue(params.bbox))} />
             ) : null}
-            <div className="empty">لا توجد نتائج مطابقة. جرّب توسيع البحث.</div>
+            <NoResults params={params} page={page} />
           </>
         ) : (
           <>

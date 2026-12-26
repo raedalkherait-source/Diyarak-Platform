@@ -44,3 +44,20 @@ test("a visitor's buttons say what happened when the server does not answer", as
   await expect(page.getByRole("link", { name: "للحفظ والمقارنة" })).toBeVisible();
   await expect(page.getByText("لم تعد متاحة: «إعلان 1»")).toBeVisible();
 });
+
+test("a search that finds nothing leads to what is there", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أقرب ما يوجد");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto("/search?bedroomCountMin=50&sort=newest");
+  await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "أقرب ما يوجد" }).or(page.getByRole("link", { name: /أقرب ما يوجد/ })).first()).toBeVisible();
+  await page.getByRole("link", { name: /^بلا «غرف النوم: 50 على الأقل»/ }).click();
+  await page.waitForURL((url) => url.pathname === "/search" && !url.searchParams.has("bedroomCountMin"));
+  await expect(page.locator(".results-count")).toBeVisible();
+});
