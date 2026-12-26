@@ -22,4 +22,6 @@ public sealed record CreatePropertyCommand(
     LegalTitleType? LegalTitleType = null,
     FinishingLevel? FinishingLevel = null,
     int? FloorNumber = null,
-    int? BuildingFloorCount = null);
+    int? BuildingFloorCount = null,
+    // Chosen by the sender, so that sending again does not add a second one (ADR-0140).
+    Guid? PropertyId = null);

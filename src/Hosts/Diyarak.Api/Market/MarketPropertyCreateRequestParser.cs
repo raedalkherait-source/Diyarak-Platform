@@ -6,6 +6,23 @@ namespace Diyarak.Api.Market;
 
 internal static class MarketPropertyCreateRequestParser
 {
+    private static bool TryParseOptionalIdentifier(
+        JsonElement request,
+        string name,
+        out Guid? identifier)
+    {
+        identifier = null;
+
+        if (!request.TryGetProperty(name, out JsonElement element) || element.ValueKind == JsonValueKind.Null)
+            return true;
+
+        if (element.ValueKind != JsonValueKind.String || !element.TryGetGuid(out Guid value) || value == Guid.Empty)
+            return false;
+
+        identifier = value;
+        return true;
+    }
+
     internal static bool TryParse(
         JsonElement request,
         out CreatePropertyCommand command)
@@ -96,7 +113,11 @@ internal static class MarketPropertyCreateRequestParser
                 request,
                 "buildingFloorCount",
                 out int? buildingFloorCount,
-                minimum: 1))
+                minimum: 1) ||
+            !TryParseOptionalIdentifier(
+                request,
+                "propertyId",
+                out Guid? propertyId))
         {
             return false;
         }
@@ -120,7 +141,8 @@ internal static class MarketPropertyCreateRequestParser
             legalTitleType,
             finishingLevel,
             floorNumber,
-            buildingFloorCount);
+            buildingFloorCount,
+            propertyId);
 
         return true;
     }

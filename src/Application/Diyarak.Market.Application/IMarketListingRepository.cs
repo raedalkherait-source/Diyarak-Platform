@@ -65,6 +65,20 @@ public interface IMarketListingRepository
         MarketListing listing,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Adds nothing and answers false when the id is already in use (ADR-0140).</summary>
+    public async Task<bool> TryAddAsync(
+        MarketListing listing,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+
+        if (await FindByIdAsync(listing.Id, cancellationToken) is not null)
+            return false;
+
+        await AddAsync(listing, cancellationToken);
+        return true;
+    }
+
     public Task<bool> TrySaveAsync(
         MarketListing listing,
         long expectedVersion,

@@ -213,11 +213,21 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 httpContext);
         }
 
+        Guid? chosenListingId = null;
+        if (request.ListingId is not null)
+        {
+            if (!Guid.TryParse(request.ListingId, out Guid parsedListingId) || parsedListingId == Guid.Empty)
+                return ErrorResultMapper.ToProblemResult(CreateListingErrors.InvalidListingIdentifier, httpContext);
+
+            chosenListingId = parsedListingId;
+        }
+
         Guid actorUserId = actorAccessor.GetRequiredUserId();
 
         Result<Guid> result = await useCase.ExecuteAsync(
             propertyId,
             actorUserId,
+            chosenListingId,
             cancellationToken);
 
         if (result.IsSuccess)
@@ -508,7 +518,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
 
     internal sealed record CreateMarketListingRequest(
-        string? PropertyId);
+        string? PropertyId,
+        string? ListingId = null);
 
     internal sealed record CreateMarketListingResponse(
         Guid ListingId,

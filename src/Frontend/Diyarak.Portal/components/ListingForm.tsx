@@ -10,8 +10,16 @@ import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { useFormAction } from "@/lib/formAction";
 
+/** The ids of what this form will save, the same however often it is sent (ADR-0140). */
+const newListingIds = () => ({ propertyId: crypto.randomUUID(), listingId: crypto.randomUUID() });
+
 export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
-  const [state, action, pending] = useFormAction<CreateListingState>(createListing, (formError, { values }) => ({ formError, values }));
+  const [ids] = useState(newListingIds);
+  const send = (previous: CreateListingState, form: FormData) => {
+    for (const [name, id] of Object.entries(ids)) form.set(name, id);
+    return createListing(previous, form);
+  };
+  const [state, action, pending] = useFormAction<CreateListingState>(send, (formError, { values }) => ({ formError, values }));
   const form = useShownAnswer(state);
   const values = state.values ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");

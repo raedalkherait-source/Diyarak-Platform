@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
 import { parseListingForm, type FormValues } from "@/lib/listingForm";
-import { managementFetch, publicPost } from "@/lib/managementApi";
+import { managementFetch, publicPost, type ManagementListing } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
 import { isListingId } from "@/lib/contact";
@@ -23,20 +23,32 @@ export async function createListing(_state: CreateListingState, form: FormData):
   if (!parsed.ok) return { errors: parsed.errors, values: parsed.values };
 
   const { property, listing } = parsed.draft;
+  // The form chose these, so that sending it again finds what the first time saved (ADR-0140).
+  const propertyId = String(form.get("propertyId") ?? "");
+  const listingId = String(form.get("listingId") ?? "");
+  if (!isListingId(propertyId) || !isListingId(listingId)) return { formError: "حدّث الصفحة وحاول مجدداً.", values: parsed.values };
+  const failed = ({ code, status }: { code: string | null; status: number }) => ({ formError: errorMessage(code, status), values: parsed.values });
 
-  const createdProperty = await managementFetch<{ propertyId: string }>("/api/market/properties", {
-    method: "POST",
-    json: property,
-  });
-  if (!createdProperty.ok) return { formError: errorMessage(createdProperty.code, createdProperty.status), values: parsed.values };
+  const createdProperty = await managementFetch("/api/market/properties", { method: "POST", json: { ...property, propertyId } });
+  if (!createdProperty.ok) {
+    if (createdProperty.code !== "market.property.identifier_taken") return failed(createdProperty);
 
-  const createdListing = await managementFetch<{ listingId: string; version: number }>("/api/market/listings", {
-    method: "POST",
-    json: { propertyId: createdProperty.value.propertyId },
-  });
-  if (!createdListing.ok) return { formError: errorMessage(createdListing.code, createdListing.status), values: parsed.values };
+    const saved = await managementFetch<ManagementListing>(`/api/market/listings/${listingId}`);
+    // Published in the meantime, perhaps from another tab: leave it as it is, and show it.
+    if (saved.ok && saved.value.status !== "Draft") redirect(`/my/listings/${listingId}`);
 
-  const { listingId, version } = createdListing.value;
+    const stored = await managementFetch<{ version: number }>(`/api/market/properties/${propertyId}`);
+    if (!stored.ok) return failed(stored);
+    const replaced = await managementFetch(`/api/market/properties/${propertyId}`, { method: "PUT", json: { ...property, version: stored.value.version } });
+    if (!replaced.ok) return failed(replaced);
+  }
+
+  let draft = await managementFetch<{ version: number }>("/api/market/listings", { method: "POST", json: { propertyId, listingId } });
+  if (!draft.ok && draft.code === "market.listing.identifier_taken")
+    draft = await managementFetch<{ version: number }>(`/api/market/listings/${listingId}`);
+  if (!draft.ok) return failed(draft);
+
+  const { version } = draft.value;
   const patch = { version, context: listing.context, headline: listing.headline, price: listing.price };
 
   let notice = "created";
@@ -51,7 +63,7 @@ export async function createListing(_state: CreateListingState, form: FormData):
     updated = await managementFetch(`/api/market/listings/${listingId}`, { method: "PATCH", json: patch });
   }
 
-  if (!updated.ok) return { formError: errorMessage(updated.code, updated.status), values: parsed.values };
+  if (!updated.ok) return failed(updated);
 
   revalidatePath("/my");
   redirect(`/my/listings/${listingId}?notice=${notice}`);
