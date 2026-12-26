@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Accounts;
 using Diyarak.Market.Company;
+using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -120,6 +121,10 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.PhoneAccounts
                 .Where(account => account.UserId == userId)
                 .ToListAsync(cancellationToken));
+
+        // Repeats the deletion if a restored backup brings the account back (ADR-0164).
+        if (!await _context.ErasedAccounts.AnyAsync(erased => erased.UserId == userId, cancellationToken))
+            _context.ErasedAccounts.Add(new ErasedAccountRecord { UserId = userId });
 
         try
         {

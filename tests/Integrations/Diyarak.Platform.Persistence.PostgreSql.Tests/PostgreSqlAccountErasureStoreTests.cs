@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Accounts;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -10,6 +11,58 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Tests;
 public sealed class PostgreSqlAccountErasureStoreTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task An_account_that_came_back_is_found_and_can_be_erased_again()
+    {
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        Guid returned = Guid.NewGuid();
+        Seed(context, returned, "+963911111111", amount: 10);
+        Seed(context, Guid.NewGuid(), "+963922222222", amount: 20);
+        context.ErasedAccounts.AddRange(new ErasedAccountRecord { UserId = returned }, new ErasedAccountRecord { UserId = Guid.NewGuid() });
+        await context.SaveChangesAsync();
+        var query = new PostgreSqlReturnedAccountQuery(context);
+
+        Assert.Equal([returned], await query.ListAsync(10));
+        Assert.Equal(AccountErasureStatus.Erased, (await new PostgreSqlAccountErasureStore(context).EraseAsync(returned)).Status);
+        Assert.Empty(await query.ListAsync(10));
+        Assert.Equal(2, await context.ErasedAccounts.CountAsync());
+    }
+
+    [Fact]
+    public async Task An_owner_who_came_back_with_an_agency_is_erased_with_it()
+    {
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        Guid owner = Guid.NewGuid();
+        Guid other = Guid.NewGuid();
+        foreach ((Guid user, string phone) in ((Guid, string)[])[(owner, "+963911111111"), (other, "+963922222222")])
+        {
+            Seed(context, user, phone, amount: 10);
+            context.MarketAgencies.Add(new MarketAgencyRecord { Id = Guid.NewGuid(), OwnerUserId = user, Version = 3, Name = "مكتب", City = "دمشق" });
+        }
+
+        context.ErasedAccounts.Add(new ErasedAccountRecord { UserId = owner });
+        await context.SaveChangesAsync();
+        var useCase = new RepeatErasuresUseCase(
+            new PostgreSqlReturnedAccountQuery(context),
+            new PostgreSqlAgencyRepository(context),
+            new PostgreSqlAgencyClosureStore(context),
+            new DeleteAccountUseCase(new PostgreSqlAccountErasureStore(context), new PhotoFileRemover(new PostgreSqlPhotoFileDeletionStore(context), new NoStorage())));
+
+        Assert.Equal(new RepeatedErasures(1, 0), await useCase.ExecuteAsync(10));
+        Assert.Equal(new RepeatedErasures(0, 0), await useCase.ExecuteAsync(10));
+        Assert.Equal([other], await context.PhoneAccounts.Select(row => row.UserId).ToListAsync());
+        Assert.Equal([other], await context.MarketAgencies.Select(row => row.OwnerUserId).ToListAsync());
+    }
+
+    private sealed class NoStorage : IListingPhotoStorage
+    {
+        public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
 
     [Fact]
     public async Task Erase_removes_every_row_of_the_user_and_keeps_other_users_data()
@@ -41,6 +94,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
+            Assert.Equal([user], await context.ErasedAccounts.Select(row => row.UserId).ToListAsync());
             Assert.Equal([mine.PhotoKey], await context.MarketPhotoFileDeletions.Select(queued => queued.StorageKey).ToListAsync());
             Assert.Equal([other], await context.PhoneAccounts.Select(row => row.UserId).ToListAsync());
             Assert.Equal(["+963922222222"], await context.PhoneVerificationChallenges.Select(row => row.PhoneNumber).ToListAsync());

@@ -22,6 +22,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.ErasedAccountRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_erased_accounts");
+
+                    b.ToTable("erased_accounts", "identity");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.ExternalIdentityMappingRecord", b =>
                 {
                     b.Property<string>("Issuer")

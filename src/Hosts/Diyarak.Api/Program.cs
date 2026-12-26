@@ -9,6 +9,7 @@ using Diyarak.Api.OwnerNotices;
 using Diyarak.Api.Payments;
 using Diyarak.Api.PhotoFiles;
 using Diyarak.Api.RateLimiting;
+using Diyarak.Api.ReturnedAccounts;
 using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
@@ -156,6 +157,7 @@ builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
 builder.Services.AddSignInDataCleanup(builder.Configuration);
 builder.Services.AddListingExpiry(builder.Configuration);
 builder.Services.AddPhotoFileCleanup(builder.Configuration);
+builder.Services.AddReturnedAccountErasure();
 
 builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 string mediaRoot = builder.Configuration["Media:FileSystem:RootPath"]
