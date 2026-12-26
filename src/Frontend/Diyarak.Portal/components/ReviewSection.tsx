@@ -7,22 +7,33 @@ import { ReportForm } from "@/components/ReportForm";
 import { reviewReportReasonLabels } from "@/lib/moderation";
 import { useFormAction } from "@/lib/formAction";
 
-function StarRating({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
+function StarRating({ value }: { value: number }) {
   return (
-    <span className="star-rating" role={onChange ? "radiogroup" : "img"} aria-label={`${value} من 5 نجوم`}>
+    <span className="star-rating" role="img" aria-label={`${value} من 5 نجوم`}>
       {[1, 2, 3, 4, 5].map((star) => (
-        <span
-          key={star}
-          className={`star ${star <= value ? "filled" : ""} ${onChange ? "interactive" : ""}`}
-          onClick={() => onChange?.(star)}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onChange?.(star))}
-          role={onChange ? "radio" : undefined}
-          aria-checked={onChange ? star === value : undefined}
-          aria-label={onChange ? `${star} ${star === 1 ? "نجمة" : "نجوم"}` : undefined}
-          tabIndex={onChange ? 0 : undefined}
-        >
-          {star <= value ? "★" : "☆"}
-        </span>
+        <span key={star} className={`star ${star <= value ? "filled" : ""}`}>{star <= value ? "★" : "☆"}</span>
+      ))}
+    </span>
+  );
+}
+
+/** Radio buttons behind the stars, so that the arrow keys work as people expect (ADR-0149). */
+function StarChoice({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <span className="star-rating" role="radiogroup" aria-label="تقييمك">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <label key={star} className={`star interactive ${star <= value ? "filled" : ""}`}>
+          <input
+            type="radio"
+            name="rating"
+            value={star}
+            className="sr-only"
+            checked={star === value}
+            onChange={() => onChange(star)}
+            aria-label={["نجمة واحدة", "نجمتان", "3 نجوم", "4 نجوم", "5 نجوم"][star - 1]}
+          />
+          <span aria-hidden="true">{star <= value ? "★" : "☆"}</span>
+        </label>
       ))}
     </span>
   );
@@ -63,10 +74,9 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
         <form action={action} onSubmit={keepInput(action)} className="review-form">
           <input type="hidden" name="subjectId" value={subjectId} />
           <input type="hidden" name="subjectType" value={subjectType} />
-          <input type="hidden" name="rating" value={rating} />
           <div className="review-field">
             <span className="review-label">تقييمك:</span>
-            <StarRating value={rating} onChange={setRating} />
+            <StarChoice value={rating} onChange={setRating} />
           </div>
           <div className="review-field">
             <label htmlFor="review-comment">تعليق (اختياري):</label>
