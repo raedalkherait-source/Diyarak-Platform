@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix a pressed link sometimes doing nothing until it was pressed again (ADR-0165)
+- Fix deleted accounts, signed-out devices and removed moderators coming back with a restored backup (ADR-0164)
 - Add a message a week before an agency's package ends, one message instead of many for listings to confirm, and buttons to confirm or resume them together (ADR-0163)
 - Fix a signed-out device keeping its access for up to an hour, and saved agencies, contractors and projects answering with their old version (ADR-0162)
 - Fix public pages failing for everyone when a contractor or project was stored with a reserved word as its governorate, and errors after a double press on payments, photos, reviews and moderators (ADR-0161)
