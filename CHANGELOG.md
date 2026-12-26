@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add tests of migrations, queries and locks against a PostgreSQL server (ADR-0134)
 - Fix simultaneous requests passing the listing quota and the limit of sign-in messages per number (ADR-0133)
 - Fix listings being repeated when an import file is uploaded again (ADR-0132)
 - Add importing listings from Excel workbooks (.xlsx) without saving them as CSV (ADR-0131)
