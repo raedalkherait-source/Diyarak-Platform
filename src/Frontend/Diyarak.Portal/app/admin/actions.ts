@@ -1,125 +1,142 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { ActionAnswer } from "@/components/ActionForm";
+import { errorMessage } from "@/lib/errors";
 import { isListingId } from "@/lib/contact";
 import { managementFetch } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
 
+const outdated: ActionAnswer = { error: "حدّث الصفحة وحاول مجدداً." };
+const noteMissing: ActionAnswer = { error: "اكتب السبب أولاً." };
+
+/** The page stays as it is after a failure: with a refresh, the item could leave the list with its message. */
+function failure(result: { status: number; code: string | null }): ActionAnswer {
+  return { error: result.status === 403 ? "لم يعد حسابك مشرفاً." : errorMessage(result.code, result.status) };
+}
+
 const actions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports", "approve", "reject"]);
 const actionsWithNote = new Set(["suspend", "keep-suspended", "reject"]);
 
-export async function moderate(listingId: string, form: FormData): Promise<void> {
+export async function moderate(listingId: string, form: FormData): Promise<ActionAnswer> {
   const action = String(form.get("action") ?? "");
   const note = String(form.get("note") ?? "").trim();
-  if (!isListingId(listingId) || !actions.has(action)) return;
-  if (actionsWithNote.has(action) && (note.length === 0 || note.length > 500)) return;
+  if (!isListingId(listingId) || !actions.has(action)) return outdated;
+  if (actionsWithNote.has(action) && (note.length === 0 || note.length > 500)) return noteMissing;
 
-  await managementFetch(`/api/moderation/listings/${listingId}/${action}`, {
+  const result = await managementFetch(`/api/moderation/listings/${listingId}/${action}`, {
     method: "POST",
     json: actionsWithNote.has(action) ? { note } : {},
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath("/admin");
   revalidatePath(`/admin/listings/${listingId}`);
   // Approving, suspending and reinstating add a listing to search results or take it out.
   refreshPublicPages();
+  return {};
 }
 
 const agencyDecisions = new Set(["verify", "reject"]);
 
-export async function decideAgency(agencyId: string, form: FormData): Promise<void> {
+export async function decideAgency(agencyId: string, form: FormData): Promise<ActionAnswer> {
   const decision = String(form.get("decision") ?? "");
   const note = String(form.get("note") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(agencyId) || !agencyDecisions.has(decision)) return;
-  if (decision === "reject" && (note.length === 0 || note.length > 500)) return;
+  if (!/^[0-9a-f-]{36}$/i.test(agencyId) || !agencyDecisions.has(decision)) return outdated;
+  if (decision === "reject" && (note.length === 0 || note.length > 500)) return noteMissing;
 
-  await managementFetch(`/api/moderation/agencies/${agencyId}/${decision}`, {
+  const result = await managementFetch(`/api/moderation/agencies/${agencyId}/${decision}`, {
     method: "POST",
     json: decision === "reject" ? { note } : {},
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath("/admin");
   // The badge appears on every listing of the agency.
   refreshPublicPages();
+  return {};
 }
 
 const paymentDecisions = new Set(["confirm", "reject"]);
 
-export async function decidePayment(orderId: string, form: FormData): Promise<void> {
+export async function decidePayment(orderId: string, form: FormData): Promise<ActionAnswer> {
   const decision = String(form.get("decision") ?? "");
   const note = String(form.get("note") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(orderId) || !paymentDecisions.has(decision)) return;
-  if (decision === "reject" && (note.length === 0 || note.length > 300)) return;
+  if (!/^[0-9a-f-]{36}$/i.test(orderId) || !paymentDecisions.has(decision)) return outdated;
+  if (decision === "reject" && (note.length === 0 || note.length > 300)) return noteMissing;
 
-  await managementFetch(`/api/moderation/payments/${orderId}/${decision}`, {
+  const result = await managementFetch(`/api/moderation/payments/${orderId}/${decision}`, {
     method: "POST",
     json: decision === "reject" ? { note } : {},
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath("/admin");
   // A confirmed payment changes search order and badges.
   refreshPublicPages();
+  return {};
 }
 
-export async function assignPackage(agencyId: string, form: FormData): Promise<void> {
+export async function assignPackage(agencyId: string, form: FormData): Promise<ActionAnswer> {
   const listingQuota = Number(form.get("listingQuota") ?? "0");
   const durationDays = Number(form.get("durationDays") ?? "0");
   const note = String(form.get("note") ?? "").trim() || null;
-  if (!/^[0-9a-f-]{36}$/i.test(agencyId)) return;
-  if (!Number.isInteger(listingQuota) || listingQuota <= 0) return;
-  if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return;
-  if (note && note.length > 500) return;
+  if (!/^[0-9a-f-]{36}$/i.test(agencyId)) return outdated;
+  if (!Number.isInteger(listingQuota) || listingQuota <= 0) return outdated;
+  if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return outdated;
+  if (note && note.length > 500) return outdated;
 
-  await managementFetch(`/api/moderation/agencies/${agencyId}/packages`, {
+  const result = await managementFetch(`/api/moderation/agencies/${agencyId}/packages`, {
     method: "POST",
     json: { listingQuota, durationDays, note },
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath(`/admin/agencies/${agencyId}`);
   revalidatePath("/admin/agencies");
+  return {};
 }
 
-export async function revokePackage(agencyId: string, packageId: string, form: FormData): Promise<void> {
+export async function revokePackage(agencyId: string, packageId: string, form: FormData): Promise<ActionAnswer> {
   const uuid = /^[0-9a-f-]{36}$/i;
-  if (!uuid.test(agencyId) || !uuid.test(packageId) || form.get("confirm") !== "on") return;
+  if (!uuid.test(agencyId) || !uuid.test(packageId) || form.get("confirm") !== "on") return outdated;
 
-  await managementFetch(`/api/moderation/agencies/${agencyId}/packages/${packageId}`, {
+  const result = await managementFetch(`/api/moderation/agencies/${agencyId}/packages/${packageId}`, {
     method: "DELETE",
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath(`/admin/agencies/${agencyId}`);
   revalidatePath("/admin/agencies");
+  return {};
 }
 
-export async function removeReview(reviewId: string, form: FormData): Promise<void> {
+export async function removeReview(reviewId: string, form: FormData): Promise<ActionAnswer> {
   const note = String(form.get("note") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(reviewId) || note.length === 0 || note.length > 500) return;
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId) || note.length === 0 || note.length > 500) return noteMissing;
 
-  await managementFetch(`/api/moderation/reviews/${reviewId}/remove`, {
+  const result = await managementFetch(`/api/moderation/reviews/${reviewId}/remove`, {
     method: "POST",
     json: { note },
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath("/admin/reviews");
   // Ratings show on agency pages, contractor cards and listings of agencies.
   refreshPublicPages();
+  return {};
 }
 
 /** Keeps a reported review and dismisses its reports (ADR-0102). The review stays public as it was. */
-export async function dismissReviewReports(reviewId: string): Promise<void> {
-  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) return;
+export async function dismissReviewReports(reviewId: string): Promise<ActionAnswer> {
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) return outdated;
 
-  await managementFetch(`/api/moderation/reviews/${reviewId}/dismiss-reports`, {
+  const result = await managementFetch(`/api/moderation/reviews/${reviewId}/dismiss-reports`, {
     method: "POST",
     allowForbidden: true,
   });
-
+  if (!result.ok) return failure(result);
   revalidatePath("/admin/reviews");
   revalidatePath("/admin");
+  return {};
 }

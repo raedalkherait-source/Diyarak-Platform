@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { logout, logoutEverywhere } from "./actions";
@@ -83,12 +84,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
           <Link className="button secondary" href="/my/contractor">ملف المقاول</Link>
           {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة</Link> : null}
           <Link className="button secondary" href="/my/settings">⚙ الإعدادات</Link>
-          <form action={logout}>
+          <ActionForm action={logout}>
             <button className="button secondary" type="submit">تسجيل الخروج</button>
-          </form>
-          <form action={logoutEverywhere}>
+          </ActionForm>
+          <ActionForm action={logoutEverywhere}>
             <button className="button secondary" type="submit">الخروج من كل الأجهزة</button>
-          </form>
+          </ActionForm>
         </div>
       </div>
 

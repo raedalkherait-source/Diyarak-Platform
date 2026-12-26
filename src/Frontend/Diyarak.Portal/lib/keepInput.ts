@@ -8,6 +8,8 @@ export function keepInput(action: (form: FormData) => void) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const pressed = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (pressed?.name) form.append(pressed.name, pressed.value);
     startTransition(() => action(form));
   };
 }

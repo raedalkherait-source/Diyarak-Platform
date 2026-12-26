@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -336,9 +337,9 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
             <p className="notice">ستُحذف المسودة وصورها وتفاصيل العقار نهائياً، ولا يمكن التراجع عن ذلك.</p>
-            <form action={deleteDraft.bind(null, id, value.version)}>
+            <ActionForm action={deleteDraft.bind(null, id, value.version)}>
               <button className="button secondary danger" type="submit">حذف المسودة نهائياً</button>
-            </form>
+            </ActionForm>
           </details>
         </section>
       ) : null}

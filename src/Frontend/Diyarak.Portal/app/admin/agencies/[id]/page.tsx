@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,7 +73,7 @@ export default async function AgencyPackagesPage({ params }: Props) {
 
           <section>
             <h2>إضافة باقة</h2>
-            <form action={assignPackage.bind(null, agency.value.agencyId)} className="panel package-form">
+            <ActionForm action={assignPackage.bind(null, agency.value.agencyId)} className="panel package-form">
               <label className="field">
                 عدد الإعلانات النشطة
                 <input name="listingQuota" type="number" inputMode="numeric" min={1} step={1} required />
@@ -86,7 +87,7 @@ export default async function AgencyPackagesPage({ params }: Props) {
                 <input name="note" maxLength={500} />
               </label>
               <button className="button" type="submit">إضافة الباقة</button>
-            </form>
+            </ActionForm>
           </section>
         </>
       )}
@@ -114,12 +115,12 @@ export default async function AgencyPackagesPage({ params }: Props) {
                     {item.note ? <p className="moderation-log-note">{item.note}</p> : null}
                   </div>
                   {state === "active" ? (
-                    <form action={revokePackage.bind(null, id, item.packageId)} className="toolbar">
+                    <ActionForm action={revokePackage.bind(null, id, item.packageId)} className="toolbar">
                       <label>
                         <input type="checkbox" name="confirm" required /> تأكيد الإلغاء
                       </label>
                       <button className="button secondary danger" type="submit">إلغاء الباقة</button>
-                    </form>
+                    </ActionForm>
                   ) : null}
                 </li>
               );

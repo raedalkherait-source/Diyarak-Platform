@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { dismissReviewReports, removeReview } from "../actions";
@@ -62,13 +63,13 @@ function ReviewSummary({ review }: { review: ShownReview }) {
 
 function RemoveForm({ reviewId }: { reviewId: string }) {
   return (
-    <form action={removeReview.bind(null, reviewId)} className="suspend-form">
+    <ActionForm action={removeReview.bind(null, reviewId)} className="suspend-form">
       <label className="field">
         سبب الحذف (لا يظهر للكاتب)
         <input name="note" required maxLength={500} />
       </label>
       <button className="button secondary danger" type="submit">حذف التقييم</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -121,9 +122,9 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
                   {review.reportCount > review.reports.length ? <p className="notice">تظهر أحدث {review.reports.length} بلاغات فقط.</p> : null}
                 </div>
                 <div className="review-report-actions">
-                  <form action={dismissReviewReports.bind(null, review.reviewId)}>
+                  <ActionForm action={dismissReviewReports.bind(null, review.reviewId)}>
                     <button className="button secondary" type="submit">إبقاء التقييم ورفض البلاغات</button>
-                  </form>
+                  </ActionForm>
                   <RemoveForm reviewId={review.reviewId} />
                 </div>
               </li>

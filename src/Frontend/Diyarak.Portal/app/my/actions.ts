@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ActionAnswer } from "@/components/ActionForm";
 import { errorMessage } from "@/lib/errors";
 import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost, type ManagementListing } from "@/lib/managementApi";
@@ -76,8 +77,10 @@ export async function logout(): Promise<void> {
   redirect("/");
 }
 
-export async function logoutEverywhere(): Promise<void> {
-  await managementFetch("/api/auth/session/logout-all", { method: "POST", json: {} });
+export async function logoutEverywhere(): Promise<ActionAnswer> {
+  const result = await managementFetch("/api/auth/session/logout-all", { method: "POST", json: {} });
+  // Whoever lost a phone has to know that it is still signed in.
+  if (!result.ok) return { error: `لم نستطع تسجيل الخروج من الأجهزة. ${errorMessage(result.code, result.status)}` };
   await clearSession();
   redirect("/login?signedOut=all");
 }
@@ -129,8 +132,8 @@ export async function deleteAccount(_state: DeleteAccountState, form: FormData):
 }
 
 /** Permanently deletes a draft listing (with its photos and, if unused, its property). */
-export async function deleteDraft(listingId: string, version: number): Promise<void> {
-  if (!isListingId(listingId) || !Number.isSafeInteger(version) || version <= 0) return;
+export async function deleteDraft(listingId: string, version: number): Promise<ActionAnswer> {
+  if (!isListingId(listingId) || !Number.isSafeInteger(version) || version <= 0) return { error: "حدّث الصفحة وحاول مجدداً." };
 
   const result = await managementFetch(`/api/market/listings/${listingId}?version=${version}`, { method: "DELETE" });
 
@@ -174,17 +177,19 @@ export async function openSavedSearch(searchId: string, href: string): Promise<v
 }
 
 /** Turns SMS alerts for a saved search on or off. */
-export async function setSavedSearchAlerts(searchId: string, enabled: boolean): Promise<void> {
-  if (!savedSearchIdPattern.test(searchId)) return;
-  await managementFetch(`/api/market/saved-searches/${searchId}/alerts`, { method: "PUT", json: { enabled } });
+export async function setSavedSearchAlerts(searchId: string, enabled: boolean): Promise<ActionAnswer> {
+  if (!savedSearchIdPattern.test(searchId)) return { error: "حدّث الصفحة وحاول مجدداً." };
+  const result = await managementFetch(`/api/market/saved-searches/${searchId}/alerts`, { method: "PUT", json: { enabled } });
   revalidatePath("/my/searches");
+  if (!result.ok) return { error: errorMessage(result.code, result.status) };
   redirect(`/my/searches?notice=${enabled ? "alerts-on" : "alerts-off"}`);
 }
 
-export async function deleteSavedSearch(searchId: string): Promise<void> {
-  if (!savedSearchIdPattern.test(searchId)) return;
-  await managementFetch(`/api/market/saved-searches/${searchId}`, { method: "DELETE" });
+export async function deleteSavedSearch(searchId: string): Promise<ActionAnswer> {
+  if (!savedSearchIdPattern.test(searchId)) return { error: "حدّث الصفحة وحاول مجدداً." };
+  const result = await managementFetch(`/api/market/saved-searches/${searchId}`, { method: "DELETE" });
   revalidatePath("/my/searches");
+  if (!result.ok && result.status !== 404) return { error: errorMessage(result.code, result.status) };
   redirect("/my/searches");
 }
 
