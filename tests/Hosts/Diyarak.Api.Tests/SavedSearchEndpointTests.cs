@@ -224,10 +224,10 @@ public sealed class SavedSearchEndpointTests
     {
         private readonly List<SavedSearch> _searches = [];
 
-        public Task AddAsync(SavedSearch search, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(SavedSearch search, CancellationToken cancellationToken = default)
         {
             _searches.Add(search);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<IReadOnlyList<SavedSearch>> ListAsync(Guid userId, CancellationToken cancellationToken = default) =>

@@ -178,7 +178,7 @@ public sealed class ContractorTests
             Task.FromResult<IReadOnlyList<Contractor>>([.. Items
                 .Where(c => c.IsPublished && (governorate == null || c.Governorate == governorate) && (!specialty.HasValue || c.Specialty == specialty.Value))
                 .Skip(offset).Take(take)]);
-        public Task AddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.CompletedTask; }
+        public Task<bool> TryAddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.FromResult(true); }
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken ct = default)
         {
             int idx = Items.FindIndex(c => c.Id == contractor.Id);

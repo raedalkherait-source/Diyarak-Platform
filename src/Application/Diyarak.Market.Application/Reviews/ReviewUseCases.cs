@@ -15,7 +15,11 @@ public interface IReviewRepository
 
     public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
-    public Task AddAsync(Review review, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Returns <see langword="false"/>, and keeps nothing, when the author already reviewed the subject. The caller has looked before, but
+    /// two requests at the same moment both find nothing (ADR-0160).
+    /// </summary>
+    public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default);
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
@@ -86,8 +90,9 @@ public sealed class CreateReviewUseCase(
             return Result.Failure<Review>(ReviewErrors.InvalidRequest);
         }
 
-        await reviews.AddAsync(review, cancellationToken);
-        return Result<Review>.Success(review);
+        return await reviews.TryAddAsync(review, cancellationToken)
+            ? Result<Review>.Success(review)
+            : Result.Failure<Review>(ReviewErrors.AlreadyReviewed);
     }
 }
 
@@ -110,13 +115,14 @@ public sealed class DeleteReviewUseCase(IReviewRepository reviews)
 public sealed class ListSubjectReviewsUseCase(IReviewRepository reviews)
 {
     private const int PageSize = 20;
+    private const int LastPage = 1000;
 
     public async Task<Result<IReadOnlyList<Review>>> ExecuteAsync(
         Guid subjectId,
         int page,
         CancellationToken cancellationToken = default)
     {
-        if (page < 1) page = 1;
+        page = Math.Clamp(page, 1, LastPage);
         int offset = (page - 1) * PageSize;
         var items = await reviews.ListBySubjectAsync(subjectId, offset, PageSize + 1, cancellationToken);
         return Result<IReadOnlyList<Review>>.Success(items);

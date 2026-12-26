@@ -35,7 +35,7 @@ public sealed class ReviewTests
     {
         var contractorRepo = new InMemoryContractorRepo();
         var contractor = CreatePublishedContractor(ContractorOwnerUserId);
-        await contractorRepo.AddAsync(contractor);
+        await contractorRepo.TryAddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -54,7 +54,7 @@ public sealed class ReviewTests
     {
         var contractorRepo = new InMemoryContractorRepo();
         var contractor = CreatePublishedContractor(ContractorOwnerUserId);
-        await contractorRepo.AddAsync(contractor);
+        await contractorRepo.TryAddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -72,7 +72,7 @@ public sealed class ReviewTests
     {
         var contractorRepo = new InMemoryContractorRepo();
         var contractor = CreatePublishedContractor(ContractorOwnerUserId);
-        await contractorRepo.AddAsync(contractor);
+        await contractorRepo.TryAddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -102,7 +102,7 @@ public sealed class ReviewTests
     {
         var contractorRepo = new InMemoryContractorRepo();
         var contractor = CreatePublishedContractor(ContractorOwnerUserId);
-        await contractorRepo.AddAsync(contractor);
+        await contractorRepo.TryAddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -121,7 +121,7 @@ public sealed class ReviewTests
     {
         var contractorRepo = new InMemoryContractorRepo();
         var contractor = CreatePublishedContractor(ContractorOwnerUserId);
-        await contractorRepo.AddAsync(contractor);
+        await contractorRepo.TryAddAsync(contractor);
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -177,7 +177,7 @@ public sealed class ReviewTests
             return Task.FromResult<(double Average, int Count)?>((subjectReviews.Average(r => r.Rating), subjectReviews.Count));
         }
 
-        public Task AddAsync(Review review, CancellationToken ct = default) { Items.Add(review); return Task.CompletedTask; }
+        public Task<bool> TryAddAsync(Review review, CancellationToken ct = default) { Items.Add(review); return Task.FromResult(true); }
 
         public Task DeleteAsync(Guid id, CancellationToken ct = default) { Items.RemoveAll(r => r.Id == id); return Task.CompletedTask; }
     }
@@ -192,7 +192,7 @@ public sealed class ReviewTests
             Task.FromResult(Items.Find(c => c.OwnerUserId == ownerUserId));
         public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Contractor>>([]);
-        public Task AddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.CompletedTask; }
+        public Task<bool> TryAddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.FromResult(true); }
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken ct = default) =>
             Task.FromResult(true);
         public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>

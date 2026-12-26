@@ -271,7 +271,8 @@ internal static class MarketPropertyCreateRequestParser
             return false;
         }
 
-        area = new Area(value, unit);
+        // "-0" is not below zero, but Area refuses its sign.
+        area = new Area(value == 0m ? 0m : value, unit);
         return true;
     }
 

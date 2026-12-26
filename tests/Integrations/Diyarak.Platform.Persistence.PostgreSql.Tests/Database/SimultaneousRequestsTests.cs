@@ -2,9 +2,12 @@ using System.Collections.Concurrent;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.BulkImport;
+using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Reviews;
+using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
@@ -54,6 +57,42 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
 
         Assert.Equal([0, 0, 0, 20], results.Select(result => result.Value.Created).Order());
         Assert.Equal(20, (await ListingsAsync(agent)).Count);
+    }
+
+    [PostgreSqlFact]
+    public async Task A_button_pressed_several_times_saves_once_and_says_so()
+    {
+        Guid user = Guid.NewGuid(), owner = Guid.NewGuid();
+        var details = new SaveContractorCommand("مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111222");
+
+        Result<Contractor>[] profiles = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreateContractorUseCase(services.GetRequiredService<IContractorRepository>(), TimeProvider.System).ExecuteAsync(owner, details))));
+        AssertOnce(profiles, ContractorErrors.AlreadyExists);
+
+        Contractor profile = profiles.Single(result => result.IsSuccess).Value;
+        Assert.True((await InScopeAsync(services => new ToggleContractorPublishUseCase(services.GetRequiredService<IContractorRepository>())
+            .ExecuteAsync(owner, profile.Id, profile.Version, publish: true))).IsSuccess);
+
+        Result<Review>[] reviews = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreateReviewUseCase(
+                services.GetRequiredService<IReviewRepository>(),
+                services.GetRequiredService<IContractorRepository>(),
+                services.GetRequiredService<IAgencyRepository>(),
+                TimeProvider.System).ExecuteAsync(user, new CreateReviewCommand(profile.Id, ReviewSubjectType.Contractor, 5, null)))));
+        AssertOnce(reviews, ReviewErrors.AlreadyReviewed);
+
+        Result<SavedSearch>[] searches = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new CreateSavedSearchUseCase(
+                services.GetRequiredService<ISavedSearchStore>(),
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                TimeProvider.System).ExecuteAsync(user, "بحثي", "city=Aleppo"))));
+        AssertOnce(searches, SavedSearchErrors.Duplicate);
+    }
+
+    private static void AssertOnce<T>(Result<T>[] results, Error otherwise)
+    {
+        Assert.Single(results, result => result.IsSuccess);
+        Assert.All(results.Where(result => !result.IsSuccess), result => Assert.Equal(otherwise, result.Error));
     }
 
     [PostgreSqlFact]

@@ -18,6 +18,8 @@ internal static class InfrastructureServiceCollectionExtensions
         {
             options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+            options.SerializerOptions.Converters.Add(new StorableStringConverter());
+            options.SerializerOptions.Converters.Add(new StorableElementConverter());
         });
         return services;
     }

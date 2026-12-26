@@ -184,7 +184,6 @@ app.UseStatusCodePages(async context =>
     if (response.HasStarted || response.ContentLength > 0)
         return;
 
-    response.ContentType = "application/problem+json";
     var statusCode = response.StatusCode;
     var problem = new Microsoft.AspNetCore.Http.HttpValidationProblemDetails
     {
@@ -203,7 +202,7 @@ app.UseStatusCodePages(async context =>
     };
     problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
 
-    await response.WriteAsJsonAsync(problem, context.HttpContext.RequestAborted);
+    await response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", context.HttpContext.RequestAborted);
 });
 app.UseRequestDecompression();
 app.UseResponseCompression();
@@ -215,6 +214,16 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseRouting();
+
+// A NUL character in a query value, which PostgreSQL refuses (ADR-0160).
+app.Use((context, next) =>
+{
+    if (context.Request.QueryString.Value?.Contains("%00", StringComparison.Ordinal) != true)
+        return next(context);
+
+    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+    return Task.CompletedTask;
+});
 
 app.Use(async (context, next) =>
 {

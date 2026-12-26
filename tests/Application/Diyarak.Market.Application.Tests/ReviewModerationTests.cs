@@ -109,10 +109,10 @@ public sealed class ReviewModerationTests
         public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) =>
             Task.FromResult<(double Average, int Count)?>(null);
 
-        public Task AddAsync(Review review, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {
             Items.Add(review);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)

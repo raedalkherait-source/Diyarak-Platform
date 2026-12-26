@@ -10,6 +10,14 @@ internal sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHand
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // The sender's mistake, such as a broken body. Production answers it before it gets here, but
+        // Development throws it (ADR-0160).
+        if (exception is BadHttpRequestException refused)
+        {
+            await Results.Problem(statusCode: refused.StatusCode).ExecuteAsync(httpContext);
+            return true;
+        }
+
         LogUnhandledException(logger, exception, httpContext.Request.Method, httpContext.Request.Path);
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;

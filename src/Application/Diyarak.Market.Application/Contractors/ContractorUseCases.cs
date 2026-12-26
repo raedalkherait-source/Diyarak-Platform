@@ -8,7 +8,11 @@ public interface IContractorRepository
     public Task<Contractor?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
     public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
     public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default);
-    public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Returns <see langword="false"/>, and keeps nothing, when the owner already has a profile. The caller has looked before, but
+    /// two requests at the same moment both find nothing (ADR-0160).
+    /// </summary>
+    public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default);
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -63,8 +67,9 @@ public sealed class CreateContractorUseCase(
             return Result.Failure<Contractor>(ContractorErrors.InvalidRequest);
         }
 
-        await repository.AddAsync(contractor, cancellationToken);
-        return Result<Contractor>.Success(contractor);
+        return await repository.TryAddAsync(contractor, cancellationToken)
+            ? Result<Contractor>.Success(contractor)
+            : Result.Failure<Contractor>(ContractorErrors.AlreadyExists);
     }
 }
 
@@ -161,6 +166,7 @@ public sealed class GetMyContractorUseCase(IContractorRepository repository)
 public sealed class ListPublicContractorsUseCase(IContractorRepository repository)
 {
     private const int PageSize = 20;
+    private const int LastPage = 1000;
 
     public async Task<Result<IReadOnlyList<Contractor>>> ExecuteAsync(
         int page,
@@ -168,7 +174,7 @@ public sealed class ListPublicContractorsUseCase(IContractorRepository repositor
         ContractorSpecialty? specialty,
         CancellationToken cancellationToken = default)
     {
-        if (page < 1) page = 1;
+        page = Math.Clamp(page, 1, LastPage);
         int offset = (page - 1) * PageSize;
         var items = await repository.ListPublishedAsync(offset, PageSize + 1, governorate, specialty, cancellationToken);
         return Result<IReadOnlyList<Contractor>>.Success(items);

@@ -207,10 +207,10 @@ public sealed class ReviewEndpointTests
         public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Contractor>>([.. Items.Values.Where(c => c.IsPublished).Skip(offset).Take(take)]);
 
-        public Task AddAsync(Contractor contractor, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default)
         {
             Items[contractor.Id] = contractor;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default)
@@ -244,10 +244,10 @@ public sealed class ReviewEndpointTests
             return Task.FromResult<(double, int)?>((subjectReviews.Average(r => r.Rating), subjectReviews.Length));
         }
 
-        public Task AddAsync(Review review, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {
             _reviews.Add(review);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)

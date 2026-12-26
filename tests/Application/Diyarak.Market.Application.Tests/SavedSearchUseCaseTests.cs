@@ -192,10 +192,10 @@ public sealed class SavedSearchUseCaseTests
         /// <summary>When each user was last checked by an alert run.</summary>
         public Dictionary<Guid, DateTimeOffset> Checked { get; } = [];
 
-        public Task AddAsync(SavedSearch search, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(SavedSearch search, CancellationToken cancellationToken = default)
         {
             Items.Add(search);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<IReadOnlyList<SavedSearch>> ListAsync(Guid userId, CancellationToken cancellationToken = default) =>
