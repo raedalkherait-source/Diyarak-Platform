@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.BulkImport;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
@@ -75,6 +77,36 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task One_photo_sent_several_times_is_added_once_and_keeps_its_file()
+    {
+        Guid agent = await AddAgencyAsync();
+        await InScopeAsync(services => Import(services).ExecuteAsync(agent, Rows(1)));
+        Guid listingId = Assert.Single(await ListingsAsync(agent)).Id;
+        var photoId = Guid.NewGuid();
+        var storage = new PhotoFiles();
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+        Result<ListingPhoto>[] results = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+        {
+            IPhotoFileDeletionStore queue = services.GetRequiredService<IPhotoFileDeletionStore>();
+            return new UploadListingPhotoUseCase(
+                services.GetRequiredService<IMarketListingRepository>(),
+                services.GetRequiredService<IListingPhotoRepository>(),
+                storage,
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                TimeProvider.System,
+                queue,
+                new PhotoFileRemover(queue, storage)).ExecuteAsync(listingId, agent, new MemoryStream(png), photoId);
+        })));
+
+        ListingPhoto photo = Assert.Single(await InScopeAsync(services =>
+            services.GetRequiredService<IListingPhotoRepository>().ListByListingAsync(listingId)));
+        Assert.Equal(photoId, photo.Id);
+        Assert.All(results, result => Assert.Equal(photo.StorageKey, result.Value.StorageKey));
+        Assert.Equal(photo.StorageKey, Assert.Single(storage.Files).Key);
+    }
+
+    [PostgreSqlFact]
     public async Task Sign_in_codes_do_not_pass_the_limit_of_a_number()
     {
         var sender = new CountingSender();
@@ -120,6 +152,26 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
 
     private static BulkImportRow[] Rows(int count) =>
         [.. Enumerable.Range(1, count).Select(i => new BulkImportRow("Apartment", "حلب", "Aleppo", null, $"شقة رقم {i}", "Owner", "Sell", 50_000m + i, "USD", false, true, false))];
+
+    private sealed class PhotoFiles : IListingPhotoStorage
+    {
+        public ConcurrentDictionary<string, byte[]> Files { get; } = new();
+
+        public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default)
+        {
+            Files[key] = content.ToArray();
+            return Task.CompletedTask;
+        }
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(Files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content) : null);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+        {
+            Files.TryRemove(key, out _);
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class CountingSender : IOtpSender
     {

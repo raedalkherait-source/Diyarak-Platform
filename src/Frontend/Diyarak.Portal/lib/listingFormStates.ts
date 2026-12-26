@@ -15,6 +15,8 @@ export interface PublishState {
 export interface PhotoUploadState {
   ok: boolean;
   error?: string;
+  /** The same photo may work the next time: nothing is wrong with the photo itself (ADR-0146). */
+  retry?: boolean;
 }
 
 export interface PaymentFormState {
@@ -24,7 +26,7 @@ export interface PaymentFormState {
 
 export const listingFormFailed: ListingFormState = { formError: "تعذّر الحفظ. تحقق من الاتصال وحاول مجدداً." };
 export const publishFailed: PublishState = { error: "تعذّر النشر. تحقق من الاتصال وحاول مجدداً." };
-export const photoUploadFailed: PhotoUploadState = { ok: false, error: "تعذّر رفع الصورة. تحقق من الاتصال وحاول مجدداً." };
+export const photoUploadFailed: PhotoUploadState = { ok: false, retry: true, error: "تعذّر رفع الصورة. تحقق من الاتصال وحاول مجدداً." };
 export const paymentFailed: PaymentFormState = { status: "error", message: "تعذّر إرسال الطلب. تحقق من الاتصال وحاول مجدداً." };
 
 export type ListingForm = "edit" | "property" | "publish" | "payment" | "photos/upload";

@@ -47,6 +47,29 @@ public sealed class ListingPhotoEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Photo_sent_again_with_its_identifier_is_added_once()
+    {
+        using var factory = new TestApiFactory(_storageRoot);
+        MarketListing listing = factory.AddListing(published: false);
+        using HttpClient client = factory.CreateClientFor(Owner);
+        var photoId = Guid.NewGuid();
+
+        for (int i = 0; i < 2; i++)
+        {
+            using var content = new ByteArrayContent(Fixture("exif-gps.jpg"));
+            HttpResponseMessage uploaded = await client.PostAsync($"/api/market/listings/{listing.Id}/photos?photoId={photoId}", content);
+            Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        }
+
+        using JsonDocument listed = JsonDocument.Parse(await client.GetStringAsync($"/api/market/listings/{listing.Id}/photos"));
+        Assert.Equal(photoId, Assert.Single(listed.RootElement.GetProperty("items").EnumerateArray()).GetProperty("photoId").GetGuid());
+
+        using var other = new ByteArrayContent(Fixture("exif-gps.jpg"));
+        HttpResponseMessage refused = await client.PostAsync($"/api/market/listings/{listing.Id}/photos?photoId=x", other);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task Owner_uploads_lists_downloads_and_deletes_sanitized_photo()
     {
         using var factory = new TestApiFactory(_storageRoot);

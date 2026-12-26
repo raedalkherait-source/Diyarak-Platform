@@ -222,6 +222,18 @@ describe("photo upload route", () => {
     expect(cache.revalidatePath).toHaveBeenCalledWith(`/my/listings/${id}`);
   });
 
+  it("sends the photo's own id, and says when trying again may help (ADR-0146)", async () => {
+    const photo = new File([new Uint8Array([1])], "x.png");
+    const photoId = "49dcb706-e9be-4569-80d5-fa121cd1357c";
+    api.managementFetch.mockResolvedValue({ ok: false, status: 503, code: null });
+    expect(await reply(post("photos/upload", { photo, photoId }))).toMatchObject({ ok: false, retry: true });
+    expect(api.managementFetch.mock.calls.at(-1)?.[0]).toBe(`/api/market/listings/${id}/photos?photoId=${photoId}`);
+
+    api.managementFetch.mockResolvedValue({ ok: false, status: 400, code: "market.listing_photo.invalid_image" });
+    expect(await reply(post("photos/upload", { photo, photoId: "x&y=1" }))).toEqual({ ok: false, error: "الملف ليس صورة صالحة." });
+    expect(api.managementFetch.mock.calls.at(-1)?.[0]).toBe(`/api/market/listings/${id}/photos`);
+  });
+
   it("refuses a post without a photo", async () => {
     expect(await reply(post("photos/upload", { photo: "not a file" }))).toEqual({ ok: false, error: "اختر صورة." });
     expect(api.managementFetch).not.toHaveBeenCalled();
