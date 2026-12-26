@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ListingCard } from "@/components/ListingCard";
 import { managementFetch } from "@/lib/managementApi";
+import { firstParams, textFor } from "@/lib/pageParams";
 import { closureReasonLabels } from "@/lib/status";
 import type { PublicListingPage } from "@/lib/types";
 
@@ -21,7 +22,7 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
 };
 
 export default async function FavoritesPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
-  const { notice } = await searchParams;
+  const { notice } = await firstParams(searchParams);
   const [first, endedResult] = await Promise.all([
     managementFetch<PublicListingPage>("/api/market/favorites?pageSize=100"),
     managementFetch<{ items: EndedFavorite[] }>("/api/market/favorites/ended"),
@@ -30,7 +31,7 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
   const second = first.ok && first.value.hasMore ? await managementFetch<PublicListingPage>("/api/market/favorites?page=2&pageSize=100") : null;
   const items = first.ok ? [...first.value.items, ...(second?.ok ? second.value.items : [])] : [];
   const ended = endedResult.ok ? endedResult.value.items : [];
-  const shownNotice = notice ? notices[notice] : undefined;
+  const shownNotice = textFor(notices, notice);
 
   return (
     <div className="container section">

@@ -120,10 +120,10 @@ public sealed class ModeratorUseCaseTests
             Task.FromResult<IReadOnlyList<ModeratorItem>>(
                 [.. Stored.Select(moderator => new ModeratorItem(moderator, Accounts.FirstOrDefault(pair => pair.Value == moderator.UserId).Key))]);
 
-        public Task AddAsync(Moderator moderator, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(Moderator moderator, CancellationToken cancellationToken = default)
         {
             Stored.Add(moderator);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default) =>

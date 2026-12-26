@@ -21,7 +21,8 @@ public interface IReviewRepository
     /// </summary>
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default);
 
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Returns <see langword="false"/> when the review is gone, also when that happens meanwhile (ADR-0161).</summary>
+    public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
 public static class ReviewErrors
@@ -107,8 +108,9 @@ public sealed class DeleteReviewUseCase(IReviewRepository reviews)
         if (review is null || review.AuthorUserId != authorUserId)
             return Result.Failure(ReviewErrors.NotFound);
 
-        await reviews.DeleteAsync(reviewId, cancellationToken);
-        return Result.Success();
+        return await reviews.TryDeleteAsync(reviewId, cancellationToken)
+            ? Result.Success()
+            : Result.Failure(ReviewErrors.NotFound);
     }
 }
 

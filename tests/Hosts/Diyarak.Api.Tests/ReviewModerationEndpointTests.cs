@@ -325,11 +325,11 @@ public sealed class ReviewModerationEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
             lock (_gate)
                 Items.RemoveAll(review => review.Id == id);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<ReviewModerationPage> ListRecentAsync(int skip, int take, CancellationToken cancellationToken = default)

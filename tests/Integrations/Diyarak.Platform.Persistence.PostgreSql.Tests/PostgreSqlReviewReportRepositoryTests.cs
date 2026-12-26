@@ -103,7 +103,7 @@ public sealed class PostgreSqlReviewReportRepositoryTests
         }
 
         await using (PlatformDbContext context = Create(database))
-            await new PostgreSqlReviewRepository(context).DeleteAsync(deleted.Id, CancellationToken.None);
+            await new PostgreSqlReviewRepository(context).TryDeleteAsync(deleted.Id, CancellationToken.None);
 
         await using (PlatformDbContext context = Create(database))
         {

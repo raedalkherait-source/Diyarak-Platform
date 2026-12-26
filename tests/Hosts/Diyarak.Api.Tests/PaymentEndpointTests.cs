@@ -329,10 +329,10 @@ public sealed class PaymentEndpointTests
     {
         private readonly Dictionary<Guid, PaymentOrder> _orders = [];
 
-        public Task AddAsync(PaymentOrder order, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(PaymentOrder order, CancellationToken cancellationToken = default)
         {
             _orders[order.Id] = order;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<PaymentOrder?> FindAsync(Guid orderId, CancellationToken cancellationToken = default) =>

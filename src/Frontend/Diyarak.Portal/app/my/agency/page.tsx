@@ -4,6 +4,7 @@ import { AgencyProfileForm, VerificationRequestForm } from "@/components/AgencyF
 import { CloseAgencyForm } from "@/components/CloseAgencyForm";
 import { verificationStatusLabels, type OwnerAgency } from "@/lib/agency";
 import { managementFetch } from "@/lib/managementApi";
+import { firstParams, textFor } from "@/lib/pageParams";
 
 export const metadata: Metadata = { title: "مكتبي العقاري", robots: { index: false } };
 
@@ -18,7 +19,7 @@ const notices: Record<string, string> = {
 type QuotaInfo = { activePackage: { listingQuota: number; expiresAt: string } | null };
 
 export default async function MyAgencyPage({ searchParams }: Props) {
-  const { notice } = await searchParams;
+  const { notice } = await firstParams(searchParams);
   const result = await managementFetch<OwnerAgency>("/api/market/agency");
   const agency = result.ok ? result.value : null;
   const quota = agency ? await managementFetch<QuotaInfo>("/api/market/quota") : null;
@@ -27,7 +28,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
     <div className="container section narrow">
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>مكتبي العقاري</h1>
-      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
+      {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {!agency ? (
         <p className="notice">إن كنت مكتباً عقارياً، أنشئ صفحة لمكتبك تظهر عليها كل إعلاناتك، ويظهر اسم المكتب على كل إعلان. يمكنك بعدها طلب التوثيق.</p>
       ) : (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCurrency, convertPrice } from "@/components/CurrencyToggle";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
+import { label } from "@/lib/labels";
 
 interface ListingDetail {
   listingId: string;
@@ -49,7 +50,7 @@ const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 
 
 function l(value: string | null | undefined): string {
   if (!value) return "";
-  return labels[value] ?? value;
+  return label(labels, value);
 }
 
 function formatConvertedPrice(

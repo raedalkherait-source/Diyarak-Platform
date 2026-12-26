@@ -125,7 +125,7 @@ internal sealed class PostgreSqlAccountErasureStore
         {
             await _context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException exception) when (exception.LostRace())
         {
             _context.ChangeTracker.Clear();
             return new AccountErasure(AccountErasureStatus.ConcurrentModification, []);

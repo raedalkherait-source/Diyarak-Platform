@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ContractorForm, type OwnerContractor } from "@/components/ContractorForm";
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
+import { firstParams, textFor } from "@/lib/pageParams";
 import { deleteContractor, toggleContractorPublish } from "../actions";
 
 export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
@@ -19,7 +20,7 @@ const notices: Record<string, string> = {
 
 /** The signed-in user's contractor profile, loaded on the server with the session token (ADR-0087). */
 export default async function ContractorManagementPage({ searchParams }: Props) {
-  const { notice, error } = await searchParams;
+  const { notice, error } = await firstParams(searchParams);
   const result = await managementFetch<OwnerContractor>("/api/market/contractor");
   const contractor = result.ok ? result.value : null;
   const unavailable = !result.ok && result.status !== 404;
@@ -28,7 +29,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
     <div className="container section narrow-form">
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>ملف المقاول</h1>
-      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
+      {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
 
       {unavailable ? (

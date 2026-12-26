@@ -124,7 +124,7 @@ export default async function AdminPage() {
                 {order.listingStatus === "Published" ? null : (
                   <p className="notice">
                     {order.listingStatus && order.listingStatus !== "Closed"
-                      ? `الإعلان «${listingStatusLabels[order.listingStatus] ?? order.listingStatus}» ولا يراه الزوار. يمكنك تأكيد الدفعة بعد عودته، حتى لا تضيع أيام التمييز.`
+                      ? `الإعلان «${label(listingStatusLabels, order.listingStatus)}» ولا يراه الزوار. يمكنك تأكيد الدفعة بعد عودته، حتى لا تضيع أيام التمييز.`
                       : "انتهى هذا الإعلان، فلن يبدأ التمييز. ارفض الطلب واكتب للمعلن ما سيحدث للمبلغ."}
                   </p>
                 )}

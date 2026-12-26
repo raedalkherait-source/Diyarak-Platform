@@ -52,6 +52,9 @@ public sealed class CreateContractorUseCase(
         if (existing is not null)
             return Result.Failure<Contractor>(ContractorErrors.AlreadyExists);
 
+        if (!KnownGovernorate.Includes(command.Governorate))
+            return Result.Failure<Contractor>(ContractorErrors.InvalidRequest);
+
         Contractor contractor;
         try
         {
@@ -85,6 +88,9 @@ public sealed class UpdateContractorUseCase(IContractorRepository repository)
         var contractor = await repository.FindByIdAsync(contractorId, cancellationToken);
         if (contractor is null || contractor.OwnerUserId != userId)
             return Result.Failure<Contractor>(ContractorErrors.NotFound);
+
+        if (!KnownGovernorate.Includes(command.Governorate))
+            return Result.Failure<Contractor>(ContractorErrors.InvalidRequest);
 
         try
         {

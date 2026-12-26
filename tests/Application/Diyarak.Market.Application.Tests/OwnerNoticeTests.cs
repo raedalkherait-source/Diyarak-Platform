@@ -328,7 +328,7 @@ public sealed class OwnerNoticeTests
         var order = PaymentOrder.Restore(
             Guid.NewGuid(), payerId, PaymentProduct.FeaturedListing7Days, Guid.NewGuid(), new PaymentPrice(50000, "SYP"), PaymentMethod.BankTransfer, "BANK-1",
             now, status, status == PaymentOrderStatus.Rejected ? "لم يصل المبلغ" : null, status == PaymentOrderStatus.Pending ? null : now, null);
-        await _orders.AddAsync(order);
+        await _orders.TryAddAsync(order);
         return order;
     }
 

@@ -29,28 +29,25 @@ internal sealed class PostgreSqlModeratorRepository(PlatformDbContext db) : IMod
             row.Phone))];
     }
 
-    public async Task AddAsync(Moderator moderator, CancellationToken cancellationToken = default)
+    public Task<bool> TryAddAsync(Moderator moderator, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(moderator);
 
-        db.MarketModerators.Add(new MarketModeratorRecord
-        {
-            UserId = moderator.UserId,
-            AddedAt = moderator.AddedAt,
-            AddedByUserId = moderator.AddedByUserId,
-        });
-        await db.SaveChangesAsync(cancellationToken);
+        return db.TryInsertAsync(
+            new MarketModeratorRecord
+            {
+                UserId = moderator.UserId,
+                AddedAt = moderator.AddedAt,
+                AddedByUserId = moderator.AddedByUserId,
+            },
+            cancellationToken);
     }
 
     public async Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        MarketModeratorRecord? record = await db.MarketModerators
-            .SingleOrDefaultAsync(moderator => moderator.UserId == userId, cancellationToken);
-        if (record is null)
-            return false;
-
-        db.MarketModerators.Remove(record);
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        int removed = await db.MarketModerators
+            .Where(moderator => moderator.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return removed == 1;
     }
 }

@@ -10,6 +10,7 @@ import {
   parseModerationDetails,
   shortenId,
 } from "@/lib/moderation";
+import { firstParams } from "@/lib/pageParams";
 
 export const metadata: Metadata = { title: "سجل المراجعة", robots: { index: false } };
 
@@ -37,7 +38,7 @@ type Props = { searchParams: Promise<{ page?: string }> };
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function ModerationLogPage({ searchParams }: Props) {
-  const current = moderationLogPage((await searchParams).page);
+  const current = moderationLogPage((await firstParams(searchParams)).page);
   const log = await managementFetch<ModerationLogResponse>(`/api/moderation/log?page=${current}`, { allowForbidden: true });
 
   if (!log.ok && log.status === 403) {

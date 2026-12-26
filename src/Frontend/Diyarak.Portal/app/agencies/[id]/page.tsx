@@ -6,6 +6,7 @@ import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getAgency, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, label } from "@/lib/labels";
+import { firstParams } from "@/lib/pageParams";
 import { getSessionToken } from "@/lib/session";
 import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
@@ -18,7 +19,7 @@ function pageNumber(value: string | undefined): number {
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
-  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const [{ id }, { page }] = await Promise.all([params, firstParams(searchParams)]);
   const data = await orUnavailable(getAgency(id, pageNumber(page)));
   if (data === unavailable) return serviceUnavailableMetadata;
   if (!data) notFound();
@@ -36,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 export default async function AgencyPage({ params, searchParams }: Props) {
-  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const [{ id }, { page }] = await Promise.all([params, firstParams(searchParams)]);
   const current = pageNumber(page);
   const data = await orUnavailable(getAgency(id, current));
   if (data === unavailable) return <ServiceUnavailable />;

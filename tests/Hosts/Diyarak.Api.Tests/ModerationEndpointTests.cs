@@ -64,7 +64,7 @@ public sealed class ModerationEndpointTests
         Assert.Equal("no-store", allowed.Headers.CacheControl?.ToString());
         Assert.True((await allowed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("administrator").GetBoolean());
 
-        await factory.Moderators.AddAsync(new Moderator(AddedModeratorId, DateTimeOffset.UtcNow, ModeratorId));
+        await factory.Moderators.TryAddAsync(new Moderator(AddedModeratorId, DateTimeOffset.UtcNow, ModeratorId));
         HttpResponseMessage added = await factory.ClientFor(AddedModeratorId).GetAsync("/api/moderation/access");
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         Assert.False((await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("administrator").GetBoolean());

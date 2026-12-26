@@ -8,6 +8,7 @@ import { EditListingForm } from "@/components/EditListingForm";
 import { EditPropertyForm } from "@/components/EditPropertyForm";
 import { ListingStatsPanel } from "@/components/ListingStatsPanel";
 import { FeaturedPaymentStatus, FeatureListingPanel, type PaymentCatalog, type PaymentOrderView } from "@/components/FeatureListingPanel";
+import { firstParams, textFor } from "@/lib/pageParams";
 import type { ListingStatistics } from "@/lib/statistics";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { PublishButton } from "@/components/PublishButton";
@@ -64,7 +65,7 @@ const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "mediu
 
 export default async function ManageListingPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { notice } = await searchParams;
+  const { notice } = await firstParams(searchParams);
   if (!isListingId(id)) notFound();
 
   const listing = await managementFetch<ManagementListing>(`/api/market/listings/${id}`);
@@ -104,8 +105,8 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts and photos/route.ts.
   const statusAction = ownerStatusFormAction(id);
   const photosAction = photoFormAction(id);
-  const shownNotice = notice ? notices[notice] : undefined;
-  const photoNotice = notice ? photoNotices[notice] : undefined;
+  const shownNotice = textFor(notices, notice);
+  const photoNotice = textFor(photoNotices, notice);
 
   return (
     <div className="container section narrow">

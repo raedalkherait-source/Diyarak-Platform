@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteSavedSearch, openSavedSearch, setSavedSearchAlerts } from "@/app/my/actions";
 import { managementFetch } from "@/lib/managementApi";
+import { firstParams, textFor } from "@/lib/pageParams";
 import { savedSearchHref } from "@/lib/search";
 
 export const metadata: Metadata = { title: "عمليات البحث المحفوظة", robots: { index: false } };
@@ -28,7 +29,7 @@ type Props = { searchParams: Promise<{ notice?: string }> };
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
 export default async function SavedSearchesPage({ searchParams }: Props) {
-  const { notice } = await searchParams;
+  const { notice } = await firstParams(searchParams);
   const result = await managementFetch<{ items: SavedSearch[] }>("/api/market/saved-searches");
   const items = result.ok ? result.value.items : [];
 
@@ -38,7 +39,7 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
         <h1>عمليات البحث المحفوظة</h1>
         <Link className="button secondary" href="/my">إعلاناتي</Link>
       </div>
-      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
+      {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {!result.ok ? (
         <div className="empty">تعذر تحميل عمليات البحث. حاول مجدداً.</div>
       ) : items.length === 0 ? (

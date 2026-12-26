@@ -250,10 +250,10 @@ public sealed class ReviewEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
             _reviews.RemoveAll(r => r.Id == id);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }

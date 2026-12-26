@@ -33,6 +33,25 @@ public sealed class ContractorTests
         Assert.Single(repo.Items);
     }
 
+    [Theory]
+    [InlineData("constructor")]
+    [InlineData("aleppo")]
+    [InlineData("3")]
+    [InlineData("Damascus, Aleppo")]
+    [InlineData("")]
+    public async Task Only_known_governorates_are_accepted(string governorate)
+    {
+        var repo = new InMemoryContractorRepo();
+        var create = new CreateContractorUseCase(repo, new FakeTimeProvider(DateTimeOffset.UtcNow));
+
+        Assert.Equal(ContractorErrors.InvalidRequest, (await create.ExecuteAsync(OwnerUserId, ValidCommand() with { Governorate = governorate })).Error);
+
+        Contractor created = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        Assert.Equal(
+            ContractorErrors.InvalidRequest,
+            (await new UpdateContractorUseCase(repo).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
+    }
+
     [Fact]
     public async Task Create_fails_duplicate()
     {
