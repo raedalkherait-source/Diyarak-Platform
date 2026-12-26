@@ -5,6 +5,7 @@ import { dismissReviewReports, removeReview } from "../actions";
 import { label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage, reviewReportReasonLabels, reviewSubjectHref, reviewSubjectLabels } from "@/lib/moderation";
+import { firstParams } from "@/lib/pageParams";
 import { reportCountText, type ReportedReviewsResponse } from "@/lib/reviewReports";
 
 export const metadata: Metadata = { title: "مراجعة التقييمات", robots: { index: false } };
@@ -74,7 +75,7 @@ function RemoveForm({ reviewId }: { reviewId: string }) {
 }
 
 export default async function ReviewModerationPage({ searchParams }: Props) {
-  const current = moderationLogPage((await searchParams).page);
+  const current = moderationLogPage((await firstParams(searchParams)).page);
   const reviews = await managementFetch<ModerationReviewsResponse>(`/api/moderation/reviews?page=${current}`, { allowForbidden: true });
   // Reported reviews come first, on the first page only.
   const reported = current === 1

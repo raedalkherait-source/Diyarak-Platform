@@ -6,19 +6,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
 internal sealed class PostgreSqlPaymentOrderStore(PlatformDbContext context) : IPaymentOrderStore
 {
-    public async Task AddAsync(PaymentOrder order, CancellationToken cancellationToken = default)
-    {
-        MarketPaymentOrderRecord record = FromDomain(order);
-        context.MarketPaymentOrders.Add(record);
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-        finally
-        {
-            context.Entry(record).State = EntityState.Detached;
-        }
-    }
+    public Task<bool> TryAddAsync(PaymentOrder order, CancellationToken cancellationToken = default) =>
+        context.TryInsertAsync(FromDomain(order), cancellationToken);
 
     public async Task<PaymentOrder?> FindAsync(Guid orderId, CancellationToken cancellationToken = default)
     {

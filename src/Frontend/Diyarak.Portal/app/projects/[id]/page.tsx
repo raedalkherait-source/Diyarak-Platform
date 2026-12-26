@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getOffPlanProject, orUnavailable, unavailable } from "@/lib/api";
-import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
+import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
 import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = await orUnavailable(getOffPlanProject(id));
   if (project === unavailable) return serviceUnavailableMetadata;
   if (!project) notFound();
-  const desc = `${project.name} — ${constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus} في ${governorateLabels[project.governorate] ?? project.governorate}`;
+  const desc = `${project.name} — ${label(constructionStatusLabels, project.constructionStatus)} في ${label(governorateLabels, project.governorate)}`;
   return entityPageMetadata({ title: project.name, description: desc, path: `/projects/${project.id}` });
 }
 
@@ -41,7 +41,7 @@ export default async function ProjectDetailPage({ params }: Props) {
     address: {
       "@type": "PostalAddress",
       addressLocality: project.district,
-      addressRegion: governorateLabels[project.governorate] ?? project.governorate,
+      addressRegion: label(governorateLabels, project.governorate),
       addressCountry: "SY",
     },
     numberOfUnits: project.totalUnits,
@@ -68,13 +68,13 @@ export default async function ProjectDetailPage({ params }: Props) {
       <dl className="detail-grid">
         <dt>الموقع</dt>
         <dd>
-          {governorateLabels[project.governorate] ?? project.governorate}
+          {label(governorateLabels, project.governorate)}
           {" — "}
           {project.district}
         </dd>
 
         <dt>حالة البناء</dt>
-        <dd>{constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus}</dd>
+        <dd>{label(constructionStatusLabels, project.constructionStatus)}</dd>
 
         <dt>عدد الوحدات</dt>
         <dd>{project.totalUnits}</dd>

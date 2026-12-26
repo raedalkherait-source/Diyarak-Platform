@@ -27,7 +27,8 @@ public interface IModeratorRepository
     /// <summary>Moderators added from the panel, oldest first, with their accounts' phone numbers.</summary>
     public Task<IReadOnlyList<ModeratorItem>> ListAsync(CancellationToken cancellationToken = default);
 
-    public Task AddAsync(Moderator moderator, CancellationToken cancellationToken = default);
+    /// <summary>Returns <see langword="false"/> when the account is already a moderator (ADR-0161).</summary>
+    public Task<bool> TryAddAsync(Moderator moderator, CancellationToken cancellationToken = default);
 
     /// <summary>Ends the account's moderator role; false when it had none.</summary>
     public Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -87,7 +88,9 @@ public sealed class AddModeratorUseCase(
                     return Result.Failure<Guid>(ModeratorErrors.AlreadyModerator);
 
                 DateTimeOffset now = timeProvider.GetUtcNow();
-                await moderators.AddAsync(new Moderator(moderatorUserId, now, administratorUserId), token);
+                if (!await moderators.TryAddAsync(new Moderator(moderatorUserId, now, administratorUserId), token))
+                    return Result.Failure<Guid>(ModeratorErrors.AlreadyModerator);
+
                 await log.AppendAsync(
                     ModerationLogEntries.Create(now, administratorUserId, ModerationLogAction.ModeratorAdded, ModerationLogSubject.Moderator, moderatorUserId),
                     token);

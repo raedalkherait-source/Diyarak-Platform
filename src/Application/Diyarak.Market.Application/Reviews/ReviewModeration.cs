@@ -72,7 +72,9 @@ public sealed class RemoveReviewUseCase(
                 if (review is null)
                     return Result.Failure(ReviewErrors.NotFound);
 
-                await reviews.DeleteAsync(review.Id, token);
+                if (!await reviews.TryDeleteAsync(review.Id, token))
+                    return Result.Failure(ReviewErrors.NotFound);
+
                 await log.AppendAsync(
                     ModerationLogEntries.Create(
                         timeProvider.GetUtcNow(),

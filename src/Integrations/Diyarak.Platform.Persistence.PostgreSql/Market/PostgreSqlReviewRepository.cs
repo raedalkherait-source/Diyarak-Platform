@@ -58,11 +58,20 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken) =>
         db.TryInsertAsync(FromDomain(review), cancellationToken);
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         // Its reports go with it (ADR-0102).
         await db.RemoveReviewsAsync(db.MarketReviews.Where(review => review.Id == id), cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            return await db.SaveChangesAsync(cancellationToken) > 0;
+        }
+        catch (DbUpdateException exception) when (exception.LostRace())
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
     }
 
     private static MarketReviewRecord FromDomain(Review review) => new()

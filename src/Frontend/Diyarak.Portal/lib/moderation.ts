@@ -1,3 +1,6 @@
+import { label } from "./labels";
+import { textFor } from "./pageParams";
+
 export const reportReasonLabels: Record<string, string> = {
   FraudOrScam: "احتيال أو نصب",
   IncorrectInformation: "معلومات غير صحيحة",
@@ -83,7 +86,7 @@ export function parseModerationDetails(details: string | null): { key: string; l
       const separator = part.indexOf("=");
       const key = separator > 0 ? part.slice(0, separator).trim() : part;
       const value = separator > 0 ? part.slice(separator + 1).trim() : "";
-      return { key, label: detailLabels[key] ?? key, value: detailValueLabels[key]?.[value] ?? value };
+      return { key, label: label(detailLabels, key), value: label(textFor(detailValueLabels, key) ?? {}, value) };
     });
 }
 

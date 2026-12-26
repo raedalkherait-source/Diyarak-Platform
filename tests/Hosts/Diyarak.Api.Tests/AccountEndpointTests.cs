@@ -108,7 +108,7 @@ public sealed class AccountEndpointTests
 
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class RecordingErasureStore(AccountErasure outcome) : IAccountErasureStore

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/LoginForm";
+import { firstParams } from "@/lib/pageParams";
 import { safeNextPath } from "@/lib/redirects";
 
 export const metadata: Metadata = { title: "تسجيل الدخول", robots: { index: false } };
@@ -7,7 +8,7 @@ export const metadata: Metadata = { title: "تسجيل الدخول", robots: { 
 type Props = { searchParams: Promise<{ next?: string; expired?: string; signedOut?: string; accountDeleted?: string }> };
 
 export default async function LoginPage({ searchParams }: Props) {
-  const params = await searchParams;
+  const params = await firstParams(searchParams);
   return (
     <div className="container section">
       {params.expired ? <p className="notice center" role="alert">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}

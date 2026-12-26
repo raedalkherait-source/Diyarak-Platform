@@ -4,6 +4,7 @@ import Link from "next/link";
 import { addModerator, removeModerator } from "./actions";
 import { managementFetch } from "@/lib/managementApi";
 import { moderatorNotice, type ModeratorList } from "@/lib/moderators";
+import { firstParams } from "@/lib/pageParams";
 
 export const metadata: Metadata = { title: "المشرفون", robots: { index: false } };
 
@@ -12,7 +13,7 @@ type Props = { searchParams: Promise<{ result?: string }> };
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium" });
 
 export default async function ModeratorsPage({ searchParams }: Props) {
-  const { result } = await searchParams;
+  const { result } = await firstParams(searchParams);
   const list = await managementFetch<ModeratorList>("/api/moderation/moderators/", { allowForbidden: true });
 
   if (!list.ok && list.status === 403) {

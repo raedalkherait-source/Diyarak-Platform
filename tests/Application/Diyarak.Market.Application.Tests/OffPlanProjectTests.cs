@@ -41,6 +41,26 @@ public sealed class OffPlanProjectTests
         Assert.Single(projects.Items);
     }
 
+    [Theory]
+    [InlineData("constructor")]
+    [InlineData("aleppo")]
+    [InlineData("3")]
+    [InlineData("Damascus, Aleppo")]
+    [InlineData("")]
+    public async Task Only_known_governorates_are_accepted(string governorate)
+    {
+        var agencies = new InMemoryAgencyRepo([TestAgency]);
+        var projects = new InMemoryProjectRepo();
+        var create = new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow));
+
+        Assert.Equal(OffPlanProjectErrors.InvalidRequest, (await create.ExecuteAsync(OwnerUserId, ValidCommand() with { Governorate = governorate })).Error);
+
+        OffPlanProject created = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        Assert.Equal(
+            OffPlanProjectErrors.InvalidRequest,
+            (await new UpdateOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
+    }
+
     [Fact]
     public async Task Create_fails_for_non_agency_user()
     {

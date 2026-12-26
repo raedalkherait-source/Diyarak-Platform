@@ -66,6 +66,9 @@ public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
         if (agency is null)
             return Result.Failure<OffPlanProject>(OffPlanProjectErrors.NotAnAgency);
 
+        if (!KnownGovernorate.Includes(command.Governorate))
+            return Result.Failure<OffPlanProject>(OffPlanProjectErrors.InvalidRequest);
+
         try
         {
             OffPlanProject project = OffPlanProject.Create(
@@ -112,6 +115,9 @@ public sealed class UpdateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
 
         if (project.Version != expectedVersion)
             return Result.Failure<OffPlanProject>(OffPlanProjectErrors.ConcurrentModification);
+
+        if (!KnownGovernorate.Includes(command.Governorate))
+            return Result.Failure<OffPlanProject>(OffPlanProjectErrors.InvalidRequest);
 
         try
         {

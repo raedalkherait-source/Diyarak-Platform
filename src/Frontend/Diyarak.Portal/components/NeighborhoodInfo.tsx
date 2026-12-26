@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { governorateLabels, label } from "@/lib/labels";
+import { textFor } from "@/lib/pageParams";
 
 interface NeighborhoodInfoProps {
   governorate: string | null;
@@ -21,7 +22,7 @@ const governorateDescriptions: Record<string, string> = {
 export function NeighborhoodInfo({ governorate, district, transactionIntent, propertyCategory }: NeighborhoodInfoProps) {
   if (!governorate) return null;
   const govLabel = label(governorateLabels, governorate);
-  const description = governorateDescriptions[governorate];
+  const description = textFor(governorateDescriptions, governorate);
 
   return (
     <section className="panel neighborhood-info">

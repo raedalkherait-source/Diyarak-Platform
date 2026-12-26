@@ -1,3 +1,5 @@
+import { label } from "./labels";
+
 export const listingStatusLabels: Record<string, string> = {
   Draft: "مسودة",
   Published: "منشور",
@@ -26,9 +28,9 @@ export function ownerListingStatusLabel(listing: {
   moderationNote?: string | null;
   expiredAt?: string | null;
 }): string {
-  if (listing.closureReason) return closureReasonLabels[listing.closureReason] ?? listing.closureReason;
+  if (listing.closureReason) return label(closureReasonLabels, listing.closureReason);
   if (listing.status === "Suspended" && listing.reviewRequestedAt) return "موقوف · بانتظار المراجعة";
   if (listing.status === "Draft" && listing.moderationNote) return "مسودة · لم توافق الإدارة على نشرها";
   if (listing.status === "Paused" && listing.expiredAt) return "متوقف · بانتظار تأكيدك";
-  return listingStatusLabels[listing.status] ?? listing.status;
+  return label(listingStatusLabels, listing.status);
 }

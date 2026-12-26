@@ -149,7 +149,8 @@ public sealed record PendingPaymentOrder(PaymentOrder Order, ListingStatus? List
 
 public interface IPaymentOrderStore
 {
-    public Task AddAsync(PaymentOrder order, CancellationToken cancellationToken = default);
+    /// <summary>Returns <see langword="false"/> when a payment for the listing is already waiting (ADR-0161).</summary>
+    public Task<bool> TryAddAsync(PaymentOrder order, CancellationToken cancellationToken = default);
 
     public Task<PaymentOrder?> FindAsync(Guid orderId, CancellationToken cancellationToken = default);
 
@@ -245,8 +246,9 @@ public sealed class CreatePaymentOrderUseCase(
                     return Result.Failure<PaymentOrder>(PaymentErrors.InvalidRequest);
                 }
 
-                await orders.AddAsync(order, token);
-                return Result.Success(order);
+                return await orders.TryAddAsync(order, token)
+                    ? Result.Success(order)
+                    : Result.Failure<PaymentOrder>(PaymentErrors.PendingExists);
             },
             cancellationToken);
     }

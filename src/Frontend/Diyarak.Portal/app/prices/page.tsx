@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getPriceReport, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
 import { governorateLabels, categoryLabels, transactionIntentLabels, label } from "@/lib/labels";
+import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
@@ -39,7 +40,7 @@ export default async function PricesPage({
 }: {
   searchParams: Promise<{ governorate?: string }>;
 }) {
-  const { governorate } = await searchParams;
+  const { governorate } = await firstParams(searchParams);
   const report = await orUnavailable(getPriceReport(governorate));
   if (report === unavailable) return <ServiceUnavailable />;
   const entries = report?.entries ?? [];

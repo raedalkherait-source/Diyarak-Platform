@@ -115,10 +115,10 @@ public sealed class ReviewModerationTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
             Items.RemoveAll(review => review.Id == id);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }

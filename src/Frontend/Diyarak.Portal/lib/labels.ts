@@ -1,3 +1,5 @@
+import { textFor } from "./pageParams";
+
 /** Arabic display labels for API enum values. Unknown values fall back to the raw value. */
 
 export const governorateLabels: Record<string, string> = {
@@ -113,5 +115,5 @@ export const areaUnitLabels: Record<string, string> = {
 
 export function label(map: Record<string, string>, value: string | null | undefined): string {
   if (!value) return "";
-  return map[value] ?? value;
+  return textFor(map, value) ?? value;
 }

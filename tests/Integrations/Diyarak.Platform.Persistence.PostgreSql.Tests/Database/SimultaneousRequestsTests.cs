@@ -5,6 +5,7 @@ using Diyarak.Market.Application.BulkImport;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
+using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Application.SavedSearches;
@@ -81,6 +82,10 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
                 TimeProvider.System).ExecuteAsync(user, new CreateReviewCommand(profile.Id, ReviewSubjectType.Contractor, 5, null)))));
         AssertOnce(reviews, ReviewErrors.AlreadyReviewed);
 
+        Guid reviewId = reviews.Single(result => result.IsSuccess).Value.Id;
+        AssertOnce(await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new DeleteReviewUseCase(services.GetRequiredService<IReviewRepository>()).ExecuteAsync(user, reviewId)))), ReviewErrors.NotFound);
+
         Result<SavedSearch>[] searches = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
             new CreateSavedSearchUseCase(
                 services.GetRequiredService<ISavedSearchStore>(),
@@ -89,7 +94,27 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         AssertOnce(searches, SavedSearchErrors.Duplicate);
     }
 
-    private static void AssertOnce<T>(Result<T>[] results, Error otherwise)
+    [PostgreSqlFact]
+    public async Task One_payment_and_one_moderator_are_added_once_and_removed_once()
+    {
+        Guid listing = Guid.NewGuid(), user = Guid.NewGuid(), moderator = Guid.NewGuid();
+        var price = new PaymentPrice(50_000m, "SYP");
+
+        // The use cases look first; these are the requests that got past it together.
+        bool[] orders = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            services.GetRequiredService<IPaymentOrderStore>().TryAddAsync(PaymentOrder.Create(
+                Guid.NewGuid(), user, PaymentProduct.FeaturedListing7Days, listing, price, PaymentMethod.BankTransfer, "REF12345", DateTimeOffset.UtcNow)))));
+        bool[] added = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            services.GetRequiredService<IModeratorRepository>().TryAddAsync(new Moderator(moderator, DateTimeOffset.UtcNow, user)))));
+        bool[] removed = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            services.GetRequiredService<IModeratorRepository>().RemoveAsync(moderator))));
+
+        Assert.Single(orders, done => done);
+        Assert.Single(added, done => done);
+        Assert.Single(removed, done => done);
+    }
+
+    private static void AssertOnce(Result[] results, Error otherwise)
     {
         Assert.Single(results, result => result.IsSuccess);
         Assert.All(results.Where(result => !result.IsSuccess), result => Assert.Equal(otherwise, result.Error));
@@ -118,7 +143,7 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
-    public async Task One_photo_sent_several_times_is_added_once_and_keeps_its_file()
+    public async Task One_photo_sent_or_deleted_several_times_is_added_and_deleted_once()
     {
         Guid agent = await AddAgencyAsync();
         await InScopeAsync(services => Import(services).ExecuteAsync(agent, Rows(1)));
@@ -145,6 +170,18 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         Assert.Equal(photoId, photo.Id);
         Assert.All(results, result => Assert.Equal(photo.StorageKey, result.Value.StorageKey));
         Assert.Equal(photo.StorageKey, Assert.Single(storage.Files).Key);
+
+        // Deleted by a double press: everyone is told that it is gone, or that it was not there.
+        Result[] deletions = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new DeleteListingPhotoUseCase(
+                services.GetRequiredService<IMarketListingRepository>(),
+                services.GetRequiredService<IListingPhotoRepository>(),
+                new PhotoFileRemover(services.GetRequiredService<IPhotoFileDeletionStore>(), storage),
+                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(listingId, photoId, agent))));
+
+        Assert.Contains(deletions, result => result.IsSuccess);
+        Assert.All(deletions.Where(result => !result.IsSuccess), result => Assert.Equal(ListingPhotoErrors.PhotoNotFound, result.Error));
+        Assert.Empty(storage.Files);
     }
 
     [PostgreSqlFact]

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { OffPlanProjectForm, type ManagedOffPlanProject } from "@/components/OffPlanProjectForm";
 import { errorMessage } from "@/lib/errors";
 import { formatNumber } from "@/lib/format";
-import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
+import { constructionStatusLabels, governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
+import { firstParams, textFor } from "@/lib/pageParams";
 import { deleteOffPlanProject, toggleOffPlanPublish } from "../actions";
 
 export const metadata: Metadata = { title: "مشاريعي على المخطط", robots: { index: false } };
@@ -29,7 +30,7 @@ function priceRange(project: ManagedOffPlanProject): string | null {
 
 /** An agency's off-plan projects, loaded on the server with the session token (ADR-0087). */
 export default async function MyProjectsPage({ searchParams }: Props) {
-  const { notice, error } = await searchParams;
+  const { notice, error } = await firstParams(searchParams);
   const result = await managementFetch<{ items: ManagedOffPlanProject[] }>("/api/market/offplan");
 
   if (!result.ok && result.code === "market.offplan.not_an_agency") {
@@ -51,7 +52,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
     <div className="container section narrow">
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>مشاريعي على المخطط</h1>
-      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
+      {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
 
       {!result.ok ? (
@@ -80,8 +81,8 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                     </h2>
                     <p className="notice">
                       {[
-                        `${governorateLabels[project.governorate] ?? project.governorate} — ${project.district}`,
-                        constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus,
+                        `${label(governorateLabels, project.governorate)} — ${project.district}`,
+                        label(constructionStatusLabels, project.constructionStatus),
                         `${formatNumber(project.totalUnits)} وحدة`,
                         range,
                       ].filter(Boolean).join(" · ")}

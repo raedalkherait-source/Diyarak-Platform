@@ -241,8 +241,8 @@ internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerati
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 }
 
 internal sealed class EmptyReviewReportRepository : IReviewReportRepository
@@ -376,11 +376,11 @@ internal sealed class InMemoryModerators
         }
     }
 
-    public Task AddAsync(Diyarak.Market.Application.Moderation.Moderator moderator, CancellationToken cancellationToken = default)
+    public Task<bool> TryAddAsync(Diyarak.Market.Application.Moderation.Moderator moderator, CancellationToken cancellationToken = default)
     {
         lock (_stored)
             _stored.Add(moderator);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     public Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default)

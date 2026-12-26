@@ -12,6 +12,7 @@ import {
 import { governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage } from "@/lib/moderation";
+import { firstParams } from "@/lib/pageParams";
 
 export const metadata: Metadata = { title: "المكاتب والباقات", robots: { index: false } };
 
@@ -27,7 +28,7 @@ function packageSummary(agency: ModerationAgency): string {
 }
 
 export default async function AgencyModerationPage({ searchParams }: Props) {
-  const { q, page } = await searchParams;
+  const { q, page } = await firstParams(searchParams);
   const typed = (q ?? "").trim().slice(0, maximumSearchLength);
   const current = moderationLogPage(page);
   const params = new URLSearchParams({ page: String(current) });

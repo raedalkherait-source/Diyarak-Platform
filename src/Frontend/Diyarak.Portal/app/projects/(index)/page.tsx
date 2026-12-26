@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
-import { governorateLabels, constructionStatusLabels } from "@/lib/labels";
+import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
+import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
@@ -29,7 +30,7 @@ export default async function ProjectsPage({
 }: {
   searchParams: Promise<{ page?: string; governorate?: string }>;
 }) {
-  const params = await searchParams;
+  const params = await firstParams(searchParams);
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
   const data = await orUnavailable(listOffPlanProjects(page, params.governorate));
   if (data === unavailable) return <ServiceUnavailable />;
@@ -74,11 +75,11 @@ export default async function ProjectsPage({
                 <div className="project-header">
                   <h2 className="project-name">{project.name}</h2>
                   <span className={`status-badge status-${project.constructionStatus.toLowerCase()}`}>
-                    {constructionStatusLabels[project.constructionStatus] ?? project.constructionStatus}
+                    {label(constructionStatusLabels, project.constructionStatus)}
                   </span>
                 </div>
                 <p className="project-location">
-                  {governorateLabels[project.governorate] ?? project.governorate} — {project.district}
+                  {label(governorateLabels, project.governorate)} — {project.district}
                 </p>
                 <p className="project-units">{project.totalUnits} وحدة</p>
                 <p className="project-price">{formatPrice(project.minPriceUsd, project.maxPriceUsd)}</p>

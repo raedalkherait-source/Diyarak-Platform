@@ -1,6 +1,5 @@
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
-using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Market.Application.Agencies;
@@ -49,8 +48,7 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IMarketTrans
         ArgumentNullException.ThrowIfNull(command);
 
         if (actorUserId == Guid.Empty ||
-            (command.Governorate is { Length: > 0 } governorate && !Enum.TryParse<SyrianGovernorate>(governorate, ignoreCase: false, out _)) ||
-            (command.Governorate is { Length: > 0 } && int.TryParse(command.Governorate, out _)))
+            (command.Governorate is { Length: > 0 } && !KnownGovernorate.Includes(command.Governorate)))
         {
             return Result.Failure<Agency>(AgencyErrors.InvalidRequest);
         }

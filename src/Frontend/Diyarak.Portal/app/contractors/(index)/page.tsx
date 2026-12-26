@@ -4,6 +4,7 @@ import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listContractors, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
 import { contractorTelHref } from "@/lib/contact";
+import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
@@ -25,7 +26,7 @@ export default async function ContractorsPage({
 }: {
   searchParams: Promise<{ page?: string; governorate?: string; specialty?: string }>;
 }) {
-  const { page: pageStr, governorate, specialty } = await searchParams;
+  const { page: pageStr, governorate, specialty } = await firstParams(searchParams);
   const page = Math.max(1, parseInt(pageStr ?? "1", 10) || 1);
   const data = await orUnavailable(listContractors(page, governorate, specialty));
   if (data === unavailable) return <ServiceUnavailable />;

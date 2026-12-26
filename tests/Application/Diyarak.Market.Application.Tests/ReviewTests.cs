@@ -179,7 +179,7 @@ public sealed class ReviewTests
 
         public Task<bool> TryAddAsync(Review review, CancellationToken ct = default) { Items.Add(review); return Task.FromResult(true); }
 
-        public Task DeleteAsync(Guid id, CancellationToken ct = default) { Items.RemoveAll(r => r.Id == id); return Task.CompletedTask; }
+        public Task<bool> TryDeleteAsync(Guid id, CancellationToken ct = default) { Items.RemoveAll(r => r.Id == id); return Task.FromResult(true); }
     }
 
     private sealed class InMemoryContractorRepo : IContractorRepository

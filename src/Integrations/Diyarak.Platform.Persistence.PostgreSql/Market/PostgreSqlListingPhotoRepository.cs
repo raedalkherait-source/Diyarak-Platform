@@ -142,8 +142,19 @@ internal sealed class PostgreSqlListingPhotoRepository
             return;
 
         _context.MarketListingPhotos.Remove(record);
-        _context.QueuePhotoFileDeletions([record.StorageKey]);
-        await _context.SaveChangesAsync(cancellationToken);
+        List<MarketPhotoFileDeletionRecord> queued = _context.QueuePhotoFileDeletions([record.StorageKey]);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.LostRace())
+        {
+            // Another request deleted the photo at the same moment, such as a double press (ADR-0161).
+            Detach([record]);
+            foreach (MarketPhotoFileDeletionRecord deletion in queued)
+                _context.Entry(deletion).State = EntityState.Detached;
+        }
     }
 
     public async Task<bool> TryReorderAsync(

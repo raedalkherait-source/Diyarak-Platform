@@ -122,7 +122,7 @@ public sealed class PaymentUseCaseTests
         var notices = new InMemoryOwnerNoticeOutbox();
         var decide = new DecidePaymentOrderUseCase(orders, new Listings(other), new Promotions(), new StubMarketTransactionRunner(), log, notices, new FakeTimeProvider(Now));
         var order = PaymentOrder.Create(Guid.NewGuid(), Guid.Empty, PaymentProduct.FeaturedListing7Days, Guid.NewGuid(), new PaymentPrice(50000, "SYP"), PaymentMethod.BankTransfer, "BANK-1", Now);
-        await orders.AddAsync(order);
+        await orders.TryAddAsync(order);
 
         Assert.Equal(PaymentErrors.ListingNotShown, (await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Confirm, null)).Error);
         Assert.True((await decide.ExecuteAsync(order.Id, Moderator, PaymentDecision.Reject, "حُذف الحساب")).IsSuccess);
@@ -156,10 +156,10 @@ public sealed class PaymentUseCaseTests
     {
         private readonly List<PaymentOrder> _items = [];
 
-        public Task AddAsync(PaymentOrder order, CancellationToken cancellationToken = default)
+        public Task<bool> TryAddAsync(PaymentOrder order, CancellationToken cancellationToken = default)
         {
             _items.Add(order);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<PaymentOrder?> FindAsync(Guid orderId, CancellationToken cancellationToken = default) =>
