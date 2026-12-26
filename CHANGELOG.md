@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add an Excel workbook with lists to choose from as the ready file for imports (ADR-0136)
 - Add searching an owner's listings within a status (ADR-0135)
 - Add tests of migrations, queries and locks against a PostgreSQL server (ADR-0134)
 - Fix simultaneous requests passing the listing quota and the limit of sign-in messages per number (ADR-0133)
