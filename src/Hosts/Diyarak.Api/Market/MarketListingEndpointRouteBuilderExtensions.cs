@@ -306,7 +306,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
                 result.Value.HasMore,
                 result.Value.Total,
                 result.Value.StatusCounts.ToDictionary(count => count.Key.ToString(), count => count.Value),
-                result.Value.FoundCounts.ToDictionary(count => count.Key.ToString(), count => count.Value)));
+                result.Value.FoundCounts.ToDictionary(count => count.Key.ToString(), count => count.Value),
+                result.Value.AwaitingConfirmation));
     }
 
     internal static async Task<IResult> GetListingAsync(
@@ -463,6 +464,13 @@ public static class MarketListingEndpointRouteBuilderExtensions
         if (query["status"].Count > 1 || query["q"].Count > 1)
             return false;
 
+        // Not a status of its own: published or paused listings that the owner should confirm (ADR-0163).
+        if (string.Equals(query["status"].ToString(), "AwaitingConfirmation", StringComparison.OrdinalIgnoreCase))
+        {
+            filter = new OwnedListingFilter(Text: query["q"].ToString(), AwaitingConfirmation: true);
+            return true;
+        }
+
         ListingStatus? status = null;
         if (query["status"].ToString() is { Length: > 0 } name)
         {
@@ -571,7 +579,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
         bool HasMore,
         int Total,
         IReadOnlyDictionary<string, int> StatusCounts,
-        IReadOnlyDictionary<string, int> FoundCounts);
+        IReadOnlyDictionary<string, int> FoundCounts,
+        int AwaitingConfirmation);
 
     internal sealed record UpdateMarketListingResponse(
         Guid ListingId,

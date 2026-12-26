@@ -4,6 +4,7 @@ import Link from "next/link";
 import { OffPlanProjectForm, type ManagedOffPlanProject } from "@/components/OffPlanProjectForm";
 import { errorMessage } from "@/lib/errors";
 import { formatNumber } from "@/lib/format";
+import { projectCompletion } from "@/lib/projectCompletion";
 import { constructionStatusLabels, governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
@@ -71,6 +72,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
             <ul className="my-list" role="list">
               {projects.map((project) => {
                 const range = priceRange(project);
+                const completion = projectCompletion(project.expectedCompletion, new Date());
                 return (
                   <li key={project.id} className="panel">
                     <span className={`status status-${project.isPublished ? "published" : "draft"}`}>
@@ -87,6 +89,9 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                         range,
                       ].filter(Boolean).join(" · ")}
                     </p>
+                    {completion?.passed ? (
+                      <p className="warning">مضى موعد التسليم الذي أعلنته: {completion.day}. حدّثه إن تغيّر، أو ألغِ نشر المشروع إن انتهى.</p>
+                    ) : null}
                     <div className="card-actions">
                       <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
                         <button type="submit" className={`button${project.isPublished ? " secondary" : ""}`}>

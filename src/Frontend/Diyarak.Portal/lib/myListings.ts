@@ -3,8 +3,12 @@ import { firstValue, type RawSearchParams } from "./search";
 /** How many of the owner's listings one page shows (ADR-0129). */
 export const myListingsPageSize = 20;
 
+/** Not a status of its own: published listings to confirm, and paused ones that nobody confirmed (ADR-0163). */
+export const awaitingConfirmation = "AwaitingConfirmation";
+
 /** The filters above the list, in the order an owner works through them. */
 export const myListingFilters: Record<string, string> = {
+  [awaitingConfirmation]: "بانتظار تأكيدك",
   Draft: "مسودات",
   PendingReview: "بانتظار الموافقة",
   Published: "منشورة",

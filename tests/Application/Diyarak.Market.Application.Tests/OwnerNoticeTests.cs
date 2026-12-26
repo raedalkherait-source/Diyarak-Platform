@@ -91,6 +91,9 @@ public sealed class OwnerNoticeTests
         Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageAssigned, expired, now.AddDays(2)));
         Assert.True(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageRevoked, revoked, now));
         Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageRevoked, active, now));
+        Assert.True(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageEnding, active, now));
+        Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageEnding, revoked, now));
+        Assert.False(OwnerNoticeRules.StillApplies(OwnerNoticeKind.AgencyPackageEnding, expired, now.AddDays(2)));
     }
 
     [Theory]
@@ -104,6 +107,7 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.AgencyRejected, OwnerNoticeSubject.Agency)]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeSubject.AgencyPackage)]
     [InlineData(OwnerNoticeKind.AgencyPackageRevoked, OwnerNoticeSubject.AgencyPackage)]
+    [InlineData(OwnerNoticeKind.AgencyPackageEnding, OwnerNoticeSubject.AgencyPackage)]
     public void The_kind_says_what_the_notice_is_about(OwnerNoticeKind kind, OwnerNoticeSubject subject) =>
         Assert.Equal(subject, OwnerNoticeRules.SubjectOf(kind));
 
@@ -146,6 +150,87 @@ public sealed class OwnerNoticeTests
 
         Assert.Equal(new OwnerNoticeRun(0, 0, 3, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
         Assert.Empty(_notifier.Sent);
+    }
+
+    [Fact]
+    public async Task Requests_to_confirm_several_listings_of_one_owner_are_one_message()
+    {
+        var owner = Guid.NewGuid();
+        MarketListing[] asked = [AddAsked(owner), AddAsked(owner), AddAsked(owner)];
+        MarketListing other = AddAsked(Guid.NewGuid());
+        MarketListing confirmed = AddAsked(owner);
+        foreach (MarketListing listing in (MarketListing[])[.. asked, other, confirmed])
+        {
+            await Record(listing, OwnerNoticeKind.ListingConfirmationRequested);
+            _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        confirmed.ConfirmAvailable(_timeProvider.GetUtcNow());
+
+        Assert.Equal(new OwnerNoticeRun(2, 0, 1, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal(
+            [(owner, asked[0].Id, OwnerNoticeKind.ListingConfirmationRequested), (other.PublisherUserId, other.Id, OwnerNoticeKind.ListingConfirmationRequested)],
+            _notifier.Sent);
+        Assert.Equal([3, 1], _notifier.Counts);
+        Assert.Empty(_outbox.Waiting);
+    }
+
+    [Fact]
+    public async Task A_shared_message_counts_only_what_this_run_marked_and_reports_all_of_it_unreachable()
+    {
+        var owner = Guid.NewGuid();
+        MarketListing[] asked = [AddAsked(owner), AddAsked(owner), AddAsked(owner)];
+        foreach (MarketListing listing in asked)
+            await Record(listing, OwnerNoticeKind.ListingConfirmationRequested);
+
+        // Another run takes one of them first.
+        _outbox.BeforeComplete = notice =>
+        {
+            if (notice.SubjectId == asked[1].Id)
+                _outbox.Items.Single(item => item.Id == notice.Id).ProcessedAt = _timeProvider.GetUtcNow();
+        };
+        _notifier.Reachable = false;
+
+        Assert.Equal(new OwnerNoticeRun(0, 2, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal(2, _outbox.Items.Count(item => item.Outcome == OwnerNoticeOutcome.Unreachable));
+    }
+
+    [Fact]
+    public async Task Decisions_on_several_listings_of_one_owner_stay_separate_messages()
+    {
+        MarketListing first = AddSuspended();
+        MarketListing second = AddSuspended(first.PublisherUserId);
+        await Record(first, OwnerNoticeKind.ListingSuspended);
+        await Record(second, OwnerNoticeKind.ListingSuspended);
+
+        Assert.Equal(2, (await CreateSend().ExecuteAsync(10, MaximumAge)).Sent);
+        Assert.Equal([1, 1], _notifier.Counts);
+    }
+
+    [Fact]
+    public async Task An_ending_package_is_told_unless_a_longer_one_came()
+    {
+        AgencyPackage ending = AddPackage(AddAgency(verify: true), days: 5);
+        AgencyPackage followed = AddPackage(AddAgency(verify: true), days: 5);
+        await _outbox.RecordAsync(ending.Id, OwnerNoticeKind.AgencyPackageEnding, _timeProvider.GetUtcNow());
+        await _outbox.RecordAsync(followed.Id, OwnerNoticeKind.AgencyPackageEnding, _timeProvider.GetUtcNow());
+        AddPackage(_agencies.Items[followed.AgencyId], days: 90);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 1, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal(ending.Id, Assert.Single(_notifier.Sent).SubjectId);
+    }
+
+    [Fact]
+    public async Task Ending_packages_are_announced_a_week_ahead()
+    {
+        var query = new EndingPackages { Found = { Guid.NewGuid(), Guid.NewGuid() } };
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
+        Assert.Equal(2, await new AnnounceEndingPackagesUseCase(query, _outbox, _timeProvider).ExecuteAsync(10));
+
+        Assert.Equal((now, now.AddDays(7), now.AddDays(-7), 10), query.Asked);
+        Assert.Equal(query.Found, _outbox.Waiting.Select(item => item.SubjectId));
+        Assert.All(_outbox.Waiting, item => Assert.Equal(OwnerNoticeKind.AgencyPackageEnding, item.Kind));
     }
 
     [Fact]
@@ -353,9 +438,18 @@ public sealed class OwnerNoticeTests
 
     private Task Record(MarketListing listing, OwnerNoticeKind kind) => _outbox.RecordAsync(listing.Id, kind, _timeProvider.GetUtcNow());
 
-    private MarketListing AddSuspended()
+    private MarketListing AddAsked(Guid publisherUserId)
     {
-        MarketListing listing = CreateReadyDraft();
+        MarketListing listing = CreateReadyDraft(publisherUserId);
+        listing.Publish(_timeProvider.GetUtcNow());
+        listing.RequestConfirmation(_timeProvider.GetUtcNow());
+        _listings.Items[listing.Id] = listing;
+        return listing;
+    }
+
+    private MarketListing AddSuspended(Guid? publisherUserId = null)
+    {
+        MarketListing listing = CreateReadyDraft(publisherUserId);
         listing.Publish();
         listing.Suspend("صور مضللة");
         _listings.Items[listing.Id] = listing;
@@ -437,16 +531,30 @@ public sealed class OwnerNoticeTests
         return listing;
     }
 
-    private static MarketListing CreateReadyDraft()
+    private static MarketListing CreateReadyDraft(Guid? publisherUserId = null)
     {
         var listing = new MarketListing(
             Guid.NewGuid(),
-            Guid.NewGuid(),
+            publisherUserId ?? Guid.NewGuid(),
             new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
         listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
         listing.SetHeadline(new ListingHeadline("Apartment"));
         listing.SetPrice(ListingPrice.OnRequest());
         return listing;
+    }
+
+    private sealed class EndingPackages : IEndingPackageQuery
+    {
+        public List<Guid> Found { get; } = [];
+
+        public (DateTimeOffset Now, DateTimeOffset EndingBefore, DateTimeOffset AssignedBefore, int Take) Asked { get; private set; }
+
+        public Task<IReadOnlyList<Guid>> ListUnannouncedAsync(
+            DateTimeOffset now, DateTimeOffset endingBefore, DateTimeOffset assignedBefore, int take, CancellationToken cancellationToken = default)
+        {
+            Asked = (now, endingBefore, assignedBefore, take);
+            return Task.FromResult<IReadOnlyList<Guid>>(Found);
+        }
     }
 
     private sealed class RecordingNotifier : IOwnerNoticeNotifier
@@ -457,11 +565,16 @@ public sealed class OwnerNoticeTests
 
         public Action<Guid>? OnNotify { get; set; }
 
-        public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+        public List<int> Counts { get; } = [];
+
+        public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
         {
             OnNotify?.Invoke(subjectId);
             if (Reachable)
+            {
                 Sent.Add((ownerUserId, subjectId, kind));
+                Counts.Add(count);
+            }
 
             return Task.FromResult(Reachable);
         }
@@ -511,7 +624,8 @@ public sealed class OwnerNoticeTests
         public Task<AgencyPackage?> FindByIdAsync(Guid packageId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.GetValueOrDefault(packageId));
 
-        public Task<AgencyPackage?> FindActiveByAgencyAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<AgencyPackage?> FindActiveByAgencyAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Values.Where(package => package.AgencyId == agencyId && package.IsActive(now)).MaxBy(package => package.ExpiresAt));
 
         public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

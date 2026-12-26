@@ -5,7 +5,8 @@ namespace Diyarak.Market.Application;
 
 /// <summary>
 /// One page of an owner's listings, with how many match the filter on all pages, and how many listings
-/// the owner has of each status: all of them, and those that the text finds.
+/// the owner has of each status: all of them, and those that the text finds. The last number is how many
+/// of those wait for the owner to confirm that they are still available.
 /// </summary>
 public sealed record OwnedListingPage(
     IReadOnlyList<MarketListing> Items,
@@ -14,4 +15,5 @@ public sealed record OwnedListingPage(
     bool HasMore,
     int Total,
     IReadOnlyDictionary<ListingStatus, int> StatusCounts,
-    IReadOnlyDictionary<ListingStatus, int> FoundCounts);
+    IReadOnlyDictionary<ListingStatus, int> FoundCounts,
+    int AwaitingConfirmation = 0);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { projectCompletion } from "@/lib/projectCompletion";
 import { notFound } from "next/navigation";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getOffPlanProject, orUnavailable, unavailable } from "@/lib/api";
@@ -47,6 +48,8 @@ export default async function ProjectDetailPage({ params }: Props) {
     numberOfUnits: project.totalUnits,
   };
 
+  const completion = projectCompletion(project.expectedCompletion, new Date());
+
   return (
     <div className="container section">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(structured) }} />
@@ -82,10 +85,10 @@ export default async function ProjectDetailPage({ params }: Props) {
         <dt>نطاق الأسعار</dt>
         <dd>{formatPrice(project.minPriceUsd, project.maxPriceUsd)}</dd>
 
-        {project.expectedCompletion && (
+        {completion && (
           <>
-            <dt>التسليم المتوقع</dt>
-            <dd>{project.expectedCompletion}</dd>
+            <dt>{completion.name}</dt>
+            <dd>{completion.day}{completion.passed ? " (مضى)" : ""}</dd>
           </>
         )}
 

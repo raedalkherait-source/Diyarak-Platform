@@ -1,5 +1,6 @@
 using System.Globalization;
 using Diyarak.Api.Messaging;
+using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -49,9 +50,10 @@ internal sealed class OwnerNoticeOptions
     /// with the note and the review request button; the agency page, with the verification status and
     /// any rejection reason; or the listings page, with the active package and quota. A payment is shown
     /// on the page of the listing it was for (ADR-0115). Notes are not
-    /// sent: they can be long, and the page has them.
+    /// sent: they can be long, and the page has them. A message about several listings leads to the list
+    /// of those that wait for the owner (ADR-0163).
     /// </summary>
-    internal string Message(OwnerNoticeKind kind, Guid pageId)
+    internal string Message(OwnerNoticeKind kind, Guid pageId, int count = 1)
     {
         (string text, string path) = kind switch
         {
@@ -60,12 +62,15 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(pageId)),
             OwnerNoticeKind.ListingApproved => ("ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.", ListingPath(pageId)),
             OwnerNoticeKind.ListingRejected => ("ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingExpired when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"ديارك: أوقفنا عرض إعلانات لك مؤقتاً لأنك لم تؤكد منذ مدة أنها ما زالت متاحة. عددها: {count}. أعد تفعيل المتاح منها:"), WaitingListingsPath),
+            OwnerNoticeKind.ListingConfirmationRequested when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"ديارك: إعلانات تحتاج تأكيدك: {count}. أكّد خلال أسبوع أنها ما زالت متاحة، وإلا أوقفنا عرضها مؤقتاً:"), WaitingListingsPath),
             OwnerNoticeKind.ListingExpired => ("ديارك: أوقفنا عرض إعلانك مؤقتاً لأنك لم تؤكد منذ مدة أنه ما زال متاحاً. إن كان متاحاً فأعد تفعيله من صفحة الإعلان:", ListingPath(pageId)),
             OwnerNoticeKind.ListingConfirmationRequested => ("ديارك: هل ما زال إعلانك متاحاً؟ أكّد ذلك من صفحة الإعلان خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", ListingPath(pageId)),
             OwnerNoticeKind.AgencyVerified => ("ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "/my/agency"),
             OwnerNoticeKind.AgencyRejected => ("ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "/my/agency"),
             OwnerNoticeKind.AgencyPackageAssigned => ("ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "/my"),
             OwnerNoticeKind.AgencyPackageRevoked => ("ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "/my"),
+            OwnerNoticeKind.AgencyPackageEnding => ("ديارك: تنتهي باقة مكتبك قريباً. التاريخ في صفحة إعلاناتك. لتجديدها تواصل معنا قبل انتهائها:", "/my"),
             OwnerNoticeKind.PaymentConfirmed => ("ديارك: أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك. تاريخ الانتهاء في صفحة الإعلان:", ListingPath(pageId)),
             OwnerNoticeKind.PaymentRejected => ("ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان:", ListingPath(pageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -73,6 +78,8 @@ internal sealed class OwnerNoticeOptions
 
         return $"{text}\n{new Uri(PortalUrl!, path)}";
     }
+
+    private const string WaitingListingsPath = "/my?status=AwaitingConfirmation";
 
     private static string ListingPath(Guid listingId) =>
         string.Create(CultureInfo.InvariantCulture, $"/my/listings/{listingId:D}");
@@ -85,13 +92,13 @@ internal sealed partial class SmsOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<SmsOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
     {
         PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        await gateway.SendTextAsync(phone, options.Message(kind, pageId), cancellationToken);
+        await gateway.SendTextAsync(phone, options.Message(kind, pageId, count), cancellationToken);
         LogSent(logger, kind, pageId);
         return true;
     }
@@ -106,13 +113,13 @@ internal sealed partial class LogOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default)
+    public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
     {
         PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
         if (phone is null)
             return false;
 
-        LogNotice(logger, phone.Value, options.Message(kind, pageId));
+        LogNotice(logger, phone.Value, options.Message(kind, pageId, count));
         return true;
     }
 
@@ -145,6 +152,9 @@ internal sealed partial class OwnerNoticeWorker(
         try
         {
             await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<AnnounceEndingPackagesUseCase>()
+                .ExecuteAsync(options.MaximumNoticesPerRun, cancellationToken);
+
             SendOwnerNoticesUseCase useCase = scope.ServiceProvider.GetRequiredService<SendOwnerNoticesUseCase>();
             OwnerNoticeRun run = await useCase.ExecuteAsync(
                 options.MaximumNoticesPerRun,

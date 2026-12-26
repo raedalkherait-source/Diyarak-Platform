@@ -35,6 +35,19 @@ public sealed class PostgreSqlOwnerNoticeOutboxTests
     }
 
     [Fact]
+    public async Task A_notice_can_be_completed_by_the_run_that_recorded_it()
+    {
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        var outbox = new PostgreSqlOwnerNoticeOutbox(context);
+        await outbox.RecordAsync(Guid.NewGuid(), OwnerNoticeKind.AgencyPackageEnding, Now);
+
+        OwnerNotice notice = Assert.Single(await outbox.ListWaitingAsync(10));
+
+        Assert.True(await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Sent, Now));
+        Assert.Empty(await outbox.ListWaitingAsync(10));
+    }
+
+    [Fact]
     public async Task Agency_and_package_notices_wait_beside_listing_notices_and_a_revoke_cancels_an_unsent_assignment()
     {
         string database = Guid.NewGuid().ToString();

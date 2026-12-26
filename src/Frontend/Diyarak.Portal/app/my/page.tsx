@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { isExpired, needsConfirmationSoon } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing } from "@/lib/managementApi";
-import { myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
+import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
@@ -17,9 +17,12 @@ export const metadata: Metadata = { title: "إعلاناتي", robots: { index: 
 
 const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
+/** When the page starts saying that the package ends; its owner gets an SMS then too (ADR-0163). */
+const packageReminderMs = 7 * 86_400_000;
+
 type Props = { searchParams: Promise<RawSearchParams> };
 
-type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number>; foundCounts: Record<string, number> };
+type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number>; foundCounts: Record<string, number>; awaitingConfirmation: number };
 
 type QuotaInfo = { quota: number; activeListings: number; remaining: number; activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null };
 
@@ -45,11 +48,14 @@ export default async function MyListingsPage({ searchParams }: Props) {
   // Where the words of the search are found; without a search, the same as above.
   const foundCounts = result.ok ? result.value.foundCounts : {};
   const found = Object.values(foundCounts).reduce((sum, count) => sum + count, 0);
+  const filterCounts: Record<string, number> = { ...foundCounts, [awaitingConfirmation]: result.ok ? result.value.awaitingConfirmation : 0 };
   const pages = Math.max(1, Math.ceil(total / myListingsPageSize));
   const drafts = listings.filter((listing) => listing.status === "Draft").length;
   const reviewed = review.ok && review.value.required === true;
   const bulk = bulkResultText(params);
   const now = new Date();
+  const unconfirmed = listings.filter((listing) => needsConfirmationSoon(listing, now)).length;
+  const expired = listings.filter(isExpired).length;
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
   const isModerator = moderation.ok;
@@ -116,6 +122,16 @@ export default async function MyListingsPage({ searchParams }: Props) {
           ) : (
             <span className="notice">الباقة المجانية ({quota.quota} إعلانات)</span>
           )}
+          {quota.activePackage && Date.parse(quota.activePackage.expiresAt) - now.getTime() <= packageReminderMs ? (
+            <p className="warning">
+              تنتهي باقتك قريباً. لتجديدها <Link href="/contact">تواصل معنا</Link> قبل انتهائها.
+            </p>
+          ) : null}
+          {quota.activeListings > quota.quota ? (
+            <p className="notice">
+              إعلاناتك الحالية تبقى كما هي، ولا يمكنك نشر إعلان جديد ما دام عددها {quota.quota} أو أكثر. لزيادة حصتك <Link href="/contact">تواصل معنا</Link>.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -145,9 +161,9 @@ export default async function MyListingsPage({ searchParams }: Props) {
         <nav className="filter-chips" aria-label="حالة الإعلانات">
           <Link href={myListingsHref({ ...view, status: "", page: 1 })} className={`chip${view.status ? "" : " active"}`} aria-current={view.status ? undefined : "page"}>الكل ({found})</Link>
           {Object.entries(myListingFilters).map(([status, name]) =>
-            foundCounts[status] || view.status === status ? (
+            filterCounts[status] || view.status === status ? (
               <Link key={status} href={myListingsHref({ ...view, status, page: 1 })} className={`chip${view.status === status ? " active" : ""}`} aria-current={view.status === status ? "page" : undefined}>
-                {name} ({foundCounts[status] ?? 0})
+                {name} ({filterCounts[status] ?? 0})
               </Link>
             ) : null)}
         </nav>
@@ -181,6 +197,11 @@ export default async function MyListingsPage({ searchParams }: Props) {
                 {listing.status === "Draft" ? (
                   <label className="checkbox-field choose-draft">
                     <input type="checkbox" name="draft" value={`${listing.listingId}:${listing.version}`} />
+                    <span>اختر<span className="sr-only">: {listing.headline ?? "إعلان بدون عنوان"}</span></span>
+                  </label>
+                ) : needsConfirmationSoon(listing, now) || isExpired(listing) ? (
+                  <label className="checkbox-field choose-draft">
+                    <input type="checkbox" name={isExpired(listing) ? "expired" : "unconfirmed"} value={`${listing.listingId}:${listing.version}`} />
                     <span>اختر<span className="sr-only">: {listing.headline ?? "إعلان بدون عنوان"}</span></span>
                   </label>
                 ) : null}
@@ -219,6 +240,26 @@ export default async function MyListingsPage({ searchParams }: Props) {
             </li>
           ))}
         </ul>
+        {unconfirmed > 0 ? (
+          <section className="panel bulk-actions" aria-labelledby="confirm-title">
+            <h2 id="confirm-title">إعلانات تحتاج تأكيدك</h2>
+            <p className="notice">اختر ما زال متاحاً منها. ما لا تؤكده يتوقف عرضه في موعده، ويمكنك إعادة تفعيله لاحقاً.</p>
+            <div className="toolbar">
+              <ChooseAll name="unconfirmed">اختر كل ما يحتاج تأكيداً في الصفحة ({unconfirmed})</ChooseAll>
+              <button className="button" type="submit" name="action" value="confirm">ما زالت متاحة</button>
+            </div>
+          </section>
+        ) : null}
+        {expired > 0 ? (
+          <section className="panel bulk-actions" aria-labelledby="expired-title">
+            <h2 id="expired-title">إعلانات أوقفناها لأنها لم تُؤكَّد</h2>
+            <p className="notice">اختر ما زال متاحاً منها ليظهر للزوار من جديد.</p>
+            <div className="toolbar">
+              <ChooseAll name="expired">اختر كل ما أوقفناه في الصفحة ({expired})</ChooseAll>
+              <button className="button" type="submit" name="action" value="resume">أعد تفعيلها</button>
+            </div>
+          </section>
+        ) : null}
         {drafts > 0 ? (
           <section className="panel bulk-actions" aria-labelledby="bulk-title">
             <h2 id="bulk-title">المسودات التي اخترتها</h2>

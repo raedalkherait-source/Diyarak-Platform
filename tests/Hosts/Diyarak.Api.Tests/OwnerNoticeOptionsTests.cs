@@ -82,6 +82,7 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.AgencyVerified, "ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyPackageEnding, "ديارك: تنتهي باقة مكتبك قريباً. التاريخ في صفحة إعلاناتك. لتجديدها تواصل معنا قبل انتهائها:", "https://diyarak.app/my")]
     [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
     public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
     {
@@ -90,6 +91,12 @@ public sealed class OwnerNoticeOptionsTests
 
         Assert.Equal([firstLine, link], lines);
     }
+
+    [Theory]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: إعلانات تحتاج تأكيدك: 8. أكّد خلال أسبوع أنها ما زالت متاحة، وإلا أوقفنا عرضها مؤقتاً:")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا عرض إعلانات لك مؤقتاً لأنك لم تؤكد منذ مدة أنها ما زالت متاحة. عددها: 8. أعد تفعيل المتاح منها:")]
+    public void A_message_about_several_listings_gives_their_number_and_leads_to_them(OwnerNoticeKind kind, string firstLine) =>
+        Assert.Equal([firstLine, "https://diyarak.app/my?status=AwaitingConfirmation"], Valid().Message(kind, ListingId, 8).Split('\n'));
 
     [Fact]
     public void Unknown_kinds_have_no_message() =>

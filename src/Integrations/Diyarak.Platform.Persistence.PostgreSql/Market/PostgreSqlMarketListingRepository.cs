@@ -97,6 +97,10 @@ internal sealed class PostgreSqlMarketListingRepository
                 listing.CreatedAt,
                 listing.SubjectId,
                 listing.Headline,
+                // Asked to confirm, or paused because nobody did (ADR-0110).
+                Awaiting =
+                    (listing.Status == (int)ListingStatus.Published && listing.ConfirmationRequestedAt != null) ||
+                    (listing.Status == (int)ListingStatus.Paused && listing.ExpiredAt != null),
             })
             .ToListAsync(cancellationToken);
 
@@ -116,7 +120,7 @@ internal sealed class PostgreSqlMarketListingRepository
         Guid[] matching =
         [
             .. found
-                .Where(listing => filter.MatchesStatus(listing.Status))
+                .Where(listing => filter.MatchesStatus(listing.Status) && (listing.Awaiting || !filter.AwaitingConfirmation))
                 .OrderByDescending(listing => listing.CreatedAt ?? DateTimeOffset.MinValue)
                 .ThenBy(listing => listing.Id)
                 .Select(listing => listing.Id),
@@ -131,7 +135,8 @@ internal sealed class PostgreSqlMarketListingRepository
             [.. page.Where(listings.ContainsKey).Select(id => listings[id])],
             matching.Length,
             owned.CountBy(listing => listing.Status).ToDictionary(),
-            found.CountBy(listing => listing.Status).ToDictionary());
+            found.CountBy(listing => listing.Status).ToDictionary(),
+            found.Count(listing => listing.Awaiting));
     }
 
     public async Task AddAsync(

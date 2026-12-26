@@ -408,3 +408,10 @@ internal sealed class StubStaleListingQuery : IStaleListingQuery
         Task.FromResult<IReadOnlyDictionary<Guid, DateTimeOffset>>(
             FeaturedUntil.Where(item => listingIds.Contains(item.Key)).ToDictionary(item => item.Key, item => item.Value));
 }
+
+internal sealed class NoEndingPackages : Diyarak.Market.Application.Agencies.IEndingPackageQuery
+{
+    public Task<IReadOnlyList<Guid>> ListUnannouncedAsync(
+        DateTimeOffset now, DateTimeOffset endingBefore, DateTimeOffset assignedBefore, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+}

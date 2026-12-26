@@ -88,6 +88,7 @@ describe("the login page", () => {
     expect(setCookies(ended)).toMatch(/diyarak_refresh=;/);
 
     expect(location(await visit("/my", {}))).toBe(`${origin}/login?next=%2Fmy`);
+    expect(new URL(location(await visit("/my?status=AwaitingConfirmation", {}))!).searchParams.get("next")).toBe("/my?status=AwaitingConfirmation");
   });
 
   it("is skipped by those still signed in, unless the API refused their token", async () => {

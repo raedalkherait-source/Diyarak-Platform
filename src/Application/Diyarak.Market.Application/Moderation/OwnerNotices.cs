@@ -39,6 +39,9 @@ public enum OwnerNoticeKind
 
     /// <summary>The payment for a featured period was rejected with a note (ADR-0115).</summary>
     PaymentRejected = 13,
+
+    /// <summary>The agency's package ends soon, and no other package continues after it (ADR-0163).</summary>
+    AgencyPackageEnding = 14,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package or payment order.</summary>
@@ -77,10 +80,18 @@ public static class OwnerNoticeRules
             or OwnerNoticeKind.ListingApproved or OwnerNoticeKind.ListingRejected or OwnerNoticeKind.ListingExpired
             or OwnerNoticeKind.ListingConfirmationRequested => OwnerNoticeSubject.Listing,
         OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
-        OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked => OwnerNoticeSubject.AgencyPackage,
+        OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked
+            or OwnerNoticeKind.AgencyPackageEnding => OwnerNoticeSubject.AgencyPackage,
         OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
+
+    /// <summary>
+    /// Whether several of these for one owner become one message with their number: an agency's
+    /// listings come due together, and each message costs an SMS (ADR-0163).
+    /// </summary>
+    public static bool SharesMessage(OwnerNoticeKind kind) =>
+        kind is OwnerNoticeKind.ListingConfirmationRequested or OwnerNoticeKind.ListingExpired;
 
     /// <summary>
     /// The notice to keep waiting for a subject after a new decision, given the notice already waiting
@@ -146,7 +157,7 @@ public static class OwnerNoticeRules
         ArgumentNullException.ThrowIfNull(package);
         return kind switch
         {
-            OwnerNoticeKind.AgencyPackageAssigned => package.IsActive(now),
+            OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageEnding => package.IsActive(now),
             OwnerNoticeKind.AgencyPackageRevoked => package.IsRevoked,
             _ => false,
         };
@@ -189,14 +200,16 @@ public interface IOwnerNoticeOutbox
 
 /// <summary>
 /// Delivers one notice to an owner; implemented by the host (SMS, or a log in development). The page the
-/// message links to is about <c>pageId</c>: the notice's subject, or the listing a payment was for.
+/// message links to is about <c>pageId</c>: the notice's subject, or the listing a payment was for. When
+/// <c>count</c> is more than one, the message is about so many listings, and links to all of them.
 /// </summary>
 public interface IOwnerNoticeNotifier
 {
     /// <returns><c>false</c> when the owner cannot be reached (no verified phone).</returns>
-    public Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, CancellationToken cancellationToken = default);
+    public Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default);
 }
 
+/// <summary>How many messages were sent, and how many notices had nobody to tell, no longer applied or waited too long.</summary>
 public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int Expired);
 
 /// <summary>Sends waiting notices, oldest first, skipping those that expired or no longer apply.</summary>
@@ -220,6 +233,7 @@ public sealed class SendOwnerNoticesUseCase(
         DateTimeOffset now = timeProvider.GetUtcNow();
         int expired = await outbox.ExpireAsync(now - maximumAge, now, cancellationToken);
         int sent = 0, unreachable = 0, outdated = 0;
+        var shared = new Dictionary<(Guid OwnerUserId, OwnerNoticeKind Kind), List<(OwnerNotice Notice, Guid PageId)>>();
 
         foreach (OwnerNotice notice in await outbox.ListWaitingAsync(maximumNotices, cancellationToken))
         {
@@ -231,22 +245,47 @@ public sealed class SendOwnerNoticesUseCase(
                 continue;
             }
 
-            // Mark first: a crash after sending must not lead to a second message.
-            if (!await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Sent, now, cancellationToken))
-                continue;
+            if (OwnerNoticeRules.SharesMessage(notice.Kind))
+            {
+                if (!shared.TryGetValue((recipient.OwnerUserId, notice.Kind), out List<(OwnerNotice, Guid)>? group))
+                    shared[(recipient.OwnerUserId, notice.Kind)] = group = [];
 
-            if (await notifier.NotifyAsync(recipient.OwnerUserId, recipient.PageId, notice.Kind, cancellationToken))
-            {
-                sent++;
+                group.Add((notice, recipient.PageId));
+                continue;
             }
-            else
-            {
-                await outbox.SetOutcomeAsync(notice.Id, OwnerNoticeOutcome.Unreachable, cancellationToken);
-                unreachable++;
-            }
+
+            await SendAsync(recipient.OwnerUserId, [(notice, recipient.PageId)]);
         }
 
+        foreach (((Guid ownerUserId, _), List<(OwnerNotice Notice, Guid PageId)> group) in shared)
+            await SendAsync(ownerUserId, group);
+
         return new OwnerNoticeRun(sent, unreachable, outdated, expired);
+
+        async Task SendAsync(Guid ownerUserId, List<(OwnerNotice Notice, Guid PageId)> group)
+        {
+            // Mark first: a crash after sending must not lead to a second message.
+            var marked = new List<(OwnerNotice Notice, Guid PageId)>();
+            foreach ((OwnerNotice Notice, Guid PageId) item in group)
+            {
+                if (await outbox.TryCompleteAsync(item.Notice, OwnerNoticeOutcome.Sent, now, cancellationToken))
+                    marked.Add(item);
+            }
+
+            if (marked.Count == 0)
+                return;
+
+            if (await notifier.NotifyAsync(ownerUserId, marked[0].PageId, marked[0].Notice.Kind, marked.Count, cancellationToken))
+            {
+                sent++;
+                return;
+            }
+
+            foreach ((OwnerNotice notice, _) in marked)
+                await outbox.SetOutcomeAsync(notice.Id, OwnerNoticeOutcome.Unreachable, cancellationToken);
+
+            unreachable += marked.Count;
+        }
     }
 
     /// <summary>
@@ -277,6 +316,13 @@ public sealed class SendOwnerNoticesUseCase(
                 AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);
                 if (package is null || !OwnerNoticeRules.StillApplies(notice.Kind, package, now))
                     return null;
+
+                // Another package that lasts longer came while the notice waited.
+                if (notice.Kind == OwnerNoticeKind.AgencyPackageEnding &&
+                    (await packages.FindActiveByAgencyAsync(package.AgencyId, now, cancellationToken))?.Id != package.Id)
+                {
+                    return null;
+                }
 
                 Agency? owner = await agencies.FindByIdAsync(package.AgencyId, cancellationToken);
                 return owner is null ? null : (owner.OwnerUserId, package.Id);
