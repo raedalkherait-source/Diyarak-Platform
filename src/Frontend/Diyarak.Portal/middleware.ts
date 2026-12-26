@@ -113,7 +113,14 @@ async function continueSession(request: NextRequest, nonce: string): Promise<Nex
     } else {
       const login = new URL("/login", request.url);
       login.searchParams.set("next", path);
-      response = NextResponse.redirect(login);
+      if (request.headers.has("next-action")) {
+        // The form would follow a plain redirect, and take the sign-in page for a lost connection.
+        // This is how Next.js itself sends a page to another one (ADR-0142).
+        login.searchParams.set("expired", "1");
+        response = new NextResponse(null, { headers: { "x-action-redirect": `${login.pathname}${login.search};push` } });
+      } else {
+        response = NextResponse.redirect(login);
+      }
     }
   } else if (path === "/login" && hasAccess && request.method === "GET" && !request.nextUrl.searchParams.has("expired")) {
     // Still signed in: a page that could not tell, during a short outage, sent them here.

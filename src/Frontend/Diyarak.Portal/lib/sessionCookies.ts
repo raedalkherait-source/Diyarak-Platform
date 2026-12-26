@@ -5,17 +5,27 @@ export const refreshCookie = "diyarak_refresh";
 /** Renew this long before the access token expires so in-flight requests stay authenticated. */
 export const renewBeforeExpiryMs = 2 * 60 * 1000;
 
-/** Reads the `exp` claim without verifying the signature; the API verifies every request. */
-export function tokenExpiryMs(token: string): number | null {
+/** Reads the claims without verifying the signature; the API verifies every request. */
+function claimsOf(token: string): { exp?: unknown; sub?: unknown } {
   const payload = token.split(".")[1];
-  if (!payload) return null;
+  if (!payload) return {};
   try {
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const json = JSON.parse(atob(normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "="))) as { exp?: unknown };
-    return typeof json.exp === "number" ? json.exp * 1000 : null;
+    return (JSON.parse(atob(normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "="))) as object | null) ?? {};
   } catch {
-    return null;
+    return {};
   }
+}
+
+export function tokenExpiryMs(token: string): number | null {
+  const { exp } = claimsOf(token);
+  return typeof exp === "number" ? exp * 1000 : null;
+}
+
+/** The id of the account that is signed in. */
+export function tokenSubject(token: string): string | null {
+  const { sub } = claimsOf(token);
+  return typeof sub === "string" ? sub : null;
 }
 
 export function needsRenewal(accessToken: string | undefined, now: number): boolean {

@@ -111,3 +111,19 @@ it("the waiting page looks like the offline page", () => {
   expect(colours("../lib/waitingPage.ts")).toHaveLength(2);
   expect(colours("../lib/waitingPage.ts")).toEqual(colours("../public/sw.js"));
 });
+
+describe("a form sent after the sign-in has ended (ADR-0142)", () => {
+  const send = (headers: Record<string, string>) => middleware(new NextRequest(`${origin}/my/new`, { method: "POST", headers }));
+
+  it("leads to the sign-in page and back, in the way that the form understands", async () => {
+    const response = await send({ "next-action": "a" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-action-redirect")).toBe("/login?next=%2Fmy%2Fnew&expired=1;push");
+  });
+
+  it("redirects a plain form post as before", async () => {
+    const response = await send({});
+    expect(location(response)).toBe(`${origin}/login?next=%2Fmy%2Fnew`);
+    expect(response.headers.get("x-action-redirect")).toBeNull();
+  });
+});
