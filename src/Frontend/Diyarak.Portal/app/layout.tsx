@@ -5,6 +5,7 @@ import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistratio
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CompareBar } from "@/components/CompareListings";
 import { BackToTop } from "@/components/BackToTop";
+import { IncompletePage } from "@/components/IncompletePage";
 import { MobileNav } from "@/components/MobileNav";
 import { getSessionToken } from "@/lib/session";
 import "./globals.css";
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
       </head>
       <body>
+        <IncompletePage />
         <noscript><div className="noscript-banner">يُرجى تفعيل JavaScript لاستخدام جميع ميزات ديارك.</div></noscript>
         <a href="#main-content" className="skip-link">تخطي إلى المحتوى</a>
         <header className="site-header">
