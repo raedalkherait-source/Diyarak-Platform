@@ -254,6 +254,10 @@ img { max-width: 100%; display: block; }
 .pagination { display: flex; justify-content: center; gap: 12px; margin-block-start: 32px; }
 
 .empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 40px 16px; text-align: center; color: var(--muted); }
+.empty p { margin: 0 0 12px; }
+.empty .button { display: inline-block; }
+.empty + h2 { margin: 24px 0 12px; }
+.wider-searches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0; margin: 0; list-style: none; }
 
 .detail { padding-block: 24px 56px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .breadcrumbs { color: var(--muted); font-size: 0.9rem; padding-block-start: 20px; display: flex; gap: 6px; flex-wrap: wrap; }

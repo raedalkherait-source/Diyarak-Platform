@@ -1,0 +1,109 @@
+import { formatAmount, formatNumber } from "./format";
+import { categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
+import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
+import type { PublicListingPage } from "./types";
+
+/** What a search looks for, in words. */
+export function describeSearch(params: RawSearchParams): string {
+  const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
+  const category = label(categoryLabels, firstValue(params.propertyCategory)) || "عقارات";
+  const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
+  if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ");
+  return [category, intent, "في", place].filter(Boolean).join(" ");
+}
+
+interface Condition {
+  /** The search parameters that make it up. */
+  keys: string[];
+  text: (query: URLSearchParams) => string;
+}
+
+const named = (key: string, name: string, labels?: Record<string, string>): Condition => ({
+  keys: [key],
+  text: (query) => `${name}: ${query.getAll(key).map((value) => (labels && label(labels, value)) || value).join("، ")}`,
+});
+
+const between = (min: string | null, max: string | null) => [min && `من ${min}`, max && (min ? `إلى ${max}` : `حتى ${max}`)].filter(Boolean).join(" ");
+
+/** The conditions of a search, those that matter least to most people first. */
+const conditions: Condition[] = [
+  named("propertyFeature", "المزايا", featureLabels),
+  named("finishingLevel", "الإكساء", finishingLevelLabels),
+  named("legalTitleType", "الوضع القانوني", legalTitleLabels),
+  {
+    keys: ["livingAreaMin", "livingAreaMax", "livingAreaUnit"],
+    text: (query) => {
+      const area = (key: string) => (query.has(key) ? `${formatNumber(Number(query.get(key)))} م²` : null);
+      return `المساحة: ${between(area("livingAreaMin"), area("livingAreaMax"))}`;
+    },
+  },
+  { keys: ["bedroomCountMin"], text: (query) => `غرف النوم: ${query.get("bedroomCountMin")} على الأقل` },
+  {
+    keys: ["priceMin", "priceMax", "priceCurrency"],
+    text: (query) => {
+      const price = (key: string) => (query.has(key) ? formatAmount(Number(query.get(key)), query.get("priceCurrency")) : null);
+      return `السعر: ${between(price("priceMin"), price("priceMax"))}`;
+    },
+  },
+  { keys: ["bbox"], text: () => "منطقة الخريطة" },
+  named("district", "الحي أو المدينة"),
+  named("city", "المدينة"),
+  named("governorate", "المحافظة", governorateLabels),
+  named("propertyCategory", "نوع العقار", categoryLabels),
+  named("transactionIntent", "نوع العرض", transactionIntentLabels),
+];
+
+/** Each empty search asks the API at most this often, plus three times when none of them helps. */
+const maximumConditionsTried = 8;
+
+export interface WiderSearch {
+  href: string;
+  text: string;
+  result: PublicListingPage;
+}
+
+export interface WiderSearches {
+  /** The search without one of its conditions, for each condition that hides something. */
+  without: WiderSearch[];
+  /** When no single one is to blame: the narrowest simpler search that finds something. */
+  simpler: WiderSearch | null;
+}
+
+/**
+ * Searches close to one that found nothing, with what they find (ADR-0154). `search` returns null
+ * when a search fails; it is left out then, as this only helps.
+ */
+export async function widerSearches(params: RawSearchParams, search: (query: URLSearchParams) => Promise<PublicListingPage | null>): Promise<WiderSearches> {
+  const query = new URLSearchParams(savedSearchQuery(params));
+  const active = conditions.filter(({ keys }) => keys.some((key) => query.has(key)));
+
+  const attempt = async (left: URLSearchParams, text: string): Promise<WiderSearch | null> => {
+    const result = await search(toApiQuery(asParams(left))).catch(() => null);
+    return result && result.items.length > 0 ? { href: savedSearchHref(left.toString()), text, result } : null;
+  };
+
+  const without = (
+    await Promise.all(
+      active.slice(0, maximumConditionsTried).map((condition) => {
+        const left = new URLSearchParams(query);
+        for (const key of condition.keys) left.delete(key);
+        return attempt(left, condition.text(query));
+      }),
+    )
+  ).filter((found) => found !== null);
+  if (without.length > 0 || active.length < 2) return { without, simpler: null };
+
+  const tried = new Set<string>();
+  for (const kept of [["transactionIntent", "propertyCategory", "governorate"], ["transactionIntent", "governorate"], ["transactionIntent", "propertyCategory"]]) {
+    const left = new URLSearchParams([...query].filter(([key]) => kept.includes(key)));
+    if (left.size === 0 || tried.has(left.toString())) continue;
+    tried.add(left.toString());
+    const found = await attempt(left, describeSearch(asParams(left)));
+    if (found) return { without, simpler: found };
+  }
+  return { without, simpler: null };
+}
+
+function asParams(query: URLSearchParams): RawSearchParams {
+  return Object.fromEntries([...new Set(query.keys())].map((key) => [key, query.getAll(key)]));
+}
