@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { CompareBar } from "@/components/CompareListings";
 import { BackToTop } from "@/components/BackToTop";
 import { IncompletePage } from "@/components/IncompletePage";
+import { KeepFocus } from "@/components/KeepFocus";
 import { MobileNav } from "@/components/MobileNav";
 import { getSessionToken } from "@/lib/session";
 import "./globals.css";
@@ -79,6 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <ServiceWorkerRegistration />
+        <KeepFocus />
         <CompareBar />
         <main id="main-content" tabIndex={-1}>{children}</main>
         <BackToTop />

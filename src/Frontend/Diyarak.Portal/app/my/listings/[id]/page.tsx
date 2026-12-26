@@ -109,7 +109,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
     <div className="container section narrow">
       <ForgetUnsentListing listingId={id} />
       <Link href="/my" className="notice">→ إعلاناتي</Link>
-      {shownNotice ? <p className={shownNotice[1]} role="status">{shownNotice[0]}</p> : null}
+      {shownNotice ? <p className={shownNotice[1]} role="status" data-answer>{shownNotice[0]}</p> : null}
 
       <div className="panel">
         <span className={`status status-${value.status.toLowerCase()}`}>

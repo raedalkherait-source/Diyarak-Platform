@@ -38,7 +38,7 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
         <h1>عمليات البحث المحفوظة</h1>
         <Link className="button secondary" href="/my">إعلاناتي</Link>
       </div>
-      {notice && notices[notice] ? <p className="success" role="status">{notices[notice]}</p> : null}
+      {notice && notices[notice] ? <p className="success" role="status" data-answer>{notices[notice]}</p> : null}
       {!result.ok ? (
         <div className="empty">تعذر تحميل عمليات البحث. حاول مجدداً.</div>
       ) : items.length === 0 ? (

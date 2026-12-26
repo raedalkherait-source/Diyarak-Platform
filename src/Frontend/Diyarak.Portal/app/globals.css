@@ -581,7 +581,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 #main-content:focus { outline: none; }
 /* The photo buttons return here (ADR-0099); keep the heading clear of the sticky header. */
 #photos { scroll-margin-block-start: 80px; }
-#photos:focus { outline: none; }
+#photos:focus, [data-answer]:focus { outline: none; }
 /* At least as tall as the screen, so the footer starts below the fold whether the page is still
    loading or done. When a page's data is not cached, the loading skeleton streams first and the
    content replaces it; a footer in view would be pushed down or pulled up (layout shift). svh,
