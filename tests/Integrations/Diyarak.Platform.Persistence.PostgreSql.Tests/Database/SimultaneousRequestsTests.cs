@@ -1,0 +1,113 @@
+using Diyarak.Market.Application;
+using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.BulkImport;
+using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
+using Diyarak.Platform.BuildingBlocks;
+using Diyarak.Platform.Domain.Primitives;
+using Diyarak.Platform.Identity.Application;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+using MarketListing = Diyarak.Market.Listing.Listing;
+
+namespace Diyarak.Platform.Persistence.PostgreSql.Tests.Database;
+
+/// <summary>Limits that count before adding, with requests at the same moment (ADR-0133).</summary>
+[Collection(DatabaseTests.Name)]
+public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
+{
+    private const int Requests = 12;
+
+    [PostgreSqlFact]
+    public async Task Publishing_does_not_pass_the_quota()
+    {
+        Guid agent = await AddAgencyAsync();
+        await InScopeAsync(services => Import(services).ExecuteAsync(agent, Rows(Requests)));
+        IReadOnlyList<MarketListing> drafts = await ListingsAsync(agent);
+
+        Result<ListingStatus>[] results = await Task.WhenAll(drafts.Select(draft => InScopeAsync(services =>
+            new PublishListingUseCase(
+                services.GetRequiredService<IMarketListingRepository>(),
+                services.GetRequiredService<IPropertyExistenceChecker>(),
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                services.GetRequiredService<IActiveListingCounter>(),
+                services.GetRequiredService<IAgencyRepository>(),
+                services.GetRequiredService<IAgencyPackageRepository>()).ExecuteAsync(draft.Id, agent))));
+
+        Assert.Equal(AgencyPackage.DefaultFreeQuota, results.Count(result => result.IsSuccess));
+        Assert.All(results.Where(result => !result.IsSuccess), result => Assert.Equal(PublishListingErrors.QuotaExceeded, result.Error));
+        Assert.Equal(AgencyPackage.DefaultFreeQuota, (await ListingsAsync(agent)).Count(listing => listing.Status == ListingStatus.Published));
+    }
+
+    [PostgreSqlFact]
+    public async Task Importing_one_file_several_times_does_not_repeat_it()
+    {
+        Guid agent = await AddAgencyAsync();
+
+        Result<BulkImportResult>[] results = await Task.WhenAll(
+            Enumerable.Range(0, 4).Select(_ => InScopeAsync(services => Import(services).ExecuteAsync(agent, Rows(20)))));
+
+        Assert.Equal([0, 0, 0, 20], results.Select(result => result.Value.Created).Order());
+        Assert.Equal(20, (await ListingsAsync(agent)).Count);
+    }
+
+    [PostgreSqlFact]
+    public async Task Sign_in_codes_do_not_pass_the_limit_of_a_number()
+    {
+        var sender = new CountingSender();
+
+        Result<DateTimeOffset>[] results = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
+            new RequestPhoneVerificationUseCase(
+                services.GetRequiredService<IPhoneVerificationChallengeRepository>(),
+                services.GetRequiredService<IPhoneAccountRepository>(),
+                services.GetRequiredService<IIdentityUnitOfWork>(),
+                sender,
+                TimeProvider.System,
+                new SignInCodeBudget()).ExecuteAsync("+963933123457"))));
+
+        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, results.Count(result => result.IsSuccess));
+        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, sender.Sent);
+    }
+
+    /// <summary>Each request has a scope, and so a connection, of its own.</summary>
+    private async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> work)
+    {
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        return await work(scope.ServiceProvider);
+    }
+
+    private async Task<Guid> AddAgencyAsync()
+    {
+        var owner = Guid.NewGuid();
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IAgencyRepository>()
+            .TryAddAsync(Agency.Create(Guid.NewGuid(), owner, "مكتب", null, "Aleppo", "حلب"))));
+        return owner;
+    }
+
+    private Task<IReadOnlyList<MarketListing>> ListingsAsync(Guid publisher) =>
+        InScopeAsync(services => services.GetRequiredService<IMarketListingRepository>().FindByPublisherUserIdAsync(publisher));
+
+    private static BulkImportListingsUseCase Import(IServiceProvider services) =>
+        new(
+            services.GetRequiredService<IAgencyRepository>(),
+            services.GetRequiredService<IMarketPropertyRepository>(),
+            services.GetRequiredService<IMarketListingRepository>(),
+            services.GetRequiredService<IImportedListingQuery>(),
+            services.GetRequiredService<IMarketTransactionRunner>());
+
+    private static BulkImportRow[] Rows(int count) =>
+        [.. Enumerable.Range(1, count).Select(i => new BulkImportRow("Apartment", "حلب", "Aleppo", null, $"شقة رقم {i}", "Owner", "Sell", 50_000m + i, "USD", false, true, false))];
+
+    private sealed class CountingSender : IOtpSender
+    {
+        private int _sent;
+
+        public int Sent => _sent;
+
+        public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _sent);
+            return Task.CompletedTask;
+        }
+    }
+}
