@@ -12,6 +12,7 @@ import type { ListingStatistics } from "@/lib/statistics";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { PublishButton } from "@/components/PublishButton";
 import { ScrollToHash } from "@/components/ScrollToHash";
+import { ShareButtons } from "@/components/ShareButtons";
 import { isListingId } from "@/lib/contact";
 import { formatPrice } from "@/lib/format";
 import { mapConfig } from "@/lib/map";
@@ -23,6 +24,7 @@ import { closureShownUntil } from "@/lib/endedListing";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
 import { photoFormAction } from "@/lib/photoOrder";
 import { photoGridSizes, previewSources } from "@/lib/photoPreview";
+import { siteUrl } from "@/lib/site";
 import { ownerListingStatusLabel } from "@/lib/status";
 
 export const metadata: Metadata = { title: "إدارة الإعلان", robots: { index: false } };
@@ -34,7 +36,7 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "contact-unverified": ["تم حفظ الإعلان، لكن لم نتمكن من تفعيل التواصل لأن حسابك بلا رقم موثّق.", "form-error"],
   updated: ["تم حفظ التعديلات.", "success"],
   "property-updated": ["تم حفظ تفاصيل العقار.", "success"],
-  published: ["تم نشر الإعلان. يظهر الآن للزوار في نتائج البحث.", "success"],
+  published: ["تم نشر الإعلان. يظهر الآن للزوار في نتائج البحث. شارك رابطه مع من تعرف.", "success"],
   submitted: ["أُرسل الإعلان إلى فريق ديارك ليراجعه قبل نشره. ستصلك رسالة بالقرار، وتجده هنا أيضاً.", "success"],
   "form-failed": ["تعذّر الحفظ لأن الصفحة لم تكتمل بعد. حاول مجدداً.", "form-error"],
   "status-pause": ["تم إيقاف الإعلان مؤقتاً. لن يظهر للزوار حتى تعيد تفعيله.", "success"],
@@ -125,7 +127,12 @@ export default async function ManageListingPage({ params, searchParams }: Props)
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {value.status === "Published" ? <Link className="button secondary" href={`/listings/${id}`}>عرض الصفحة العامة</Link> : null}
+        {isPublished ? (
+          <>
+            <Link className="button secondary" href={`/listings/${id}`}>عرض الصفحة العامة</Link>
+            <ShareButtons url={`${siteUrl()}/listings/${id}`} title={value.headline ?? ""} />
+          </>
+        ) : null}
       </div>
 
       {value.status === "Closed" ? (
@@ -190,8 +197,8 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           <p className="form-error" role="alert">{value.moderationNote}</p>
           <p className="notice">
             {reviewBeforePublication
-              ? "صحّح ذلك بتعديل الإعلان أو صوره، ثم أرسله مرة أخرى من قسم «النشر» أسفل الصفحة ليراجعه فريق ديارك."
-              : "صحّح ذلك بتعديل الإعلان أو صوره، ثم انشره من قسم «النشر» أسفل الصفحة."}
+              ? "صحّح ذلك بتعديل الإعلان أو صوره، ثم أرسله مرة أخرى من قسم «النشر» في هذه الصفحة ليراجعه فريق ديارك."
+              : "صحّح ذلك بتعديل الإعلان أو صوره، ثم انشره من قسم «النشر» في هذه الصفحة."}
           </p>
         </section>
       ) : null}
@@ -266,27 +273,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         </section>
       ) : null}
 
-      {editable && value.status !== "Draft" ? (
-        <section className="panel">
-          <h2>تعديل الإعلان</h2>
-          <EditListingForm listing={value} />
-        </section>
-      ) : null}
-
-      {property?.ok ? (
-        <section className="panel">
-          <h2>تفاصيل العقار</h2>
-          <EditPropertyForm
-            listingId={id}
-            propertyId={property.value.propertyId}
-            version={property.value.version}
-            category={property.value.category}
-            initialValues={propertyFormValues(property.value)}
-            mapConfig={mapConfig()}
-          />
-        </section>
-      ) : null}
-
+      {/* Above the long forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
       <section className="panel" id="photos" tabIndex={-1}>
         <ScrollToHash id="photos" />
         <h2>الصور ({items.length})</h2>
@@ -336,6 +323,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>النشر</h2>
           <PublishButton listingId={id} version={value.version} photoCount={items.length} reviewBeforePublication={reviewBeforePublication} />
+          <p className="notice">يمكنك إكمال تفاصيل العقار أدناه قبل النشر أو بعده. احفظها قبل أن تضغط النشر.</p>
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
             <p className="notice">ستُحذف المسودة وصورها وتفاصيل العقار نهائياً، ولا يمكن التراجع عن ذلك.</p>
@@ -343,6 +331,27 @@ export default async function ManageListingPage({ params, searchParams }: Props)
               <button className="button secondary danger" type="submit">حذف المسودة نهائياً</button>
             </ActionForm>
           </details>
+        </section>
+      ) : null}
+
+      {editable && value.status !== "Draft" ? (
+        <section className="panel">
+          <h2>تعديل الإعلان</h2>
+          <EditListingForm listing={value} />
+        </section>
+      ) : null}
+
+      {property?.ok ? (
+        <section className="panel">
+          <h2>تفاصيل العقار</h2>
+          <EditPropertyForm
+            listingId={id}
+            propertyId={property.value.propertyId}
+            version={property.value.version}
+            category={property.value.category}
+            initialValues={propertyFormValues(property.value)}
+            mapConfig={mapConfig()}
+          />
         </section>
       ) : null}
     </div>

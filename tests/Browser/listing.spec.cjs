@@ -19,11 +19,16 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await page.waitForURL("**/my/listings/*");
   const id = new URL(page.url()).pathname.split("/").pop();
 
+  // What is left to do comes before the long form (ADR-0156).
+  const headings = (await page.locator("main h2").allInnerTexts()).map((text) => text.replace(/ \(.*/, ""));
+  expect(headings.slice(0, 3)).toEqual(["الصور", "النشر", "تفاصيل العقار"]);
+
   const photo = await page.screenshot({ type: "jpeg" });
   await page.setInputFiles("input[type=file]", { name: "flat.jpg", mimeType: "image/jpeg", buffer: photo });
   await expect(page.locator(`main img[src*="${id}"]`).first()).toBeVisible();
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.locator(".status-published")).toBeVisible();
+  await expect(page.getByRole("link", { name: "واتساب" })).toHaveAttribute("href", new RegExp(`^https://wa\\.me/.*listings%2F${id}$`));
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
