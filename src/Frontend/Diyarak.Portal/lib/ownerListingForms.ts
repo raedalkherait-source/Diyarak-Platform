@@ -49,7 +49,7 @@ export async function saveListingEdit(listingId: string, form: FormData): Promis
   if (!result.ok) return { formError: errorMessage(result.code, result.status), values: parsed.values };
 
   listingChanged(listingId);
-  return { location: listingPage(listingId, "updated") };
+  return { location: listingPage(listingId, "updated"), saved: true };
 }
 
 /**
@@ -70,14 +70,14 @@ export async function savePropertyEdit(listingId: string, form: FormData): Promi
   if (current.value.version !== version)
     return { formError: errorMessage("market.property.concurrent_modification"), values: parsed.values };
 
-  const result = await managementFetch(`/api/market/properties/${propertyId}`, {
+  const result = await managementFetch<ManagementProperty>(`/api/market/properties/${propertyId}`, {
     method: "PUT",
     json: parsed.replacement,
   });
   if (!result.ok) return { formError: errorMessage(result.code, result.status), values: parsed.values };
 
   listingChanged(listingId);
-  return { location: listingPage(listingId, "property-updated") };
+  return { location: listingPage(listingId, "property-updated"), saved: true, version: result.value.version };
 }
 
 export async function publishFromForm(listingId: string, form: FormData): Promise<FormReply<PublishState>> {

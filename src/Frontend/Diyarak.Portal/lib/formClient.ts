@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { isLocation, type FormReply } from "@/lib/formReply";
+import { isLocation, type FormReply, type PageReply } from "@/lib/formReply";
 
 /**
  * Client half of the listing page's forms (ADR-0100): they post with fetch to a route handler, show
@@ -48,9 +48,18 @@ export async function postForm<State extends object>(url: string, body: FormData
 
 /**
  * Submits a form to one of these routes. While the next page loads the form stays pending, so it
- * cannot be sent twice.
+ * cannot be sent twice. Give the form method="post" and the same url as its action: pressed before the page's
+ * script has arrived, it is then sent as a plain form (ADR-0157).
+ *
+ * @param options.before Runs before the form is sent. Its answer is shown instead of sending the form;
+ * "leaving" when another page is loading already.
+ * @param options.onSaved Runs when the form is saved, before the next page loads.
  */
-export function useFormPost<State extends object>(url: string, failed: State) {
+export function useFormPost<State extends object>(
+  url: string,
+  failed: State,
+  options: { before?: () => Promise<State | "leaving" | null>; onSaved?: () => void } = {},
+) {
   const [state, setState] = useState<State>({} as State);
   const [pending, setPending] = useState(false);
 
@@ -59,14 +68,35 @@ export function useFormPost<State extends object>(url: string, failed: State) {
     if (pending) return;
     const body = new FormData(event.currentTarget);
     setPending(true);
+    const refusal = options.before ? await options.before() : null;
+    if (refusal === "leaving") return;
+    if (refusal) {
+      setState(refusal);
+      setPending(false);
+      return;
+    }
+    const page = await send(body);
+    if (page) loadPage(page.location);
+  }
+
+  /** Sends the form and shows what it answers, or returns the page to load. Then it is still pending. */
+  async function send(body: FormData): Promise<PageReply | null> {
+    setPending(true);
     const reply = await postForm<State>(url, body);
     if (reply && isLocation(reply)) {
-      loadPage(reply.location);
-      return;
+      if (reply.saved) options.onSaved?.();
+      return reply;
     }
     setState(reply ?? failed);
     setPending(false);
+    return null;
   }
 
-  return { state, pending, onSubmit };
+  /** For a form that is saved and stays on the page. */
+  function finish() {
+    setState({} as State);
+    setPending(false);
+  }
+
+  return { state, pending, onSubmit, send, finish };
 }

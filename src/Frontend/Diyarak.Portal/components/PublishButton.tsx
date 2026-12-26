@@ -1,12 +1,15 @@
 "use client";
 
 import { useFormPost } from "@/lib/formClient";
+import { saveEdits } from "@/lib/unsavedEdits";
 import { listingFormUrl, publishFailed, type PublishState } from "@/lib/listingFormStates";
 
 /**
  * The draft's publish button. When the API says this publisher's drafts wait for a moderator
  * (ADR-0108), it says so before it is pressed (ADR-0109); the 202 reply still leads to the
  * "submitted" notice if the setting changes in between.
+ *
+ * It first saves what was typed in the property's form below it (ADR-0157).
  */
 export function PublishButton({
   listingId,
@@ -19,10 +22,16 @@ export function PublishButton({
   photoCount: number;
   reviewBeforePublication: boolean;
 }) {
-  const { state, pending, onSubmit } = useFormPost<PublishState>(listingFormUrl(listingId, "publish"), publishFailed);
+  const { state, pending, onSubmit } = useFormPost<PublishState>(listingFormUrl(listingId, "publish"), publishFailed, {
+    before: async () => {
+      const details = await saveEdits(listingId);
+      if (details === "leaving") return details;
+      return details === "refused" ? { error: "لم يُنشر الإعلان، لأن تفاصيل العقار لم تُحفظ. الخطأ ظاهر في قسم «تفاصيل العقار»." } : null;
+    },
+  });
 
   return (
-    <form onSubmit={onSubmit} className="publish">
+    <form method="post" action={listingFormUrl(listingId, "publish")} onSubmit={onSubmit} className="publish">
       <input type="hidden" name="version" value={version} />
       {photoCount === 0 ? <p className="notice">ننصح بإضافة صورة واحدة على الأقل قبل النشر.</p> : null}
       {reviewBeforePublication ? (

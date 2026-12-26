@@ -888,3 +888,6 @@ address { font-style: normal; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* What was typed and not saved, brought back above its form. */
+.unsaved-edits { margin: 8px 0 20px; }
