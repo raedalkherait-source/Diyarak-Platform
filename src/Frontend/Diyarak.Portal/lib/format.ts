@@ -20,6 +20,13 @@ export function formatAmount(amount: number, currency: string | null): string {
   return `${formatNumber(amount)} ${symbol}`.trim();
 }
 
+/** A number of days, e.g. "7 أيام" or "30 يوماً". */
+export function formatDays(days: number): string {
+  if (days === 1) return "يوم واحد";
+  if (days === 2) return "يومان";
+  return `${formatNumber(days)} ${days >= 3 && days <= 10 ? "أيام" : "يوماً"}`;
+}
+
 export function formatPrice(price: PublicListing["price"]): string {
   if (price.isOnRequest || price.amount === null) return "السعر عند الاتصال";
   return formatAmount(price.amount, price.currency);

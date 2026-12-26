@@ -4,7 +4,7 @@ import Link from "next/link";
 import { decideAgency, decidePayment, moderate } from "./actions";
 import type { PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { OwnerAgency } from "@/lib/agency";
-import { formatPrice } from "@/lib/format";
+import { formatAmount, formatDays, formatPrice } from "@/lib/format";
 import { label } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
@@ -115,9 +115,9 @@ export default async function AdminPage() {
           {pendingPayments.map((order) => (
             <li key={order.orderId} className="panel moderation-item">
               <div>
-                <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {order.days} يوماً</Link> : <>تمييز {order.days} يوماً</>}</h3>
+                <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {formatDays(order.days)}</Link> : <>تمييز {formatDays(order.days)}</>}</h3>
                 <p className="notice">
-                  {order.amount.toLocaleString("en-US")} {order.currency} · {order.method} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
+                  {formatAmount(order.amount, order.currency)} · {order.method} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
                   <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
                 </p>
                 {/* Paid days would pass unseen, so the API refuses to start them (ADR-0115). */}

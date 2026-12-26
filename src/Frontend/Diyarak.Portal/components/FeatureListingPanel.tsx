@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatAmount, formatDays } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
 import { listingFormUrl, paymentFailed, type PaymentFormState } from "@/lib/listingFormStates";
 
@@ -30,7 +31,6 @@ const methodLabels: Record<string, string> = {
   MtnCash: "MTN Cash",
 };
 
-const numberFormat = new Intl.NumberFormat("ar-SY-u-nu-latn");
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
 /** What the owner sees of a payment after its listing left the search results (ADR-0115). */
@@ -62,7 +62,7 @@ export function FeaturedPaymentStatus({ closed, featuredUntil, order }: { closed
 function PendingOrderText({ order }: { order: PaymentOrderView }) {
   return (
     <>
-      طلب دفع قيد المراجعة: {order.days} يوماً · {numberFormat.format(order.amount)} {order.currency} · {methodLabels[order.method] ?? order.method} · رقم
+      طلب دفع قيد المراجعة: {formatDays(order.days)} · {formatAmount(order.amount, order.currency)} · {methodLabels[order.method] ?? order.method} · رقم
       العملية <bdi>{order.reference}</bdi>.
     </>
   );
@@ -112,7 +112,7 @@ export function FeatureListingPanel({
               <label key={product.product}>
                 <input type="radio" name="product" value={product.product} defaultChecked={index === 0} />
                 <span>
-                  {product.days} يوماً — {numberFormat.format(product.amount)} {product.currency}
+                  {formatDays(product.days)} — {formatAmount(product.amount, product.currency)}
                 </span>
               </label>
             ))}
