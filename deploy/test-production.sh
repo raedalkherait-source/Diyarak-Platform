@@ -16,6 +16,7 @@ finish() {
   if [ "$status" != 0 ]; then
     compose ps --all || true
     compose logs --tail 40 || true
+    sudo ss -ltnup 'sport = :80 or sport = :443' || true
   fi
   compose down --volumes || true
   rm -f deploy/.env deploy/api.env
