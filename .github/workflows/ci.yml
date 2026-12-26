@@ -95,6 +95,16 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    # The tests in Database/ run only here (ADR-0134). The version is the one in deploy/compose.production.yaml.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DIYARAK_TEST_POSTGRES: Host=localhost;Username=postgres;Password=ci-only
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
