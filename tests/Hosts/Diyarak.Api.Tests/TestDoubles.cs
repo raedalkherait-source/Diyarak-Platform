@@ -19,7 +19,7 @@ namespace Diyarak.Api.Tests;
 
 internal sealed class DirectResolver : IExternalIdentityResolver
 {
-    public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, CancellationToken cancellationToken = default) =>
+    public Task<Guid?> ResolveUserIdAsync(ExternalIdentity identity, Guid? sessionId = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(Guid.TryParse(identity.Subject, out Guid id) ? id : (Guid?)null);
 }
 

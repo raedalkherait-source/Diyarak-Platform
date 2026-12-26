@@ -38,7 +38,7 @@ public sealed class Contractor : AggregateRoot<Guid>
 
     public Guid OwnerUserId { get; }
 
-    public long Version { get; }
+    public long Version { get; private set; }
 
     public string Name { get; private set; }
 
@@ -157,5 +157,12 @@ public sealed class Contractor : AggregateRoot<Guid>
         District = district?.Trim() is { Length: > 0 } d ? d : null;
         Specialty = specialty;
         Phone = trimmedPhone;
+    }
+
+    /// <summary>Takes the version its changes were stored under, so that the next change can build on it.</summary>
+    public void SavedAs(long version)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(version, Version);
+        Version = version;
     }
 }

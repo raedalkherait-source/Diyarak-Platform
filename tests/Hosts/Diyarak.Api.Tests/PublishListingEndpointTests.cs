@@ -1946,6 +1946,7 @@ public sealed class PublishListingEndpointTests
     {
         public Task<Guid?> ResolveUserIdAsync(
             ExternalIdentity identity,
+            Guid? sessionId = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(userId);
     }

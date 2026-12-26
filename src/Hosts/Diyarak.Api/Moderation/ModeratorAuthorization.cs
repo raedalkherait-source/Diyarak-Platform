@@ -66,7 +66,7 @@ internal sealed class ModeratorRoleResolver(
         if (!context.User.TryGetExternalIdentity(out ExternalIdentity? identity) || identity is null)
             return null;
 
-        Guid? userId = await identityResolver.ResolveUserIdAsync(identity, httpContext.RequestAborted);
+        Guid? userId = await identityResolver.ResolveUserIdAsync(identity, context.User.FindSessionId(), httpContext.RequestAborted);
         if (userId is not { } id || id == Guid.Empty)
             return null;
 

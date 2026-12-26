@@ -1,3 +1,4 @@
+using Diyarak.Api.Moderation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -57,6 +58,52 @@ public sealed class EndpointAuthorizationAuditTests : IDisposable
             violations.Count == 0,
             $"Mutating endpoints missing authorization:\n{string.Join("\n", violations)}");
     }
+
+    /// <summary>A new endpoint is closed unless it is added here on purpose (ADR-0162).</summary>
+    [Fact]
+    public void Only_these_endpoints_are_open_to_everyone()
+    {
+        string[] open =
+        [
+            "/",
+            "/api/version",
+            "/openapi/{documentName}.json", // Mapped in development only.
+            "/api/auth/phone/request",
+            "/api/auth/phone/verify",
+            "/api/auth/session/refresh",
+            "/api/auth/session/logout",
+        ];
+
+        string[] unexpected =
+        [
+            .. ApiEndpoints()
+                .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null)
+                .Select(endpoint => endpoint.RoutePattern.RawText ?? "")
+                .Where(path =>
+                    !open.Contains(path, StringComparer.Ordinal) &&
+                    !path.StartsWith("/health", StringComparison.Ordinal) &&
+                    !path.StartsWith("/api/market/public/", StringComparison.Ordinal)),
+        ];
+
+        Assert.Empty(unexpected);
+    }
+
+    [Fact]
+    public void Every_moderation_endpoint_asks_for_a_moderator()
+    {
+        RouteEndpoint[] moderation =
+            [.. ApiEndpoints().Where(endpoint => (endpoint.RoutePattern.RawText ?? "").StartsWith("/api/moderation", StringComparison.Ordinal))];
+
+        Assert.NotEmpty(moderation);
+        Assert.All(moderation, endpoint => Assert.Contains(
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            rule => rule.Policy is ModerationEndpointRouteBuilderExtensions.ModeratorPolicy or ModeratorManagementEndpoints.AdministratorPolicy));
+    }
+
+    private RouteEndpoint[] ApiEndpoints() =>
+        [.. _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is not null)];
 
     [Fact]
     public void All_public_get_endpoints_allow_anonymous()
