@@ -1,5 +1,5 @@
 #!/bin/sh
-# PostgreSQL dumps and photo copies with retention (ADR-0117 to ADR-0119). Runs inside postgres:17-alpine.
+# PostgreSQL dumps and photo copies with retention (ADR-0117 to ADR-0119, ADR-0164). Runs inside postgres:17-alpine.
 #
 #   backup.sh                  back up now, then every BACKUP_INTERVAL_HOURS; a failed run is repeated after an hour
 #   backup.sh once             back up now and exit, with an error if anything failed
@@ -13,6 +13,8 @@ set -eu
 : "${BACKUP_RETENTION_DAYS:=14}"
 : "${BACKUP_RETRY_MINUTES:=60}"
 BACKUP_DIR=/backups
+# Identifiers of deleted accounts, outside the database: a restored dump does not know the latest ones.
+ERASED=$BACKUP_DIR/erased-accounts
 MEDIA_DIR=/media
 
 log() { echo "$(date -u) $*"; }
@@ -101,6 +103,46 @@ backup_once() {
   ) 9>"$BACKUP_DIR/.lock"
 }
 
+sql() { psql --quiet --no-align --tuples-only --set=ON_ERROR_STOP=1 --dbname="$1" --command="$2"; }
+
+# Adds the deleted accounts that a database knows to the file, and those of the file to the database, where
+# the API deletes the ones that came back (ADR-0164). Fails without the table: before the migrations have
+# run, and for a dump of an earlier release, whose turn comes after its migrations.
+share_erased() {
+  touch "$ERASED"
+  sql "$1" "SELECT user_id FROM identity.erased_accounts" >"$ERASED.new" &&
+    sort -u -o "$ERASED.new" "$ERASED.new" "$ERASED" && mv "$ERASED.new" "$ERASED" &&
+    psql --quiet --set=ON_ERROR_STOP=1 --single-transaction --dbname="$1" \
+      --command="CREATE TEMP TABLE file (user_id uuid)" \
+      --command="\\copy file FROM '$ERASED'" \
+      --command="INSERT INTO identity.erased_accounts (user_id) SELECT DISTINCT user_id FROM file ON CONFLICT DO NOTHING"
+}
+
+# Signing out a lost phone and removing a moderator must outlast a restore. For everybody whom the current
+# database knows, takes over their sign-ins as they are now, which also spares them a new code, and drops
+# moderators who no longer are. People it does not know, as on a new server, are left as in the dump.
+keep_access() { # <current database> <restored database>
+  lists=$(mktemp -d)
+  columns=$(sql "$1" "SELECT string_agg(quote_ident(column_name), ',' ORDER BY column_name)
+    FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'user_sessions'") &&
+    sql "$1" "COPY (SELECT DISTINCT user_id FROM identity.phone_accounts) TO STDOUT" >"$lists/people" &&
+    sql "$1" "COPY (SELECT user_id FROM market.moderators) TO STDOUT" >"$lists/moderators" &&
+    sql "$1" "COPY (SELECT $columns FROM identity.user_sessions) TO STDOUT" >"$lists/sessions" &&
+    psql --quiet --set=ON_ERROR_STOP=1 --single-transaction --dbname="$2" \
+      --command="CREATE TEMP TABLE people (user_id uuid)" --command="\\copy people FROM '$lists/people'" \
+      --command="CREATE TEMP TABLE moderators_now (user_id uuid)" --command="\\copy moderators_now FROM '$lists/moderators'" \
+      --command="CREATE TEMP TABLE sessions_now (LIKE identity.user_sessions)" \
+      --command="\\copy sessions_now ($columns) FROM '$lists/sessions'" \
+      --command="DELETE FROM market.moderators WHERE user_id IN (SELECT user_id FROM people)
+        AND user_id NOT IN (SELECT user_id FROM moderators_now)" \
+      --command="DELETE FROM identity.user_sessions WHERE user_id IN (SELECT user_id FROM people)" \
+      --command="INSERT INTO identity.user_sessions ($columns) SELECT $columns FROM sessions_now
+        WHERE user_id IN (SELECT user_id FROM identity.phone_accounts) ON CONFLICT DO NOTHING" &&
+    done=1 || done=
+  rm -rf "$lists"
+  [ -n "$done" ]
+}
+
 # Tells the API the newest backup of each kind and when the next one is due, for the review panel
 # (ADR-0119). Missing until the migrations have run, so it is repeated while waiting. Never fails a run.
 record_state() {
@@ -113,6 +155,7 @@ record_state() {
       VALUES ('$kind', to_timestamp($time), to_timestamp($((time + (BACKUP_INTERVAL_HOURS + 2) * 3600))))
       ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at" || return 1
   done
+  share_erased "$PGDATABASE"
 }
 
 wait_minutes() {
@@ -153,6 +196,9 @@ restore() {
   [ -f "$1" ] || fail "no such file: $1"
   replaced="${PGDATABASE}_replaced_$(date -u +%Y%m%d%H%M%S)"
   restore_into "$1" "${PGDATABASE}_restoring"
+  share_erased "$PGDATABASE" || log "WARNING: the current database has no list of deleted accounts; accounts deleted since this backup may come back"
+  keep_access "$PGDATABASE" "${PGDATABASE}_restoring" ||
+    log "WARNING: signed-out devices and removed moderators are as in the backup; see the guide to end all sign-ins"
   # In one transaction. It fails, and changes nothing, while the API is still connected.
   psql --quiet --set=ON_ERROR_STOP=1 --dbname=postgres --single-transaction \
     --command="ALTER DATABASE \"$PGDATABASE\" RENAME TO \"$replaced\"" \

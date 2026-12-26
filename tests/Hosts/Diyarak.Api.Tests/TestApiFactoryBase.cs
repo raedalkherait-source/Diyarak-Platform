@@ -138,6 +138,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<Diyarak.Market.Application.Photos.IPhotoFileDeletionStore>(new InMemoryPhotoFileDeletions());
         services.RemoveAll<Diyarak.Market.Application.Moderation.ISystemStatusStore>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.ISystemStatusStore>(new StubSystemStatusStore());
+        services.RemoveAll<Diyarak.Market.Application.Accounts.IReturnedAccountQuery>();
+        services.AddSingleton<Diyarak.Market.Application.Accounts.IReturnedAccountQuery>(new NoReturnedAccounts());
         services.RemoveAll<IStaleListingQuery>();
         services.AddSingleton<IStaleListingQuery>(new StubStaleListingQuery());
         services.RemoveAll<Diyarak.Market.Application.Agencies.IEndingPackageQuery>();

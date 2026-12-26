@@ -415,3 +415,9 @@ internal sealed class NoEndingPackages : Diyarak.Market.Application.Agencies.IEn
         DateTimeOffset now, DateTimeOffset endingBefore, DateTimeOffset assignedBefore, int take, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Guid>>([]);
 }
+
+internal sealed class NoReturnedAccounts : Diyarak.Market.Application.Accounts.IReturnedAccountQuery
+{
+    public Task<IReadOnlyList<Guid>> ListAsync(int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+}

@@ -211,7 +211,7 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --
 يجمع الأمر التالي أحدث نسخة من القاعدة ومن الصور في ملف واحد. انقله بعدها إلى خارج الخادم:
 
 ```bash
-docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)"' > diyarak-backup.tar
+docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)" $(ls erased-accounts 2>/dev/null)' > diyarak-backup.tar
 ```
 
 عرض النسخ الموجودة:
@@ -257,7 +257,19 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup dropdb <اسم-القاعدة-السابقة>
 ```
 
-- تعود مع النسخة بيانات من حذف حسابه بعد أخذها. احذف حساباتهم من جديد.
+- الحسابات التي حُذفت بعد أخذ النسخة تعود معها، فيحذفها الـAPI من جديد عند تشغيله، ويكتب عددها في السجل (ADR-0164). يعتمد في ذلك على الملف `erased-accounts` في مجلد النسخ، وفيه أرقام عشوائية فقط.
+- الأجهزة التي خرج منها أصحابها تبقى خارجة، والمشرف الذي أُزيل يبقى مُزالاً، ومن كان مسجلاً يبقى مسجلاً.
+- **كل ما عدا ذلك يعود كما كان وقت النسخة**: إعلان أوقفته يعود منشوراً، ودفعة أكدتها تعود بانتظار التأكيد. يعرض الأمر التالي قرارات الإدارة من القاعدة السابقة لتعيدها، فضع مكان `<وقت-النسخة>` وقتاً مثل `2026-12-26 03:00Z`:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup psql -d <اسم-القاعدة-السابقة> -c "SELECT occurred_at, action, subject_type, subject_id, note, details FROM market.moderation_log WHERE occurred_at > '<وقت-النسخة>' ORDER BY occurred_at"
+```
+
+- إن طبع أمر الاستعادة تحذيراً (`WARNING`) بأن الأجهزة والمشرفين كما في النسخة، فأنهِ كل الجلسات، ثم راجع قائمة المشرفين. سيدخل الجميع برمز جديد:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup psql -c "DELETE FROM identity.user_sessions"
+```
 
 ### استعادة الصور
 
