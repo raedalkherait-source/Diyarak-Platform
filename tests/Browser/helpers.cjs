@@ -1,0 +1,76 @@
+const { readFileSync } = require("node:fs");
+const { randomInt } = require("node:crypto");
+const { test: base, expect } = require("playwright/test");
+
+/**
+ * React says this when the page differs from what the server sent, and draws that part again. About once in
+ * a thousand loads it says so without a difference, when it starts before the page has arrived. The page
+ * tests look for real differences, by opening the page again.
+ */
+const mismatch = /React error #418/;
+
+/** Fails a test when the page reports an error of its own, and keeps the map from calling its server. */
+const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors = [];
+    page.on("pageerror", (error) => mismatch.test(String(error)) || errors.push(`${page.url()}: ${error}`));
+    await page.route("**/*.tile.openstreetmap.org/**", (route) => route.abort());
+    await page.route("**/tile.openstreetmap.org/**", (route) => route.abort());
+    await use(page);
+    expect(errors, "errors of the page").toEqual([]);
+  },
+});
+
+const newPhone = () => `+96395${randomInt(1_000_000, 9_999_999)}`;
+
+/** Until React has taken over the form; before that a press would post it as a plain form. */
+const ready = (form) => expect.poll(() => form.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
+
+async function codeFor(phone) {
+  const pattern = new RegExp(`verification code for ${phone.replace("+", "\\+")} is (\\d{6})`, "g");
+  let code;
+  await expect.poll(() => (code = [...readFileSync(process.env.API_LOG, "utf8").matchAll(pattern)].pop()?.[1])).toBeTruthy();
+  return code;
+}
+
+async function signIn(page, phone = newPhone()) {
+  await page.goto("/login");
+  await ready(page.locator("main form"));
+  await page.fill("[name=phone]", phone);
+  await page.getByRole("button", { name: "إرسال الرمز" }).click();
+  await page.fill("[name=code]", await codeFor(phone));
+  await page.getByRole("button", { name: "دخول", exact: true }).click();
+  await page.waitForURL("**/my");
+  return phone;
+}
+
+const newListing = (page) => page.locator("form.listing-form");
+
+async function openNewListing(page) {
+  await page.goto("/my/new");
+  await ready(newListing(page));
+}
+
+async function fillListing(page, headline, price = "45000") {
+  await page.selectOption("[name=transactionIntent]", "Sell");
+  await page.fill("[name=headline]", headline);
+  await page.selectOption("[name=governorate]", "Aleppo");
+  await page.fill("[name=city]", "حلب");
+  await page.selectOption("[name=category]", "Apartment");
+  await page.fill("[name=priceAmount]", price);
+}
+
+const save = (page) => page.getByRole("button", { name: "حفظ كمسودة والمتابعة لإضافة الصور" }).click();
+
+/** The server does the work, and its answer never arrives. */
+async function loseAnswers(page, url) {
+  const lose = async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch({ maxRedirects: 0 });
+    return route.abort();
+  };
+  await page.route(url, lose);
+  return () => page.unroute(url, lose);
+}
+
+module.exports = { test, mismatch, expect, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };

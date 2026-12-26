@@ -1,14 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
+import { MapView } from "@/components/MapView";
 import { governorateCenters, syriaCenter, type LatLng } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map";
-
-const LeafletMap = dynamic(() => import("@/components/LeafletMap").then((module) => module.LeafletMap), {
-  ssr: false,
-  loading: () => <div className="leaflet-host map-loading" aria-hidden="true" />,
-});
 
 interface Props {
   config: MapConfig;
@@ -26,7 +21,7 @@ export function LocationPicker({ config, governorate, initial, error }: Props) {
     <div className="field wide location-picker">
       <span>الموقع على الخريطة (اختياري)</span>
       <p className="notice">اضغط على الخريطة لتحديد موقع العقار. يرى الزوار منطقة تقريبية بقطر كيلومتر تقريباً، لا العنوان الدقيق.</p>
-      <LeafletMap
+      <MapView
         config={config}
         center={center}
         zoom={pin ? 16 : governorateCenters[governorate] ? 12 : 6}

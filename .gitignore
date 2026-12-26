@@ -58,3 +58,7 @@ App_Data/
 # Deployment secrets
 deploy/.env
 deploy/api.env
+
+# Browser tests
+tests/Browser/node_modules/
+tests/Browser/test-results/

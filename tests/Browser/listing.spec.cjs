@@ -1,0 +1,110 @@
+const { test, expect, signIn, newListing, openNewListing, fillListing, save, loseAnswers } = require("./helpers.cjs");
+
+const lost = "انقطع الاتصال قبل أن يصل الرد";
+const restored = "أعدنا ما كتبته في هذا النموذج";
+const alertOf = (page) => newListing(page).locator(".form-error");
+
+test("somebody signs in, publishes a flat with a photo, and a visitor finds it and gets the number", async ({ page, browser }) => {
+  const phone = await signIn(page);
+  const headline = `شقة للتجربة ${phone.slice(-7)}`;
+
+  // An incomplete form leads to the first wrong field (ADR-0138).
+  await openNewListing(page);
+  await save(page);
+  await expect(page.locator("[name=transactionIntent]")).toBeFocused();
+  await expect(page.locator("[name=headline]")).toHaveAttribute("aria-invalid", "true");
+
+  await fillListing(page, headline);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+
+  const photo = await page.screenshot({ type: "jpeg" });
+  await page.setInputFiles("input[type=file]", { name: "flat.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(page.locator(`main img[src*="${id}"]`).first()).toBeVisible();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
+  await visitor.getByRole("link", { name: headline }).first().click();
+  await visitor.waitForURL(`**/listings/${id}`);
+  await expect(visitor.locator("h1")).toHaveText(headline);
+  await visitor.getByRole("button", { name: "إظهار رقم التواصل" }).first().click();
+  await expect(visitor.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
+  await visitor.context().close();
+});
+
+test("a listing is saved once when the answer is lost, the page is reloaded and the form is sent again", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أول إرسال ضاع رده");
+  const arrive = await loseAnswers(page, "**/my/new");
+  await save(page);
+  await expect(alertOf(page)).toContainText(lost);
+  await arrive();
+
+  await page.reload();
+  await expect(page.getByText(restored)).toBeVisible();
+  await expect(page.locator("[name=governorate]")).toHaveValue("Aleppo");
+  await page.fill("[name=headline]", "إرسال ثان مصحح");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+
+  await page.goto("/my");
+  await expect(page.locator(".my-item")).toHaveCount(1);
+  await expect(page.locator(".my-item")).toContainText("إرسال ثان مصحح");
+  await openNewListing(page);
+  await expect(page.locator("[name=headline]")).toHaveValue("");
+});
+
+test("the form stays while offline, and comes back after the sign-in has ended", async ({ page, context }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "كتبته قبل الانقطاع");
+  await context.setOffline(true);
+  await save(page);
+  await expect(alertOf(page)).toContainText(lost);
+  await expect(page.locator("[name=headline]")).toHaveValue("كتبته قبل الانقطاع");
+  await expect(page.locator("[name=category]")).toHaveValue("Apartment");
+  await context.setOffline(false);
+
+  const cookies = await context.cookies();
+  await context.clearCookies();
+  await save(page);
+  await page.waitForURL("**/login?*");
+  await expect(page.getByText("انتهت الجلسة")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/my/new");
+
+  await context.addCookies(cookies);
+  await openNewListing(page);
+  await expect(page.getByText(restored)).toBeVisible();
+  await expect(page.locator("[name=headline]")).toHaveValue("كتبته قبل الانقطاع");
+
+  // The next person in the same tab does not see it (ADR-0142).
+  await context.clearCookies();
+  await signIn(page);
+  await openNewListing(page);
+  await expect(page.locator("[name=headline]")).toHaveValue("");
+  await expect(page.getByText(restored)).toHaveCount(0);
+});
+
+test("the form works without the map when its files do not arrive, and the map can be asked for again", async ({ page }) => {
+  await signIn(page);
+  const html = await (await page.request.get("/my/new")).text();
+  // The files that the page itself does not name are the ones that the map asks for.
+  const isLate = (url) => url.pathname.includes("/chunks/") && !html.includes(url.pathname.replace("/_next/", ""));
+  await page.route(isLate, (route) => route.abort());
+  await openNewListing(page);
+  await expect(page.getByText("تعذر تحميل الخريطة")).toBeVisible();
+  await fillListing(page, "بلا خريطة");
+
+  await page.unroute(isLate);
+  await page.getByRole("button", { name: "إعادة تحميل الخريطة" }).click();
+  await expect(page.locator(".leaflet-container")).toBeVisible();
+  await expect(page.locator("[name=headline]")).toHaveValue("بلا خريطة");
+  await page.locator(".leaflet-container").click();
+  await expect(page.getByText("تم تحديد الموقع.")).toBeVisible();
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+});

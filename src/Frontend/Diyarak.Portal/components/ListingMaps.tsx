@@ -1,18 +1,13 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MapMarker } from "@/components/LeafletMap";
+import { MapView } from "@/components/MapView";
 import { searchWithArea, type MapBounds } from "@/lib/search";
 import { syriaCenter } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map";
-
-const LeafletMap = dynamic(() => import("@/components/LeafletMap").then((module) => module.LeafletMap), {
-  ssr: false,
-  loading: () => <div className="leaflet-host map-loading" aria-hidden="true" />,
-});
 
 interface Approximate {
   latitude: number;
@@ -26,7 +21,7 @@ export function ApproximateAreaMap({ config, area }: { config: MapConfig; area: 
   return (
     <section className="panel">
       <h2>الموقع التقريبي</h2>
-      <LeafletMap config={config} center={area} zoom={14} circle={circle} label="خريطة المنطقة التقريبية للعقار" />
+      <MapView config={config} center={area} zoom={14} circle={circle} label="خريطة المنطقة التقريبية للعقار" />
       <p className="notice">تُعرض منطقة تقريبية حفاظاً على خصوصية المعلن. اطلب العنوان الدقيق عند التواصل.</p>
     </section>
   );
@@ -59,7 +54,7 @@ export function ResultsMap({
     <details className="panel results-map" open={area !== null} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{area ? "البحث ضمن منطقة على الخريطة" : `عرض النتائج على الخريطة (${stable.length})`}</summary>
       {open ? (
-        <LeafletMap
+        <MapView
           config={config}
           center={center}
           zoom={area ? 13 : 12}

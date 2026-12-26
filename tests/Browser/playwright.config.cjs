@@ -1,0 +1,64 @@
+const { mkdirSync } = require("node:fs");
+const { join } = require("node:path");
+const { randomBytes, randomInt } = require("node:crypto");
+const { defineConfig } = require("playwright/test");
+
+// The processes that run the tests read this file again, and inherit these from the first one.
+process.env.MODERATOR_PHONE ??= `+96394${randomInt(1_000_000, 9_999_999)}`;
+process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
+
+const root = join(__dirname, "../..");
+const portal = "http://localhost:3200";
+const api = "http://127.0.0.1:5199";
+if (!process.env.ConnectionStrings__Postgres) throw new Error("Set ConnectionStrings__Postgres to a database with the migrations.");
+mkdirSync(join(__dirname, "test-results"), { recursive: true });
+
+module.exports = defineConfig({
+  testDir: __dirname,
+  testMatch: "*.spec.cjs",
+  // Its own folder: Playwright empties this one, and the log of the API is beside it.
+  outputDir: join(__dirname, "test-results", "failures"),
+  fullyParallel: true,
+  workers: 3,
+  timeout: 40_000,
+  expect: { timeout: 10_000 },
+  forbidOnly: !!process.env.CI,
+  reporter: "list",
+  use: {
+    baseURL: portal,
+    locale: "ar",
+    viewport: { width: 390, height: 844 },
+    // The service worker would answer in the place of the network that the tests cut.
+    serviceWorkers: "block",
+    screenshot: "only-on-failure",
+    actionTimeout: 10_000,
+  },
+  webServer: [
+    {
+      command: `exec dotnet src/Hosts/Diyarak.Api/bin/Release/net10.0/Diyarak.Api.dll > "${process.env.API_LOG}" 2>&1`,
+      cwd: root,
+      url: `${api}/health/ready`,
+      env: {
+        ASPNETCORE_ENVIRONMENT: "Development",
+        ASPNETCORE_URLS: api,
+        Authentication__Phone__Enabled: "true",
+        Authentication__Phone__Issuer: api,
+        Authentication__Phone__Audience: "diyarak-api",
+        Authentication__Phone__SigningKey: randomBytes(48).toString("base64"),
+        Authentication__Phone__OtpSender: "DevelopmentLog",
+        Moderation__ModeratorPhoneNumbers__0: process.env.MODERATOR_PHONE,
+        Moderation__ReviewBeforePublication: "Off",
+        Media__FileSystem__RootPath: join(__dirname, "test-results", "media"),
+        // All tests come from one address.
+        RateLimiting__PermitLimit: "100000",
+        RateLimiting__Otp__PermitLimit: "1000",
+      },
+    },
+    {
+      command: "exec node server.js",
+      cwd: join(root, "src/Frontend/Diyarak.Portal/.next/standalone"),
+      url: `${portal}/api/health`,
+      env: { PORT: "3200", HOSTNAME: "0.0.0.0", DIYARAK_API_URL: api, PORTAL_PUBLIC_URL: portal },
+    },
+  ],
+});

@@ -1,0 +1,12 @@
+{
+  "name": "diyarak-browser-tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tries the portal in a browser, with the API and PostgreSQL behind it (ADR-0143).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
