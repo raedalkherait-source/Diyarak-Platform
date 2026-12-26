@@ -97,6 +97,7 @@ test("the form works without the map when its files do not arrive, and the map c
   await page.route(isLate, (route) => route.abort());
   await openNewListing(page);
   await expect(page.getByText("تعذر تحميل الخريطة")).toBeVisible();
+  await expect(page.locator(".incomplete-page")).toBeHidden();
   await fillListing(page, "بلا خريطة");
 
   await page.unroute(isLate);

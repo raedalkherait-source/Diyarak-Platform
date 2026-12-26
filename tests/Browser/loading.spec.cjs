@@ -1,0 +1,48 @@
+const { test, expect, signIn } = require("./helpers.cjs");
+
+const banner = (page) => page.locator(".incomplete-page");
+
+/** Keeps one file of a page from arriving, until the returned function is called. */
+async function loseFile(page, part) {
+  const isLost = (url) => url.pathname.startsWith("/_next/") && url.pathname.includes(part);
+  // A file is lost on its way: after the text of the page, which asks for it.
+  await page.route(isLost, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.abort();
+  });
+  return () => page.unroute(isLost);
+}
+
+test("the error page opens the page when the connection is back", async ({ page }) => {
+  await signIn(page);
+  const arrive = await loseFile(page, "app/my/new/page");
+  await page.locator('main a[href="/my/new"]').first().click();
+  await expect(page.getByRole("heading", { name: "لم يكتمل تحميل الصفحة" })).toBeVisible();
+  await expect(banner(page)).toBeHidden();
+  await arrive();
+  await page.getByRole("button", { name: "إعادة المحاولة" }).click();
+  await expect(page.locator("form.listing-form")).toBeVisible();
+});
+
+test("a page opened by its address leads to the error page when its own file does not arrive", async ({ page }) => {
+  const arrive = await loseFile(page, "app/compare/page");
+  await page.goto("/compare");
+  await expect(page.getByRole("heading", { name: "لم يكتمل تحميل الصفحة" })).toBeVisible();
+  await expect(banner(page)).toBeHidden();
+  await arrive();
+  await page.getByRole("button", { name: "إعادة المحاولة" }).click();
+  await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+});
+
+// Without the files that all pages share, React does not start at all.
+for (const [path, part] of [["/search", "main-app"], ["/login", "webpack"]]) {
+  test(`${path} says that it is incomplete when a file does not arrive, and can be loaded again`, async ({ page }) => {
+    const arrive = await loseFile(page, part);
+    await page.goto(path);
+    await expect(banner(page)).toBeVisible();
+    await arrive();
+    await banner(page).getByRole("link").click();
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(banner(page)).toBeHidden();
+  });
+}
