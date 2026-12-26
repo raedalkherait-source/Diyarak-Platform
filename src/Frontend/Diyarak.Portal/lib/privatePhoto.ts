@@ -3,7 +3,7 @@ import { forwardedFor, isListingId } from "@/lib/contact";
 import { apiBaseUrl } from "@/lib/managementApi";
 import { previewWidths, requestedWidth } from "@/lib/photoPreview";
 import { resizePhoto, withResizeSlot } from "@/lib/photoResize";
-import { fetchWithDeadline, timeoutFrom } from "@/lib/resilience";
+import { fetchFromApi, fetchWithDeadline, timeoutFrom } from "@/lib/resilience";
 import { getSessionToken } from "@/lib/session";
 
 const timeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 8000);
@@ -34,7 +34,7 @@ export async function privatePhotoResponse(
 
   const url = `${apiBaseUrl()}${apiPath(listingId, photoId)}`;
   const init: RequestInit = { headers: { Authorization: `Bearer ${token}`, ...forwardedFor(request.headers) }, cache: "no-store" };
-  if (width === null) return original(await fetch(url, init));
+  if (width === null) return original(await fetchFromApi(url, init));
 
   try {
     return await withResizeSlot(async () => {

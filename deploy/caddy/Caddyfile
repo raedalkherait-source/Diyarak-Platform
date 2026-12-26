@@ -1,0 +1,60 @@
+# Caddy obtains and renews TLS certificates automatically (Let's Encrypt) for both domains.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	request_body {
+		max_size 12MB
+	}
+}
+
+# While an update replaces a container, requests wait for the new one (ADR-0152). Caddy sends again
+# only what never reached the old container, and page views.
+(wait_for_restart) {
+	lb_try_duration 20s
+	lb_try_interval 250ms
+}
+
+{$PORTAL_DOMAIN} {
+	import common
+	reverse_proxy portal:3000 {
+		import wait_for_restart
+	}
+	# Only when the portal itself does not answer. What it answers is passed on as it is.
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control no-store
+		header Retry-After 10
+		respond <<HTML
+			<!doctype html>
+			<html lang="ar" dir="rtl">
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>الموقع غير متاح مؤقتاً</title>
+			<body style="font-family: sans-serif; text-align: center; padding: 15vh 1rem; line-height: 1.8">
+			<h1>الموقع غير متاح مؤقتاً</h1>
+			<p>حاول مرة أخرى بعد دقيقة.</p>
+			<p><a href="">إعادة المحاولة</a></p>
+			</body>
+			</html>
+			HTML 503
+	}
+}
+
+# www is an alias: redirect permanently to the main domain.
+www.{$PORTAL_DOMAIN} {
+	redir https://{$PORTAL_DOMAIN}{uri} permanent
+}
+
+{$API_DOMAIN} {
+	import common
+	reverse_proxy api:8080 {
+		import wait_for_restart
+	}
+}

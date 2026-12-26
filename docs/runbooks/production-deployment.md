@@ -169,6 +169,15 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --
 3. إن فشلت الـmigrations، لا يتغيّر الـAPI.
 4. إن نجحت، يُعاد تشغيل الـAPI ثم الواجهة.
 
+أثناء ذلك تنتظر طلبات الزوار بضع ثوانٍ بدل أن تفشل (ADR-0152).
+
+إعدادات Caddy في المجلد `deploy/caddy`، ويأخذ Caddy تعديلاتها وحده بعد `git pull`. إن كان في الملف خطأ بقيت
+الإعدادات القديمة، وظهر الخطأ في السجل:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --tail 50 caddy
+```
+
 ## 5. الرجوع إلى إصدار سابق
 
 ```bash

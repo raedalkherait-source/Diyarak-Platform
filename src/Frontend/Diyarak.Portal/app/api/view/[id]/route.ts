@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isListingId, nearestForwardedFor } from "@/lib/contact";
 import { getSessionToken } from "@/lib/session";
 import { isLikelyBot } from "@/lib/statistics";
+import { fetchFromApi } from "@/lib/resilience";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (token) headers.Authorization = `Bearer ${token}`;
 
   try {
-    await fetch(`${apiUrl}${path}`, { method: "POST", headers, cache: "no-store" });
+    await fetchFromApi(`${apiUrl}${path}`, { method: "POST", headers, cache: "no-store" });
   } catch {
     // Statistics are best-effort; a lost view must never affect the visitor.
   }

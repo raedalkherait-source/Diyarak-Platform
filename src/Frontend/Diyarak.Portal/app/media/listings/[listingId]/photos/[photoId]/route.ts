@@ -4,7 +4,7 @@ import { dropPhotoCopies, photoCopy } from "@/lib/photoCopies";
 import { publicPhotoQuality, publicPhotoWidths, requestedWidth } from "@/lib/photoPreview";
 import { resizePhoto, withResizeSlot, type PhotoFormat } from "@/lib/photoResize";
 import { publicAnswer } from "@/lib/publicCache";
-import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "@/lib/resilience";
+import { ApiUnavailableError, fetchFromApi, fetchWithDeadline, timeoutFrom } from "@/lib/resilience";
 
 const timeoutMs = timeoutFrom(process.env.DIYARAK_API_TIMEOUT_MS, 8000);
 
@@ -119,7 +119,7 @@ async function original(request: Request, path: string): Promise<Response> {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let upstream: Response;
   try {
-    upstream = await fetch(`${apiBaseUrl()}${path}`, { headers, cache: "no-store", signal: controller.signal });
+    upstream = await fetchFromApi(`${apiBaseUrl()}${path}`, { headers, cache: "no-store", signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
