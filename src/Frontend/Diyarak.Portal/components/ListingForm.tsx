@@ -4,11 +4,14 @@ import { useActionState, useState } from "react";
 import { createListing, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
+import { keepInput } from "@/lib/keepInput";
+import { useShownAnswer } from "@/lib/formErrors";
 import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 
 export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
   const [state, action, pending] = useActionState<CreateListingState, FormData>(createListing, {});
+  const form = useShownAnswer(state);
   const values = state.values ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
   const [category, setCategory] = useState(value("category"));
@@ -19,7 +22,7 @@ export function ListingForm({ mapConfig }: { mapConfig: MapConfig }) {
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
   return (
-    <form action={action} className="listing-form" noValidate>
+    <form ref={form} action={action} onSubmit={keepInput(action)} className="listing-form" noValidate>
       {state.formError ? <p className="form-error" role="alert">{state.formError}</p> : null}
 
       <fieldset className="panel">

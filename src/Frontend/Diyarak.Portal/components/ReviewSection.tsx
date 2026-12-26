@@ -1,5 +1,6 @@
 "use client";
 
+import { keepInput } from "@/lib/keepInput";
 import { useState, useActionState } from "react";
 import { submitReview, type ReviewFormState } from "@/app/my/actions";
 import { ReportForm } from "@/components/ReportForm";
@@ -58,12 +59,12 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
       )}
 
       {signedIn && !state.success && (
-        <form action={action} className="review-form">
+        <form action={action} onSubmit={keepInput(action)} className="review-form">
           <input type="hidden" name="subjectId" value={subjectId} />
           <input type="hidden" name="subjectType" value={subjectType} />
           <input type="hidden" name="rating" value={rating} />
           <div className="review-field">
-            <label className="review-label">تقييمك:</label>
+            <span className="review-label">تقييمك:</span>
             <StarRating value={rating} onChange={setRating} />
           </div>
           <div className="review-field">

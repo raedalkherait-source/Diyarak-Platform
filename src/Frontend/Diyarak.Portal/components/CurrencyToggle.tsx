@@ -66,9 +66,8 @@ export function CurrencyToggle() {
         onClick={() => { setDraft(String(rate)); setEditing(!editing); }}
         className="currency-rate-btn"
         aria-expanded={editing}
-        aria-label="تعديل سعر الصرف"
       >
-        ⇄ {new Intl.NumberFormat("ar-SY-u-nu-latn").format(rate)}
+        <span className="sr-only">تعديل سعر الصرف: </span>⇄ {new Intl.NumberFormat("ar-SY-u-nu-latn").format(rate)}
       </button>
       {editing ? (
         <div className="currency-rate-editor">
