@@ -19,3 +19,19 @@ updates:
     directory: "/.devcontainer"
     schedule:
       interval: monthly
+  # Every day: a security release of Next.js was missed for 11 days, and npm audit did not know it (ADR-0169).
+  - package-ecosystem: npm
+    directory: "/src/Frontend/Diyarak.Portal"
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 5
+    ignore:
+      # Done by hand, with the upgrade guide.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      portal-tooling:
+        patterns:
+          - "@types/*"
+          - "typescript"
+          - "vitest"
