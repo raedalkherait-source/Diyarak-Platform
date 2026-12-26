@@ -69,9 +69,13 @@ export async function resizePhoto(
   }
 }
 
-/** `quality` is WebP's. AVIF looks the same at a lower number, converted as Next's optimizer does. */
+/**
+ * `quality` is WebP's. AVIF looks the same at a lower number, converted as Next's optimizer does.
+ * AVIF's `effort` decides how long visitors wait after a restart: 3 took 5 to 9 times as long as 0
+ * for files up to about an eighth smaller (ADR-0151).
+ */
 function encode(image: Sharp, format: PhotoFormat, quality: number): Sharp {
-  if (format === "avif") return image.avif({ quality: Math.round((quality * 50) / 80), effort: 3 });
+  if (format === "avif") return image.avif({ quality: Math.round((quality * 50) / 80), effort: 0 });
   if (format === "webp") return image.webp({ quality });
   // JPEG has no transparency, and would show it as black.
   return image.flatten({ background: "#fff" }).jpeg({ quality, mozjpeg: true });
