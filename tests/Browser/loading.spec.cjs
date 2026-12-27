@@ -1,4 +1,4 @@
-const { test, expect, ready, signIn } = require("./helpers.cjs");
+const { test, expect, ready, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 const banner = (page) => page.locator(".incomplete-page");
 
@@ -55,6 +55,38 @@ test("a page all of whose scripts got lost at first comes to life by itself", as
   await ready(page.locator(".mobile-nav-toggle"));
   await expect(banner(page)).toBeHidden();
   expect(asked.size).toBeGreaterThan(4);
+});
+
+const styled = (page) => page.evaluate(() => getComputedStyle(document.body).margin === "0px");
+
+test("a page whose style sheet got lost twice is styled in the end", async ({ page }) => {
+  const asked = await loseTimes(page, /\.css$/, 2);
+  await page.goto("/compare");
+  await expect.poll(() => styled(page), { timeout: 10_000 }).toBe(true);
+  expect([...asked.values()][0]).toBeGreaterThanOrEqual(3);
+  await expect(banner(page)).toBeHidden();
+  await expect(page.locator(".mobile-nav-panel")).toBeHidden();
+});
+
+test("a page without its style sheet stays readable, says so, and can be loaded again", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "شقة بلا تنسيق");
+  await save(page);
+  await page.waitForURL((url) => /^\/my\/listings\/[0-9a-f-]{36}$/.test(url.pathname));
+  await page.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await expect(page.locator(".photo-grid img")).toBeVisible();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await loseTimes(page, /\.css$/, 99);
+  await page.goto("/search");
+  await expect(banner(page)).toBeVisible({ timeout: 10_000 });
+  expect(await page.locator(".card-media img").first().evaluate((photo) => getComputedStyle(photo).position)).toBe("static");
+  await page.unrouteAll();
+  await banner(page).getByRole("link").click();
+  await expect.poll(() => styled(page)).toBe(true);
+  await expect(banner(page)).toBeHidden();
 });
 
 test("a link leads on although the file of its page got lost twice", async ({ page }) => {

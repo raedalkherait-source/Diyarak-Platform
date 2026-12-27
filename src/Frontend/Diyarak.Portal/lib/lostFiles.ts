@@ -8,6 +8,10 @@ declare global {
   }
 }
 
+const withoutStyles =
+  "img{position:static!important;width:auto!important;height:auto!important;max-width:100%}" +
+  "html[data-incomplete] .incomplete-page{display:block!important;position:sticky;top:0;padding:16px;background:#fff;color:#000}";
+
 /**
  * Runs before the files of the page arrive. A script that got lost is asked for twice more, and meanwhile
  * nobody hears of it (ADR-0181). Its second try is another element, and what waits for the first one learns
@@ -16,6 +20,9 @@ declare global {
  * When it stays lost: files that are asked for later carry data-webpack, and what needs them says so itself:
  * components/MapView.tsx and app/error.tsx. Without the others React never takes the page over, which the
  * banner of components/IncompletePage.tsx tells.
+ *
+ * A style sheet is asked for again too (ADR-0189). Without it a photo covers the whole screen, so a few
+ * rules keep the page readable until it is there, and show the banner when it stays lost.
  */
 export const watchLostFiles =
   `(function(){var lost=[];window.diyarakLostFiles=function(){var l=lost;lost=[];return Promise.all(l.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))};` +
@@ -26,7 +33,14 @@ export const watchLostFiles =
   `}).catch(function(){again(t,u,waits.slice(1))})},waits[0])}` +
   // Webpack would wait for an element whose fate is sealed already.
   `function end(t,how){t.again=true;t.dispatchEvent(new Event(how));if(how==="error")t.remove()}` +
+  `function restyle(t,u){var few=document.createElement("style");few.textContent="${withoutStyles}";document.head.appendChild(few);t.again=true;(function next(waits){` +
+  `if(!waits.length)return gone();setTimeout(function(){fetch(u,{cache:"reload"}).then(function(r){if(!r.ok)return gone();return r.blob().then(function(){` +
+  `var s=document.createElement("link");s.rel="stylesheet";s.again=true;s.onload=function(){few.remove()};s.onerror=function(){s.remove();next(waits.slice(1))};s.href=u;` +
+  // In the place of the first one, which React may still look for.
+  `t.parentNode?t.parentNode.insertBefore(s,t.nextSibling):document.head.appendChild(s)})}).catch(function(){next(waits.slice(1))})},waits[0])})([500,2000]);` +
+  `function gone(){lost.push(u);document.documentElement.setAttribute("data-incomplete","")}}` +
   `addEventListener("error",function(e){var t=e.target,script=t&&t.tagName==="SCRIPT",u=script?t.src:t&&t.tagName==="LINK"?t.href:"";if(!u||u.indexOf("/_next/")<0)return;` +
+  `if(!script&&t.rel==="stylesheet")return t.again?void 0:restyle(t,u);` +
   `if(script&&!t.again){e.stopImmediatePropagation();return again(t,u,[500,2000])}` +
   `if(script&&e.isTrusted)return;lost.push(u);` +
   `if(script&&!t.hasAttribute("data-webpack"))document.documentElement.setAttribute("data-incomplete","")},true);` +
