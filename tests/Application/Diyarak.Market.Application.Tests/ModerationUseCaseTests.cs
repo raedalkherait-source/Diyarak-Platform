@@ -242,7 +242,7 @@ public sealed class ModerationUseCaseTests
             Task.FromResult(publishedBefore);
     }
 
-    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider);
+    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider, new InMemoryListingChanges());
 
     private MarketListing Add(bool publish)
     {

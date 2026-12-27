@@ -135,6 +135,32 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Moderators_see_what_changed_after_publication_and_accept_what_they_saw()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: true);
+        var at = new DateTimeOffset(2026, 12, 27, 9, 30, 15, TimeSpan.Zero).AddTicks(1234560);
+        factory.Changes.Items[listing.Id] = new(listing.Id, ListingChange.Headline | ListingChange.Photos, "قديم", at.AddHours(-1), at);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+        string path = $"/api/moderation/listings/{listing.Id}/accept-changes";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/changed")).StatusCode);
+        using JsonDocument list = JsonDocument.Parse(await moderator.GetStringAsync("/api/moderation/changed"));
+        JsonElement changes = Assert.Single(list.RootElement.GetProperty("items").EnumerateArray()).GetProperty("changes");
+        Assert.Equal(["Headline", "Photos"], changes.GetProperty("what").EnumerateArray().Select(what => what.GetString()));
+        Assert.Equal("قديم", changes.GetProperty("previousHeadline").GetString());
+        using JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync($"/api/moderation/listings/{listing.Id}"));
+        Assert.Equal(changes.GetRawText(), detail.RootElement.GetProperty("changes").GetRawText());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await moderator.PostAsJsonAsync(path, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await moderator.PostAsJsonAsync(path, new { lastAt = at.AddSeconds(-1) })).StatusCode);
+
+        // The time goes back as the text that came.
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync(path, new { lastAt = changes.GetProperty("lastAt").GetString() })).StatusCode);
+        Assert.Empty(factory.Changes.Items);
+    }
+
+    [Fact]
     public async Task Moderators_review_a_suspended_listing_with_its_property_photos_and_history()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
@@ -452,6 +478,7 @@ public sealed class ModerationEndpointTests
     private sealed class TestApiFactory(string[] moderatorPhones) : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
+        public InMemoryChanges Changes { get; } = new();
         private readonly InMemoryReports _reports = new();
         private readonly InMemoryPhotos _photos = new();
 
@@ -523,6 +550,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IPublisherPhoneLookup>(new Phones());
             services.RemoveAll<IMarketListingRepository>();
             services.AddSingleton<IMarketListingRepository>(_listings);
+            services.RemoveAll<IListingChangeStore>();
+            services.AddSingleton<IListingChangeStore>(Changes);
             services.RemoveAll<IListingReportRepository>();
             services.AddSingleton<IListingReportRepository>(_reports);
             services.RemoveAll<IListingModerationQuery>();
@@ -605,6 +634,26 @@ public sealed class ModerationEndpointTests
 
         public Task<IReadOnlyList<MarketListing>> ListByStatusAsync(ListingStatus status, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MarketListing>>([.. Items.Values.Where(item => item.Status == status).Skip(skip).Take(take)]);
+    }
+
+    private sealed class InMemoryChanges : IListingChangeStore
+    {
+        public Dictionary<Guid, ListingChanges> Items { get; } = [];
+
+        public Task RecordAsync(Guid listingId, ListingChange what, string? previousHeadline, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            Items[listingId] = new(listingId, what, previousHeadline, at, at);
+            return Task.CompletedTask;
+        }
+
+        public Task RecordPropertyAsync(Guid propertyId, DateTimeOffset at, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<ListingChanges?> FindAsync(Guid listingId, CancellationToken cancellationToken = default) => Task.FromResult(Items.GetValueOrDefault(listingId));
+
+        public Task<IReadOnlyList<ListingChanges>> ListPublishedAsync(int take, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ListingChanges>>([.. Items.Values]);
+
+        public Task<bool> ForgetAsync(Guid listingId, DateTimeOffset? lastAt, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.TryGetValue(listingId, out ListingChanges? found) && (lastAt is null || found.LastAt <= lastAt) && Items.Remove(listingId));
     }
 
     private sealed class InMemoryReports : IListingReportRepository

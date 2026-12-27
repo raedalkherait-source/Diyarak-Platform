@@ -25,6 +25,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
         ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
         services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>()));
+        services.AddScoped(provider => new ListingChangeRecorder(review, provider.GetRequiredService<IListingChangeStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new Diyarak.Market.Application.OffPlanProjects.ProjectReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Contractors.ContractorReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Agencies.AgencyReviewPolicy(review));
@@ -40,6 +41,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<ListModerationQueueUseCase>();
         services.AddScoped<ListSuspendedListingsUseCase>();
         services.AddScoped<GetListingForModerationUseCase>();
+        services.AddScoped<ListChangedListingsUseCase>();
+        services.AddScoped<AcceptListingChangesUseCase>();
         services.AddScoped<ModerateListingUseCase>();
         services.AddScoped<RequestListingReviewUseCase>();
         return services;
@@ -79,6 +82,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
+        group.MapGet("/changed", ChangedAsync).WithTags("Moderation").WithSummary("List published listings that changed after publication, longest waiting first").WithName("ListChangedListings");
+        group.MapPost("/listings/{listingId}/accept-changes", AcceptChangesAsync).WithTags("Moderation").WithSummary("Leave a listing as its owner changed it").WithName("AcceptListingChanges");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
         group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -328,6 +333,29 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return Results.Ok(new ModerationListingCollectionResponse([.. listings.Select(ToListingResponse)]));
     }
 
+    internal static async Task<IResult> ChangedAsync(ListChangedListingsUseCase useCase, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ChangedListing> listings = await useCase.ExecuteAsync(cancellationToken);
+        return Results.Ok(new ChangedListingCollectionResponse(
+            [.. listings.Select(item => new ChangedListingResponse(ToListingResponse(item.Listing), ToChangesResponse(item.Changes)))]));
+    }
+
+    internal static async Task<IResult> AcceptChangesAsync(
+        string listingId,
+        AcceptChangesRequest? request,
+        IAuthenticatedActorAccessor actor,
+        AcceptListingChangesUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(listingId, out Guid parsedListingId) || request?.LastAt is not { } lastAt)
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
+
+        // The database takes times in UTC only.
+        Result result = await useCase.ExecuteAsync(parsedListingId, actor.GetRequiredUserId(), lastAt.ToUniversalTime(), cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
     internal static async Task<IResult> GetAsync(
         string listingId,
         GetListingForModerationUseCase useCase,
@@ -350,7 +378,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 photo.Id,
                 photo.Position,
                 $"/api/moderation/listings/{detail.Listing.Id}/photos/{photo.Id}/content"))],
-            [.. detail.History.Select(ToLogItemResponse)]));
+            [.. detail.History.Select(ToLogItemResponse)],
+            detail.Changes is { } changes ? ToChangesResponse(changes) : null));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -398,6 +427,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
+    private static ListingChangesResponse ToChangesResponse(ListingChanges changes) =>
+        new(
+            [.. Enum.GetValues<ListingChange>().Where(what => what != ListingChange.None && changes.What.HasFlag(what)).Select(what => what.ToString())],
+            changes.PreviousHeadline,
+            changes.FirstAt,
+            changes.LastAt);
+
     private static ModerationItemResponse ToItemResponse(ModerationQueueItem item) =>
         new(
             ToListingResponse(item.Listing),
@@ -432,6 +468,14 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal sealed record SuspendRequest(string? Note);
 
+    internal sealed record AcceptChangesRequest(DateTimeOffset? LastAt);
+
+    internal sealed record ListingChangesResponse(IReadOnlyList<string> What, string? PreviousHeadline, DateTimeOffset FirstAt, DateTimeOffset LastAt);
+
+    internal sealed record ChangedListingResponse(ModerationListingResponse Listing, ListingChangesResponse Changes);
+
+    internal sealed record ChangedListingCollectionResponse(IReadOnlyList<ChangedListingResponse> Items);
+
     internal sealed record ModerationReportResponse(Guid ReportId, string Reason, string? Comment, DateTimeOffset CreatedAt);
 
     /// <summary>The queue item's fields, plus what a moderator needs to review the listing (ADR-0091).</summary>
@@ -440,7 +484,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         IReadOnlyList<ModerationReportResponse> OpenReports,
         MarketPropertyEndpointRouteBuilderExtensions.MarketPropertyResponse? Property,
         IReadOnlyList<ModerationPhotoResponse> Photos,
-        IReadOnlyList<ModerationLogItemResponse> History);
+        IReadOnlyList<ModerationLogItemResponse> History,
+        ListingChangesResponse? Changes);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 

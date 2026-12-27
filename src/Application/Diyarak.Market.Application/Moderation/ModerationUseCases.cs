@@ -109,19 +109,22 @@ public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery que
 /// <param name="Photos">Its photos in display order.</param>
 /// <param name="OpenReports">Reports not yet resolved.</param>
 /// <param name="History">The latest moderator decisions about it, newest first.</param>
+/// <param name="Changes">What its owner changed after publication and nobody has looked at (ADR-0204), or null.</param>
 public sealed record ModerationListingDetail(
     MarketListing Listing,
     MarketProperty? Property,
     IReadOnlyList<ListingPhoto> Photos,
     IReadOnlyList<ListingReport> OpenReports,
-    IReadOnlyList<ModerationLogItem> History);
+    IReadOnlyList<ModerationLogItem> History,
+    ListingChanges? Changes);
 
 public sealed class GetListingForModerationUseCase(
     IMarketListingRepository listings,
     IListingReportRepository reports,
     IMarketPropertyRepository properties,
     IListingPhotoRepository photos,
-    IModerationLog log)
+    IModerationLog log,
+    IListingChangeStore changes)
 {
     public const int HistoryLimit = 20;
 
@@ -139,7 +142,8 @@ public sealed class GetListingForModerationUseCase(
             property,
             [.. listingPhotos.OrderBy(photo => photo.Position)],
             await reports.ListOpenByListingAsync(listingId, cancellationToken),
-            await log.ListForSubjectAsync(ModerationLogSubject.Listing, listingId, HistoryLimit, cancellationToken)));
+            await log.ListForSubjectAsync(ModerationLogSubject.Listing, listingId, HistoryLimit, cancellationToken),
+            await changes.FindAsync(listingId, cancellationToken)));
     }
 }
 
@@ -166,7 +170,8 @@ public sealed class ModerateListingUseCase(
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IListingChangeStore changes)
 {
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -243,6 +248,7 @@ public sealed class ModerateListingUseCase(
                         report.Resolve(ListingReportResolution.ListingSuspended, moderatorUserId, now);
 
                     await reports.SaveResolutionsAsync(open, token);
+                    await changes.ForgetAsync(listingId, null, token);
                     await log.AppendAsync(
                         ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listingId, note, ReportCount(open)),
                         token);

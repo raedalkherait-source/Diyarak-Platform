@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/ActionForm";
+import { ListingChangesPanel } from "@/components/ListingChangesPanel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -50,7 +51,7 @@ export default async function ListingReviewPage({ params }: Props) {
 }
 
 function ListingReview({ detail }: { detail: ModerationListingDetail }) {
-  const { listing, property, photos, openReports, history } = detail;
+  const { listing, property, photos, openReports, history, changes } = detail;
   const facts = moderationFacts(listing, property);
   const canSuspend = listing.status === "Published" || listing.status === "Paused";
 
@@ -89,6 +90,13 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       ) : null}
       {listing.status === "Suspended" ? (
         <p className="notice">يستطيع المعلن تعديل إعلانه وهو موقوف؛ ما تراه هنا هو نسخته الحالية بعد أي تعديل.</p>
+      ) : null}
+
+      {changes ? (
+        <section className="panel">
+          <h2>تعديلات تحتاج نظرة</h2>
+          <ListingChangesPanel listingId={listing.listingId} changes={changes} />
+        </section>
       ) : null}
 
       <section className="panel">

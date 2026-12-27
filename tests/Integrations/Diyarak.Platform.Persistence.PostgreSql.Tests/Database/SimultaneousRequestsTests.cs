@@ -234,6 +234,101 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
     }
 
     /// <summary>Each request has a scope, and so a connection, of its own.</summary>
+    /// <summary>Moderators hear of what makes a published listing another one, and of nothing else (ADR-0204).</summary>
+    [PostgreSqlFact]
+    public async Task What_changes_on_a_published_listing_waits_for_a_moderator()
+    {
+        Guid agent = await AddAgencyAsync(), moderator = Guid.NewGuid();
+        await InScopeAsync(services => Import(services).ExecuteAsync(agent, Rows(1)));
+        MarketListing draft = Assert.Single(await ListingsAsync(agent));
+        Guid id = draft.Id, propertyId = draft.SubjectReference.SubjectId;
+
+        // A draft is nobody's business yet.
+        await RenameAsync("شقة في حلب");
+        Assert.Null(await FindAsync());
+
+        MarketListing published = Assert.Single(await ListingsAsync(agent));
+        published.Publish(DateTimeOffset.UtcNow);
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IMarketListingRepository>().TrySaveAsync(published, published.Version)));
+
+        // The price, the same headline and the number of rooms are not noted.
+        await UpdateAsync(listing => new(listing.Version, false, null, true, listing.Headline, true, ListingPrice.OnRequest(), false, null));
+        await ChangePropertyAsync("حلب", rooms: 4);
+        Assert.Null(await FindAsync());
+
+        await RenameAsync("شقة في دمشق");
+        await RenameAsync("شقة فاخرة في دمشق");
+        ListingChanges first = (await FindAsync())!;
+        Assert.Equal((ListingChange.Headline, "شقة في حلب"), (first.What, first.PreviousHeadline));
+        Assert.True(first.LastAt > first.FirstAt);
+        await ChangePropertyAsync("دمشق", rooms: 4);
+        ListingChanges both = (await FindAsync())!;
+        Assert.Equal((ListingChange.Headline | ListingChange.Property, "شقة في حلب", first.FirstAt), (both.What, both.PreviousHeadline, both.FirstAt));
+        Assert.True(await IsListedAsync());
+
+        // Somebody who looked before the last change has not seen everything.
+        Assert.Equal(ModerationErrors.ConcurrentModification, (await AcceptAsync(first.LastAt)).Error);
+        Assert.True((await AcceptAsync(both.LastAt)).IsSuccess);
+        Assert.True((await AcceptAsync(both.LastAt)).IsSuccess);
+        Assert.False(await IsListedAsync());
+        Assert.Equal([ModerationLogAction.ListingChangesAccepted], await LoggedAsync());
+
+        // Taking the listing down is an answer too, and what is corrected then is seen before it is back.
+        await RenameAsync("شقة");
+        Assert.True((await InScopeAsync(services => new ModerateListingUseCase(
+            services.GetRequiredService<IMarketListingRepository>(),
+            services.GetRequiredService<IListingReportRepository>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            services.GetRequiredService<IOwnerNoticeOutbox>(),
+            TimeProvider.System,
+            services.GetRequiredService<IListingChangeStore>()).ExecuteAsync(id, moderator, ModerationAction.Suspend, "إعلان آخر"))).IsSuccess);
+        await RenameAsync("شقة في حلب");
+        await ChangePropertyAsync("حلب", rooms: 4);
+        Assert.Null(await FindAsync());
+
+        Task<ListingChanges?> FindAsync() => InScopeAsync(services => services.GetRequiredService<IListingChangeStore>().FindAsync(id));
+
+        Task<bool> IsListedAsync() => InScopeAsync(async services =>
+            (await new ListChangedListingsUseCase(services.GetRequiredService<IListingChangeStore>(), services.GetRequiredService<IMarketListingRepository>())
+                .ExecuteAsync()).Any(item => item.Listing.Id == id));
+
+        Task<IEnumerable<ModerationLogAction>> LoggedAsync() => InScopeAsync(async services =>
+            (await services.GetRequiredService<IModerationLog>().ListForSubjectAsync(ModerationLogSubject.Listing, id, 10)).Select(item => item.Entry.Action));
+
+        Task<Result> AcceptAsync(DateTimeOffset lastAt) => InScopeAsync(services => new AcceptListingChangesUseCase(
+            services.GetRequiredService<IListingChangeStore>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            TimeProvider.System).ExecuteAsync(id, moderator, lastAt));
+
+        Task RenameAsync(string headline) =>
+            UpdateAsync(listing => new(listing.Version, false, null, true, new ListingHeadline(headline), false, null, false, null));
+
+        async Task UpdateAsync(Func<MarketListing, UpdateListingPatch> patch)
+        {
+            MarketListing listing = Assert.Single(await ListingsAsync(agent));
+            Assert.True((await InScopeAsync(services => new UpdateListingUseCase(
+                services.GetRequiredService<IMarketListingRepository>(),
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                timeProvider: TimeProvider.System,
+                changes: Recorder(services)).ExecuteAsync(id, agent, patch(listing)))).IsSuccess);
+        }
+
+        async Task ChangePropertyAsync(string city, int rooms) => Assert.True((await InScopeAsync(async services =>
+        {
+            IMarketPropertyRepository properties = services.GetRequiredService<IMarketPropertyRepository>();
+            long version = (await properties.FindByIdAsync(propertyId))!.Version;
+            return await new UpdatePropertyUseCase(properties, Recorder(services)).ExecuteAsync(
+                propertyId,
+                agent,
+                new UpdatePropertyCommand(version, new CreatePropertyCommand(PropertyCategory.Apartment, new PropertyAddress(null, null, null, city, governorate: SyrianGovernorate.Aleppo), TotalRooms: rooms)));
+        })).IsSuccess);
+
+        static ListingChangeRecorder Recorder(IServiceProvider services) =>
+            new(ReviewBeforePublicationMode.NewPublishers, services.GetRequiredService<IListingChangeStore>(), TimeProvider.System);
+    }
+
     private async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> work)
     {
         await using AsyncServiceScope scope = database.Services.CreateAsyncScope();

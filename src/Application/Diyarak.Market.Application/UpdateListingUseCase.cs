@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -10,6 +11,7 @@ public sealed class UpdateListingUseCase
     private readonly IMarketTransactionRunner _transactionRunner;
     private readonly IPublisherPhoneLookup? _publisherPhoneLookup;
     private readonly TimeProvider? _timeProvider;
+    private readonly ListingChangeRecorder? _changes;
 
     /// <summary>
     /// With <c>timeProvider</c>, editing a Published listing also confirms it is still available
@@ -19,7 +21,8 @@ public sealed class UpdateListingUseCase
         IMarketListingRepository listingRepository,
         IMarketTransactionRunner transactionRunner,
         IPublisherPhoneLookup? publisherPhoneLookup = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ListingChangeRecorder? changes = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(transactionRunner);
@@ -28,6 +31,7 @@ public sealed class UpdateListingUseCase
         _transactionRunner = transactionRunner;
         _publisherPhoneLookup = publisherPhoneLookup;
         _timeProvider = timeProvider;
+        _changes = changes;
     }
 
     public async Task<Result<long>> ExecuteAsync(
@@ -82,6 +86,9 @@ public sealed class UpdateListingUseCase
                         UpdateListingErrors.CannotEdit);
                 }
 
+                ListingContext? previousContext = listing.Context;
+                string? previousHeadline = listing.Headline?.Value;
+
                 if (patch.UpdateContext)
                     listing.SetContext(patch.Context!);
 
@@ -134,6 +141,17 @@ public sealed class UpdateListingUseCase
                 {
                     return Result.Failure<long>(
                         UpdateListingErrors.ConcurrentModification);
+                }
+
+                if (_changes is not null)
+                {
+                    bool renamed = listing.Headline?.Value != previousHeadline;
+                    await _changes.RecordAsync(
+                        listing,
+                        (renamed ? ListingChange.Headline : ListingChange.None) |
+                        (Equals(listing.Context, previousContext) ? ListingChange.None : ListingChange.Offer),
+                        renamed ? previousHeadline : null,
+                        transactionalCancellationToken);
                 }
 
                 return Result.Success(checked(patch.ExpectedVersion + 1));
