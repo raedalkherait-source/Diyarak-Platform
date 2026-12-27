@@ -113,7 +113,9 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await copy.locator("[name=name]").fill(`مكتب ${phone.slice(-7)}`);
   const saved = other.waitForResponse((response) => response.request().method() === "POST");
   await copy.locator("button[type=submit]").click();
-  await (await saved).finished();
+  // The answer names the next page in its head, once the name is stored. Its end may never be reported:
+  // the page stops reading when it knows enough.
+  await saved;
   await other.reload();
   await expect(copy.locator("[name=name]")).toHaveValue(`مكتب ${phone.slice(-7)}`);
   await ready(copy);
