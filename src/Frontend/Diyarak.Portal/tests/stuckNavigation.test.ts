@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { appearsWithinMs, createNavigationGuard } from "@/lib/stuckNavigation";
+import { appearsWithinMs, createNavigationGuard, leadsToAnotherPage } from "@/lib/stuckNavigation";
 
 const here = "https://diyarak.app/search?q=%D8%AD%D9%84%D8%A8&beds=50";
 const there = "https://diyarak.app/search?q=%D8%AD%D9%84%D8%A8";
+
+describe("a pressed link", () => {
+  it.each([
+    [there, true],
+    [`${here}#photos`, false],
+    ["https://wa.me/963", false],
+  ])("%s leads to another page of the site: %s", (href, expected) => {
+    expect(leadsToAnotherPage(here, href)).toBe(expected);
+  });
+});
 
 describe("a pressed link whose page does not appear", () => {
   let now: number;
