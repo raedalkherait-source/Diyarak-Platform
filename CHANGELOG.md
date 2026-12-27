@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a note for moderators when a published off-plan project or contractor profile changes its name, text or place (ADR-0208)
 - Add a daily SMS to moderators while something waits for them at `/admin` (ADR-0207)
 - Fix the contact form, which did nothing when pressed: messages now reach the moderators at `/admin/messages` (ADR-0206)
 - Add terms of use, linked from the footer, the sign-in page and wherever something was taken down (ADR-0205)
