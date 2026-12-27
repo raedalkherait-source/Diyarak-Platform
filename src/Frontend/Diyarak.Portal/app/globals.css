@@ -240,6 +240,7 @@ img { max-width: 100%; display: block; }
 }
 .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .price { font-size: 1.25rem; font-weight: 800; color: var(--brand); }
+.price-converted { font-size: 0.9rem; color: var(--muted); }
 .card-title { font-weight: 700; margin: 0; font-size: 1.02rem; overflow-wrap: anywhere; }
 .location { color: var(--muted); font-size: 0.92rem; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.88rem; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); }
@@ -551,8 +552,8 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 
 /* Currency toggle */
 .currency-toggle { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.currency-toggle-btn, .currency-rate-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; cursor: pointer; color: var(--text); white-space: nowrap; }
-.currency-rate-editor { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.currency-rate-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; cursor: pointer; color: var(--text); white-space: nowrap; }
+.currency-rate-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .currency-rate-editor label { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
 .currency-rate-editor input { width: 100px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 0.85rem; }
 
@@ -996,7 +997,7 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
   .section-title a:not(.button) { padding: 7px 0; }
   .breadcrumbs { padding-top: 11px; align-items: center; }
   .breadcrumbs a { padding: 9px 0; }
-  .compare-toggle, .currency-toggle-btn, .currency-rate-btn, .notes-toggle, .photo-order button, .checkbox-field { min-height: 40px; }
+  .compare-toggle, .currency-rate-btn, .notes-toggle, .photo-order button, .checkbox-field { min-height: 40px; }
   .compare-bar-chip button { min-width: 32px; min-height: 32px; }
   .mobile-nav-toggle { padding: 13px 10px; }
   .gallery-nav button { min-width: 40px; min-height: 40px; }

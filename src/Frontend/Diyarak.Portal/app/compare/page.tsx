@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useCurrency, convertPrice } from "@/components/CurrencyToggle";
+import { ConvertedPrice, ExchangeRateButton } from "@/components/ExchangeRate";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
-import { formatFloor } from "@/lib/format";
+import { formatFloor, formatPrice } from "@/lib/format";
 import { label } from "@/lib/labels";
 
 interface ListingDetail {
@@ -54,21 +54,8 @@ function l(value: string | null | undefined): string {
   return label(labels, value);
 }
 
-function formatConvertedPrice(
-  price: ListingDetail["price"],
-  toCurrency: "USD" | "SYP",
-  rate: number,
-): string {
-  if (price.isOnRequest || price.amount === null) return "السعر عند الاتصال";
-  const converted = convertPrice(price.amount, price.currency, toCurrency, rate);
-  if (converted.amount === null) return "السعر عند الاتصال";
-  const symbol = converted.currency === "USD" ? "$" : converted.currency === "SYP" ? "ل.س" : converted.currency;
-  return `${fmt.format(converted.amount)} ${symbol}`;
-}
-
 export default function ComparePage() {
   const [compared, setCompared] = useState<Compared<ListingDetail> | null>(null);
-  const { currency, rate } = useCurrency();
 
   const load = () => {
     setCompared(null);
@@ -100,8 +87,8 @@ export default function ComparePage() {
     );
   }
 
-  const rows: Array<{ label: string; values: (listing: ListingDetail) => string }> = [
-    { label: "السعر", values: (li) => formatConvertedPrice(li.price, currency, rate) },
+  const rows: Array<{ label: string; values: (listing: ListingDetail) => ReactNode }> = [
+    { label: "السعر", values: (li) => <>{formatPrice(li.price)}<ConvertedPrice price={li.price} /></> },
     { label: "نوع العرض", values: (li) => l(li.context.transactionIntent) },
     { label: "نوع العقار", values: (li) => l(li.property.category) },
     { label: "الموقع", values: (li) => [li.property.location.district, l(li.property.location.governorate)].filter(Boolean).join(", ") },
@@ -126,6 +113,7 @@ export default function ComparePage() {
       </nav>
       <h1>مقارنة الإعلانات</h1>
       {missing}
+      <ExchangeRateButton />
       <div className="compare-table-wrapper">
         <table className="compare-table">
           <caption className="sr-only">مقارنة الإعلانات</caption>

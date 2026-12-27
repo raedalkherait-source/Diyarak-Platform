@@ -21,7 +21,7 @@ import {
 import { isIndexableSearch } from "@/lib/seo";
 import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
-import { CurrencyToggle } from "@/components/CurrencyToggle";
+import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
 import { describeSearch } from "@/lib/widerSearch";
 
@@ -164,7 +164,7 @@ export default async function SearchPage({ searchParams }: Props) {
       <section>
         <div className="results-header">
           <h1>{describeSearch(params)}</h1>
-          <CurrencyToggle />
+          <ExchangeRateButton />
           {result && result.items.length > 0 ? (
             <span className="results-count" role="status" aria-live="polite">
               {page > 1 ? `الصفحة ${page} — ` : ""}

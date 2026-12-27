@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ConvertedPrice } from "@/components/ExchangeRate";
 import { formatArea, formatFloor, formatLocation, formatPrice, photoSrc } from "@/lib/format";
 import { categoryLabels, label, transactionIntentLabels } from "@/lib/labels";
 import { cardPhotoSizes } from "@/lib/photoPreview";
@@ -44,6 +45,7 @@ export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes 
       </Link>
       <div className="card-body">
         <div className="price">{formatPrice(listing.price)}</div>
+        <ConvertedPrice price={listing.price} />
         <h3 className="card-title">
           <Link href={`/listings/${listing.listingId}`}>{listing.headline}</Link>
         </h3>
