@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the forms of contractors and off-plan projects and the public page of a project, which had no styles (ADR-0184)
 - Fix the owner's page of a published listing, which began with a form to pay instead of its state and photos (ADR-0183)
 - Add the choice of the largest package of an agency, and turn on the pausing of listings nobody confirms for 60 days (ADR-0182)
 - Fix pages that stayed incomplete on weak connections: a script that got lost is asked for again (ADR-0181)
