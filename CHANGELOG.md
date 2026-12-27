@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix pages that now and then showed only their head and foot on iPhones until all scripts had arrived (ADR-0199)
 - Fix a link pressed while photos are sent, which could lead back to the listing instead of the page it names (ADR-0198)
 - Add a check that refuses the name of a verified agency to others, and show moderators agencies with the same name (ADR-0197)
 - Add reports on agencies, and let moderators take an agency down with its projects and badge (ADR-0196)
