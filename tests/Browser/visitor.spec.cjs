@@ -59,7 +59,7 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await expect(page.locator(".status-published")).toBeVisible();
 
   await page.goto("/search");
-  await page.locator(".filters-disclosure summary").click();
+  await page.locator(".filters-disclosure > summary").click();
   await page.locator("form.filters [name=q]").fill("مرصد فلكي");
   await page.locator("form.filters [name=q]").press("Enter");
   await page.waitForURL((url) => url.searchParams.get("q") === "مرصد فلكي");
@@ -72,6 +72,47 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await page.getByRole("link", { name: /^بلا «غرف النوم: 50 على الأقل»/ }).click();
   await page.waitForURL((url) => url.pathname === "/search" && !url.searchParams.has("bedroomCountMin"));
   await expect(page.locator(".results-count")).toBeVisible();
+});
+
+test("the features, the year and the parking spaces of a property are typed, shown and searched for", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  const headline = `بئر وحارس ${Date.now()}`;
+  await fillListing(page, headline);
+  await page.fill("[name=constructionYear]", "٢٠١٥");
+  await page.fill("[name=parkingSpaceCount]", "2");
+  await page.getByLabel("بئر", { exact: true }).check();
+  await page.getByLabel("حارس", { exact: true }).check();
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await expect(page.locator("[name=constructionYear]")).toHaveValue("2015");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto("/search");
+  await page.locator(".filters-disclosure > summary").click();
+  await page.locator(".filter-features > summary").click();
+  await page.locator(".filter-features").getByLabel("بئر", { exact: true }).check();
+  await page.locator(".filter-features").getByLabel("حارس", { exact: true }).check();
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL((url) => url.searchParams.getAll("propertyFeature").join() === "WaterWell,SecurityGuard");
+  await expect(page.locator("h1")).toHaveText("عقارات في سوريا، المزايا: بئر، حارس");
+  await expect(page.locator(".filter-features input:checked")).toHaveCount(2);
+  await page.getByRole("link", { name: headline }).first().click();
+  await expect(page.locator("h1")).toHaveText(headline);
+  await expect(page.getByText("سنة البناء")).toBeVisible();
+  await expect(page.getByText("2015", { exact: true })).toBeVisible();
+
+  // The search history of the start page leads back to the same results, with both features.
+  await page.goto("/");
+  await page.getByRole("link", { name: "عقارات في سوريا، المزايا: بئر، حارس" }).click();
+  await page.waitForURL((url) => url.searchParams.getAll("propertyFeature").join() === "WaterWell,SecurityGuard");
+  await expect(page.getByRole("link", { name: headline }).first()).toBeVisible();
+
+  // A search with a long name can be saved.
+  await page.goto(`/search?propertyFeature=WaterWell&q=${encodeURIComponent("كلمة طويلة ".repeat(9).trim())}`);
+  await page.getByRole("button", { name: "احفظ هذا البحث" }).click();
+  await expect(page.getByText("تم حفظ البحث")).toBeVisible();
 });
 
 test("an owner on a phone finds where to add a listing, and gets there after signing in", async ({ page }) => {

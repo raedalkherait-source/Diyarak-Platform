@@ -13,13 +13,14 @@ import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 import {
   categoryLabels,
+  featureLabels,
   finishingLevelLabels,
   governorateLabels,
   legalTitleLabels,
   transactionIntentLabels,
 } from "@/lib/labels";
 import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
-import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
+import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
@@ -64,9 +65,8 @@ export default async function SearchPage({ searchParams }: Props) {
 
   const orderNote = priceOrderNote(params);
 
-  const searchQuery = new URLSearchParams(
-    Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]),
-  ).toString();
+  const searchQuery = searchWithArea(query.toString(), parseBbox(firstValue(params.bbox))).replace(/^\/search\??/, "");
+  const features = query.getAll("propertyFeature");
 
   return (
     <div className="container search-layout">
@@ -152,6 +152,17 @@ export default async function SearchPage({ searchParams }: Props) {
             <input name="livingAreaMax" inputMode="numeric" maxLength={10} aria-label="المساحة إلى" defaultValue={value("livingAreaMax")} />
           </label>
         </div>
+        <details className="filter-features" open={features.length > 0}>
+          <summary>المزايا{features.length > 0 ? ` (${features.length})` : ""}</summary>
+          <div className="checkbox-grid" role="group" aria-label="المزايا">
+            {Object.entries(featureLabels).map(([feature, text]) => (
+              <label key={feature} className="checkbox">
+                <input type="checkbox" name="propertyFeature" value={feature} defaultChecked={features.includes(feature)} />
+                {text}
+              </label>
+            ))}
+          </div>
+        </details>
         <label className="field">
           الترتيب
           <select name="sort" defaultValue={value("sort")}>

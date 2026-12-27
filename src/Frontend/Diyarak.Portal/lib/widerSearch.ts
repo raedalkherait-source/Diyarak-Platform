@@ -7,8 +7,10 @@ import type { PublicListingPage } from "./types";
 export function describeSearch(params: RawSearchParams): string {
   const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
   const category = label(categoryPluralLabels, firstValue(params.propertyCategory)) || "عقارات";
-  const typed = toApiQuery(params).get("q");
-  const words = typed ? `، فيها «${typed}»` : "";
+  const query = toApiQuery(params);
+  const typed = query.get("q");
+  const features = query.getAll("propertyFeature").map((feature) => label(featureLabels, feature)).filter(Boolean);
+  const words = (features.length > 0 ? `، المزايا: ${features.join("، ")}` : "") + (typed ? `، فيها «${typed}»` : "");
   const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
   if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ") + words;
   return [category, intent, "في", place].filter(Boolean).join(" ") + words;

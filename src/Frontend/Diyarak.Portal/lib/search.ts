@@ -121,6 +121,14 @@ export function savedSearchQuery(params: RawSearchParams): string {
   return query.toString();
 }
 
+/** As in the saved search use case. */
+const maximumSavedSearchName = 80;
+
+/** The words of a search as a name the API takes: many features or a long word make them longer. */
+export function savedSearchName(words: string): string {
+  return words.length <= maximumSavedSearchName ? words : `${words.slice(0, maximumSavedSearchName - 1).trimEnd()}…`;
+}
+
 /** Portal URL that reopens a saved search (the portal re-adds derived parameters itself). */
 export function savedSearchHref(query: string): string {
   const params = new URLSearchParams(query);
