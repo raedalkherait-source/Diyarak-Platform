@@ -19,6 +19,8 @@ export interface ModerationAgency {
   registrationNumber: string | null;
   verifiedAt: string | null;
   suspensionReason: string | null;
+  /** When it asked for a decision, or null. */
+  reviewRequestedAt: string | null;
   ownerPhoneNumber: string | null;
   activePackage: ModerationAgencyPackage | null;
   /** Other agencies with the same name; only when one agency is loaded. */

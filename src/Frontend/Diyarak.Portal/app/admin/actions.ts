@@ -190,9 +190,9 @@ export async function moderateContractor(contractorId: string, form: FormData): 
   return {};
 }
 
-const agencyModerationDecisions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
+const agencyModerationDecisions = new Set(["approve", "suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
 
-/** Takes an agency down or keeps it down with a reason, shows it again, or dismisses its reports (ADR-0196). */
+/** Agrees with the new name of an agency (ADR-0203), takes it down or keeps it down with a reason, shows it again, or dismisses its reports (ADR-0196). */
 export async function moderateAgency(agencyId: string, form: FormData): Promise<ActionAnswer> {
   const action = String(form.get("action") ?? "");
   const note = String(form.get("note") ?? "").trim();

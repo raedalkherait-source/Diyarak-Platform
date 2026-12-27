@@ -96,6 +96,7 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.AgencySuspended, "ديارك: أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "ديارك: راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyReinstated, "ديارك: راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyApproved, "ديارك: وافقت الإدارة على اسم مكتبك، ويظهر الآن للزوار.", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
     public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
     {

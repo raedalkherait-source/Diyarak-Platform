@@ -109,7 +109,7 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await report.last().locator("button").click();
   await expect(page.getByText("وصل بلاغك")).toBeVisible();
   await moderator.goto("/admin");
-  await moderator.getByRole("link", { name: /بلاغات المكاتب · تنتظر قرارك/ }).click();
+  await moderator.getByRole("link", { name: /مراجعة المكاتب · تنتظر قرارك/ }).click();
   const reportedOffice = moderator.locator("li.moderation-item", { hasText: `مطوّر ${digits}` });
   await expect(reportedOffice).toContainText(`هذا اسم مكتبي ${digits}`);
   await ready(reportedOffice.locator("form").first());

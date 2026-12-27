@@ -146,8 +146,8 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
 
         SetRevalidationCachePolicy(httpContext.Response);
 
-        // A suspended agency is not shown; the listing stays its publisher's (ADR-0196).
-        Agency? agency = await agencies.FindByOwnerAsync(result.Value.Listing.PublisherUserId, cancellationToken) is { IsSuspended: false } found
+        // An agency that visitors do not see is left out; the listing stays its publisher's (ADR-0196, ADR-0203).
+        Agency? agency = await agencies.FindByOwnerAsync(result.Value.Listing.PublisherUserId, cancellationToken) is { IsPublic: true } found
             ? found
             : null;
 

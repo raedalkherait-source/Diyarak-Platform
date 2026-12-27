@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assignPackage, moderateAgency, revokePackage } from "../../actions";
-import { isAgencyId, verificationStatusLabels } from "@/lib/agency";
+import { awaitsApproval, isAgencyId, verificationStatusLabels } from "@/lib/agency";
 import {
   freeListingQuota,
   packageState,
@@ -56,12 +56,14 @@ export default async function AgencyPackagesPage({ params }: Props) {
           </p>
           <p className="notice">
             المالك: {agency.value.ownerPhoneNumber ? <bdi className="nowrap" dir="ltr" translate="no">{agency.value.ownerPhoneNumber}</bdi> : "حساب محذوف"} ·{" "}
-            {agency.value.suspensionReason ? "المكتب موقوف" : (
+            {agency.value.suspensionReason ? "المكتب موقوف" : awaitsApproval(agency.value) ? (
+              <>الاسم <Link href="/admin/agencies/reports">بانتظار الموافقة</Link></>
+            ) : (
               <Link href={`/agencies/${agency.value.agencyId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link>
             )}
           </p>
           {agency.value.suspensionReason ? (
-            <p className="warning">السبب: {agency.value.suspensionReason} — القرار في <Link href="/admin/agencies/reports">بلاغات المكاتب</Link>.</p>
+            <p className="warning">السبب: {agency.value.suspensionReason} — القرار في <Link href="/admin/agencies/reports">مراجعة المكاتب</Link>.</p>
           ) : (
             <details>
               <summary>إيقاف المكتب…</summary>

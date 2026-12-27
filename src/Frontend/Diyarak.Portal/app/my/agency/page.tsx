@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { AgencyProfileForm, VerificationRequestForm } from "@/components/AgencyForms";
 import { CloseAgencyForm } from "@/components/CloseAgencyForm";
-import { verificationStatusLabels, type OwnerAgency } from "@/lib/agency";
+import { awaitsApproval, verificationStatusLabels, type OwnerAgency } from "@/lib/agency";
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
@@ -71,9 +71,17 @@ export default async function MyAgencyPage({ searchParams }: Props) {
           <span className={`verification verification-${agency.verificationStatus.toLowerCase()}`}>
             {agency.verificationStatus === "Verified" ? "✓ " : ""}{verificationStatusLabels[agency.verificationStatus]}
           </span>{" "}
-          <Link href={`/agencies/${agency.agencyId}`}>عرض صفحة المكتب العامة</Link>
+          {awaitsApproval(agency) ? (
+            <span className="status status-draft">بانتظار موافقة الإدارة على الاسم</span>
+          ) : (
+            <Link href={`/agencies/${agency.agencyId}`}>عرض صفحة المكتب العامة</Link>
+          )}
         </p>
       )}
+
+      {agency && awaitsApproval(agency) ? (
+        <p className="notice">يراجع فريق ديارك اسم مكتبك قبل أن يراه الزوار، وستجد القرار هنا. تظهر إعلاناتك دون اسم المكتب حتى ذلك الحين، ولا تظهر مشاريعه.</p>
+      ) : null}
 
       {unavailable ? null : (
         <section className="panel">

@@ -14,6 +14,30 @@ public sealed class AgencyTests
     private static readonly Guid Moderator = Guid.NewGuid();
 
     [Fact]
+    public async Task A_new_name_waits_for_moderators_and_other_details_do_not()
+    {
+        var repository = new Repository();
+        Guid owner = Guid.NewGuid();
+        var save = new SaveMyAgencyUseCase(
+            repository, repository, new StubMarketTransactionRunner(), new AgencyReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
+        Task<Result<Agency>> SaveAsync(string name, string city) =>
+            save.ExecuteAsync(owner, new SaveAgencyCommand(name, null, null, city, repository.Items.SingleOrDefault()?.Version));
+
+        Assert.False((await SaveAsync("مكتب الأمل", "حلب")).Value.IsPublic);
+        DateTimeOffset? since = repository.Items.Single().ReviewRequestedAt;
+        Assert.NotNull(since);
+
+        // Another name keeps the place in the queue.
+        Assert.Equal(since, (await SaveAsync("مكتب النور", "حلب")).Value.ReviewRequestedAt);
+
+        Agency approved = repository.Items.Single();
+        approved.Approve();
+        await repository.TrySaveAsync(approved, approved.Version);
+        Assert.True((await SaveAsync("مكتب النور", "حمص")).Value.IsPublic);
+        Assert.False((await SaveAsync("مكتب الشام", "حمص")).Value.IsPublic);
+    }
+
+    [Fact]
     public void Verification_lifecycle_and_rename_resets_the_badge()
     {
         Agency agency = Agency.Create(Guid.NewGuid(), Owner, "  مكتب الشام العقاري ", "وصف", "Damascus", "دمشق");
@@ -61,7 +85,7 @@ public sealed class AgencyTests
     public async Task Save_creates_then_updates_with_the_expected_version()
     {
         var repository = new Repository();
-        var useCase = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner());
+        var useCase = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner(), new AgencyReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System);
 
         Result<Agency> created = await useCase.ExecuteAsync(Owner, new SaveAgencyCommand("مكتب الريف", null, "RifDimashq", "جرمانا", null));
         Assert.True(created.IsSuccess);
@@ -89,7 +113,7 @@ public sealed class AgencyTests
     public async Task The_name_of_a_verified_agency_is_refused_to_others()
     {
         var repository = new Repository();
-        var save = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner());
+        var save = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner(), new AgencyReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System);
         Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب الأمل العقاري", null, null, "حلب");
         repository.Items.Add(agency);
         SaveAgencyCommand Command(string name, string city, long? version) => new(name, null, null, city, version);
@@ -119,7 +143,7 @@ public sealed class AgencyTests
     [InlineData("3")]
     public async Task Unknown_governorates_are_rejected(string governorate)
     {
-        Result<Agency> result = await new SaveMyAgencyUseCase(new Repository(), new Repository(), new StubMarketTransactionRunner())
+        Result<Agency> result = await new SaveMyAgencyUseCase(new Repository(), new Repository(), new StubMarketTransactionRunner(), new AgencyReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System)
             .ExecuteAsync(Owner, new SaveAgencyCommand("مكتب", null, governorate, "دمشق", null));
 
         Assert.Equal(AgencyErrors.InvalidRequest, result.Error);
@@ -205,7 +229,8 @@ public sealed class AgencyTests
             int index = Items.FindIndex(item => item.Id == agency.Id);
             Items[index] = Agency.Restore(
                 agency.Id, agency.OwnerUserId, expectedVersion + 1, agency.Name, agency.Description, agency.Governorate, agency.City,
-                agency.VerificationStatus, agency.RegistrationNumber, agency.VerificationNote, agency.VerifiedAt);
+                agency.VerificationStatus, agency.RegistrationNumber, agency.VerificationNote, agency.VerifiedAt,
+                agency.SuspensionReason, agency.ReviewRequestedAt);
             return Task.FromResult(true);
         }
     }

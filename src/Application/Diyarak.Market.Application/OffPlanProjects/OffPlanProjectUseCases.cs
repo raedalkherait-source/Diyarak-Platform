@@ -306,7 +306,7 @@ public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository p
             : new Dictionary<Guid, Agency>();
 
         PublicOffPlanProjectItem[] result = [.. items
-            .Where(p => agencyMap.TryGetValue(p.AgencyId, out Agency? agency) && !agency.IsSuspended)
+            .Where(p => agencyMap.TryGetValue(p.AgencyId, out Agency? agency) && agency.IsPublic)
             .Select(p => new PublicOffPlanProjectItem(p, agencyMap[p.AgencyId]))];
 
         return Result.Success(new PublicOffPlanProjectPage(result, found.Count > PageSize));
@@ -325,7 +325,7 @@ public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository pro
             return Result.Failure<PublicOffPlanProjectItem>(OffPlanProjectErrors.NotFound);
 
         Agency? agency = await agencies.FindByIdAsync(project.AgencyId, cancellationToken);
-        if (agency is not { IsSuspended: false })
+        if (agency is not { IsPublic: true })
             return Result.Failure<PublicOffPlanProjectItem>(OffPlanProjectErrors.NotFound);
 
         return Result.Success(new PublicOffPlanProjectItem(project, agency));

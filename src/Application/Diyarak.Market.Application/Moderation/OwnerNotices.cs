@@ -83,6 +83,9 @@ public enum OwnerNoticeKind
 
     /// <summary>The contractor profile its owner sent for review is a draft again, with a reason (ADR-0202).</summary>
     ContractorRejected = 27,
+
+    /// <summary>Visitors see the agency under its new name (ADR-0203).</summary>
+    AgencyApproved = 28,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
@@ -124,7 +127,7 @@ public static class OwnerNoticeRules
             or OwnerNoticeKind.ListingConfirmationRequested => OwnerNoticeSubject.Listing,
         OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected
             or OwnerNoticeKind.AgencySuspended or OwnerNoticeKind.AgencyKeptSuspended
-            or OwnerNoticeKind.AgencyReinstated => OwnerNoticeSubject.Agency,
+            or OwnerNoticeKind.AgencyReinstated or OwnerNoticeKind.AgencyApproved => OwnerNoticeSubject.Agency,
         OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked
             or OwnerNoticeKind.AgencyPackageEnding => OwnerNoticeSubject.AgencyPackage,
         OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
@@ -213,7 +216,7 @@ public static class OwnerNoticeRules
         return kind switch
         {
             OwnerNoticeKind.AgencySuspended or OwnerNoticeKind.AgencyKeptSuspended => agency.IsSuspended,
-            OwnerNoticeKind.AgencyReinstated => !agency.IsSuspended,
+            OwnerNoticeKind.AgencyReinstated or OwnerNoticeKind.AgencyApproved => agency.IsPublic,
             _ => StillApplies(kind, agency.VerificationStatus),
         };
     }

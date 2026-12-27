@@ -57,7 +57,8 @@ test("a page all of whose scripts got lost at first comes to life by itself", as
   expect(asked.size).toBeGreaterThan(4);
 });
 
-const styled = (page) => page.evaluate(() => getComputedStyle(document.body).margin === "0px");
+/** A page that is just being loaded again cannot be asked, and is not styled yet. */
+const styled = (page) => page.evaluate(() => getComputedStyle(document.body).margin === "0px").catch(() => false);
 
 test("a page whose style sheet got lost twice is styled in the end", async ({ page }) => {
   const asked = await loseTimes(page, /\.css$/, 2);

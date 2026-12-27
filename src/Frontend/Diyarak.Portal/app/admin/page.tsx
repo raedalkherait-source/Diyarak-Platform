@@ -65,7 +65,7 @@ export default async function AdminPage() {
     { name: "بلاغات التقييمات", answer: reportedReviews },
     { name: "المشاريع", answer: waitingProjects },
     { name: "المقاولون", answer: waitingContractors },
-    { name: "بلاغات المكاتب", answer: waitingAgencies },
+    { name: "مراجعة المكاتب", answer: waitingAgencies },
   ].filter(({ answer }) => !answer.ok);
   const waiting = [
     { id: "pending", name: "إعلانات قبل النشر", count: pendingListings.length },
@@ -121,7 +121,7 @@ export default async function AdminPage() {
           ) : null}
         </Link>
         <Link className="chip" href="/admin/agencies/reports">
-          بلاغات المكاتب
+          مراجعة المكاتب
           {waitingAgencies.ok && waitingAgencies.value.items.length > 0 ? (
             <strong> · تنتظر قرارك: {waitingAgencies.value.items.length}{waitingAgencies.value.hasMore ? "+" : ""}</strong>
           ) : null}

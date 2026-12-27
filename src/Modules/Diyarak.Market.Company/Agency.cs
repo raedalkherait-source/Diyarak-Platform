@@ -55,11 +55,20 @@ public sealed class Agency : AggregateRoot<Guid>
     /// <summary>Why moderators took the agency down (ADR-0196); <see langword="null"/> unless they did.</summary>
     public string? SuspensionReason { get; private set; }
 
-    /// <summary>When the owner said that the suspended agency is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    /// <summary>
+    /// When the agency got a name that moderators see first, or when the owner said that the suspended agency
+    /// is corrected; <see langword="null"/> unless it waits for an answer.
+    /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
     /// <summary>Visitors see neither the agency nor its projects. The owner's listings stay, without the agency.</summary>
     public bool IsSuspended => SuspensionReason is not null;
+
+    /// <summary>Whether the name waits for moderators before visitors see it (ADR-0203).</summary>
+    public bool IsAwaitingApproval => ReviewRequestedAt is not null && !IsSuspended;
+
+    /// <summary>Whether visitors see the agency.</summary>
+    public bool IsPublic => !IsSuspended && !IsAwaitingApproval;
 
     public bool IsVerified => VerificationStatus == AgencyVerificationStatus.Verified;
 
@@ -132,6 +141,7 @@ public sealed class Agency : AggregateRoot<Guid>
         VerificationStatus = AgencyVerificationStatus.Verified;
         VerifiedAt = at;
         VerificationNote = null;
+        ReviewRequestedAt = null;
     }
 
     public void Reject(string note)
@@ -141,6 +151,25 @@ public sealed class Agency : AggregateRoot<Guid>
 
         VerificationNote = Required(note, MaximumNoteLength, nameof(note));
         VerificationStatus = AgencyVerificationStatus.Rejected;
+    }
+
+    /// <summary>
+    /// Visitors do not see the agency before moderators have seen its new name. A suspended one stays as it
+    /// is: moderators look at it before it is back.
+    /// </summary>
+    public void HoldForApproval(DateTimeOffset since)
+    {
+        if (!IsSuspended)
+            ReviewRequestedAt ??= since;
+    }
+
+    /// <summary>Moderators agree with the name, and visitors see the agency.</summary>
+    public void Approve()
+    {
+        if (!IsAwaitingApproval)
+            throw new InvalidOperationException("The agency does not wait for moderators.");
+
+        ReviewRequestedAt = null;
     }
 
     /// <summary>
@@ -154,6 +183,7 @@ public sealed class Agency : AggregateRoot<Guid>
             throw new InvalidOperationException("Moderators took the agency down already.");
 
         SuspensionReason = kept;
+        ReviewRequestedAt = null;
         VerificationStatus = AgencyVerificationStatus.None;
         VerifiedAt = null;
         VerificationNote = null;

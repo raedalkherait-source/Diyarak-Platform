@@ -17,7 +17,9 @@ internal static class AgencyReportEndpoints
 
     internal static void MapAgencyReportEndpoints(this RouteGroupBuilder group)
     {
-        group.MapGet("/agency-reports", ListAsync).WithTags("Moderation").WithSummary("List reported or suspended agencies").WithName("ListReportedAgencies");
+        group.MapGet("/agency-reports", ListAsync).WithTags("Moderation").WithSummary("List waiting, reported or suspended agencies").WithName("ListReportedAgencies");
+        group.MapPost("/agencies/{agencyId}/approve", (Guid agencyId, IAuthenticatedActorAccessor actor, ModerateAgencyUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(agencyId, AgencyModerationAction.Approve, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Agree with the new name of an agency").WithName("ApproveAgency");
         group.MapPost("/agencies/{agencyId}/suspend", (Guid agencyId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateAgencyUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(agencyId, AgencyModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Take an agency down").WithName("SuspendAgency");
         group.MapPost("/agencies/{agencyId}/keep-suspended", (Guid agencyId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateAgencyUseCase useCase, HttpContext http, CancellationToken token) =>
