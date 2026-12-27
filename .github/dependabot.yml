@@ -19,6 +19,10 @@ updates:
     directory: "/.devcontainer"
     schedule:
       interval: monthly
+    ignore:
+      # .NET moves to a new major version everywhere at once, by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # Every day: a security release of Next.js was missed for 11 days, and npm audit did not know it (ADR-0169).
   - package-ecosystem: npm
     directory: "/src/Frontend/Diyarak.Portal"
