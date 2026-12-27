@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix pages on iPhones that stayed incomplete after a lost file, and try every change in the iPhone's browser engine (ADR-0172)
 - Fix updates that left the server without the security fixes of PostgreSQL, Caddy, Node.js and .NET (ADR-0171)
 - Add Next.js 16 to the portal, with repairs that keep signing in possible on older phones (ADR-0170)
 - Fix eight known vulnerabilities by updating Next.js, and watch the portal's packages every day (ADR-0169)
