@@ -5,6 +5,7 @@ using Diyarak.Api.Authentication.Phone;
 using Diyarak.Api.ListingExpiry;
 using Diyarak.Api.Market;
 using Diyarak.Api.Moderation;
+using Diyarak.Api.ModeratorReminders;
 using Diyarak.Api.OwnerNotices;
 using Diyarak.Api.Payments;
 using Diyarak.Api.PhotoFiles;
@@ -154,6 +155,7 @@ builder.Services.AddPayments();
 // After phone authentication, which registers the SMS gateway the alerts reuse.
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
+builder.Services.AddModeratorReminders(builder.Configuration, builder.Environment);
 builder.Services.AddSignInDataCleanup(builder.Configuration);
 builder.Services.AddListingExpiry(builder.Configuration);
 builder.Services.AddPhotoFileCleanup(builder.Configuration);

@@ -965,6 +965,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("moderators", "market");
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketModeratorReminderRecord", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.HasKey("Day")
+                        .HasName("pk_market_moderator_reminders");
+
+                    b.ToTable("moderator_reminders", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketOffPlanProjectRecord", b =>
                 {
                     b.Property<Guid>("Id")

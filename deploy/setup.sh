@@ -75,7 +75,7 @@ address() {
   [ -z "$2" ] || [ "$(value "$api" "$1")" = "https://$2" ] || error "$1 في $api يجب أن يكون https://$2، كما في $env."
 }
 address Authentication__Phone__Issuer "$api_domain"
-for feature in SavedSearchAlerts OwnerNotices; do
+for feature in SavedSearchAlerts OwnerNotices ModeratorReminders; do
   [ "$(value "$api" "${feature}__Enabled")" != true ] || address "${feature}__PortalUrl" "$portal_domain"
 done
 bytes=$(value "$api" Authentication__Phone__SigningKey | openssl base64 -d -A 2> /dev/null | wc -c)

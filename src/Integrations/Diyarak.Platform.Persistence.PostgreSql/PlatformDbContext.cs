@@ -35,6 +35,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketPhotoFileDeletionRecord> MarketPhotoFileDeletions =>
         Set<MarketPhotoFileDeletionRecord>();
 
+    internal DbSet<MarketModeratorReminderRecord> MarketModeratorReminders =>
+        Set<MarketModeratorReminderRecord>();
+
     internal DbSet<MarketSupportMessageRecord> MarketSupportMessages =>
         Set<MarketSupportMessageRecord>();
 
@@ -141,6 +144,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketSupportMessageRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketModeratorReminderRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketListingFavoriteRecordConfiguration());
