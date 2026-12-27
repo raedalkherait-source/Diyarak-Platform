@@ -1,3 +1,5 @@
+import { hasMoved } from "@/lib/ownMove";
+
 const messages = "[role=status], [role=alert], .success, .form-success, .form-error";
 const pressable = "a[href], button:not([disabled]), summary";
 
@@ -17,6 +19,7 @@ export function watchFocus(): () => void {
   // The message that appeared last since the focus moved. Older ones answered something else.
   let message: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const loaded = window.location.href;
 
   const lost = () => !document.activeElement || document.activeElement === document.body;
 
@@ -32,7 +35,8 @@ export function watchFocus(): () => void {
     const answer = document.querySelector<HTMLElement>("main [data-answer]");
     if (answer && answer !== shown) {
       shown = answer;
-      return focus(answer, true);
+      // An answer that came with the page does not bring back who has scrolled on (ADR-0186).
+      return focus(answer, window.location.href !== loaded || !hasMoved());
     }
     if (!last) return;
 
