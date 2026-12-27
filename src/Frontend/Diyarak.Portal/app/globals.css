@@ -504,7 +504,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .compare-full { margin: 6px 0 0; }
 .compare-failed { margin-bottom: 16px; }
 .compare-failed p { margin: 0 0 8px; }
-.compare-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
+.compare-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
 .compare-bar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .compare-bar-items { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
 .compare-bar-chip { background: var(--bg); border-radius: 16px; padding: 4px 10px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px; }
@@ -690,7 +690,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .dash-stat-label { font-size: 0.8rem; color: var(--muted); }
 
 /* Back to top */
-.back-to-top { position: fixed; bottom: 24px; left: 24px; z-index: 100; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.3rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; }
+.back-to-top { position: fixed; bottom: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); left: 24px; z-index: 100; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.3rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; }
 .back-to-top:hover { background: var(--accent); color: var(--on-accent); }
 
 /* Agency rating */
@@ -898,6 +898,24 @@ address { font-style: normal; }
 button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation: early-press 1s ease-in-out infinite alternate; }
 @keyframes early-press { to { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { button[data-early][aria-busy="true"] { animation: none; } }
+
+/*
+ * Fingers (ADR-0173). An iPhone enlarges the page when a field with letters below 16px is pressed, and leaves it so.
+ * What is pressed is about 40px high; tests/Browser/touch.spec.cjs opens the pages and measures.
+ */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+  .chip, .neighborhood-links a { padding: 9px 14px; border-radius: 20px; }
+  .footer-col { gap: 0; }
+  .footer-col a, .report summary, .panel summary { padding-top: 9px; padding-bottom: 9px; }
+  .section-title a:not(.button) { padding: 7px 0; }
+  .breadcrumbs { padding-top: 11px; align-items: center; }
+  .breadcrumbs a { padding: 9px 0; }
+  .compare-toggle, .currency-toggle-btn, .currency-rate-btn, .notes-toggle, .photo-order button, .checkbox-field { min-height: 40px; }
+  .compare-bar-chip button { min-width: 32px; min-height: 32px; }
+  .mobile-nav-toggle { padding: 13px 10px; }
+  .leaflet-host .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+}
 
 /*
  * Browsers before 2021, such as Chrome 80 or Safari on an iPhone 6 (ADR-0167). They know no gap between flex
