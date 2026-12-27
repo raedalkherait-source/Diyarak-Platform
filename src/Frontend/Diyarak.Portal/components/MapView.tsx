@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentProps, type ComponentType } from "react";
+import { fetchLostFiles } from "@/lib/lostFiles";
 import type { LeafletMap } from "@/components/LeafletMap";
 
 type Props = ComponentProps<typeof LeafletMap>;
@@ -31,7 +32,7 @@ export function MapView(props: Props) {
   return (
     <div className="leaflet-host map-missing" role="status">
       <p>تعذر تحميل الخريطة. بقية الصفحة تعمل بدونها.</p>
-      <button type="button" className="button secondary" onClick={() => setFailed(false)}>إعادة تحميل الخريطة</button>
+      <button type="button" className="button secondary" onClick={() => void fetchLostFiles().then(() => setFailed(false))}>إعادة تحميل الخريطة</button>
     </div>
   );
 }

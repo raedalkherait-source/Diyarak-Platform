@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { loadAgain } from "@/lib/lostFiles";
 import { reportFailedPage } from "@/lib/pageErrors";
 
 /**
@@ -22,7 +23,7 @@ export default function ErrorPage({ error }: { error: Error }) {
             : "نعتذر عن هذا الخلل. يمكنك إعادة المحاولة أو العودة إلى الصفحة الرئيسية."}
         </p>
         <div className="error-actions">
-          <button type="button" className="button" onClick={() => window.location.reload()}>إعادة المحاولة</button>
+          <button type="button" className="button" onClick={() => void loadAgain()}>إعادة المحاولة</button>
           <a className="button secondary" href="/">الصفحة الرئيسية</a>
         </div>
       </div>
