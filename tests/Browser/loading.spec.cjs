@@ -68,7 +68,7 @@ test("a page whose style sheet got lost twice is styled in the end", async ({ pa
   await expect(page.locator(".mobile-nav-panel")).toBeHidden();
 });
 
-test("a page without its style sheet stays readable, says so, and can be loaded again", async ({ page }) => {
+test("a page without its style sheet stays readable, says so, and can be loaded again", async ({ page, browser }) => {
   await signIn(page);
   await openNewListing(page);
   await fillListing(page, "شقة بلا تنسيق");
@@ -79,14 +79,17 @@ test("a page without its style sheet stays readable, says so, and can be loaded 
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.locator(".status-published")).toBeVisible();
 
-  await loseTimes(page, /\.css$/, 99);
-  await page.goto("/search");
-  await expect(banner(page)).toBeVisible({ timeout: 10_000 });
-  expect(await page.locator(".card-media img").first().evaluate((photo) => getComputedStyle(photo).position)).toBe("static");
-  await page.unrouteAll();
-  await banner(page).getByRole("link").click();
-  await expect.poll(() => styled(page)).toBe(true);
-  await expect(banner(page)).toBeHidden();
+  // Somebody who was here before may still have the file: Safari does not ask for it again.
+  const visitor = await (await browser.newContext()).newPage();
+  await loseTimes(visitor, /\.css$/, 99);
+  await visitor.goto("/search");
+  await expect(banner(visitor)).toBeVisible({ timeout: 10_000 });
+  expect(await visitor.locator(".card-media img").first().evaluate((photo) => getComputedStyle(photo).position)).toBe("static");
+  await visitor.unrouteAll();
+  await banner(visitor).getByRole("link").click();
+  await expect.poll(() => styled(visitor)).toBe(true);
+  await expect(banner(visitor)).toBeHidden();
+  await visitor.context().close();
 });
 
 test("a link leads on although the file of its page got lost twice", async ({ page }) => {
