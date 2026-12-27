@@ -12,7 +12,9 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/api", async () => ({
   ...(await vi.importActual<typeof import("@/lib/resilience")>("@/lib/resilience")),
-  getPriceReport: vi.fn(async () => ({ entries: [{ area: "Homs" }, { area: "Homs" }] })),
+  getPriceReport: vi.fn(async (governorate?: string) => ({
+    entries: governorate === "Hama" ? [] : [{ area: "Homs" }, { area: "Homs" }, { area: "Hama" }],
+  })),
   searchListings: vi.fn(async (query: URLSearchParams) => listingPages[Number(query.get("page")) - 1] ?? null),
   listOffPlanProjects: vi.fn(async () => null),
   listAgencies: vi.fn(async (page: number) => agencyPages[page - 1] ?? null),
@@ -48,7 +50,7 @@ describe("sitemap", () => {
       "transactionIntent=Sell&propertyCategory=Apartment",
       "transactionIntent=Sell&propertyCategory=Apartment&governorate=Aleppo",
     ]);
-    expect(urls.filter((url) => url.includes("/prices?"))).toHaveLength(1);
+    expect(urls.filter((url) => url.includes("/prices?")).map((url) => url.split("?")[1])).toEqual(["governorate=Homs"]);
 
     expect(paths.filter((path) => path.startsWith("/listings/"))).toEqual(["/listings/a1", "/listings/a2", "/listings/a3"]);
     expect(paths.filter((path) => path.startsWith("/agencies"))).toEqual(["/agencies", "/agencies/1", "/agencies/2", "/agencies/3"]);

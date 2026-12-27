@@ -92,7 +92,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const prices = await orNull(getPriceReport());
-  for (const { area } of prices?.entries ?? []) lists.add(`/prices?governorate=${area}`);
+  // A governorate can have enough listings for a price while none of its districts has, and then its page is empty.
+  for (const area of new Set(prices?.entries.map((entry) => entry.area)))
+    if ((await orNull(getPriceReport(area)))?.entries.length) lists.add(`/prices?governorate=${area}`);
 
   searches.delete("/search");
   for (const path of searches) entries.push({ url: `${base}${path}`, changeFrequency: "daily", priority: 0.6 });

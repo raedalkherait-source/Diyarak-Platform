@@ -20,8 +20,8 @@ test("search engines can read the site map, and every page in it names itself", 
   const lists = urls.map((url) => new URL(url)).filter((url) => url.search).map((url) => url.pathname + url.search);
   const flat = lists.find((path) => /^\/search\?transactionIntent=\w+&propertyCategory=\w+&governorate=\w+$/.test(path));
   expect(flat).toBeTruthy();
-  // One of each kind of page.
-  const chosen = [flat, ...["/search", "/prices", "/projects", "/contractors"].flatMap((start) => lists.filter((path) => path.startsWith(`${start}?`)).slice(0, 1))];
+  // Contractors and projects come and go in other tests; landingPages.test.ts looks at their pages.
+  const chosen = [flat, ...["/search", "/prices"].flatMap((start) => lists.filter((path) => path.startsWith(`${start}?`)).slice(0, 1))];
   for (const path of chosen) {
     await page.goto(path);
     const canonical = new URL(await page.locator("link[rel=canonical]").getAttribute("href"));
