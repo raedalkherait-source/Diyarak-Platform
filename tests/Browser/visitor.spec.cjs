@@ -110,3 +110,39 @@ test("results follow the price order that is chosen", async ({ page }) => {
   await page.goto("/search?sort=price_asc");
   await expect(page.getByText("الأسعار بالدولار أولاً")).toBeVisible();
 });
+
+test("a visitor's exchange rate shows prices in the other currency, on every page", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "سعر بعملتين", "63000");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  // The site knows no rate (ADR-0212).
+  await page.goto("/search?priceMin=63000&priceMax=63000&priceCurrency=USD");
+  const card = page.locator(".card", { hasText: "سعر بعملتين" }).first();
+  await expect(card.locator(".price")).toHaveText("63,000 $");
+  await expect(page.locator(".price-converted")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "تحويل العملة" }).click();
+  const rate = page.getByLabel("كم ليرة سعر الدولار؟");
+  await rate.fill("صفر");
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.getByText("اكتب رقماً أكبر من صفر.")).toBeVisible();
+  await rate.fill("١١٨");
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(card.locator(".price-converted")).toHaveText("≈ 7,434,000 ل.س");
+  await expect(card.locator(".price")).toHaveText("63,000 $");
+
+  await page.goto(`/listings/${id}`);
+  await expect(page.locator(".price-converted:visible").first()).toHaveText("≈ 7,434,000 ل.س");
+
+  await page.goto("/my/settings");
+  await page.getByRole("button", { name: "الدولار = 118 ل.س" }).click();
+  await page.getByRole("button", { name: "إيقاف التحويل" }).click();
+  await expect(page.getByRole("button", { name: "تحويل العملة" })).toBeVisible();
+});

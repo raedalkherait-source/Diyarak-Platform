@@ -12,6 +12,7 @@ import { ReportListing } from "@/components/ReportListing";
 import { CompareToggle } from "@/components/CompareListings";
 import { ShareButtons } from "@/components/ShareButtons";
 import { RecentlyViewedRecorder, RecentlyViewedList } from "@/components/RecentlyViewed";
+import { ConvertedPrice } from "@/components/ExchangeRate";
 import { ListingNotes } from "@/components/ListingNotes";
 import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
@@ -214,6 +215,7 @@ function ContactPanel({ listing, docked }: { listing: PublicListing; docked?: bo
     <div className="panel">
       <div className="notice">{label(transactionIntentLabels, listing.context.transactionIntent)}</div>
       <div className="price price-hero">{formatPrice(listing.price)}</div>
+      <ConvertedPrice price={listing.price} />
       {listing.agency ? (
         <p className="notice">
           المعلن:{" "}

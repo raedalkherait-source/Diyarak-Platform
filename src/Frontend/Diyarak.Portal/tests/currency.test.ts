@@ -1,34 +1,61 @@
-import { describe, expect, it } from "vitest";
-import { convertPrice } from "@/lib/currency";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { convertedPrice, readRate, storedRate, storeRate } from "@/lib/currency";
 
-describe("convertPrice", () => {
-  const rate = 15000;
+const price = (amount: number | null, currency: string | null, isOnRequest = false) => ({ amount, currency, isOnRequest });
 
-  it("converts USD to SYP", () => {
-    expect(convertPrice(100, "USD", "SYP", rate)).toEqual({ amount: 1_500_000, currency: "SYP" });
+describe("a price in the other currency (ADR-0212)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is shown both ways at the rate the visitor typed", () => {
+    expect(convertedPrice(price(100, "USD"), 118.5)).toBe("≈ 11,850 ل.س");
+    expect(convertedPrice(price(1_500_000, "SYP"), 11_800)).toBe("≈ 127 $");
+    expect(convertedPrice(price(10_000, "SYP"), 15_000)).toBe("≈ 0.67 $");
   });
 
-  it("converts SYP to USD", () => {
-    expect(convertPrice(1_500_000, "SYP", "USD", rate)).toEqual({ amount: 100, currency: "USD" });
+  it("is not shown without a rate, a price or a known currency", () => {
+    expect(convertedPrice(price(100, "USD"), null)).toBeNull();
+    expect(convertedPrice(price(null, "USD"), 118)).toBeNull();
+    expect(convertedPrice(price(100, "USD", true), 118)).toBeNull();
+    expect(convertedPrice(price(100, "TRY"), 118)).toBeNull();
+    expect(convertedPrice(price(100, null), 118)).toBeNull();
   });
 
-  it("returns same currency when already matching", () => {
-    expect(convertPrice(5000, "USD", "USD", rate)).toEqual({ amount: 5000, currency: "USD" });
+  it("reads a rate the way people type it", () => {
+    expect(readRate("١١٨٫٥")).toBe(118.5);
+    expect(readRate("11,800")).toBe(11_800);
+    for (const wrong of ["", "0", "-5", "كثير"]) expect(readRate(wrong)).toBeNull();
   });
 
-  it("returns null amount when amount is null", () => {
-    expect(convertPrice(null, "USD", "SYP", rate)).toEqual({ amount: null, currency: "SYP" });
+  it("has no rate until one is typed, and forgets it on request", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+      removeItem: (key: string) => kept.delete(key),
+    });
+    vi.stubGlobal("window", new EventTarget());
+    expect(storedRate()).toBeNull();
+    expect(storeRate(118)).toBe(true);
+    expect(storedRate()).toBe(118);
+    storeRate(null);
+    expect(storedRate()).toBeNull();
   });
 
-  it("returns original when fromCurrency is null", () => {
-    expect(convertPrice(500, null, "USD", rate)).toEqual({ amount: 500, currency: "USD" });
+  it("says so when the browser keeps nothing", () => {
+    const refuse = () => { throw new Error("blocked"); };
+    vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+    expect(storedRate()).toBeNull();
+    expect(storeRate(118)).toBe(false);
   });
+});
 
-  it("returns original for unknown currency pair", () => {
-    expect(convertPrice(1000, "TRY", "USD", rate)).toEqual({ amount: 1000, currency: "TRY" });
-  });
-
-  it("rounds SYP to USD to two decimal places", () => {
-    expect(convertPrice(10_000, "SYP", "USD", rate)).toEqual({ amount: 0.67, currency: "USD" });
-  });
+it("keeps no setting in the browser that no page reads (ADR-0212)", () => {
+  const root = join(__dirname, "..");
+  const files = ["app", "components", "lib"].flatMap((folder) =>
+    readdirSync(join(root, folder), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name)).map((name) => join(root, folder, name)));
+  const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
+  for (const gone of ["diyarak_default_governorate", "diyarak_search_alerts", "diyarak_currency\""]) expect(text).not.toContain(gone);
+  expect(existsSync(join(root, "app/my/searches/page.tsx"))).toBe(true);
 });
