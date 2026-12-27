@@ -79,4 +79,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };
+module.exports = { test, mismatch, expect, newPhone, codeFor, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };

@@ -3,14 +3,12 @@
 import { requestCode, verifyCode, type LoginState } from "@/app/login/actions";
 import { useFormAction } from "@/lib/formAction";
 
-const initial: LoginState = { step: "phone", phone: "" };
-
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, codeSentTo }: { next: string; codeSentTo: string | null }) {
   const [state, setState] = useFormAction<LoginState>(
     async (previous: LoginState, form: FormData) =>
       form.get("intent") === "verify" ? verifyCode(previous, form) : requestCode(previous, form),
     (error, previous, form) => ({ ...previous, phone: String(form.get("phone") ?? previous.phone), error }),
-    initial,
+    codeSentTo ? { step: "code", phone: codeSentTo } : { step: "phone", phone: "" },
   );
 
   return (
@@ -42,7 +40,7 @@ export function LoginForm({ next }: { next: string }) {
       ) : (
         <>
           <p className="notice">
-            أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr" translate="no">{state.phone}</span>. الرمز صالح لمدة 5 دقائق.
+            أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr" translate="no">{state.phone}</span>. الرمز صالح لمدة 5 دقائق من إرساله.
           </p>
           <label className="field">
             رمز التحقق
@@ -53,8 +51,7 @@ export function LoginForm({ next }: { next: string }) {
               enterKeyHint="done"
               spellCheck={false}
               autoCapitalize="off"
-              pattern="[0-9٠-٩۰-۹]{6}"
-              maxLength={6}
+              maxLength={300}
               dir="ltr"
               required
               autoFocus
@@ -65,6 +62,9 @@ export function LoginForm({ next }: { next: string }) {
           <button className="button" type="submit" name="intent" value="verify">دخول</button>
           <button className="button secondary" type="submit" name="intent" value="request" formNoValidate>
             إعادة إرسال الرمز
+          </button>
+          <button className="button secondary" type="submit" name="intent" value="change" formNoValidate>
+            تغيير الرقم
           </button>
           <input type="hidden" name="phone" value={state.phone} />
         </>
