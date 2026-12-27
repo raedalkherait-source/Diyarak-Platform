@@ -146,6 +146,8 @@ jobs:
           done
       - name: Test the backup script
         run: sh deploy/backup/test-backup.sh
+      - name: Test the setup of a server
+        run: bash deploy/test-setup.sh
       - name: Test the site monitor
         run: bash deploy/monitor/test-monitor.sh
       - name: Install and start the production stack as the runbook says

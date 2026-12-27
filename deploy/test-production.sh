@@ -31,15 +31,12 @@ finish() {
 trap finish EXIT
 
 # Caddy issues its own certificates for names under localhost.
-cat > deploy/.env <<ENV
-PORTAL_DOMAIN=diyarak.localhost
-API_DOMAIN=api.diyarak.localhost
-ACME_EMAIL=ops@diyarak.example
-POSTGRES_PASSWORD=ci-only
-ENV
-sed -e "s|SigningKey=\$|SigningKey=$(openssl rand -base64 32)|" \
-  -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
-  -e 's|+9639XXXXXXXX|+963900000000|' deploy/api.env.example > deploy/api.env
+# The files and their secrets come from setup.sh, which says that the rest is still to be filled in (ADR-0187).
+bash deploy/setup.sh || true
+sed -i -e 's|=diyarak.app$|=diyarak.localhost|' -e 's|=api.diyarak.app$|=api.diyarak.localhost|' \
+  -e 's|^ACME_EMAIL=$|ACME_EMAIL=ops@diyarak.example|' deploy/.env
+sed -i -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
+  -e 's|+9639XXXXXXXX|+963900000000|' deploy/api.env
 
 compose pull --ignore-buildable
 compose build --pull
