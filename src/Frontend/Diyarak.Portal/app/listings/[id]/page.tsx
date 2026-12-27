@@ -135,7 +135,7 @@ export default async function ListingPage({ params }: Props) {
 
       <div className="detail">
         <div>
-          <Gallery listingId={listing.listingId} photos={listing.photos} title={listing.headline} />
+          <Gallery id={listing.listingId} photos={listing.photos} title={listing.headline} />
           <h1>{listing.headline}</h1>
           <div className="location">
             {[formatLocation(property.location), governorate !== property.location.city ? governorate : ""]

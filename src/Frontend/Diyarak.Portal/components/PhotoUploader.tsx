@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { newId } from "@/lib/newId";
 import { loadPage, postForm } from "@/lib/formClient";
 import { isLocation } from "@/lib/formReply";
-import { listingFormUrl, photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
-import { photosPage } from "@/lib/photoOrder";
+import { photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
+import { photoFormAction, photosPage, type PhotoOwner } from "@/lib/photoOrder";
 import { sendWithRetries } from "@/lib/photoSending";
 import { leadsToAnotherPage } from "@/lib/stuckNavigation";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
@@ -25,7 +25,7 @@ interface ChosenPhoto {
  * server action and a refresh in place, the new photos often never appeared on published listings. When the
  * connection is lost it stops, keeps the rest in their order, and goes on when it is back (ADR-0146).
  */
-export function PhotoUploader({ listingId, remaining }: { listingId: string; remaining: number }) {
+export function PhotoUploader({ listingId, remaining, owner = "listings" }: { listingId: string; remaining: number; owner?: PhotoOwner }) {
   const [progress, setProgress] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -78,7 +78,7 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
       form.set("photo", photo.small);
       form.set("photoId", photo.id);
       const reply = await sendWithRetries(
-        async () => (await postForm<PhotoUploadState>(listingFormUrl(listingId, "photos/upload"), form)) ?? photoUploadFailed,
+        async () => (await postForm<PhotoUploadState>(`${photoFormAction(listingId, owner)}/upload`, form)) ?? photoUploadFailed,
         (again) => setProgress(`جارٍ رفع الصورة ${number} من ${total}…${again ? " لم تصل، نعيد المحاولة." : ""}`),
       );
       if (isLocation(reply)) {
@@ -116,7 +116,7 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     } catch {
       // No storage: the page still shows the new photos.
     }
-    leaveFor(photosPage(listingId));
+    leaveFor(photosPage(listingId, null, owner));
   }
 
   function onChange(event: React.ChangeEvent<HTMLInputElement>) {

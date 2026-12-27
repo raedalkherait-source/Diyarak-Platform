@@ -145,6 +145,11 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                         </button>
                       </ActionForm>
                     </div>}
+                    <p>
+                      <Link href={`/my/projects/${project.id}`}>
+                        {project.photoCount ? `صور المشروع (${project.photoCount})` : "أضف صوراً للمشروع"}
+                      </Link>
+                    </p>
                     <details className="manage-disclosure">
                       <summary>تعديل المشروع</summary>
                       <OffPlanProjectForm project={project} />

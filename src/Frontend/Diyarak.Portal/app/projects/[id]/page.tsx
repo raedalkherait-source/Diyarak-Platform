@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, photoSrc } from "@/lib/format";
 import { projectCompletion } from "@/lib/projectCompletion";
 import { notFound } from "next/navigation";
 import { ContactButton } from "@/components/ContactButton";
+import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getOffPlanProject, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
 import { projectReportReasonLabels } from "@/lib/moderation";
-import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
+import { breadcrumbStructuredData, coverPreview, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (project === unavailable) return serviceUnavailableMetadata;
   if (!project) notFound();
   const desc = `${project.name} — ${label(constructionStatusLabels, project.constructionStatus)} في ${label(governorateLabels, project.governorate)}`;
-  return entityPageMetadata({ title: project.name, description: desc, path: `/projects/${project.id}` });
+  return entityPageMetadata({ title: project.name, description: desc, path: `/projects/${project.id}`, image: coverPreview(project.id, project.photos, "projects") });
 }
 
 function formatPrice(min: number | null, max: number | null): string {
@@ -44,6 +45,7 @@ export default async function ProjectDetailPage({ params }: Props) {
     name: project.name,
     url: `${siteUrl()}/projects/${project.id}`,
     description: project.description ?? undefined,
+    ...(project.photos.length > 0 ? { image: project.photos.map((photo) => `${siteUrl()}${photoSrc(project.id, photo.photoId, "projects")}`) } : {}),
     address: {
       "@type": "PostalAddress",
       addressLocality: project.district,
@@ -80,6 +82,8 @@ export default async function ProjectDetailPage({ params }: Props) {
       </nav>
 
       <h1>{project.name}</h1>
+
+      {project.photos.length > 0 ? <Gallery id={project.id} owner="projects" photos={project.photos} title={project.name} /> : null}
 
       <section className="panel">
         <h2>تفاصيل المشروع</h2>

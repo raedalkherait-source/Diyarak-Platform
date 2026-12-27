@@ -9,6 +9,7 @@ public enum ProfileChange
     Description = 2,
     Place = 4,
     Specialty = 8,
+    Photos = 16,
 }
 
 /// <summary>What an owner changed after publication, until a moderator has looked at it (ADR-0208).</summary>

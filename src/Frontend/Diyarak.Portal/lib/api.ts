@@ -4,7 +4,7 @@ import { cache } from "react";
 import { nearestForwardedFor } from "./contact";
 import type { PublicAgencyProfile } from "./agency";
 import { publicAnswer } from "./publicCache";
-import type { PublicListing, PublicListingClosure, PublicListingPage } from "./types";
+import type { PublicListing, PublicListingClosure, PublicListingPage, PublicListingPhoto } from "./types";
 import { ApiUnavailableError, fetchTextWithDeadline, timeoutFrom } from "./resilience";
 
 export { ApiUnavailableError, orNull, orUnavailable, unavailable } from "./resilience";
@@ -106,6 +106,8 @@ export interface PublicOffPlanProject {
   minPriceUsd: number | null;
   maxPriceUsd: number | null;
   expectedCompletion: string | null;
+  /** In order; the first is the cover (ADR-0209). */
+  photos: PublicListingPhoto[];
   agency: { id: string; name: string; isVerified: boolean };
 }
 

@@ -93,6 +93,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IMarketPropertyRepository>(new AnyProperty());
         services.RemoveAll<IListingPhotoRepository>();
         services.AddSingleton<IListingPhotoRepository>(new EmptyListingPhotoRepository());
+        services.RemoveAll<IProjectPhotoRepository>();
+        services.AddSingleton<IProjectPhotoRepository>(new EmptyListingPhotoRepository());
         services.RemoveAll<IAgencyRepository>();
         services.AddSingleton<IAgencyRepository>(new EmptyAgencyRepository());
         services.RemoveAll<IAgencyPackageRepository>();

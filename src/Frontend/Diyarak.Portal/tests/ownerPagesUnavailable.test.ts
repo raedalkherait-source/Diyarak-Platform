@@ -88,7 +88,7 @@ describe("pages of an owner while the API fails (ADR-0201)", () => {
 
     replies[`${base}/photos`] = down;
     html = await listingPage();
-    expect(html).toContain("تعذر تحميل صور الإعلان");
+    expect(html).toContain("تعذر تحميل الصور");
     for (const text of ["لا توجد صور بعد", "ننصح بإضافة صورة", "(0)", 'type="file"']) expect(html).not.toContain(text);
     expect(html).toContain("نشر الإعلان");
   });

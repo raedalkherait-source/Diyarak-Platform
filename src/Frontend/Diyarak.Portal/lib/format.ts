@@ -50,6 +50,6 @@ export function formatLocation(location: PublicListing["property"]["location"]):
 }
 
 /** Maps an API photo URL to the portal's same-origin media path. */
-export function photoSrc(listingId: string, photoId: string): string {
-  return `/media/listings/${encodeURIComponent(listingId)}/photos/${encodeURIComponent(photoId)}`;
+export function photoSrc(id: string, photoId: string, owner: "listings" | "projects" = "listings"): string {
+  return `/media/${owner}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 }

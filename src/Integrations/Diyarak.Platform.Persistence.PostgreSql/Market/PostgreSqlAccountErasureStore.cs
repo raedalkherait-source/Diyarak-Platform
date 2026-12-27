@@ -35,8 +35,9 @@ internal sealed class PostgreSqlAccountErasureStore
         }
 
         // Its owner cannot close a suspended agency (ADR-0196), so it goes with the account.
-        if (agency is not null)
-            await PostgreSqlAgencyClosureStore.StageAsync(_context, agency, cancellationToken);
+        IReadOnlyList<string> projectPhotoFiles = agency is null
+            ? []
+            : await PostgreSqlAgencyClosureStore.StageAsync(_context, agency, cancellationToken);
 
         List<MarketListingRecord> listings = await _context.MarketListings
             .Where(listing => listing.PublisherUserId == userId)
@@ -151,6 +152,6 @@ internal sealed class PostgreSqlAccountErasureStore
 
         return new AccountErasure(
             AccountErasureStatus.Erased,
-            [.. photos.Select(photo => photo.StorageKey)]);
+            [.. photos.Select(photo => photo.StorageKey), .. projectPhotoFiles]);
     }
 }

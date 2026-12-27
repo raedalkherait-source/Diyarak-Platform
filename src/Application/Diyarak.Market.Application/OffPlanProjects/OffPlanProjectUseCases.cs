@@ -1,5 +1,7 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 
@@ -18,7 +20,9 @@ public interface IOffPlanProjectRepository
 
     public Task<bool> TrySaveAsync(OffPlanProject project, long expectedVersion, CancellationToken cancellationToken = default);
 
-    public Task DeleteAsync(Guid projectId, CancellationToken cancellationToken = default);
+    /// <summary>Deletes it with its reports and photos, and queues the files of the photos. Run it inside a transaction.</summary>
+    /// <returns>The storage keys of these files.</returns>
+    public Task<IReadOnlyList<string>> DeleteAsync(Guid projectId, CancellationToken cancellationToken = default);
 }
 
 public static class OffPlanProjectErrors
@@ -207,7 +211,11 @@ public sealed class PublishOffPlanProjectUseCase(
     }
 }
 
-public sealed class DeleteOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects)
+public sealed class DeleteOffPlanProjectUseCase(
+    IAgencyRepository agencies,
+    IOffPlanProjectRepository projects,
+    IMarketTransactionRunner transactionRunner,
+    PhotoFileRemover fileRemover)
 {
     public async Task<Result> ExecuteAsync(Guid actorUserId, Guid projectId, CancellationToken cancellationToken = default)
     {
@@ -229,7 +237,13 @@ public sealed class DeleteOffPlanProjectUseCase(IAgencyRepository agencies, IOff
         if (project.SuspensionReason is not null)
             return Result.Failure(OffPlanProjectErrors.Suspended);
 
-        await projects.DeleteAsync(projectId, cancellationToken);
+        Result<IReadOnlyList<string>> files = await transactionRunner.ExecuteAsync(
+            async token => Result.Success(await projects.DeleteAsync(projectId, token)),
+            cancellationToken);
+        if (!files.IsSuccess)
+            return Result.Failure(files.Error);
+
+        await fileRemover.RemoveAsync(files.Value);
         return Result.Success();
     }
 }
@@ -266,9 +280,14 @@ public sealed class RequestProjectReviewUseCase(IAgencyRepository agencies, IOff
 
 /// <param name="Project">The project.</param>
 /// <param name="NeedsReview">Whether publishing it now would send it to moderators first (ADR-0193).</param>
-public sealed record MyOffPlanProject(OffPlanProject Project, bool NeedsReview);
+/// <param name="Photos">Its photos in order; the first is the cover.</param>
+public sealed record MyOffPlanProject(OffPlanProject Project, bool NeedsReview, IReadOnlyList<ListingPhoto> Photos);
 
-public sealed class ListMyOffPlanProjectsUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, ProjectReviewPolicy review)
+public sealed class ListMyOffPlanProjectsUseCase(
+    IAgencyRepository agencies,
+    IOffPlanProjectRepository projects,
+    ProjectReviewPolicy review,
+    IProjectPhotoRepository photos)
 {
     public async Task<Result<IReadOnlyList<MyOffPlanProject>>> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default)
     {
@@ -280,16 +299,17 @@ public sealed class ListMyOffPlanProjectsUseCase(IAgencyRepository agencies, IOf
             return Result.Failure<IReadOnlyList<MyOffPlanProject>>(OffPlanProjectErrors.NotAnAgency);
 
         IReadOnlyList<OffPlanProject> list = await projects.ListByAgencyAsync(agency.Id, cancellationToken);
+        IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>> photoMap = await photos.ListByListingsAsync([.. list.Select(project => project.Id)], cancellationToken);
         return Result.Success<IReadOnlyList<MyOffPlanProject>>(
-            [.. list.Select(project => new MyOffPlanProject(project, review.RequiresReview(agency, project, list)))]);
+            [.. list.Select(project => new MyOffPlanProject(project, review.RequiresReview(agency, project, list), photoMap.GetValueOrDefault(project.Id, [])))]);
     }
 }
 
 public sealed record PublicOffPlanProjectPage(IReadOnlyList<PublicOffPlanProjectItem> Items, bool HasMore);
 
-public sealed record PublicOffPlanProjectItem(OffPlanProject Project, Agency Agency);
+public sealed record PublicOffPlanProjectItem(OffPlanProject Project, Agency Agency, IReadOnlyList<ListingPhoto> Photos);
 
-public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository projects, IAgencyRepository agencies)
+public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository projects, IAgencyRepository agencies, IProjectPhotoRepository photos)
 {
     public const int PageSize = 24;
 
@@ -310,15 +330,17 @@ public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository p
             ? await agencies.FindByIdsAsync([.. items.Select(p => p.AgencyId).Distinct()], cancellationToken)
             : new Dictionary<Guid, Agency>();
 
+        IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>> photoMap = await photos.ListByListingsAsync([.. items.Select(p => p.Id)], cancellationToken);
+
         PublicOffPlanProjectItem[] result = [.. items
             .Where(p => agencyMap.TryGetValue(p.AgencyId, out Agency? agency) && agency.IsPublic)
-            .Select(p => new PublicOffPlanProjectItem(p, agencyMap[p.AgencyId]))];
+            .Select(p => new PublicOffPlanProjectItem(p, agencyMap[p.AgencyId], photoMap.GetValueOrDefault(p.Id, [])))];
 
         return Result.Success(new PublicOffPlanProjectPage(result, found.Count > PageSize));
     }
 }
 
-public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository projects, IAgencyRepository agencies)
+public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository projects, IAgencyRepository agencies, IProjectPhotoRepository photos)
 {
     public async Task<Result<PublicOffPlanProjectItem>> ExecuteAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
@@ -333,7 +355,7 @@ public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository pro
         if (agency is not { IsPublic: true })
             return Result.Failure<PublicOffPlanProjectItem>(OffPlanProjectErrors.NotFound);
 
-        return Result.Success(new PublicOffPlanProjectItem(project, agency));
+        return Result.Success(new PublicOffPlanProjectItem(project, agency, await photos.ListByListingAsync(projectId, cancellationToken)));
     }
 }
 

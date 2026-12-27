@@ -287,6 +287,7 @@ public sealed record ExportedAgencyPackage(
 /// <param name="ExpectedCompletion">The expected completion date.</param>
 /// <param name="IsPublished">Whether the project is public.</param>
 /// <param name="CreatedAt">When the project was created.</param>
+/// <param name="Photos">The project's photos, without their files.</param>
 public sealed record ExportedOffPlanProject(
     Guid Id,
     string Name,
@@ -299,7 +300,8 @@ public sealed record ExportedOffPlanProject(
     decimal? MaxPriceUsd,
     DateOnly? ExpectedCompletion,
     bool IsPublished,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<ExportedPhoto> Photos);
 
 /// <param name="Id">The order's identifier.</param>
 /// <param name="Product">What was paid for.</param>

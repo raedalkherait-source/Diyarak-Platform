@@ -1,3 +1,4 @@
+using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.OffPlanProjects;
 
@@ -16,6 +17,7 @@ internal static class ProjectModerationEndpoints
 
     internal static void MapProjectModerationEndpoints(this RouteGroupBuilder group)
     {
+        group.MapGet("/projects/{projectId}/photos/{photoId}/content", MarketProjectPhotoEndpoints.GetModeratorContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a project in any status").WithName("GetProjectPhotoContentForModeration");
         group.MapGet("/projects", ListAsync).WithTags("Moderation").WithSummary("List reported, suspended or published projects").WithName("ListProjectsForModeration");
         group.MapPost("/projects/{projectId}/approve", (Guid projectId, IAuthenticatedActorAccessor actor, ModerateProjectUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(projectId, ProjectModerationAction.Approve, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a project that waited for review").WithName("ApproveProject");
@@ -89,6 +91,7 @@ internal static class ProjectModerationEndpoints
                 item.Project.IsAwaitingApproval,
                 item.Project.CreatedAt,
                 ProfileChangeEndpoints.ToResponse(item.Project.Changes),
+                item.PhotoIds,
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
@@ -123,6 +126,7 @@ internal static class ProjectModerationEndpoints
         bool IsAwaitingApproval,
         DateTimeOffset CreatedAt,
         ProfileChangeEndpoints.ProfileChangesResponse? Changes,
+        IReadOnlyList<Guid> PhotoIds,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
 

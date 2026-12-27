@@ -82,8 +82,13 @@ export function faqStructuredData(items: Array<{ question: string; answer: strin
  * may show no preview when it has 600 KB or more, and an upload can have 10 MB.
  */
 export function linkPreviewPhoto(listing: PublicListing): string | null {
-  const cover = listing.photos[0];
-  return cover ? `${photoSrc(listing.listingId, cover.photoId)}?w=${linkPreviewPhotoWidth}` : null;
+  return coverPreview(listing.listingId, listing.photos, "listings");
+}
+
+/** The same for a listing or a project (ADR-0209). */
+export function coverPreview(id: string, photos: { photoId: string }[], owner: "listings" | "projects"): string | null {
+  const cover = photos[0];
+  return cover ? `${photoSrc(id, cover.photoId, owner)}?w=${linkPreviewPhotoWidth}` : null;
 }
 
 /** schema.org RealEstateListing for a public listing page. */
@@ -135,6 +140,8 @@ export function entityPageMetadata(input: {
   path: string;
   type?: "website" | "profile";
   indexable?: boolean;
+  /** A photo for shared links. */
+  image?: string | null;
 }): Metadata {
   const url = `${siteUrl()}${input.path}`;
   return {
@@ -148,8 +155,14 @@ export function entityPageMetadata(input: {
       siteName: "ديارك",
       locale: "ar_SY",
       type: input.type ?? "website",
+      ...(input.image ? { images: [{ url: input.image, alt: input.title }] } : {}),
     },
-    twitter: { card: "summary", title: input.title, description: input.description },
+    twitter: {
+      card: input.image ? "summary_large_image" : "summary",
+      title: input.title,
+      description: input.description,
+      ...(input.image ? { images: [input.image] } : {}),
+    },
     ...(input.indexable === false ? { robots: { index: false, follow: true } } : {}),
   };
 }

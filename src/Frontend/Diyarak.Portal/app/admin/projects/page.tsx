@@ -7,6 +7,7 @@ import { governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage, projectReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
+import { photoGridSizes, previewSources } from "@/lib/photoPreview";
 import type { ProfileChanges } from "@/lib/profileChanges";
 import { reportCountText } from "@/lib/reviewReports";
 
@@ -28,6 +29,7 @@ interface ModerationProject {
   createdAt: string;
   /** What its owner changed after publication (ADR-0208). */
   changes: ProfileChanges | null;
+  photoIds: string[];
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -54,6 +56,19 @@ function ProjectItem({ project }: { project: ModerationProject }) {
           <p><strong>{project.isAwaitingApproval ? "أُرسل للموافقة على نشره" : "طلب المكتب المراجعة"}</strong> · <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time></p>
         ) : null}
         {project.description ? <p className="project-description">{project.description}</p> : null}
+        {project.photoIds.length > 0 ? (
+          <ul className="photo-grid" role="list">
+            {project.photoIds.map((photoId, index) => (
+              <li key={photoId} className="photo-frame">
+                {/* Opens the full photo in a new tab, to check details the thumbnail crops. */}
+                <a href={`/admin/project-photo/${project.projectId}/${photoId}`} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img {...previewSources(`/admin/project-photo/${project.projectId}/${photoId}`)} sizes={photoGridSizes} alt={`الصورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {project.changes ? <ProfileChangesPanel kind="projects" id={project.projectId} changes={project.changes} /> : null}
         {project.reportCount > 0 ? (
           <>

@@ -809,6 +809,7 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
 .project-card { display: flex; flex-direction: column; gap: 0.35rem; text-decoration: none; color: inherit; transition: box-shadow 0.15s ease; }
 .project-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+.project-cover { border-radius: 10px; margin-bottom: 0.35rem; }
 .project-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
 .panel .project-name { font-size: 1.1rem; margin: 0; min-width: 0; }
 .project-location { color: var(--muted); font-size: 0.9rem; margin: 0; }

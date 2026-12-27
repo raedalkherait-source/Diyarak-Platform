@@ -168,12 +168,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             listing.ClosedAt,
             listing.ContactAllowCalls,
             listing.ContactAllowWhatsApp,
-            [.. photos[listing.Id].Select(photo => new ExportedPhoto(
-                photo.Id,
-                photo.Position,
-                (ListingPhotoFormat)photo.Format,
-                photo.SizeBytes,
-                photo.UploadedAt))],
+            [.. photos[listing.Id].Select(ToExport)],
             [.. statistics[listing.Id].Select(day => new ExportedDailyStatistics(day.Day, day.Views, day.ContactReveals))],
             [.. promotions[listing.Id].Select(promotion => new ExportedPromotion(promotion.StartsAt, promotion.EndsAt))]))];
     }
@@ -195,6 +190,13 @@ internal sealed class PostgreSqlAccountDataExportStore
             .Where(project => project.AgencyId == agency.Id)
             .OrderBy(project => project.CreatedAt)
             .ToListAsync(cancellationToken);
+
+        List<Guid> projectIds = [.. projects.Select(project => project.Id)];
+        ILookup<Guid, MarketProjectPhotoRecord> photos = (await _context.MarketProjectPhotos.AsNoTracking()
+                .Where(photo => projectIds.Contains(photo.ListingId))
+                .OrderBy(photo => photo.Position)
+                .ToListAsync(cancellationToken))
+            .ToLookup(photo => photo.ListingId);
 
         return new ExportedAgency(
             agency.Id,
@@ -224,8 +226,12 @@ internal sealed class PostgreSqlAccountDataExportStore
                 project.MaxPriceUsd,
                 project.ExpectedCompletion,
                 project.IsPublished,
-                project.CreatedAt))]);
+                project.CreatedAt,
+                [.. photos[project.Id].Select(ToExport)]))]);
     }
+
+    private static ExportedPhoto ToExport(MarketPhotoRecord photo) =>
+        new(photo.Id, photo.Position, (ListingPhotoFormat)photo.Format, photo.SizeBytes, photo.UploadedAt);
 
     private static ExportedProperty ToExport(
         MarketPropertyRecord property) =>

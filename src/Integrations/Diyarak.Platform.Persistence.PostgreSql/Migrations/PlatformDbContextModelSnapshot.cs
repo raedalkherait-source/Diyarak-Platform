@@ -491,7 +491,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("contractors", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_contractors_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
+                            t.HasCheckConstraint("ck_market_contractors_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 31 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_market_contractors_name_length", "char_length(name) BETWEEN 2 AND 100");
 
@@ -1100,7 +1100,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("off_plan_projects", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_off_plan_projects_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
+                            t.HasCheckConstraint("ck_market_off_plan_projects_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 31 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_name_length", "char_length(name) BETWEEN 3 AND 120");
 
@@ -1261,6 +1261,56 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasName("pk_market_photo_file_deletions");
 
                     b.ToTable("photo_file_deletions", "market");
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketProjectPhotoRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Format")
+                        .HasColumnType("integer")
+                        .HasColumnName("format");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_project_photos");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_market_project_photos_storage_key");
+
+                    b.HasIndex("ListingId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_market_project_photos_project_id_position");
+
+                    b.ToTable("project_photos", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_project_photos_position_range", "position >= 0 AND position < 60");
+
+                            t.HasCheckConstraint("ck_market_project_photos_size_range", "size_bytes > 0 AND size_bytes <= 10485760");
+                        });
                 });
 
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketProjectReportRecord", b =>

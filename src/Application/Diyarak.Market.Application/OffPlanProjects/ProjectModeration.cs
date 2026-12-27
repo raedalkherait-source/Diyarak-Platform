@@ -30,7 +30,8 @@ public enum ProjectModerationFilter
 /// <param name="AgencyName">The agency behind it.</param>
 /// <param name="ReportCount">How many open reports it has.</param>
 /// <param name="LatestReports">The newest of them, at most <see cref="MaximumReportsShown"/>.</param>
-public sealed record ProjectForModeration(OffPlanProject Project, string AgencyName, int ReportCount, IReadOnlyList<ProjectReport> LatestReports)
+/// <param name="PhotoIds">Its photos in order (ADR-0209).</param>
+public sealed record ProjectForModeration(OffPlanProject Project, string AgencyName, int ReportCount, IReadOnlyList<ProjectReport> LatestReports, IReadOnlyList<Guid> PhotoIds)
 {
     public const int MaximumReportsShown = 10;
 }

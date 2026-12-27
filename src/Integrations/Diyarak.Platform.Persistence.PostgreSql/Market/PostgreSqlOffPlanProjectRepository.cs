@@ -92,15 +92,37 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         }
     }
 
-    public async Task DeleteAsync(Guid projectId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> DeleteAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
-        // The reports first: without its reports a project is still whole, while the opposite is not.
+        // The project first: of two requests at once, the second waits here and finds nothing left to do.
+        if (await context.MarketOffPlanProjects.Where(p => p.Id == projectId).ExecuteDeleteAsync(cancellationToken) == 0)
+            return [];
+
         await context.MarketProjectReports
             .Where(report => report.ProjectId == projectId)
             .ExecuteDeleteAsync(cancellationToken);
-        await context.MarketOffPlanProjects
-            .Where(p => p.Id == projectId)
+
+        List<string> storageKeys = await context.MarketProjectPhotos
+            .Where(photo => photo.ListingId == projectId)
+            .Select(photo => photo.StorageKey)
+            .ToListAsync(cancellationToken);
+        await context.MarketProjectPhotos
+            .Where(photo => photo.ListingId == projectId)
             .ExecuteDeleteAsync(cancellationToken);
+
+        // Forgotten once saved, so that a retried transaction inserts them again.
+        List<MarketPhotoFileDeletionRecord> queued = context.QueuePhotoFileDeletions(storageKeys);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            foreach (MarketPhotoFileDeletionRecord record in queued)
+                context.Entry(record).State = EntityState.Detached;
+        }
+
+        return storageKeys;
     }
 
     private static MarketOffPlanProjectRecord FromDomain(OffPlanProject project) => new()

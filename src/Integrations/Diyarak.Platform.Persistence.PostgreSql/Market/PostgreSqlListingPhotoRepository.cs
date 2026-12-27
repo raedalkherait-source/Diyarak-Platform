@@ -4,17 +4,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
-internal sealed class PostgreSqlListingPhotoRepository
-    : IListingPhotoRepository
+internal static class PostgreSqlPhotoRepository
 {
     /// <summary>Positions a reorder may use for a moment: the saved range, then as many again to park photos in.</summary>
     internal const int PositionLimitDuringReorder = 2 * ListingPhoto.MaximumPhotosPerListing;
+}
 
+internal sealed class PostgreSqlListingPhotoRepository(PlatformDbContext context)
+    : PostgreSqlPhotoRepository<MarketListingPhotoRecord>(context);
+
+/// <summary>The photos of projects, in a table of their own (ADR-0209).</summary>
+internal sealed class PostgreSqlProjectPhotoRepository(PlatformDbContext context)
+    : PostgreSqlPhotoRepository<MarketProjectPhotoRecord>(context), IProjectPhotoRepository;
+
+internal abstract class PostgreSqlPhotoRepository<TRecord>
+    : IListingPhotoRepository
+    where TRecord : MarketPhotoRecord, new()
+{
     private const string UniqueViolationSqlState = "23505";
 
     private readonly PlatformDbContext _context;
 
-    public PostgreSqlListingPhotoRepository(
+    protected PostgreSqlPhotoRepository(
         PlatformDbContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -25,8 +36,8 @@ internal sealed class PostgreSqlListingPhotoRepository
         Guid listingId,
         CancellationToken cancellationToken = default)
     {
-        List<MarketListingPhotoRecord> records =
-            await _context.MarketListingPhotos
+        List<TRecord> records =
+            await _context.Set<TRecord>()
                 .AsNoTracking()
                 .Where(photo => photo.ListingId == listingId)
                 .OrderBy(photo => photo.Position)
@@ -46,8 +57,8 @@ internal sealed class PostgreSqlListingPhotoRepository
 
         Guid[] ids = [.. listingIds.Distinct()];
 
-        List<MarketListingPhotoRecord> records =
-            await _context.MarketListingPhotos
+        List<TRecord> records =
+            await _context.Set<TRecord>()
                 .AsNoTracking()
                 .Where(photo => ids.Contains(photo.ListingId))
                 .OrderBy(photo => photo.ListingId)
@@ -66,8 +77,8 @@ internal sealed class PostgreSqlListingPhotoRepository
         Guid photoId,
         CancellationToken cancellationToken = default)
     {
-        MarketListingPhotoRecord? record =
-            await _context.MarketListingPhotos
+        TRecord? record =
+            await _context.Set<TRecord>()
                 .AsNoTracking()
                 .SingleOrDefaultAsync(
                     photo => photo.Id == photoId && photo.ListingId == listingId,
@@ -82,7 +93,7 @@ internal sealed class PostgreSqlListingPhotoRepository
     {
         ArgumentNullException.ThrowIfNull(photo);
 
-        var record = new MarketListingPhotoRecord
+        var record = new TRecord
         {
             Id = photo.Id,
             ListingId = photo.ListingId,
@@ -96,7 +107,7 @@ internal sealed class PostgreSqlListingPhotoRepository
         MarketPhotoFileDeletionRecord? queued = await _context.MarketPhotoFileDeletions
             .SingleOrDefaultAsync(deletion => deletion.StorageKey == photo.StorageKey, cancellationToken);
 
-        _context.MarketListingPhotos.Add(record);
+        _context.Set<TRecord>().Add(record);
         if (queued is not null)
             _context.MarketPhotoFileDeletions.Remove(queued);
 
@@ -132,8 +143,8 @@ internal sealed class PostgreSqlListingPhotoRepository
     {
         ArgumentNullException.ThrowIfNull(photo);
 
-        MarketListingPhotoRecord? record =
-            await _context.MarketListingPhotos
+        TRecord? record =
+            await _context.Set<TRecord>()
                 .SingleOrDefaultAsync(
                     candidate => candidate.Id == photo.Id && candidate.ListingId == photo.ListingId,
                     cancellationToken);
@@ -141,7 +152,7 @@ internal sealed class PostgreSqlListingPhotoRepository
         if (record is null)
             return;
 
-        _context.MarketListingPhotos.Remove(record);
+        _context.Set<TRecord>().Remove(record);
         List<MarketPhotoFileDeletionRecord> queued = _context.QueuePhotoFileDeletions([record.StorageKey]);
 
         try
@@ -164,8 +175,8 @@ internal sealed class PostgreSqlListingPhotoRepository
     {
         ArgumentNullException.ThrowIfNull(photoIds);
 
-        List<MarketListingPhotoRecord> records =
-            await _context.MarketListingPhotos
+        List<TRecord> records =
+            await _context.Set<TRecord>()
                 .Where(photo => photo.ListingId == listingId)
                 .ToListAsync(cancellationToken);
 
@@ -175,7 +186,7 @@ internal sealed class PostgreSqlListingPhotoRepository
             return false;
         }
 
-        Dictionary<Guid, MarketListingPhotoRecord> byId = records.ToDictionary(record => record.Id);
+        Dictionary<Guid, TRecord> byId = records.ToDictionary(record => record.Id);
 
         if (photoIds.Select((id, index) => byId[id].Position == index).All(inPlace => inPlace))
             return true;
@@ -208,13 +219,13 @@ internal sealed class PostgreSqlListingPhotoRepository
         }
     }
 
-    private void Detach(IEnumerable<MarketListingPhotoRecord> records)
+    private void Detach(IEnumerable<TRecord> records)
     {
-        foreach (MarketListingPhotoRecord record in records)
+        foreach (TRecord record in records)
             _context.Entry(record).State = EntityState.Detached;
     }
 
-    private static ListingPhoto ToDomain(MarketListingPhotoRecord record) =>
+    private static ListingPhoto ToDomain(TRecord record) =>
         new(
             record.Id,
             record.ListingId,

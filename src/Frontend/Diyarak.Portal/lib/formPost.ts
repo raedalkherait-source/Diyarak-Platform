@@ -37,6 +37,12 @@ export function listingPage(listingId: string, notice: string | null = null): st
   return `/my/listings/${listingId}${notice ? `?notice=${notice}` : ""}`;
 }
 
+/** The owner's page of a project (ADR-0209). */
+export function projectPage(projectId: string, notice: string | null = null): string {
+  if (!isListingId(projectId)) return "/my/projects";
+  return `/my/projects/${projectId}${notice ? `?notice=${notice}` : ""}`;
+}
+
 /**
  * Runs one of the listing page's forms (ADR-0100). A fetch post asking for JSON gets the form's state
  * to show, or { location } to load next. A plain post (sent before the page's script was ready) is
@@ -47,6 +53,7 @@ export async function handleFormPost<State extends object>(
   listingId: string,
   failed: State,
   run: (form: FormData) => Promise<FormReply<State>>,
+  page: (id: string, notice?: string | null) => string = listingPage,
 ): Promise<Response> {
   if (!isSameSiteFormPost(request)) return new Response(null, { status: 403, headers: noStore });
 
@@ -54,10 +61,10 @@ export async function handleFormPost<State extends object>(
   const answer = (reply: FormReply<State>) =>
     asJson
       ? Response.json(reply, { headers: noStore })
-      : seeOther(isLocation(reply) ? reply.location : listingPage(listingId, "form-failed"));
+      : seeOther(isLocation(reply) ? reply.location : page(listingId, "form-failed"));
 
-  if (!isListingId(listingId)) return answer({ location: "/my" });
-  if (!(await getSessionToken())) return answer({ location: `/login?next=${encodeURIComponent(listingPage(listingId))}` });
+  if (!isListingId(listingId)) return answer({ location: page(listingId) });
+  if (!(await getSessionToken())) return answer({ location: `/login?next=${encodeURIComponent(page(listingId))}` });
 
   let form: FormData;
   try {

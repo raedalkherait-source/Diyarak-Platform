@@ -220,6 +220,11 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             parsedPhotoId,
             cancellationToken);
 
+        return await ToPublicContentAsync(result, httpContext);
+    }
+
+    internal static async Task<IResult> ToPublicContentAsync(Result<ListingPhotoContent> result, HttpContext httpContext)
+    {
         if (!result.IsSuccess)
         {
             httpContext.Response.Headers.CacheControl = "no-store";
@@ -227,7 +232,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         }
 
         // Photo content never changes for a given identifier, so it is cacheable forever.
-        var entityTag = new EntityTagHeaderValue($"\"{parsedPhotoId:N}\"");
+        var entityTag = new EntityTagHeaderValue($"\"{result.Value.Photo.Id:N}\"");
         httpContext.Response.Headers.CacheControl = PublicCacheControl;
 
         if (HttpMethods.IsHead(httpContext.Request.Method) ||
@@ -252,13 +257,16 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
         new(photo.Id, PublicPhotoUrl(photo.ListingId, photo.Id));
 
     private static ListingPhotoResponse ToResponse(ListingPhoto photo) =>
+        ToResponse(photo, OwnerPhotoUrl(photo.ListingId, photo.Id));
+
+    internal static ListingPhotoResponse ToResponse(ListingPhoto photo, string url) =>
         new(
             photo.Id,
             photo.Position,
             photo.Format.ToContentType(),
             photo.SizeBytes,
             photo.UploadedAt,
-            OwnerPhotoUrl(photo.ListingId, photo.Id));
+            url);
 
     private static bool RequestMatches(HttpRequest request, EntityTagHeaderValue entityTag) =>
         EntityTagHeaderValue.TryParseList(request.Headers.IfNoneMatch, out IList<EntityTagHeaderValue>? tags) &&
@@ -273,7 +281,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             : throw new InvalidOperationException(
                 "The mapped-user authorization policy succeeded without supplying a non-empty internal user identifier.");
 
-    private static IResult ToProblem(Error error, HttpContext httpContext)
+    internal static IResult ToProblem(Error error, HttpContext httpContext)
     {
         int? statusCodeOverride =
             error == ListingPhotoErrors.TooLarge ? StatusCodes.Status413PayloadTooLarge

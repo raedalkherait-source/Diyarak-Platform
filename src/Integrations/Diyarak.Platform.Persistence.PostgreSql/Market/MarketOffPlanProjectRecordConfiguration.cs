@@ -20,7 +20,7 @@ internal sealed class MarketOffPlanProjectRecordConfiguration
                 tableBuilder.HasCheckConstraint("ck_market_off_plan_projects_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL OR NOT was_published");
                 tableBuilder.HasCheckConstraint("ck_market_off_plan_projects_rejection", "rejection_reason IS NULL OR (NOT was_published AND review_requested_at IS NULL AND char_length(rejection_reason) BETWEEN 1 AND 500)");
                 tableBuilder.HasCheckConstraint("ck_market_off_plan_projects_was_published", "was_published OR (NOT is_published AND suspension_reason IS NULL)");
-                tableBuilder.HasCheckConstraint("ck_market_off_plan_projects_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
+                tableBuilder.HasCheckConstraint("ck_market_off_plan_projects_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 31 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
             });
 
         builder.HasKey(record => record.Id).HasName("pk_market_off_plan_projects");

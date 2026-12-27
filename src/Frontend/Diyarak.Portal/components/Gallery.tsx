@@ -4,12 +4,21 @@ import Image from "next/image";
 import { EarlyButton } from "@/components/EarlyButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { photoSrc } from "@/lib/format";
+import type { PhotoOwner } from "@/lib/photoOrder";
 import { fullScreenPhotoSizes, galleryPhotoSizes } from "@/lib/photoPreview";
 import type { PublicListingPhoto } from "@/lib/types";
 import { useBackCloses } from "@/lib/useBackCloses";
 import { useSwipe } from "@/lib/useSwipe";
 
-export function Gallery({ listingId, photos, title }: { listingId: string; photos: PublicListingPhoto[]; title: string }) {
+interface Props {
+  /** The listing, or the project. */
+  id: string;
+  owner?: PhotoOwner;
+  photos: PublicListingPhoto[];
+  title: string;
+}
+
+export function Gallery({ id, owner = "listings", photos, title }: Props) {
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const current = photos[index];
@@ -70,7 +79,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
           onClick={() => setLightbox(true)}
         >
           <Image
-            src={photoSrc(listingId, current.photoId)}
+            src={photoSrc(id, current.photoId, owner)}
             alt=""
             fill
             priority={index === 0}
@@ -94,7 +103,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
                 aria-label={`عرض الصورة ${photoIndex + 1}`}
                 onClick={() => setIndex(photoIndex)}
               >
-                <Image src={photoSrc(listingId, photo.photoId)} alt="" width={96} height={64} sizes="96px" />
+                <Image src={photoSrc(id, photo.photoId, owner)} alt="" width={96} height={64} sizes="96px" />
               </EarlyButton>
             </div>
           ))}
@@ -106,7 +115,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
           <button ref={closeRef} type="button" className="lightbox-close" onClick={(e) => { e.stopPropagation(); close(); }} aria-label="إغلاق">✕</button>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
             <Image
-              src={photoSrc(listingId, current.photoId)}
+              src={photoSrc(id, current.photoId, owner)}
               alt={`${title} — صورة ${index + 1} من ${photos.length}`}
               fill
               sizes={fullScreenPhotoSizes}

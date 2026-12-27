@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, photoSrc } from "@/lib/format";
 import { projectCompletion } from "@/lib/projectCompletion";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
 import { firstParams } from "@/lib/pageParams";
+import { cardPhotoSizes } from "@/lib/photoPreview";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
@@ -72,8 +74,14 @@ export default async function ProjectsPage({
       ) : (
         <>
           <div className="project-grid">
-            {data.items.map((project) => (
+            {data.items.map((project, index) => (
               <Link key={project.id} href={`/projects/${project.id}`} className="panel project-card">
+                {project.photos[0] ? (
+                  <div className="card-media project-cover">
+                    <Image src={photoSrc(project.id, project.photos[0].photoId, "projects")} alt="" fill loading={index === 0 ? "eager" : "lazy"} sizes={cardPhotoSizes} />
+                    {project.photos.length > 1 ? <span className="photo-count">{project.photos.length} صور</span> : null}
+                  </div>
+                ) : null}
                 <div className="project-header">
                   <h2 className="project-name">{project.name}</h2>
                   <span className={`status-badge status-${project.constructionStatus.toLowerCase()}`}>
