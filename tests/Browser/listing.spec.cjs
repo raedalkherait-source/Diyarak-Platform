@@ -53,10 +53,12 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await expect(alertOf(page)).toContainText(lost);
   await arrive();
 
+  // Typed after it was sent, so it is not saved, and belongs to the same listing.
+  await page.fill("[name=headline]", "إرسال ثان مصحح");
   await page.reload();
   await expect(page.getByText(restored)).toBeVisible();
   await expect(page.locator("[name=governorate]")).toHaveValue("Aleppo");
-  await page.fill("[name=headline]", "إرسال ثان مصحح");
+  await expect(page.locator("[name=headline]")).toHaveValue("إرسال ثان مصحح");
   await save(page);
   await page.waitForURL("**/my/listings/*");
 
@@ -65,6 +67,40 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await expect(page.locator(".my-item")).toContainText("إرسال ثان مصحح");
   await openNewListing(page);
   await expect(page.locator("[name=headline]")).toHaveValue("");
+});
+
+test("the next listing does not replace one that was saved without an answer", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  // An answer about a missing field is an answer, and does not count as lost.
+  await save(page);
+  await expect(page.locator("[name=headline]")).toHaveAttribute("aria-invalid", "true");
+  await fillListing(page, "محفوظ بلا رد");
+  const arrive = await loseAnswers(page, "**/my/new");
+  await save(page);
+  await expect(alertOf(page)).toContainText(lost);
+  await arrive();
+
+  // On a slow connection nobody can type over the saved listing before its answer is here.
+  let answer;
+  const held = new Promise((resolve) => { answer = resolve; });
+  await page.route("**/my/new", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.reload();
+  await expect(page.getByText("نتحقق هل حُفظ إعلانك السابق")).toBeVisible();
+  await expect(page.locator("[inert] [name=headline]")).toHaveCount(1);
+  answer();
+  await expect(page.getByRole("status").filter({ hasText: "إعلانك السابق «محفوظ بلا رد» محفوظ" })).toBeVisible();
+  await expect(page.getByText(restored)).toHaveCount(0);
+  await expect(page.locator("[name=headline]")).toHaveValue("");
+  await expect(page.locator("[inert]")).toHaveCount(0);
+  await fillListing(page, "إعلان آخر");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.goto("/my");
+  await expect(page.locator(".my-item h2")).toHaveText(["إعلان آخر", "محفوظ بلا رد"]);
 });
 
 test("the form stays while offline, and comes back after the sign-in has ended", async ({ page, context }) => {

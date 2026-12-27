@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readValues } from "@/lib/listingForm";
 import { tokenSubject } from "@/lib/sessionCookies";
-import { forgetUnsent, keepUnsent, readUnsent } from "@/lib/unsentListing";
+import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered } from "@/lib/unsentListing";
 
 const store = new Map<string, string>();
 const ids = { propertyId: "p", listingId: "l" };
@@ -29,6 +29,23 @@ describe("a new listing that is not saved yet", () => {
   it("is not kept while nothing has been typed", () => {
     keepUnsent({ owner: "me", ids, values: typed({}) });
     expect(store.size).toBe(0);
+  });
+
+  it("may be saved after one lost answer, and only as it was sent", () => {
+    const unsent = { owner: "me", ids, values: typed({ headline: "شقة" }) };
+    keepUnsent(unsent);
+    expect(mayBeSaved(readUnsent("me"))).toBe(false);
+    keepUnsent(unsent, true);
+    keepUnsent(unsent);
+    expect(mayBeSaved(readUnsent("me"))).toBe(true);
+    keepUnsent({ ...unsent, values: typed({ headline: "بيت" }) });
+    expect(mayBeSaved(readUnsent("me"))).toBe(false);
+    // The second time may not have arrived, and the first one is saved.
+    keepUnsent({ ...unsent, values: typed({ headline: "بيت" }) }, true);
+    expect(mayBeSaved(readUnsent("me"))).toBe(false);
+    unsentWasAnswered();
+    keepUnsent(unsent, true);
+    expect(mayBeSaved(readUnsent("me"))).toBe(true);
   });
 
   it("is removed for the next person at the same computer", () => {

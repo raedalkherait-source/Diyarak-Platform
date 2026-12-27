@@ -70,6 +70,13 @@ export async function createListing(_state: CreateListingState, form: FormData):
   redirect(`/my/listings/${listingId}?notice=${notice}`);
 }
 
+/** The headline of a new listing whose answer nobody saw, if it was saved whole (ADR-0179). */
+export async function savedHeadline(listingId: string): Promise<string | null> {
+  if (!isListingId(listingId)) return null;
+  const saved = await managementFetch<ManagementListing>(`/api/market/listings/${listingId}`);
+  return saved.ok ? saved.value.headline : null;
+}
+
 export async function logout(): Promise<void> {
   const refreshToken = await getRefreshToken();
   if (refreshToken) await publicPost("/api/auth/session/logout", { refreshToken }).catch(() => undefined);
