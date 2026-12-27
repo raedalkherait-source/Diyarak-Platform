@@ -33,7 +33,9 @@ public sealed class PostgreSqlAgencyModerationQueryTests
                 new PhoneAccountRecord { PhoneNumber = "+963944000020", UserId = ownerB, CreatedAt = Now });
             context.MarketAgencyPackages.AddRange(
                 Package(alpha, 20, Now.AddDays(10)),
+                Package(alpha, 50, Now.AddDays(20)),
                 Package(alpha, 50, Now.AddDays(30), id: effective),
+                Package(alpha, 40, Now.AddDays(50)),
                 Package(alpha, 90, Now.AddDays(60), revoked: true),
                 Package(alpha, 70, Now.AddDays(-1)),
                 Package(beta, 10, Now.AddDays(-5)));
@@ -43,6 +45,7 @@ public sealed class PostgreSqlAgencyModerationQueryTests
         await using PlatformDbContext reader = Create(database);
         var query = new PostgreSqlAgencyModerationQuery(reader);
         AgencyForModerationPage first = await query.SearchAsync(null, null, Now, 0, 2);
+        Assert.Equal(effective, (await new PostgreSqlAgencyPackageRepository(reader).FindActiveByAgencyAsync(alpha, Now))!.Id);
         AgencyForModerationPage second = await query.SearchAsync(null, null, Now, 2, 2);
 
         Assert.True(first.HasMore);

@@ -68,7 +68,7 @@ export default async function AgencyPackagesPage({ params }: Props) {
             ) : (
               <p><strong>الحصة المجانية: {freeListingQuota} إعلانات نشطة</strong></p>
             )}
-            <p className="notice">إذا كانت هناك أكثر من باقة سارية، تُطبَّق التي تنتهي آخراً.</p>
+            <p className="notice">إذا كانت هناك أكثر من باقة سارية، تُطبَّق صاحبة أكبر عدد من الإعلانات، ثم التي تنتهي آخراً.</p>
           </section>
 
           <section>

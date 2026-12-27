@@ -9,6 +9,7 @@ public interface IAgencyPackageRepository
 {
     public Task<AgencyPackage?> FindByIdAsync(Guid packageId, CancellationToken cancellationToken = default);
 
+    /// <summary>The package that counts: of the active ones, the one with the largest quota, and then the one that ends last (ADR-0182).</summary>
     public Task<AgencyPackage?> FindActiveByAgencyAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     public Task<IReadOnlyList<AgencyPackage>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default);

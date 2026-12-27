@@ -14,13 +14,13 @@ public sealed class PostgreSqlEndingPackageQueryTests
     {
         await using var context = new PlatformDbContext(
             new DbContextOptionsBuilder<PlatformDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        MarketAgencyPackageRecord Add(int endsInDays, int assignedDaysAgo = 30, Guid? agencyId = null, bool revoked = false)
+        MarketAgencyPackageRecord Add(int endsInDays, int assignedDaysAgo = 30, Guid? agencyId = null, bool revoked = false, int quota = 10)
         {
             var package = new MarketAgencyPackageRecord
             {
                 Id = Guid.NewGuid(),
                 AgencyId = agencyId ?? Guid.NewGuid(),
-                ListingQuota = 10,
+                ListingQuota = quota,
                 ExpiresAt = Now.AddDays(endsInDays),
                 CreatedAt = Now.AddDays(-assignedDaysAgo),
                 IsRevoked = revoked,
@@ -49,14 +49,19 @@ public sealed class PostgreSqlEndingPackageQueryTests
         Add(endsInDays: 5, assignedDaysAgo: 2);
         Notice(Add(endsInDays: 4).Id, OwnerNoticeKind.AgencyPackageEnding);
 
-        // Followed by a longer package; the revoked one of another agency does not follow anything.
+        // Outlasted by a package of the same quota; a revoked one, and one with a smaller quota, take nothing over.
         Add(endsInDays: 60, agencyId: Add(endsInDays: 3).AgencyId);
         Add(endsInDays: 60, agencyId: later.AgencyId, revoked: true);
+        Add(endsInDays: 60, agencyId: sooner.AgencyId, quota: 9);
+
+        // Two that end together: the larger one is told about.
+        MarketAgencyPackageRecord larger = Add(endsInDays: 6, quota: 20);
+        Add(endsInDays: 6, agencyId: larger.AgencyId);
         await context.SaveChangesAsync();
 
         var query = new PostgreSqlEndingPackageQuery(context);
 
-        Assert.Equal([sooner.Id, later.Id], await query.ListUnannouncedAsync(Now, Now.AddDays(7), Now.AddDays(-7), 10));
+        Assert.Equal([sooner.Id, larger.Id, later.Id], await query.ListUnannouncedAsync(Now, Now.AddDays(7), Now.AddDays(-7), 10));
         Assert.Equal([sooner.Id], await query.ListUnannouncedAsync(Now, Now.AddDays(7), Now.AddDays(-7), 1));
     }
 }
