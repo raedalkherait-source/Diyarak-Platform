@@ -62,6 +62,9 @@ internal static class ClientRateLimitingServiceCollectionExtensions
     /// <summary>Anonymous listing reports.</summary>
     internal const string ReportPolicy = "report";
 
+    /// <summary>Messages from the contact page.</summary>
+    internal const string MessagePolicy = "message";
+
     /// <summary>Listing view beacons, bounding how far one client can inflate counts.</summary>
     internal const string ViewPolicy = "view";
 
@@ -81,6 +84,7 @@ internal static class ClientRateLimitingServiceCollectionExtensions
             [OtpVerifyPolicy] = ("OtpVerify", new(PerAddress: 90, PerUser: 90, WindowSeconds: 900)),
             [ContactPolicy] = ("Contact", new(PerAddress: 150, PerUser: 30, WindowSeconds: 900)),
             [ReportPolicy] = ("Report", new(PerAddress: 10, PerUser: 10, WindowSeconds: 3600)),
+            [MessagePolicy] = ("Message", new(PerAddress: 20, PerUser: 10, WindowSeconds: 3600)),
             [ViewPolicy] = ("View", new(PerAddress: 600, PerUser: 120, WindowSeconds: 3600)),
             [PhotoPolicy] = ("Photo", new(PerAddress: 3000, PerUser: 600, WindowSeconds: 60)),
         };

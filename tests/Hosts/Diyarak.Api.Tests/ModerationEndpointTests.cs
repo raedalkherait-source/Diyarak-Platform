@@ -4,6 +4,7 @@ using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.SupportMessages;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity;
@@ -468,6 +469,48 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task A_visitor_writes_and_a_moderator_reads_and_closes_the_message()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        HttpClient visitor = factory.CreateClient();
+        var message = new { topic = "Support", name = "سامر", contact = "0912345678", text = "لا يصلني الرمز" };
+
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync("/api/market/public/messages", message)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync("/api/market/public/messages", message with { topic = "Other" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync("/api/market/public/messages", message with { topic = "9" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync("/api/market/public/messages", new { topic = "Support" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/moderation/messages")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/messages")).StatusCode);
+
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+        HttpResponseMessage listed = await moderator.GetAsync("/api/moderation/messages");
+        Assert.Equal("no-store", listed.Headers.CacheControl?.ToString());
+        JsonElement item = Assert.Single((await listed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray());
+        Assert.Equal(("Support", "سامر", "0912345678", "لا يصلني الرمز"), (
+            item.GetProperty("topic").GetString(), item.GetProperty("name").GetString(), item.GetProperty("contact").GetString(), item.GetProperty("text").GetString()));
+
+        string close = $"/api/moderation/messages/{item.GetProperty("messageId").GetGuid()}/close";
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).PostAsync(close, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync(close, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await moderator.PostAsync(close, null)).StatusCode);
+        Assert.Empty(factory.Messages.Items);
+    }
+
+    [Fact]
+    public async Task One_client_can_leave_only_so_many_messages()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        HttpClient visitor = factory.CreateClient();
+        var answers = new List<HttpStatusCode>();
+        for (int i = 0; i < 21; i++)
+            answers.Add((await visitor.PostAsJsonAsync("/api/market/public/messages", new { topic = "Inquiry", name = "س", contact = "a@example.com", text = $"{i}" })).StatusCode);
+
+        Assert.All(answers[..20], answer => Assert.Equal(HttpStatusCode.Accepted, answer));
+        Assert.Equal(HttpStatusCode.TooManyRequests, answers[20]);
+    }
+
+    [Fact]
     public void Invalid_moderator_phone_configuration_fails_at_startup()
     {
         using var factory = new TestApiFactory(["0911000111"]);
@@ -479,6 +522,7 @@ public sealed class ModerationEndpointTests
     {
         private readonly InMemoryListings _listings = new();
         public InMemoryChanges Changes { get; } = new();
+        public InMemoryMessages Messages { get; } = new();
         private readonly InMemoryReports _reports = new();
         private readonly InMemoryPhotos _photos = new();
 
@@ -552,6 +596,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IMarketListingRepository>(_listings);
             services.RemoveAll<IListingChangeStore>();
             services.AddSingleton<IListingChangeStore>(Changes);
+            services.RemoveAll<ISupportMessageStore>();
+            services.AddSingleton<ISupportMessageStore>(Messages);
             services.RemoveAll<IListingReportRepository>();
             services.AddSingleton<IListingReportRepository>(_reports);
             services.RemoveAll<IListingModerationQuery>();
@@ -634,6 +680,26 @@ public sealed class ModerationEndpointTests
 
         public Task<IReadOnlyList<MarketListing>> ListByStatusAsync(ListingStatus status, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MarketListing>>([.. Items.Values.Where(item => item.Status == status).Skip(skip).Take(take)]);
+    }
+
+    private sealed class InMemoryMessages : ISupportMessageStore
+    {
+        public List<SupportMessage> Items { get; } = [];
+
+        public Task AddAsync(SupportMessage message, CancellationToken cancellationToken = default)
+        {
+            Items.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> ExistsAsync(string contact, string text, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public Task<int> CountSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+        public Task<SupportMessagePage> ListAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SupportMessagePage([.. Items.Skip(skip).Take(take)], Items.Count > skip + take));
+
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Items.RemoveAll(item => item.Id == id) > 0);
     }
 
     private sealed class InMemoryChanges : IListingChangeStore

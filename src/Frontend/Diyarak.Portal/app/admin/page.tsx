@@ -27,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, system] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, messages, system] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[]; namesakes: Record<string, AgencyNamesake[]> }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -39,6 +39,7 @@ export default async function AdminPage() {
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/pending", { allowForbidden: true }),
     managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[] }>("/api/moderation/changed", { allowForbidden: true }),
+    managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/messages", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
   ]);
 
@@ -63,6 +64,7 @@ export default async function AdminPage() {
     { name: "إعلانات قبل النشر", answer: pending },
     { name: "إعلانات تغيّرت بعد النشر", answer: changed },
     { name: "المدفوعات", answer: payments },
+    { name: "الرسائل", answer: messages },
     { name: "توثيق المكاتب", answer: agencies },
     { name: "البلاغات", answer: queue },
     { name: "الإعلانات الموقوفة", answer: suspended },
@@ -129,6 +131,12 @@ export default async function AdminPage() {
           مراجعة المكاتب
           {waitingAgencies.ok && waitingAgencies.value.items.length > 0 ? (
             <strong> · تنتظر قرارك: {waitingAgencies.value.items.length}{waitingAgencies.value.hasMore ? "+" : ""}</strong>
+          ) : null}
+        </Link>
+        <Link className="chip" href="/admin/messages">
+          الرسائل
+          {messages.ok && messages.value.items.length > 0 ? (
+            <strong> · تنتظر الرد: {messages.value.items.length}{messages.value.hasMore ? "+" : ""}</strong>
           ) : null}
         </Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
