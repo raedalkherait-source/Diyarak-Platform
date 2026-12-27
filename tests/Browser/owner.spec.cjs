@@ -35,3 +35,25 @@ test("on a phone an owner sees the listings at once, and finds the rest behind o
   await page.goto("/my");
   await page.waitForURL((url) => url.pathname === "/login");
 });
+
+test("on a phone the page of a listing begins with what it needs, and paying comes later", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "شقة تحتاج صوراً");
+  await save(page);
+  await page.waitForURL((url) => /^\/my\/listings\/[0-9a-f-]{36}$/.test(url.pathname));
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  const headings = (await page.locator("main h2").allInnerTexts()).map((text) => text.replace(/ \(.*/, ""));
+  expect(headings).toEqual(["حالة الإعلان", "الصور", "إحصاءات آخر 30 يوماً", "ميّز إعلانك", "تعديل الإعلان", "تفاصيل العقار"]);
+  const tops = await page.locator(".stat-tile").evaluateAll((tiles) => tiles.map((tile) => Math.round(tile.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  const reference = page.locator("[name=reference]");
+  await expect(reference).toBeHidden();
+  await page.getByText("اختر المدة وطريقة الدفع").click();
+  await expect(reference).toBeVisible();
+  // The answer is above the fields, and is led to.
+  await ready(page.locator("form", { has: reference }));
+  await page.getByRole("button", { name: "أرسلت المبلغ — تأكيد الطلب" }).click();
+  await expect(page.locator(".feature-panel [role=alert]")).toBeFocused();
+});

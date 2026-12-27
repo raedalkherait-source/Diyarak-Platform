@@ -153,18 +153,6 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         </section>
       ) : null}
 
-      {stats?.ok ? <ListingStatsPanel stats={stats.value} /> : null}
-
-      {offered && catalog?.ok ? (
-        <FeatureListingPanel
-          listingId={id}
-          catalog={catalog.value}
-          featuredUntil={featuredUntil}
-          order={latestOrder}
-        />
-      ) : null}
-      {isPublished ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
-
       {value.status === "Suspended" ? (
         <section className="panel">
           <h2>أوقفت الإدارة هذا الإعلان</h2>
@@ -274,7 +262,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         </section>
       ) : null}
 
-      {/* Above the long forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
+      {/* Above all other forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
       <section className="panel" id="photos" tabIndex={-1}>
         <ScrollToHash id="photos" />
         <h2>الصور ({items.length})</h2>
@@ -334,6 +322,19 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           </details>
         </section>
       ) : null}
+
+      {/* To read and to buy, after what the listing itself needs (ADR-0183). */}
+      {stats?.ok ? <ListingStatsPanel stats={stats.value} /> : null}
+
+      {offered && catalog?.ok ? (
+        <FeatureListingPanel
+          listingId={id}
+          catalog={catalog.value}
+          featuredUntil={featuredUntil}
+          order={latestOrder}
+        />
+      ) : null}
+      {isPublished ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
 
       {editable && value.status !== "Draft" ? (
         <section className="panel">

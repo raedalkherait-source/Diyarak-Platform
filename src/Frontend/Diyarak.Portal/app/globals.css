@@ -437,7 +437,12 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .stats-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .stats-table th, .stats-table td { text-align: start; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .stats-panel details { margin-top: 12px; }
-@media (max-width: 480px) { .stat-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .stat-tiles { gap: 6px; }
+  .stat-tile { padding: 8px; justify-content: space-between; }
+  .stat-tile span { font-size: 0.78rem; line-height: 1.3; }
+  .stat-tile strong { font-size: 1.25rem; }
+}
 
 /* Agencies */
 .verified-badge { color: var(--brand); font-weight: 700; font-size: 0.85em; white-space: nowrap; }
@@ -458,7 +463,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 
 /* Share buttons */
 .share-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
-.share-btn { font-size: 0.8rem !important; padding: 4px 10px !important; }
+.share-btn { display: inline-flex; align-items: center; font-size: 0.8rem !important; padding: 4px 10px !important; }
 
 /* Quick links */
 .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
