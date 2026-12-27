@@ -24,6 +24,7 @@ public sealed class SavedSearchQueryTests
 
         Assert.NotNull(canonical);
         Assert.Equal("المزة", MarketSavedSearchEndpointRouteBuilderExtensions.Parse(canonical!)!.Property!.Location!.District);
+        Assert.Equal("مصعد", MarketSavedSearchEndpointRouteBuilderExtensions.Parse(MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("page=2&q=%D9%85%D8%B5%D8%B9%D8%AF")!)!.Text);
     }
 
     [Theory]

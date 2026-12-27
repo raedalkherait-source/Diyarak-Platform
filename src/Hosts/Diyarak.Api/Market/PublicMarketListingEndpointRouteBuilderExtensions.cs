@@ -8,6 +8,8 @@ namespace Diyarak.Api.Market;
 
 public static class PublicMarketListingEndpointRouteBuilderExtensions
 {
+    private const int MaximumTextLength = 100;
+
     private const string PublicListingsPath = "/api/market/public/listings";
 
     /// <summary>The values of <c>sort</c> (ADR-0211).</summary>
@@ -286,6 +288,20 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             }
 
             district = districtValues[0]!.Trim();
+        }
+
+        string? text = null;
+
+        if (query.TryGetValue("q", out var textValues))
+        {
+            if (textValues.Count != 1 ||
+                string.IsNullOrWhiteSpace(textValues[0]) ||
+                textValues[0]!.Trim().Length > MaximumTextLength)
+            {
+                return Fail(out criteria);
+            }
+
+            text = textValues[0]!.Trim();
         }
 
         decimal? priceMinimum = null;
@@ -657,6 +673,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         if (order == PublishedListingOrder.Newest &&
             featured == PublishedFeaturedListings.First &&
             mapArea is null &&
+            text is null &&
             transactionIntents is null &&
             categories is null &&
             commercialSubtypes is null &&
@@ -726,6 +743,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 Property: property)
             {
                 MapArea = mapArea,
+                Text = text,
                 Order = order,
                 Featured = featured,
             };

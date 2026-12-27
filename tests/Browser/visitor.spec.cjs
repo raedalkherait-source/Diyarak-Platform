@@ -58,6 +58,14 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.locator(".status-published")).toBeVisible();
 
+  await page.goto("/search");
+  await page.locator(".filters-disclosure summary").click();
+  await page.locator("form.filters [name=q]").fill("مرصد فلكي");
+  await page.locator("form.filters [name=q]").press("Enter");
+  await page.waitForURL((url) => url.searchParams.get("q") === "مرصد فلكي");
+  await expect(page.locator("h1")).toContainText("فيها «مرصد فلكي»");
+  await expect(page.getByRole("link", { name: /^بلا «كلمة في الإعلان: مرصد فلكي»/ })).toBeVisible();
+
   await page.goto("/search?bedroomCountMin=50&sort=newest");
   await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك")).toBeVisible();
   await expect(page.getByRole("heading", { name: "أقرب ما يوجد" }).or(page.getByRole("link", { name: /أقرب ما يوجد/ })).first()).toBeVisible();

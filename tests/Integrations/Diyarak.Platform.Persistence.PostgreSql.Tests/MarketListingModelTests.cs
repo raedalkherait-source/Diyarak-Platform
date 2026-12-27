@@ -51,6 +51,7 @@ public sealed class MarketListingModelTests
             "Status",
             "SubjectId",
             "SubjectType",
+            "TextWords",
             "TransactionIntent",
             "Version",
         ];

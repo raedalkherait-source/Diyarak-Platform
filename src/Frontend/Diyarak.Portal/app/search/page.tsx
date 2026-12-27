@@ -105,6 +105,10 @@ export default async function SearchPage({ searchParams }: Props) {
           الحي أو المدينة
           <input name="district" defaultValue={value("district")} maxLength={100} enterKeyHint="search" />
         </label>
+        <label className="field">
+          كلمة في الإعلان
+          <input name="q" defaultValue={value("q")} maxLength={100} placeholder="مثال: مصعد" enterKeyHint="search" />
+        </label>
         <div className="row">
           <label className="field">
             السعر من

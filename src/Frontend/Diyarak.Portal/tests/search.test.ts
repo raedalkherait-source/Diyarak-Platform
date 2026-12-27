@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { describeSearch } from "@/lib/widerSearch";
 import { toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox } from "@/lib/search";
 
 describe("toApiQuery", () => {
@@ -11,6 +12,14 @@ describe("toApiQuery", () => {
   it("drops unknown keys", () => {
     const query = toApiQuery({ evil: "value", governorate: "Damascus" });
     expect(query.has("evil")).toBe(false);
+  });
+
+  it("looks for words, also in a saved search and in its name", () => {
+    const params = { q: " مصعد ", governorate: "Aleppo", propertyCategory: "Apartment", page: "2" };
+    expect(toApiQuery(params).get("q")).toBe("مصعد");
+    expect(new URLSearchParams(savedSearchQuery(params)).get("q")).toBe("مصعد");
+    expect(describeSearch(params)).toBe("شقق في حلب، فيها «مصعد»");
+    expect(describeSearch({ ...params, q: "ش".repeat(101) })).toBe("شقق في حلب");
   });
 
   it("sets default page and pageSize", () => {
