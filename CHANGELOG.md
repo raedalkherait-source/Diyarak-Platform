@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the review of contractor profiles before their first publication (ADR-0202)
+- Fix typing that was lost when a form was used the moment it answered on a slow phone (ADR-0142)
 - Fix pages of owners and moderators that showed a failure of the server as an empty answer, such as no agency, no photos or no payment (ADR-0201)
 - Add a public directory of agencies with search by name, city and governorate, verified agencies first (ADR-0200)
 - Fix pages that now and then showed only their head and foot on iPhones until all scripts had arrived (ADR-0199)
