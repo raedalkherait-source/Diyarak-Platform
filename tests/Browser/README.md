@@ -1,6 +1,7 @@
 # Browser tests
 
-They open the built portal in Chromium, with the API and PostgreSQL behind it (ADR-0143).
+They open the built portal in a browser, with the API and PostgreSQL behind it (ADR-0143). `BROWSER=webkit npm test`
+tries it as an iPhone would (ADR-0172); that needs `npx playwright install --with-deps webkit`.
 
 ```bash
 export ConnectionStrings__Postgres="Host=localhost;Database=diyarak_browser;Username=postgres;Password=..."

@@ -19,7 +19,7 @@ const leftBehind = /^Fetch API cannot load .* due to access control checks\.$/;
 const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
-    page.on("pageerror", (error) => mismatch.test(String(error)) || lateRest(error) || leftBehind.test(error.message) || errors.push(`${page.url()}: ${error}`));
+    page.on("pageerror", (error) => mismatch.test(String(error)) || lateRest(error) || leftBehind.test(String(error)) || errors.push(`${page.url()}: ${error}`));
     await page.route("**/*.tile.openstreetmap.org/**", (route) => route.abort());
     await page.route("**/tile.openstreetmap.org/**", (route) => route.abort());
     await use(page);
