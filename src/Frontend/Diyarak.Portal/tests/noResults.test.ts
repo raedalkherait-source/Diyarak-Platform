@@ -49,7 +49,7 @@ describe("a search without results", () => {
 
     const html = await render({ governorate: "Homs", propertyCategory: "Apartment", district: "الوعر", priceMax: "50" });
 
-    expect(links(html)).toEqual([["/search?propertyCategory=Apartment&governorate=Homs", "شقة في حمص (أكثر من 1)"]]);
+    expect(links(html)).toEqual([["/search?propertyCategory=Apartment&governorate=Homs", "شقق في حمص (أكثر من 1)"]]);
   });
 
   it("goes back to all listings when nothing is near", async () => {

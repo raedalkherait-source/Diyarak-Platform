@@ -2,30 +2,29 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { listContractors, orUnavailable, unavailable, type ContractorInDirectory } from "@/lib/api";
+import { listContractors, orNull, orUnavailable, unavailable, type ContractorInDirectory } from "@/lib/api";
 import { contractorDirectoryHref, contractorDirectoryQuery, contractorDirectoryTitle, maximumContractorSearchLength } from "@/lib/contractorDirectory";
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
 import { photoSrc } from "@/lib/format";
 import { cardPhotoSizes } from "@/lib/photoPreview";
 import { contractorTelHref } from "@/lib/contact";
 import { firstParams } from "@/lib/pageParams";
-import { breadcrumbStructuredData } from "@/lib/seo";
+import { breadcrumbStructuredData, listPageMetadata } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
 type Props = { searchParams: Promise<{ page?: string; governorate?: string; specialty?: string; q?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const query = contractorDirectoryQuery(await firstParams(searchParams));
-  const title = contractorDirectoryTitle(query);
-  const description = "ابحث عن مقاولين ومتعهدين في جميع المحافظات السورية: أعمالهم وتقييماتهم، والأعلى تقييماً أولاً.";
-  return {
-    title,
-    description,
-    // The site map names the page of each specialty, so each is a page of its own for search engines.
-    alternates: { canonical: contractorDirectoryHref({ page: 1, specialty: query.specialty, governorate: query.governorate }) },
-    openGraph: { title: `${title} — ديارك`, description },
-    robots: query.search || query.page > 1 ? { index: false, follow: true } : undefined,
-  };
+  const { governorate, specialty, search, page } = query;
+  const first = !search && page === 1;
+  const found = first && (governorate || specialty) ? await orNull(listContractors(1, governorate, specialty)) : null;
+  return listPageMetadata({
+    title: contractorDirectoryTitle(query),
+    description: "ابحث عن مقاولين ومتعهدين في جميع المحافظات السورية: أعمالهم وتقييماتهم، والأعلى تقييماً أولاً.",
+    path: contractorDirectoryHref({ page: 1, specialty, governorate }),
+    indexable: first && found?.items.length !== 0,
+  });
 }
 
 function ContractorCard({ contractor: c, first }: { contractor: ContractorInDirectory; first: boolean }) {

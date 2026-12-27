@@ -3,7 +3,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { publishingRulesHref, publishingRulesId } from "@/lib/terms";
 
-vi.mock("@/lib/api", () => ({
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/resilience")>("@/lib/resilience")),
+  getPriceReport: vi.fn(async () => null),
   searchListings: vi.fn(async () => null),
   listOffPlanProjects: vi.fn(async () => null),
   listAgencies: vi.fn(async () => null),

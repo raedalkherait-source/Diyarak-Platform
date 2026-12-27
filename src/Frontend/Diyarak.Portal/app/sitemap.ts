@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
-import { searchListings, listAgencies, listOffPlanProjects, listContractors } from "@/lib/api";
-import { governorateLabels, contractorSpecialtyLabels } from "@/lib/labels";
+import { getPriceReport, listAgencies, listContractors, listOffPlanProjects, orNull, searchListings } from "@/lib/api";
+import { contractorDirectoryHref } from "@/lib/contractorDirectory";
+import { searchLandingHref } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -10,7 +11,6 @@ const maximumListings = 10000;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const governorates = Object.keys(governorateLabels);
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/search`, changeFrequency: "hourly", priority: 0.8 },
@@ -28,34 +28,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  for (const governorate of governorates) {
-    for (const intent of ["Sell", "Rent"]) {
-      entries.push({
-        url: `${base}/search?transactionIntent=${intent}&governorate=${governorate}`,
-        changeFrequency: "daily",
-        priority: 0.6,
-      });
-    }
-    entries.push({
-      url: `${base}/prices?governorate=${governorate}`,
-      changeFrequency: "weekly",
-      priority: 0.5,
-    });
-  }
-
-  for (const specialty of Object.keys(contractorSpecialtyLabels)) {
-    entries.push({
-      url: `${base}/contractors?specialty=${specialty}`,
-      changeFrequency: "daily",
-      priority: 0.5,
-    });
-  }
+  const searches = new Set<string>();
+  const lists = new Set<string>();
 
   try {
     for (let page = 1; (page - 1) * 100 < maximumListings; page++) {
       const result = await searchListings(new URLSearchParams({ page: String(page), pageSize: "100" }));
       if (!result) break;
       for (const listing of result.items) {
+        // The pages of its kind, offer and governorate, so that no page is named that lists nothing (ADR-0217).
+        const { governorate } = listing.property.location;
+        for (const transactionIntent of [undefined, listing.context.transactionIntent])
+          for (const propertyCategory of [undefined, listing.property.category])
+            for (const place of [undefined, governorate]) searches.add(searchLandingHref({ transactionIntent, propertyCategory, governorate: place }));
         entries.push({ url: `${base}/listings/${listing.listingId}`, changeFrequency: "weekly", priority: 0.7 });
       }
       if (!result.hasMore) break;
@@ -82,8 +67,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (let page = 1; page <= 50; page++) {
       const result = await listOffPlanProjects(page);
       if (!result) break;
-      for (const project of result.items)
+      for (const project of result.items) {
+        lists.add(`/projects?governorate=${project.governorate}`);
         entries.push({ url: `${base}/projects/${project.id}`, changeFrequency: "weekly", priority: 0.6 });
+      }
       if (!result.hasMore) break;
     }
   } catch {
@@ -94,13 +81,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (let page = 1; page <= 50; page++) {
       const result = await listContractors(page);
       if (!result) break;
-      for (const contractor of result.items)
-        entries.push({ url: `${base}/contractors/${contractor.id}`, changeFrequency: "weekly", priority: 0.5 });
+      for (const { id, specialty, governorate } of result.items) {
+        for (const filters of [{ specialty }, { governorate }, { specialty, governorate }]) lists.add(contractorDirectoryHref({ page: 1, ...filters }));
+        entries.push({ url: `${base}/contractors/${id}`, changeFrequency: "weekly", priority: 0.5 });
+      }
       if (!result.hasMore) break;
     }
   } catch {
     // Best-effort; the next revalidation retries.
   }
 
-  return entries;
+  const prices = await orNull(getPriceReport());
+  for (const { area } of prices?.entries ?? []) lists.add(`/prices?governorate=${area}`);
+
+  searches.delete("/search");
+  for (const path of searches) entries.push({ url: `${base}${path}`, changeFrequency: "daily", priority: 0.6 });
+  for (const path of lists) entries.push({ url: `${base}${path}`, changeFrequency: "daily", priority: 0.5 });
+
+  // Next.js writes addresses into the XML as they are, and one bare "&" makes the whole file unreadable.
+  return entries.map((entry) => ({ ...entry, url: entry.url.replaceAll("&", "&amp;") }));
 }
