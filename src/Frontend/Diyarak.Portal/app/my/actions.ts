@@ -478,6 +478,15 @@ export async function toggleContractorPublish(contractorId: string, expectedVers
   redirect(`/my/contractor?notice=${publish ? "published" : "unpublished"}`);
 }
 
+/** Asks moderators to look at a suspended profile again (ADR-0194). */
+export async function requestContractorReview(contractorId: string): Promise<void> {
+  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}/review-request`, { method: "POST", json: {} });
+  revalidatePath("/my/contractor");
+  if (!result.ok) failedTo("/my/contractor", result);
+  redirect("/my/contractor?notice=review-requested");
+}
+
 export async function deleteContractor(contractorId: string, form: FormData): Promise<void> {
   if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
   if (form.get("confirm") !== "yes") failedTo("/my/contractor", { status: 400, code: "confirm_required" });

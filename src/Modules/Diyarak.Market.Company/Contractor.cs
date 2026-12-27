@@ -22,6 +22,7 @@ public sealed class Contractor : AggregateRoot<Guid>
     public const int MaximumNameLength = 100;
     public const int MaximumDescriptionLength = 2000;
     public const int MaximumPhoneLength = 20;
+    public const int MaximumSuspensionReasonLength = 500;
 
     private Contractor(Guid id, Guid ownerUserId, long version)
         : base(id)
@@ -54,6 +55,12 @@ public sealed class Contractor : AggregateRoot<Guid>
 
     public bool IsPublished { get; private set; }
 
+    /// <summary>Why moderators took the profile down (ADR-0194); <see langword="null"/> unless they did.</summary>
+    public string? SuspensionReason { get; private set; }
+
+    /// <summary>When the owner said that the suspended profile is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    public DateTimeOffset? ReviewRequestedAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static Contractor Create(
@@ -83,10 +90,14 @@ public sealed class Contractor : AggregateRoot<Guid>
         ContractorSpecialty specialty,
         string phone,
         bool isPublished,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string? suspensionReason = null,
+        DateTimeOffset? reviewRequestedAt = null)
     {
         var contractor = new Contractor(id, ownerUserId, version)
         {
+            SuspensionReason = suspensionReason,
+            ReviewRequestedAt = reviewRequestedAt,
             CreatedAt = createdAt,
             IsPublished = isPublished,
         };
@@ -105,9 +116,67 @@ public sealed class Contractor : AggregateRoot<Guid>
         SetDetails(name, description, governorate, district, specialty, phone);
     }
 
-    public void Publish() => IsPublished = true;
+    public void Publish()
+    {
+        if (SuspensionReason is not null)
+            throw new InvalidOperationException("Moderators took the profile down.");
+
+        IsPublished = true;
+    }
 
     public void Unpublish() => IsPublished = false;
+
+    /// <summary>Moderators take a published profile down. Its owner reads the reason and cannot publish it again.</summary>
+    public void Suspend(string reason)
+    {
+        string kept = CheckedReason(reason);
+
+        if (!IsPublished)
+            throw new InvalidOperationException("The profile is not published.");
+
+        IsPublished = false;
+        SuspensionReason = kept;
+    }
+
+    /// <summary>The owner says that the profile is corrected. Asking again keeps the first request's time.</summary>
+    public void RequestReview(DateTimeOffset requestedAt)
+    {
+        EnsureSuspended();
+        ReviewRequestedAt ??= requestedAt;
+    }
+
+    /// <summary>Moderators looked again and keep the profile down, with what is still wrong. Any request is answered.</summary>
+    public void KeepSuspended(string reason)
+    {
+        string kept = CheckedReason(reason);
+        EnsureSuspended();
+        SuspensionReason = kept;
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>Moderators publish a profile again that they took down.</summary>
+    public void Reinstate()
+    {
+        EnsureSuspended();
+        SuspensionReason = null;
+        ReviewRequestedAt = null;
+        IsPublished = true;
+    }
+
+    private void EnsureSuspended()
+    {
+        if (SuspensionReason is null)
+            throw new InvalidOperationException("Moderators did not take the profile down.");
+    }
+
+    private static string CheckedReason(string reason)
+    {
+        string? trimmed = reason?.Trim();
+        if (trimmed is not { Length: > 0 and <= MaximumSuspensionReasonLength } || trimmed.Any(char.IsControl))
+            throw new ArgumentException($"A reason of at most {MaximumSuspensionReasonLength} characters is required.", nameof(reason));
+
+        return trimmed;
+    }
 
     private void SetDetails(
         string name,

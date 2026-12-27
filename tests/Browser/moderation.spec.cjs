@@ -68,6 +68,8 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
     await expect(visitor.getByText("وصل بلاغك")).toBeFocused();
   };
   await report(visitor.locator(".review-card .report"), "Fake");
+  await visitor.reload();
+  await report(visitor.locator("details.report").last(), "WrongPhone");
   await visitor.goto(`/listings/${id}`);
   await report(visitor.locator("details.report"), "IncorrectInformation");
 
@@ -108,6 +110,30 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await expect(item(`تعليق ${digits}`)).toHaveCount(0);
   await visitor.goto(contractor);
   await expect(visitor.getByText("لا توجد تقييمات بعد")).toBeVisible();
+
+  // The contractor shows the number of somebody else: down, corrected, and back (ADR-0194).
+  await moderator.goto("/admin");
+  await moderator.getByRole("link", { name: /المقاولون · تنتظر قرارك/ }).click();
+  const reportedProfile = item(`مقاول ${digits}`);
+  await expect(reportedProfile).toContainText("رقم الهاتف ليس لهذا المقاول");
+  await ready(reportedProfile.locator("form").first());
+  await reportedProfile.locator("[name=note]").fill("الرقم لشخص آخر");
+  await reportedProfile.getByRole("button", { name: "إيقاف الملف" }).click();
+  await expect(reportedProfile).toContainText("السبب: الرقم لشخص آخر");
+  expect((await visitor.goto(contractor)).status()).toBe(404);
+  await page.goto("/my/contractor");
+  await expect(page.getByText("السبب: الرقم لشخص آخر")).toBeVisible();
+  await expect(page.getByRole("button", { name: "انشر ملفك" })).toHaveCount(0);
+  await ready(page.locator("form", { hasText: "اطلب المراجعة" }));
+  await page.getByRole("button", { name: "اطلب المراجعة" }).click();
+  await expect(page.getByText("موقوف · بانتظار المراجعة")).toBeVisible();
+  await moderator.reload();
+  await expect(reportedProfile).toContainText("طلب المقاول المراجعة");
+  await ready(reportedProfile.locator("form").first());
+  await reportedProfile.getByRole("button", { name: "إعادة النشر" }).click();
+  await expect(reportedProfile.getByRole("button", { name: "إيقاف الملف" })).toBeVisible();
+  expect((await visitor.goto(contractor)).status()).toBe(200);
+
   await moderator.goto("/admin/log");
   await expect(moderator.getByText("السعر غير واقعي").first()).toBeVisible();
   await expect(moderator.locator(".moderation-log-item", { hasText: "تأكيد دفعة" }).first()).toContainText("تمييز 7 أيام");

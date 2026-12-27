@@ -142,6 +142,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlOffPlanProjectRepository>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Contractors.IContractorReportRepository,
+            PostgreSqlContractorReportRepository>();
+
+        services.AddScoped<
             Diyarak.Market.Application.OffPlanProjects.IProjectReportRepository,
             PostgreSqlProjectReportRepository>();
 

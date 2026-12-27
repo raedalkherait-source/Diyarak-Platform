@@ -185,7 +185,7 @@ public sealed class ContractorTests
     }
 
 
-    private sealed class InMemoryContractorRepo : IContractorRepository
+    internal sealed class InMemoryContractorRepo : IContractorRepository
     {
         public List<Contractor> Items { get; } = [];
 

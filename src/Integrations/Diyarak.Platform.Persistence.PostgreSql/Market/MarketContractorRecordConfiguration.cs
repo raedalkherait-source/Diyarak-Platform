@@ -16,6 +16,12 @@ internal sealed class MarketContractorRecordConfiguration
                 tableBuilder.HasCheckConstraint(
                     "ck_market_contractors_name_length",
                     "char_length(name) BETWEEN 2 AND 100");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_contractors_suspension",
+                    "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_contractors_review_request",
+                    "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
             });
 
         builder.HasKey(record => record.Id)
@@ -31,6 +37,8 @@ internal sealed class MarketContractorRecordConfiguration
         builder.Property(record => record.Specialty).HasColumnName("specialty");
         builder.Property(record => record.Phone).HasColumnName("phone");
         builder.Property(record => record.IsPublished).HasColumnName("is_published");
+        builder.Property(record => record.SuspensionReason).HasColumnName("suspension_reason");
+        builder.Property(record => record.ReviewRequestedAt).HasColumnName("review_requested_at");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at");
 
         builder.HasIndex(record => record.OwnerUserId)

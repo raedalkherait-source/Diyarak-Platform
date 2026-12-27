@@ -1,0 +1,122 @@
+using Diyarak.Api.RateLimiting;
+using Diyarak.Market.Application.Contractors;
+
+namespace Diyarak.Api.Moderation;
+
+/// <summary>Reports on contractors, and what moderators do about them (ADR-0194).</summary>
+internal static class ContractorModerationEndpoints
+{
+    /// <summary>Shares the per-client report limit with listings, reviews and contractors.</summary>
+    internal static void MapContractorReportEndpoint(this IEndpointRouteBuilder endpoints) =>
+        endpoints
+            .MapPost("/api/market/public/contractors/{contractorId}/reports", ReportAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy)
+            .WithTags("Moderation").WithSummary("Report a contractor").WithName("ReportContractor");
+
+    internal static void MapContractorModerationEndpoints(this RouteGroupBuilder group)
+    {
+        group.MapGet("/contractors", ListAsync).WithTags("Moderation").WithSummary("List reported, suspended or published contractors").WithName("ListContractorsForModeration");
+        group.MapPost("/contractors/{contractorId}/suspend", (Guid contractorId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Take a contractor down").WithName("SuspendContractor");
+        group.MapPost("/contractors/{contractorId}/keep-suspended", (Guid contractorId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.KeepSuspended, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Keep a contractor down with a new reason").WithName("KeepContractorSuspended");
+        group.MapPost("/contractors/{contractorId}/reinstate", (Guid contractorId, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a contractor again").WithName("ReinstateContractor");
+        group.MapPost("/contractors/{contractorId}/dismiss-reports", (Guid contractorId, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a contractor").WithName("DismissContractorReports");
+    }
+
+    private static async Task<IResult> ReportAsync(
+        string contractorId,
+        ModerationEndpointRouteBuilderExtensions.ReportRequest? request,
+        ReportContractorUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Guid.TryParse(contractorId, out Guid parsedContractorId) ||
+            request is null ||
+            !Enum.TryParse(request.Reason, ignoreCase: false, out ContractorReportReason reason) ||
+            !Enum.IsDefined(reason))
+        {
+            return ErrorResultMapper.ToProblemResult(ContractorModerationErrors.InvalidRequest, httpContext);
+        }
+
+        Result<Guid> result = await useCase.ExecuteAsync(parsedContractorId, reason, request.Comment, cancellationToken);
+
+        return result.IsSuccess
+            ? Results.Accepted(value: new ModerationEndpointRouteBuilderExtensions.ReportResponse(result.Value))
+            : ErrorResultMapper.ToProblemResult(
+                result.Error,
+                httpContext,
+                result.Error == ContractorModerationErrors.TooManyReports ? StatusCodes.Status429TooManyRequests : null);
+    }
+
+    private static async Task<IResult> ListAsync(
+        ListContractorsForModerationUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken,
+        string show = nameof(ContractorModerationFilter.Reported),
+        int page = 1)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Enum.TryParse(show, ignoreCase: true, out ContractorModerationFilter filter))
+            return ErrorResultMapper.ToProblemResult(ContractorModerationErrors.InvalidRequest, httpContext);
+
+        Result<ContractorModerationPage> result = await useCase.ExecuteAsync(filter, page, cancellationToken);
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        return Results.Ok(new ContractorsResponse(
+            [.. result.Value.Items.Select(item => new ContractorResponse(
+                item.Contractor.Id,
+                item.Contractor.Name,
+                item.Contractor.Description,
+                item.Contractor.Governorate,
+                item.Contractor.District,
+                item.Contractor.Specialty.ToString(),
+                item.Contractor.Phone,
+                item.Contractor.IsPublished,
+                item.Contractor.SuspensionReason,
+                item.Contractor.ReviewRequestedAt,
+                item.Contractor.CreatedAt,
+                item.ReportCount,
+                [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
+                    report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
+            page,
+            result.Value.HasMore));
+    }
+
+    private static async Task<IResult> ModerateAsync(
+        Guid contractorId,
+        ContractorModerationAction action,
+        string? note,
+        IAuthenticatedActorAccessor actor,
+        ModerateContractorUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(contractorId, actor.GetRequiredUserId(), action, note, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    private sealed record ContractorResponse(
+        Guid ContractorId,
+        string Name,
+        string? Description,
+        string Governorate,
+        string? District,
+        string Specialty,
+        string Phone,
+        bool IsPublished,
+        string? SuspensionReason,
+        DateTimeOffset? ReviewRequestedAt,
+        DateTimeOffset CreatedAt,
+        int ReportCount,
+        IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
+
+    private sealed record ContractorsResponse(IReadOnlyList<ContractorResponse> Items, int Page, bool HasMore);
+}

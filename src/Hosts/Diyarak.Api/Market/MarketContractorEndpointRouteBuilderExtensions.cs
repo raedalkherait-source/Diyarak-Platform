@@ -16,6 +16,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile").WithName("CreateContractor");
         endpoints.MapPut("/api/market/contractor/{contractorId}", UpdateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Update a contractor profile").WithName("UpdateContractor");
         endpoints.MapPut("/api/market/contractor/{contractorId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Publish or unpublish a contractor").WithName("ToggleContractorPublish");
+        endpoints.MapPost("/api/market/contractor/{contractorId}/review-request", RequestReviewAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Ask moderators to look at a suspended profile again").WithName("RequestContractorReview");
         endpoints.MapDelete("/api/market/contractor/{contractorId}", DeleteAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Delete a contractor profile").WithName("DeleteContractor");
 
         return endpoints;
@@ -134,6 +135,17 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
+    internal static async Task<IResult> RequestReviewAsync(
+        Guid contractorId,
+        HttpContext httpContext,
+        IAuthenticatedActorAccessor actorAccessor,
+        RequestContractorReviewUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), contractorId, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
     internal static async Task<IResult> DeleteAsync(
         Guid contractorId,
         HttpContext httpContext,
@@ -168,6 +180,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         specialty = c.Specialty.ToString(),
         phone = c.Phone,
         isPublished = c.IsPublished,
+        suspensionReason = c.SuspensionReason,
+        reviewRequestedAt = c.ReviewRequestedAt,
         version = c.Version,
     };
 

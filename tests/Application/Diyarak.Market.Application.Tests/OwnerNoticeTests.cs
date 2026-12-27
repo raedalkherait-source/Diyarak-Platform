@@ -18,6 +18,7 @@ public sealed class OwnerNoticeTests
     private readonly Agencies _agencies = new();
     private readonly Packages _packages = new();
     private readonly OffPlanProjectTests.InMemoryProjectRepo _projects = new();
+    private readonly ContractorTests.InMemoryContractorRepo _contractors = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly PaymentUseCaseTests.Orders _orders = new();
@@ -40,6 +41,8 @@ public sealed class OwnerNoticeTests
     [InlineData(null, OwnerNoticeKind.AgencyPackageRevoked, OwnerNoticeKind.AgencyPackageRevoked)]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked, null)]
     [InlineData(null, OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectSuspended)]
+    [InlineData(OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorKeptSuspended, OwnerNoticeKind.ContractorSuspended)]
+    [InlineData(OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorReinstated, null)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectSuspended)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated, null)]
     [InlineData(OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectReinstated, OwnerNoticeKind.ProjectReinstated)]
@@ -410,7 +413,7 @@ public sealed class OwnerNoticeTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _notifier, _timeProvider);
 
     [Theory]
     [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]

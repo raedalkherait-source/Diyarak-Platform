@@ -28,6 +28,8 @@ public static class ContractorErrors
     public static readonly Error NotFound = Error.NotFound("market.contractor.not_found", "Contractor not found.");
     public static readonly Error AlreadyExists = Error.Conflict("market.contractor.already_exists", "You already have a contractor profile.");
     public static readonly Error ConcurrentModification = Error.Conflict("market.contractor.concurrent_modification", "The profile was modified by another request.");
+    public static readonly Error Suspended = Error.Conflict("market.contractor.suspended", "Moderators took the profile down.");
+    public static readonly Error NotSuspended = Error.Conflict("market.contractor.not_suspended", "Moderators did not take the profile down.");
     public static readonly Error CannotDeletePublished = Error.Validation("market.contractor.cannot_delete_published", "Unpublish the profile before deleting.");
 }
 
@@ -124,6 +126,9 @@ public sealed class ToggleContractorPublishUseCase(IContractorRepository reposit
         if (contractor is null || contractor.OwnerUserId != userId)
             return Result.Failure<Contractor>(ContractorErrors.NotFound);
 
+        if (publish && contractor.SuspensionReason is not null)
+            return Result.Failure<Contractor>(ContractorErrors.Suspended);
+
         if (publish) contractor.Publish(); else contractor.Unpublish();
 
         if (!await repository.TrySaveAsync(contractor, expectedVersion, cancellationToken))
@@ -147,11 +152,38 @@ public sealed class DeleteContractorUseCase(IContractorRepository repository)
         if (contractor.IsPublished)
             return Result.Failure(ContractorErrors.CannotDeletePublished);
 
+        // Deleting it would drop the moderators' decision, and the same profile could be added again.
+        if (contractor.SuspensionReason is not null)
+            return Result.Failure(ContractorErrors.Suspended);
+
         // The version guards the check above: a profile published in the meantime is not deleted.
         if (!await repository.TryDeleteAsync(contractorId, contractor.Version, cancellationToken))
             return Result.Failure(ContractorErrors.ConcurrentModification);
 
         return Result.Success();
+    }
+}
+
+/// <summary>The owner of a suspended profile says that it is corrected, and asks moderators to look again (ADR-0194).</summary>
+public sealed class RequestContractorReviewUseCase(IContractorRepository repository, TimeProvider timeProvider)
+{
+    public async Task<Result> ExecuteAsync(Guid userId, Guid contractorId, CancellationToken cancellationToken = default)
+    {
+        Contractor? contractor = await repository.FindByIdAsync(contractorId, cancellationToken);
+        if (contractor is null || contractor.OwnerUserId != userId)
+            return Result.Failure(ContractorErrors.NotFound);
+
+        if (contractor.SuspensionReason is null)
+            return Result.Failure(ContractorErrors.NotSuspended);
+
+        if (contractor.ReviewRequestedAt is not null)
+            return Result.Success();
+
+        long expectedVersion = contractor.Version;
+        contractor.RequestReview(timeProvider.GetUtcNow());
+        return await repository.TrySaveAsync(contractor, expectedVersion, cancellationToken)
+            ? Result.Success()
+            : Result.Failure(ContractorErrors.ConcurrentModification);
     }
 }
 
