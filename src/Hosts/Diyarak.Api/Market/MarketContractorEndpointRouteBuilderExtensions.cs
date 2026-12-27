@@ -75,12 +75,13 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         GetMyContractorUseCase useCase,
         IPublisherPhoneLookup phones,
+        ContractorReviewPolicy review,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, review, cancellationToken));
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -89,6 +90,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         CreateContractorUseCase useCase,
         IPublisherPhoneLookup phones,
+        ContractorReviewPolicy review,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
@@ -102,7 +104,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Created($"/api/market/contractor/{result.Value.Id}", await ToManagementResponseAsync(result.Value, phones, cancellationToken));
+        return Results.Created($"/api/market/contractor/{result.Value.Id}", await ToManagementResponseAsync(result.Value, phones, review, cancellationToken));
     }
 
     internal static async Task<IResult> UpdateAsync(
@@ -112,6 +114,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         UpdateContractorUseCase useCase,
         IPublisherPhoneLookup phones,
+        ContractorReviewPolicy review,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
@@ -125,7 +128,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
 
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, command, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, review, cancellationToken));
     }
 
     internal static async Task<IResult> TogglePublishAsync(
@@ -135,12 +138,13 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         ToggleContractorPublishUseCase useCase,
         IPublisherPhoneLookup phones,
+        ContractorReviewPolicy review,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, request.Publish, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, review, cancellationToken));
     }
 
     internal static async Task<IResult> RequestReviewAsync(
@@ -202,7 +206,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     };
 
     private static async Task<object> ToManagementResponseAsync(
-        Contractor c, IPublisherPhoneLookup phones, CancellationToken cancellationToken) => new
+        Contractor c, IPublisherPhoneLookup phones, ContractorReviewPolicy review, CancellationToken cancellationToken) => new
         {
             id = c.Id,
             name = c.Name,
@@ -214,6 +218,9 @@ public static class MarketContractorEndpointRouteBuilderExtensions
             isPhoneConfirmed = await ContractorPhone.IsConfirmedAsync(c, phones, cancellationToken),
             isPublished = c.IsPublished,
             suspensionReason = c.SuspensionReason,
+            isAwaitingApproval = c.IsAwaitingApproval,
+            rejectionReason = c.RejectionReason,
+            needsReview = review.RequiresReview(c),
             reviewRequestedAt = c.ReviewRequestedAt,
             version = c.Version,
         };

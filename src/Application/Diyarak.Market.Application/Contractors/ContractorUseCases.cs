@@ -112,6 +112,10 @@ public sealed class UpdateContractorUseCase(IContractorRepository repository, IP
         if (contractor.IsPublished && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
             contractor.Unpublish();
 
+        // Nor could moderators publish it with that number: the owner sends it again after confirming.
+        if (contractor.IsAwaitingApproval && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
+            contractor.WithdrawFromReview();
+
         if (!await repository.TrySaveAsync(contractor, expectedVersion, cancellationToken))
             return Result.Failure<Contractor>(ContractorErrors.ConcurrentModification);
 
@@ -119,7 +123,15 @@ public sealed class UpdateContractorUseCase(IContractorRepository repository, IP
     }
 }
 
-public sealed class ToggleContractorPublishUseCase(IContractorRepository repository, IPublisherPhoneLookup phones)
+/// <summary>
+/// Publishes a profile, or sends it to moderators first (ADR-0202); and takes it back, from the public or
+/// from the moderators.
+/// </summary>
+public sealed class ToggleContractorPublishUseCase(
+    IContractorRepository repository,
+    IPublisherPhoneLookup phones,
+    ContractorReviewPolicy review,
+    TimeProvider timeProvider)
 {
     public async Task<Result<Contractor>> ExecuteAsync(
         Guid userId,
@@ -138,7 +150,18 @@ public sealed class ToggleContractorPublishUseCase(IContractorRepository reposit
         if (publish && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
             return Result.Failure<Contractor>(ContractorErrors.PhoneNotConfirmed);
 
-        if (publish) contractor.Publish(); else contractor.Unpublish();
+        // Sent already, for example by a second press or from another page.
+        if (publish && contractor.IsAwaitingApproval)
+            return Result.Failure<Contractor>(ContractorErrors.ConcurrentModification);
+
+        if (!publish && contractor.IsAwaitingApproval)
+            contractor.WithdrawFromReview();
+        else if (!publish)
+            contractor.Unpublish();
+        else if (review.RequiresReview(contractor))
+            contractor.SubmitForReview(timeProvider.GetUtcNow());
+        else
+            contractor.Publish();
 
         if (!await repository.TrySaveAsync(contractor, expectedVersion, cancellationToken))
             return Result.Failure<Contractor>(ContractorErrors.ConcurrentModification);

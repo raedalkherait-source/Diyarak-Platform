@@ -487,10 +487,10 @@ function contractorChanged(): void {
 
 export async function toggleContractorPublish(contractorId: string, expectedVersion: number, publish: boolean): Promise<void> {
   if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
-  const result = await managementFetch(`/api/market/contractor/${contractorId}/publish`, { method: "PUT", json: { version: expectedVersion, publish } });
+  const result = await managementFetch<{ isAwaitingApproval: boolean }>(`/api/market/contractor/${contractorId}/publish`, { method: "PUT", json: { version: expectedVersion, publish } });
   contractorChanged();
   if (!result.ok) failedTo("/my/contractor", result);
-  redirect(`/my/contractor?notice=${publish ? "published" : "unpublished"}`);
+  redirect(`/my/contractor?notice=${!publish ? "unpublished" : result.value.isAwaitingApproval ? "submitted" : "published"}`);
 }
 
 /** Sends a code to the number on the profile (ADR-0195). */

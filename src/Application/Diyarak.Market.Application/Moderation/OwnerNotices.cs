@@ -77,6 +77,12 @@ public enum OwnerNoticeKind
 
     /// <summary>Moderators show the agency again (ADR-0196).</summary>
     AgencyReinstated = 25,
+
+    /// <summary>The contractor profile its owner sent for review is now public (ADR-0202).</summary>
+    ContractorApproved = 26,
+
+    /// <summary>The contractor profile its owner sent for review is a draft again, with a reason (ADR-0202).</summary>
+    ContractorRejected = 27,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
@@ -125,7 +131,7 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.ProjectSuspended or OwnerNoticeKind.ProjectKeptSuspended
             or OwnerNoticeKind.ProjectReinstated or OwnerNoticeKind.ProjectApproved or OwnerNoticeKind.ProjectRejected => OwnerNoticeSubject.Project,
         OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended
-            or OwnerNoticeKind.ContractorReinstated => OwnerNoticeSubject.Contractor,
+            or OwnerNoticeKind.ContractorReinstated or OwnerNoticeKind.ContractorApproved or OwnerNoticeKind.ContractorRejected => OwnerNoticeSubject.Contractor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -244,7 +250,8 @@ public static class OwnerNoticeRules
         return kind switch
         {
             OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended => contractor.SuspensionReason is not null,
-            OwnerNoticeKind.ContractorReinstated => contractor.IsPublished,
+            OwnerNoticeKind.ContractorReinstated or OwnerNoticeKind.ContractorApproved => contractor.IsPublished,
+            OwnerNoticeKind.ContractorRejected => contractor.RejectionReason is not null,
             _ => false,
         };
     }

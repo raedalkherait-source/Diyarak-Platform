@@ -21,6 +21,8 @@ interface ModerationContractor {
   phone: string;
   isPublished: boolean;
   suspensionReason: string | null;
+  /** A draft that waits for its first publication (ADR-0202). */
+  isAwaitingApproval: boolean;
   reviewRequestedAt: string | null;
   createdAt: string;
   reportCount: number;
@@ -47,7 +49,7 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
         </p>
         {contractor.suspensionReason ? <p className="warning">السبب: {contractor.suspensionReason}</p> : null}
         {contractor.reviewRequestedAt ? (
-          <p><strong>طلب المقاول المراجعة</strong> · <time dateTime={contractor.reviewRequestedAt}>{dateFormat.format(new Date(contractor.reviewRequestedAt))}</time></p>
+          <p><strong>{contractor.isAwaitingApproval ? "أُرسل للموافقة على نشره" : "طلب المقاول المراجعة"}</strong> · <time dateTime={contractor.reviewRequestedAt}>{dateFormat.format(new Date(contractor.reviewRequestedAt))}</time></p>
         ) : null}
         {contractor.description ? <p className="project-description">{contractor.description}</p> : null}
         {contractor.reportCount > 0 ? (
@@ -82,17 +84,17 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
         ) : (
           <>
             <ActionForm action={decide}>
-              <button className="button" type="submit" name="action" value="reinstate">
-                إعادة النشر
+              <button className="button" type="submit" name="action" value={contractor.isAwaitingApproval ? "approve" : "reinstate"}>
+                {contractor.isAwaitingApproval ? "الموافقة والنشر" : "إعادة النشر"}
               </button>
             </ActionForm>
             <ActionForm action={decide} className="suspend-form">
               <label className="field">
-                ما الذي ما زال خطأ؟ (يظهر للمقاول)
+                {contractor.isAwaitingApproval ? "سبب الرفض (يظهر للمقاول)" : "ما الذي ما زال خطأ؟ (يظهر للمقاول)"}
                 <input name="note" required maxLength={500} />
               </label>
-              <button className="button secondary" type="submit" name="action" value="keep-suspended">
-                إبقاء الملف موقوفاً
+              <button className="button secondary" type="submit" name="action" value={contractor.isAwaitingApproval ? "reject" : "keep-suspended"}>
+                {contractor.isAwaitingApproval ? "رفض النشر" : "إبقاء الملف موقوفاً"}
               </button>
             </ActionForm>
           </>
@@ -114,12 +116,12 @@ function ContractorSection({ id, title, contractors }: { id: string; title: stri
   );
 }
 
-/** Contractors for moderators: reported, taken down, and all published ones (ADR-0194). */
+/** Contractors for moderators: waiting for approval, reported, taken down, and all published ones (ADR-0194, ADR-0202). */
 export default async function ContractorModerationPage({ searchParams }: Props) {
   const current = moderationLogPage((await firstParams(searchParams)).page);
   const load = (show: string, page = 1) =>
     managementFetch<Contractors>(`/api/moderation/contractors?show=${show}&page=${page}`, { allowForbidden: true });
-  const [published, reported, suspended] = await Promise.all([load("published", current), load("reported"), load("suspended")]);
+  const [published, pending, reported, suspended] = await Promise.all([load("published", current), load("pending"), load("reported"), load("suspended")]);
 
   if (!published.ok && published.status === 403) {
     return (
@@ -139,9 +141,10 @@ export default async function ContractorModerationPage({ searchParams }: Props) 
       <p className="notice">
         الملف الموقوف يختفي من الموقع فوراً، ولا يستطيع المقاول نشره من جديد. تُسجَّل قراراتك في <Link href="/admin/log">سجل المراجعة</Link>.
       </p>
-      {!published.ok || !reported.ok || !suspended.ok ? (
+      {!published.ok || !pending.ok || !reported.ok || !suspended.ok ? (
         <div className="form-error" role="alert">تعذّر تحميل بعض الملفات. حاول مرة أخرى بعد قليل.</div>
       ) : null}
+      {current === 1 && pending.ok ? <ContractorSection id="pending" title="بانتظار الموافقة على النشر" contractors={pending.value} /> : null}
       {current === 1 && reported.ok ? <ContractorSection id="reported" title="ملفات مبلّغ عنها" contractors={reported.value} /> : null}
       {current === 1 && suspended.ok ? <ContractorSection id="suspended" title="ملفات موقوفة" contractors={suspended.value} /> : null}
       {published.ok ? (

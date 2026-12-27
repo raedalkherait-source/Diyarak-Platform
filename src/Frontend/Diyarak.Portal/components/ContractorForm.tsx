@@ -20,7 +20,12 @@ export interface OwnerContractor {
   isPhoneConfirmed: boolean;
   /** Why moderators took it down, or null (ADR-0194). */
   suspensionReason: string | null;
-  /** When the owner asked for another look, or null. */
+  /** A draft that waits for moderators before its first publication (ADR-0202). */
+  isAwaitingApproval: boolean;
+  rejectionReason: string | null;
+  /** Whether publishing sends it to moderators first. */
+  needsReview: boolean;
+  /** When the owner asked for a decision, or null. */
   reviewRequestedAt: string | null;
   version: number;
 }

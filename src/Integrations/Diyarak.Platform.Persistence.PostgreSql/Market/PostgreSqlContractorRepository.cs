@@ -122,6 +122,8 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         IsPublished = c.IsPublished,
         PhoneConfirmedByCode = c.PhoneConfirmedByCode,
         SuspensionReason = c.SuspensionReason,
+        RejectionReason = c.RejectionReason,
+        WasPublished = c.WasPublished,
         ReviewRequestedAt = c.ReviewRequestedAt,
         CreatedAt = c.CreatedAt,
     };
@@ -133,5 +135,6 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
             r.Governorate, r.District,
             (ContractorSpecialty)r.Specialty,
             r.Phone, r.IsPublished, r.CreatedAt,
-            r.SuspensionReason, r.ReviewRequestedAt, r.PhoneConfirmedByCode);
+            r.SuspensionReason, r.ReviewRequestedAt, r.PhoneConfirmedByCode,
+            r.RejectionReason, r.WasPublished);
 }

@@ -142,4 +142,40 @@ public sealed class ContractorTests
         Assert.Equal(ContractorSpecialty.Electrical, c.Specialty);
         Assert.Equal("+963922111222", c.Phone);
     }
+
+    [Fact]
+    public void Only_a_draft_never_published_waits_for_moderators()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Contractor profile = Contractor.Create(
+            Guid.NewGuid(), Guid.NewGuid(), "ورشة", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111", now);
+
+        Assert.Throws<InvalidOperationException>(profile.Approve);
+        Assert.Throws<InvalidOperationException>(() => profile.Reject("سبب"));
+        Assert.Throws<InvalidOperationException>(profile.WithdrawFromReview);
+
+        profile.SubmitForReview(now);
+        Assert.True(profile.IsAwaitingApproval);
+        Assert.Throws<InvalidOperationException>(profile.Publish);
+        Assert.Throws<InvalidOperationException>(() => profile.SubmitForReview(now));
+        Assert.Throws<ArgumentException>(() => profile.Reject(" "));
+
+        profile.Reject(" الاسم غير صحيح ");
+        Assert.Equal(("الاسم غير صحيح", false), (profile.RejectionReason, profile.IsAwaitingApproval));
+
+        profile.SubmitForReview(now);
+        Assert.Null(profile.RejectionReason);
+        profile.Approve();
+        Assert.Equal((true, true, false), (profile.IsPublished, profile.WasPublished, profile.IsAwaitingApproval));
+
+        profile.Unpublish();
+        Assert.Throws<InvalidOperationException>(() => profile.SubmitForReview(now));
+
+        // A suspended profile that waits for another look does not wait for its first publication.
+        profile.Publish();
+        profile.Suspend("سبب");
+        profile.RequestReview(now);
+        Assert.False(profile.IsAwaitingApproval);
+        Assert.Throws<InvalidOperationException>(profile.Approve);
+    }
 }

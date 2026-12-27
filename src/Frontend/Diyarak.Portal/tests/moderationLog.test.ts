@@ -23,7 +23,7 @@ describe("moderation log labels", () => {
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
       "reviewReportsDismissed", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
       "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
-      "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
+      "contractorApproved", "contractorRejected", "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
       "projectSuspended", "projectApproved", "projectRejected", "projectKeptSuspended", "projectReinstated", "projectReportsDismissed",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());

@@ -61,7 +61,19 @@ public sealed class Contractor : AggregateRoot<Guid>
     /// <summary>Why moderators took the profile down (ADR-0194); <see langword="null"/> unless they did.</summary>
     public string? SuspensionReason { get; private set; }
 
-    /// <summary>When the owner said that the suspended profile is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    /// <summary>Whether visitors could ever see it. Only the first publication can wait for moderators.</summary>
+    public bool WasPublished { get; private set; }
+
+    /// <summary>Why moderators did not agree to publish the draft; <see langword="null"/> once it is sent again.</summary>
+    public string? RejectionReason { get; private set; }
+
+    /// <summary>Whether the draft waits for moderators before its first publication (ADR-0202).</summary>
+    public bool IsAwaitingApproval => ReviewRequestedAt is not null && SuspensionReason is null;
+
+    /// <summary>
+    /// When the owner sent the draft to moderators, or said that the suspended profile is corrected;
+    /// <see langword="null"/> unless it waits for an answer.
+    /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -96,13 +108,17 @@ public sealed class Contractor : AggregateRoot<Guid>
         DateTimeOffset createdAt,
         string? suspensionReason = null,
         DateTimeOffset? reviewRequestedAt = null,
-        bool phoneConfirmedByCode = false)
+        bool phoneConfirmedByCode = false,
+        string? rejectionReason = null,
+        bool wasPublished = false)
     {
         var contractor = new Contractor(id, ownerUserId, version)
         {
             SuspensionReason = suspensionReason,
             ReviewRequestedAt = reviewRequestedAt,
             PhoneConfirmedByCode = phoneConfirmedByCode,
+            RejectionReason = rejectionReason,
+            WasPublished = wasPublished || isPublished || suspensionReason is not null,
             CreatedAt = createdAt,
             IsPublished = isPublished,
         };
@@ -131,7 +147,57 @@ public sealed class Contractor : AggregateRoot<Guid>
         if (SuspensionReason is not null)
             throw new InvalidOperationException("Moderators took the profile down.");
 
+        if (ReviewRequestedAt is not null)
+            throw new InvalidOperationException("The profile waits for moderators.");
+
+        MakePublic();
+    }
+
+    /// <summary>Sends the draft to moderators, who decide on its first publication.</summary>
+    public void SubmitForReview(DateTimeOffset submittedAt)
+    {
+        if (WasPublished || ReviewRequestedAt is not null)
+            throw new InvalidOperationException("Only a draft that was never published waits for moderators.");
+
+        ReviewRequestedAt = submittedAt;
+        RejectionReason = null;
+    }
+
+    /// <summary>The draft is taken back before moderators decide.</summary>
+    public void WithdrawFromReview()
+    {
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>Moderators agree, and the profile is published.</summary>
+    public void Approve()
+    {
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+        MakePublic();
+    }
+
+    /// <summary>Moderators do not agree. The profile is a draft again, and its owner reads why.</summary>
+    public void Reject(string reason)
+    {
+        string kept = CheckedReason(reason);
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+        RejectionReason = kept;
+    }
+
+    private void MakePublic()
+    {
         IsPublished = true;
+        WasPublished = true;
+        RejectionReason = null;
+    }
+
+    private void EnsureAwaitingApproval()
+    {
+        if (!IsAwaitingApproval)
+            throw new InvalidOperationException("The profile does not wait for moderators.");
     }
 
     public void Unpublish() => IsPublished = false;
