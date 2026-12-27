@@ -19,7 +19,7 @@ const managementFetch = vi.fn(async (path: string) => {
 });
 
 vi.mock("@/lib/managementApi", () => ({ managementFetch }));
-vi.mock("@/app/my/actions", () => ({ logout: async () => {}, logoutEverywhere: async () => {} }));
+vi.mock("@/app/my/actions", () => ({ logout: async () => {} }));
 
 const { default: MyListingsPage } = await import("@/app/my/page");
 

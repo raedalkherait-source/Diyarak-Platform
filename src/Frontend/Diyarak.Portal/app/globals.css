@@ -727,6 +727,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .my-title .toolbar { flex-basis: 100%; flex-wrap: wrap; }
   .my-title .toolbar .button { display: inline-flex; align-items: center; padding: 6px 12px; min-height: 44px; font-size: 0.9rem; }
 }
+/* It opens at the end of the line of buttons, where its longest name has room on every phone. */
+.my-title .toolbar { position: relative; }
+.more-menu > summary { list-style: none; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu > summary::after { content: "▾"; margin-right: 6px; }
+.more-menu[open] > summary::after { content: "▴"; }
+.more-menu-items { position: absolute; top: 100%; left: 0; z-index: 90; margin-top: 6px; min-width: 200px; padding: 6px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+.my-title .toolbar .more-menu-items a, .my-title .toolbar .more-menu-items button { display: block; width: 100%; min-height: 44px; padding: 10px 16px; border: 0; background: none; color: var(--text); font: inherit; line-height: 24px; text-align: right; text-decoration: none; cursor: pointer; }
+.my-title .toolbar .more-menu-items a:hover, .my-title .toolbar .more-menu-items button:hover { background: var(--bg); }
+.more-menu-items form { margin: 0; border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .dashboard-stats { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 8px; }
+  .dash-stat { padding: 8px 4px; }
+  .dash-stat-number { font-size: 1.3rem; }
+  .dash-stat-label { display: block; line-height: 1.3; }
+}
 .my-search input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .quota-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .pagination-place { align-self: center; }

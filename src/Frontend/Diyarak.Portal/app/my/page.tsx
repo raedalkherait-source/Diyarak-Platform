@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { logout, logoutEverywhere } from "./actions";
+import { logout } from "./actions";
 import { ChooseAll } from "@/components/ChooseAll";
 import { bulkResultText } from "@/lib/bulkListings";
 import { formatPrice } from "@/lib/format";
@@ -11,6 +11,7 @@ import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
 import { ownerListingStatusLabel } from "@/lib/status";
+import { MoreMenu } from "@/components/MoreMenu";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
 
 export const metadata: Metadata = { title: "إعلاناتي", robots: { index: false } };
@@ -84,18 +85,17 @@ export default async function MyListingsPage({ searchParams }: Props) {
           <Link className="button" href="/my/new">+ إعلان جديد</Link>
           <Link className="button secondary" href="/my/favorites">المفضلة</Link>
           <Link className="button secondary" href="/my/searches">عمليات البحث المحفوظة</Link>
-          <Link className="button secondary" href="/my/agency">مكتبي العقاري</Link>
-          <Link className="button secondary" href="/my/import">استيراد من Excel</Link>
-          <Link className="button secondary" href="/my/projects">مشاريع على المخطط</Link>
-          <Link className="button secondary" href="/my/contractor">ملف المقاول</Link>
           {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة</Link> : null}
-          <Link className="button secondary" href="/my/settings">⚙ الإعدادات</Link>
-          <ActionForm action={logout}>
-            <button className="button secondary" type="submit">تسجيل الخروج</button>
-          </ActionForm>
-          <ActionForm action={logoutEverywhere}>
-            <button className="button secondary" type="submit">الخروج من كل الأجهزة</button>
-          </ActionForm>
+          <MoreMenu>
+            <Link href="/my/agency">مكتبي العقاري</Link>
+            <Link href="/my/import">استيراد من Excel</Link>
+            <Link href="/my/projects">مشاريع على المخطط</Link>
+            <Link href="/my/contractor">ملف المقاول</Link>
+            <Link href="/my/settings">الإعدادات</Link>
+            <ActionForm action={logout}>
+              <button type="submit">تسجيل الخروج</button>
+            </ActionForm>
+          </MoreMenu>
         </div>
       </div>
 
