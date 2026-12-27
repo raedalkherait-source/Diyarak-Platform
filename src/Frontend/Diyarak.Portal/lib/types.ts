@@ -15,6 +15,8 @@ export interface PublicListing {
   listingId: string;
   context: { publishingRole: PublishingRole; transactionIntent: TransactionIntent };
   headline: string;
+  /** Only in the answer about one listing, and only if the publisher wrote one (ADR-0218). */
+  description?: string;
   price: { isOnRequest: boolean; amount: number | null; currency: string | null };
   property: {
     category: string;

@@ -77,6 +77,7 @@ public sealed class AccountExportEndpointTests
                 null,
                 null,
                 "بيت للبيع",
+                "قريب من السوق",
                 null,
                 null,
                 null,

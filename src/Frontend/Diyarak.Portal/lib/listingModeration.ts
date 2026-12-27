@@ -54,6 +54,7 @@ const listingChangeLabels: Record<string, string> = {
   Headline: "العنوان",
   Offer: "نوع العرض أو صفة المعلن",
   Photos: "صور جديدة",
+  Description: "الوصف",
   Property: "نوع العقار أو موقعه أو وضعه القانوني",
 };
 
@@ -69,6 +70,7 @@ export interface ModerationListingDetail {
   photos: { photoId: string; position: number; url: string }[];
   history: ModerationLogItem[];
   changes: ListingChanges | null;
+  description: string | null;
 }
 
 /** How many suspended listings wait for the review their owner asked for. */

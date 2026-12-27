@@ -6,7 +6,11 @@ import type { FormValues } from "@/lib/listingForm";
  */
 
 export type EditForm = "edit" | "property";
-export type SaveResult = "saved" | "refused" | "leaving";
+export interface SaveResult {
+  result: "saved" | "refused" | "leaving";
+  /** The version of what was saved, if there was anything to save. */
+  version?: number;
+}
 
 interface KeptEdits {
   /** What was saved when it was typed. Once something else is saved, the edits no longer fit. */
@@ -52,15 +56,15 @@ export function forgetEdits(listingId: string, form: EditForm): void {
 
 const savers = new Map<string, () => Promise<SaveResult>>();
 
-/** Lets the publish button save the property's form first. Returns how to take it back. */
-export function offerSave(listingId: string, save: () => Promise<SaveResult>): () => void {
-  savers.set(listingId, save);
+/** Lets the publish button save this form first. Returns how to take it back. */
+export function offerSave(listingId: string, form: EditForm, save: () => Promise<SaveResult>): () => void {
+  savers.set(key(listingId, form), save);
   return () => {
-    if (savers.get(listingId) === save) savers.delete(listingId);
+    if (savers.get(key(listingId, form)) === save) savers.delete(key(listingId, form));
   };
 }
 
-/** Saves what is typed in the property's form, if anything. */
-export async function saveEdits(listingId: string): Promise<SaveResult> {
-  return (await savers.get(listingId)?.()) ?? "saved";
+/** Saves what is typed in this form, if anything. */
+export async function saveEdits(listingId: string, form: EditForm): Promise<SaveResult> {
+  return (await savers.get(key(listingId, form))?.()) ?? { result: "saved" };
 }

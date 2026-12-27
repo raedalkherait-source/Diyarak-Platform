@@ -165,6 +165,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             (PublishingRole?)listing.PublishingRole,
             (TransactionIntent?)listing.TransactionIntent,
             listing.Headline,
+            listing.Description,
             listing.PriceIsOnRequest,
             listing.PriceAmount,
             listing.PriceCurrency,

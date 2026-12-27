@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { publicPhotoWidths } from "@/lib/photoPreview";
-import { isIndexableSearch, breadcrumbStructuredData, linkPreviewPhoto, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
+import { isIndexableSearch, textStart, breadcrumbStructuredData, linkPreviewPhoto, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
 import type { PublicListing } from "@/lib/types";
 
 describe("isIndexableSearch", () => {
@@ -99,6 +99,12 @@ describe("previews of shared listings", () => {
     expect(linkPreviewPhoto(listing)).toBe("/media/listings/a/photos/b?w=1080");
     expect(publicPhotoWidths).toContain(1080);
     expect(linkPreviewPhoto({ ...listing, photos: [] })).toBeNull();
+  });
+
+  it("end the publisher's words between two of them", () => {
+    expect(textStart("مع مصعد.\n\nقريبة من السوق.", 40)).toBe("مع مصعد. قريبة من السوق.");
+    expect(textStart("مع مصعد وشرفة", 10)).toBe("مع مصعد…");
+    expect(textStart("شقة😀😀", 4)).toBe("شقة…");
   });
 
   it("are used by the listing page", () => {

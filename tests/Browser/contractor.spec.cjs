@@ -54,6 +54,8 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await expect(card.getByText("2 صور")).toBeVisible();
   await card.locator(".contractor-cover").click();
   await page.waitForURL(`**/contractors/${id}`);
+  // The address can change before the page has: opening the next one then would interrupt it.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 
   await page.goto("/my/contractor");
   const hide = page.locator("form", { hasText: "إلغاء النشر" });

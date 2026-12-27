@@ -131,8 +131,8 @@ describe("moderation links", () => {
 describe("changes after publication (ADR-0204)", () => {
   it("are named in the order of the API", () => {
     const at = "2026-12-27T09:30:15Z";
-    expect(changesText({ what: ["Headline", "Offer", "Photos", "Property"], previousHeadline: null, firstAt: at, lastAt: at })).toBe(
-      "العنوان، نوع العرض أو صفة المعلن، صور جديدة، نوع العقار أو موقعه أو وضعه القانوني",
+    expect(changesText({ what: ["Headline", "Offer", "Photos", "Property", "Description"], previousHeadline: null, firstAt: at, lastAt: at })).toBe(
+      "العنوان، نوع العرض أو صفة المعلن، صور جديدة، نوع العقار أو موقعه أو وضعه القانوني، الوصف",
     );
   });
 });

@@ -13,12 +13,15 @@ public sealed record UpdateListingPatch(
     bool UpdateAvailableFromDate,
     ListingAvailableFromDate? AvailableFromDate,
     bool UpdateContact = false,
-    ListingContactOptions? Contact = null)
+    ListingContactOptions? Contact = null,
+    bool UpdateDescription = false,
+    ListingDescription? Description = null)
 {
     public bool HasChanges =>
         UpdateContext ||
         UpdateHeadline ||
         UpdatePrice ||
         UpdateAvailableFromDate ||
-        UpdateContact;
+        UpdateContact ||
+        UpdateDescription;
 }

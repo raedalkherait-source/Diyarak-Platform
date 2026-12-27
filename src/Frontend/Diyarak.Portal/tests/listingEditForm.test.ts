@@ -33,6 +33,19 @@ describe("parseListingEditForm", () => {
     expect(result.edit.context).toEqual({ publishingRole: "Owner", transactionIntent: "Sell" });
   });
 
+  it("takes a description as it was typed, and none for an empty field", () => {
+    const of = (description: string) => {
+      const result = parseListingEditForm(form({ ...validEdit, description }));
+      return result.ok ? result.edit.description : result.errors.description;
+    };
+    expect(of(" مع مصعد\r\n\r\nوشرفة ")).toBe("مع مصعد\n\nوشرفة");
+    expect(of("فقرة\n\n \n\t\n\nفقرة")).toBe("فقرة\n\nفقرة");
+    expect(of(" \r\n ")).toBeNull();
+    // A line break counts once, as in the field and in the domain.
+    expect(of("ش\r\n".repeat(1499) + "شش")).toHaveLength(3000);
+    expect(of("ش".repeat(3001))).toContain("3000 حرف");
+  });
+
   it("supports on-request pricing", () => {
     const result = parseListingEditForm(form({ ...validEdit, priceMode: "onRequest" }));
     expect(result.ok).toBe(true);

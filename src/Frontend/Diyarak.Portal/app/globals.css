@@ -847,7 +847,7 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .narrow-form { max-width: 600px; }
 
 /* Project description */
-.project-description { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.8; }
+.project-description, .listing-description { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.8; }
 
 /* Reviews */
 .reviews-section { margin-top: 2rem; }

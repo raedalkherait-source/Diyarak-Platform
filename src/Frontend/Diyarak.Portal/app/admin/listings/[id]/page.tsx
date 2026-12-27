@@ -119,6 +119,13 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
         )}
       </section>
 
+      {detail.description ? (
+        <section className="panel">
+          <h2>الوصف</h2>
+          <p className="listing-description" dir="auto">{detail.description}</p>
+        </section>
+      ) : null}
+
       <section className="panel">
         <h2>تفاصيل العقار</h2>
         {property === null ? <p className="notice">العقار المرتبط بهذا الإعلان غير موجود.</p> : null}

@@ -25,7 +25,7 @@ internal sealed class MarketListingChangeRecordConfiguration
         builder.ToTable(
             "listing_changes",
             "market",
-            tableBuilder => tableBuilder.HasCheckConstraint("ck_market_listing_changes_what", "what BETWEEN 1 AND 15"));
+            tableBuilder => tableBuilder.HasCheckConstraint("ck_market_listing_changes_what", "what BETWEEN 1 AND 31"));
         builder.HasKey(record => record.ListingId).HasName("pk_market_listing_changes");
         builder.HasOne<MarketListingRecord>()
             .WithOne()

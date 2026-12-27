@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Text.Json.Serialization;
 using Diyarak.Market.Application.Agencies;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;
@@ -177,7 +178,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         if (HttpMethods.IsHead(httpContext.Request.Method))
             return Results.Ok();
 
-        return Results.Ok(ToResponse(result.Value, agency));
+        return Results.Ok(ToResponse(result.Value, agency) with { Description = result.Value.Listing.Description?.Value });
     }
 
     internal static async Task<IResult> GetClosureAsync(
@@ -997,7 +998,12 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         MarketListingPhotoEndpointRouteBuilderExtensions.PublicListingPhotoResponse[] Photos,
         PublicMarketListingContactOptionsResponse? Contact,
         PublicListingAgencyResponse? Agency = null,
-        bool Featured = false);
+        bool Featured = false)
+    {
+        /// <summary>Only in the answer about one listing, so that lists stay small (ADR-0218).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Description { get; init; }
+    }
 
     /// <summary>What stays public of a sold or rented listing (ADR-0113).</summary>
     internal sealed record PublicListingClosureResponse(

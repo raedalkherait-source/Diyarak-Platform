@@ -46,6 +46,7 @@ const columns: Record<string, TemplateColumn> = {
   isOnRequest: { example: "لا", width: 17, choices: yesOrNo },
   allowCalls: { example: "نعم", width: 10, choices: yesOrNo },
   allowWhatsApp: { example: "نعم", width: 10, choices: yesOrNo },
+  description: { example: "مثال: البناء حديث، مع مصعد وموقف سيارة، وقريب من المدارس.", width: 60, length: [1, 3000] },
 };
 
 const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';

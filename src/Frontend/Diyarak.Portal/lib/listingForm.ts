@@ -19,6 +19,8 @@ export interface ListingDraft {
   listing: {
     context: { publishingRole: string; transactionIntent: string };
     headline: string;
+    /** In the publisher's own words (ADR-0218). */
+    description: string | null;
     price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string };
     contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   };
@@ -31,9 +33,12 @@ export type ParseResult =
 const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "legalTitleType",
-  "finishingLevel", "transactionIntent", "publishingRole", "headline", "priceMode", "priceAmount",
+  "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "priceMode", "priceAmount",
   "priceCurrency", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
+
+/** The longest description, counted as in the listing domain. */
+export const maximumDescription = 3000;
 
 export function readValues(form: FormData): FormValues {
   const values: FormValues = {};
@@ -41,6 +46,8 @@ export function readValues(form: FormData): FormValues {
     const value = form.get(name);
     values[name] = typeof value === "string" ? value.trim() : "";
   }
+  // As the API keeps it, so that a saved text does not look changed: one kind of line break, no two empty lines in a row.
+  values.description = (values.description as string).replace(/\r\n?/g, "\n").replace(/\n[^\S\n]*\n\s*\n/g, "\n\n");
   values.features = form.getAll("features").filter((value): value is string => typeof value === "string");
   return values;
 }
@@ -145,6 +152,7 @@ export function parseListingForm(form: FormData): ParseResult {
   if (!oneOf(v("transactionIntent"), transactionIntentLabels)) errors.transactionIntent = "اختر نوع العرض.";
   if (!oneOf(v("publishingRole"), publishingRoleLabels)) errors.publishingRole = "اختر صفة المعلن.";
   if (v("headline").length < 5 || v("headline").length > 120) errors.headline = "العنوان بين 5 و 120 حرفاً.";
+  if (v("description").length > maximumDescription) errors.description = "الوصف طويل جداً: اختصره إلى 3000 حرف.";
 
   let price: ListingDraft["listing"]["price"] = { isOnRequest: true };
   if (v("priceMode") !== "onRequest") {
@@ -167,6 +175,7 @@ export function parseListingForm(form: FormData): ParseResult {
       listing: {
         context: { publishingRole: v("publishingRole"), transactionIntent: v("transactionIntent") },
         headline: v("headline"),
+        description: v("description") || null,
         price,
         contact: allowCalls || allowWhatsApp ? { allowCalls, allowWhatsApp } : null,
       },
@@ -269,12 +278,13 @@ export function parsePropertyEditForm(form: FormData, existing: ManagementProper
 }
 
 /** What the edit form shows for a listing, as the form itself sends it. */
-export function listingEditValues(listing: Pick<ManagementListing, "context" | "headline" | "price" | "contact">): FormValues {
+export function listingEditValues(listing: Pick<ManagementListing, "context" | "headline" | "description" | "price" | "contact">): FormValues {
   const known = listing.price?.isOnRequest === false;
   return {
     transactionIntent: listing.context?.transactionIntent ?? "",
     publishingRole: listing.context?.publishingRole ?? "Owner",
     headline: listing.headline ?? "",
+    description: listing.description ?? "",
     priceMode: known ? "known" : "onRequest",
     // Not in the form while the price is on request.
     priceAmount: known ? String(listing.price?.amount ?? "") : "",
@@ -287,6 +297,7 @@ export function listingEditValues(listing: Pick<ManagementListing, "context" | "
 export interface ListingEdit {
   context: { publishingRole: string; transactionIntent: string };
   headline: string;
+  description: string | null;
   price: ListingDraft["listing"]["price"];
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
 }
@@ -304,6 +315,7 @@ export function parseListingEditForm(form: FormData): EditParseResult {
   if (!oneOf(v("transactionIntent"), transactionIntentLabels)) errors.transactionIntent = "اختر نوع العرض.";
   if (!oneOf(v("publishingRole"), publishingRoleLabels)) errors.publishingRole = "اختر صفة المعلن.";
   if (v("headline").length < 5 || v("headline").length > 120) errors.headline = "العنوان بين 5 و 120 حرفاً.";
+  if (v("description").length > maximumDescription) errors.description = "الوصف طويل جداً: اختصره إلى 3000 حرف.";
 
   let price: ListingEdit["price"] = { isOnRequest: true };
   if (v("priceMode") !== "onRequest") {
@@ -324,6 +336,7 @@ export function parseListingEditForm(form: FormData): EditParseResult {
     edit: {
       context: { publishingRole: v("publishingRole"), transactionIntent: v("transactionIntent") },
       headline: v("headline"),
+      description: v("description") || null,
       price,
       contact: allowCalls || allowWhatsApp ? { allowCalls, allowWhatsApp } : null,
     },

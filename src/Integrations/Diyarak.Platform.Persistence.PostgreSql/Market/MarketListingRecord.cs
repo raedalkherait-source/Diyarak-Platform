@@ -23,6 +23,8 @@ internal sealed class MarketListingRecord
 
     public string? Headline { get; set; }
 
+    public string? Description { get; set; }
+
     public bool? PriceIsOnRequest { get; set; }
 
     public decimal? PriceAmount { get; set; }

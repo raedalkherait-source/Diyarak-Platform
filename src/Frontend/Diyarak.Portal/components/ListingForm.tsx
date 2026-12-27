@@ -3,6 +3,7 @@
 import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { createListing, savedHeadline, type CreateListingState } from "@/app/my/actions";
+import { DescriptionField } from "@/components/DescriptionField";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
 import { newId } from "@/lib/newId";
@@ -123,6 +124,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
             <input name="headline" defaultValue={value("headline")} maxLength={120} placeholder="مثال: شقة سوبر ديلوكس في المزة مع إطلالة" required />
             {error("headline")}
           </label>
+          <DescriptionField value={value("description")} error={error("description")} />
         </div>
       </fieldset>
 

@@ -34,6 +34,7 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   isOnRequest: { label: "السعر عند الطلب", hint: "نعم أو لا. إن كتبت نعم، فاترك السعر والعملة فارغين" },
   allowCalls: { label: "اتصال", hint: "نعم أو لا" },
   allowWhatsApp: { label: "واتساب", hint: "نعم أو لا" },
+  description: { label: "وصف الإعلان", hint: "حتى 3000 حرف، بدون رقم هاتف" },
 };
 
 /** What is wrong and where, for the owner to correct in the spreadsheet. */

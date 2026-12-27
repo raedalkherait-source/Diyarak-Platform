@@ -95,6 +95,10 @@ public sealed class UpdateListingUseCase
                 if (patch.UpdateHeadline)
                     listing.SetHeadline(patch.Headline!);
 
+                ListingDescription? previousDescription = listing.Description;
+                if (patch.UpdateDescription)
+                    listing.SetDescription(patch.Description);
+
                 if (patch.UpdatePrice)
                     listing.SetPrice(patch.Price!);
 
@@ -149,7 +153,8 @@ public sealed class UpdateListingUseCase
                     await _changes.RecordAsync(
                         listing,
                         (renamed ? ListingChange.Headline : ListingChange.None) |
-                        (Equals(listing.Context, previousContext) ? ListingChange.None : ListingChange.Offer),
+                        (Equals(listing.Context, previousContext) ? ListingChange.None : ListingChange.Offer) |
+                        (Equals(listing.Description, previousDescription) ? ListingChange.None : ListingChange.Description),
                         renamed ? previousHeadline : null,
                         transactionalCancellationToken);
                 }

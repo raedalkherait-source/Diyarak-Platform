@@ -382,7 +382,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 photo.Position,
                 $"/api/moderation/listings/{detail.Listing.Id}/photos/{photo.Id}/content"))],
             [.. detail.History.Select(ToLogItemResponse)],
-            detail.Changes is { } changes ? ToChangesResponse(changes) : null));
+            detail.Changes is { } changes ? ToChangesResponse(changes) : null,
+            detail.Listing.Description?.Value));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -488,7 +489,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         MarketPropertyEndpointRouteBuilderExtensions.MarketPropertyResponse? Property,
         IReadOnlyList<ModerationPhotoResponse> Photos,
         IReadOnlyList<ModerationLogItemResponse> History,
-        ListingChangesResponse? Changes);
+        ListingChangesResponse? Changes,
+        string? Description);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 

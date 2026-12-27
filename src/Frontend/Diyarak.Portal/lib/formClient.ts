@@ -51,14 +51,14 @@ export async function postForm<State extends object>(url: string, body: FormData
  * cannot be sent twice. Give the form method="post" and the same url as its action: pressed before the page's
  * script has arrived, it is then sent as a plain form (ADR-0157).
  *
- * @param options.before Runs before the form is sent. Its answer is shown instead of sending the form;
+ * @param options.before Runs before the form is sent, and may change what is sent. Its answer is shown instead of sending the form;
  * "leaving" when another page is loading already.
  * @param options.onSaved Runs when the form is saved, before the next page loads.
  */
 export function useFormPost<State extends object>(
   url: string,
   failed: State,
-  options: { before?: () => Promise<State | "leaving" | null>; onSaved?: () => void } = {},
+  options: { before?: (body: FormData) => Promise<State | "leaving" | null>; onSaved?: () => void } = {},
 ) {
   const [state, setState] = useState<State>({} as State);
   const [pending, setPending] = useState(false);
@@ -68,7 +68,7 @@ export function useFormPost<State extends object>(
     if (pending) return;
     const body = new FormData(event.currentTarget);
     setPending(true);
-    const refusal = options.before ? await options.before() : null;
+    const refusal = options.before ? await options.before(body) : null;
     if (refusal === "leaving") return;
     if (refusal) {
       setState(refusal);

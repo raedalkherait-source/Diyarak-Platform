@@ -503,6 +503,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     context.TransactionIntent.ToString())
                 : null,
             listing.Headline?.Value,
+            listing.Description?.Value,
             listing.Price is { } price
                 ? new MarketListingPriceResponse(
                     price.IsOnRequest,
@@ -540,6 +541,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         MarketListingSubjectResponse Subject,
         MarketListingContextResponse? Context,
         string? Headline,
+        string? Description,
         MarketListingPriceResponse? Price,
         DateOnly? AvailableFromDate,
         MarketListingContactOptionsResponse? Contact,

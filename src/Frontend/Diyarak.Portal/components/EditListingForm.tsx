@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DescriptionField } from "@/components/DescriptionField";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
 import { newPoundHint } from "@/lib/format";
@@ -9,9 +10,10 @@ import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/listingFormStates";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { listingEditValues } from "@/lib/listingForm";
+import { useSaveFirst } from "@/lib/saveFirst";
 import type { ManagementListing } from "@/lib/managementApi";
 
-/** Edits offer, headline, price and contact of a Draft, Published or Paused listing. */
+/** Edits offer, headline, price and contact of a listing that is not closed. */
 export function EditListingForm({ listing }: { listing: ManagementListing }) {
   return (
     <KeepEdits listingId={listing.listingId} form="edit" saved={listingEditValues(listing)}>
@@ -21,10 +23,12 @@ export function EditListingForm({ listing }: { listing: ManagementListing }) {
 }
 
 function ListingForm({ listing, edits }: { listing: ManagementListing; edits: EditsHelp }) {
-  const { state, pending, onSubmit } = useFormPost<ListingFormState>(listingFormUrl(listing.listingId, "edit"), listingFormFailed, {
+  const post = useFormPost<ListingFormState>(listingFormUrl(listing.listingId, "edit"), listingFormFailed, {
     onSaved: edits.onSaved,
   });
+  const { state, pending, onSubmit } = post;
   const form = useShownAnswer(state);
+  const version = useSaveFirst(listing.listingId, "edit", listing.version, form, edits, post);
 
   const values = state.values ?? edits.values;
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
@@ -34,7 +38,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
 
   return (
     <form ref={form} method="post" action={listingFormUrl(listing.listingId, "edit")} onSubmit={onSubmit} className="listing-form" noValidate>
-      <input type="hidden" name="version" value={listing.version} />
+      <input type="hidden" name="version" value={version} />
       {state.formError ? <p className="form-error" role="alert">{state.formError}</p> : null}
       <div className="form-grid">
         <label className="field">
@@ -56,6 +60,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
           <input name="headline" maxLength={120} defaultValue={value("headline")} />
           {error("headline")}
         </label>
+        <DescriptionField value={value("description")} error={error("description")} />
       </div>
 
       <div className="intent-tabs" role="radiogroup" aria-label="طريقة عرض السعر">

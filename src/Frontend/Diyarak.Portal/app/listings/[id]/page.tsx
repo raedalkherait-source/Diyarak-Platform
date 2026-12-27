@@ -19,7 +19,7 @@ import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getListing, getListingClosure, orUnavailable, unavailable } from "@/lib/api";
 import { endedListingTitles, endedProperty } from "@/lib/endedListing";
-import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata } from "@/lib/seo";
+import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata, textStart } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
 import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice } from "@/lib/format";
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const area = listing.property.livingArea ? formatArea(listing.property.livingArea) : "";
   const rooms = listing.property.bedroomCount !== null ? `${listing.property.bedroomCount} غرف نوم` : "";
   const parts = [formatPrice(listing.price), formatLocation(loc), area, rooms].filter(Boolean);
-  const description = parts.join(" — ");
+  const description = [...parts, textStart(listing.description ?? "", 110)].filter(Boolean).join(" — ");
   const pageUrl = `${siteUrl()}/listings/${listing.listingId}`;
 
   return {
@@ -163,6 +163,13 @@ export default async function ListingPage({ params }: Props) {
               ))}
             </dl>
           </section>
+
+          {listing.description ? (
+            <section className="panel">
+              <h2>الوصف</h2>
+              <p className="listing-description" dir="auto">{listing.description}</p>
+            </section>
+          ) : null}
 
           {property.location.approximate ? (
             <ApproximateAreaMap config={mapConfig()} area={property.location.approximate} />

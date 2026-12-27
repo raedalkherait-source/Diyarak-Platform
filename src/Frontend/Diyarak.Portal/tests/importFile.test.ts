@@ -37,13 +37,13 @@ describe("import files", () => {
     const rows = [...sheet.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map(([, row]) => [...row!.matchAll(/<c r="([A-Z]\d)".*?<(?:t|v)>(.+?)</g)].map(([, at, text]) => [at, text]));
     expect(rows).toHaveLength(2);
     expect(rows[0]!.map(([, text]) => text)).toEqual(Object.values(importColumns).map(({ label }) => label));
-    expect(rows[1]!.map(([at]) => at)).toEqual([..."ABCDEFGHIJKLMNOQRSTU"].map((column) => `${column}2`));
+    expect(rows[1]!.map(([at]) => at)).toEqual([..."ABCDEFGHIJKLMNOQRSTUV"].map((column) => `${column}2`));
   });
 
   it("the ready file offers the words that the API reads, and room for 200 listings", () => {
     const lists = part("xl/worksheets/sheet2.xml");
     const rules = [...part("xl/worksheets/sheet1.xml").matchAll(/<dataValidation .*?<\/dataValidation>/g)].map(([rule]) => rule);
-    expect(rules).toHaveLength(21);
+    expect(rules).toHaveLength(22);
     const chosen = rules.flatMap((rule) => {
       const [, column, last] = /<formula1>Lists!\$([A-Z])\$1:\$\1\$(\d+)</.exec(rule) ?? [];
       if (!column) return [];
