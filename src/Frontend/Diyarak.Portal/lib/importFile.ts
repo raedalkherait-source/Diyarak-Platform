@@ -1,5 +1,5 @@
 import {
-  categoryLabels, commercialSubtypeLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels,
+  categoryLabels, commercialSubtypeLabels, featureLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels,
   transactionIntentLabels,
 } from "./labels";
 
@@ -26,9 +26,12 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   bathroomCount: { label: "الحمامات", hint: "رقم بين 0 و 100" },
   floorNumber: { label: "الطابق", hint: "رقم بين -5 و 200، أو أرضي أو قبو، ولا يزيد على عدد طوابق البناء" },
   buildingFloorCount: { label: "عدد طوابق البناء", hint: "رقم بين 1 و 200" },
+  constructionYear: { label: "سنة البناء", hint: "أربعة أرقام، مثل 2015" },
+  parkingSpaceCount: { label: "عدد مواقف السيارات", hint: "رقم بين 0 و 1,000" },
   finishingLevel: { label: "الإكساء", hint: Object.values(finishingLevelLabels).join("، ") },
   legalTitleType: { label: "الوضع القانوني", hint: Object.values(legalTitleLabels).join("، ") },
   commercialSubtype: { label: "نوع العقار التجاري", hint: `للعقار التجاري فقط: ${Object.values(commercialSubtypeLabels).join("، ")}` },
+  features: { label: "المزايا", hint: `بفاصلة بينها: ${Object.values(featureLabels).join("، ")}` },
   price: { label: "السعر", hint: "رقم، مثل 50,000" },
   currency: { label: "العملة", hint: "دولار، ليرة سورية جديدة (احذف صفرين من السعر القديم)، يورو" },
   isOnRequest: { label: "السعر عند الطلب", hint: "نعم أو لا. إن كتبت نعم، فاترك السعر والعملة فارغين" },

@@ -96,7 +96,10 @@ public static class CsvParser
                 Get("buildingFloorCount"),
                 Get("finishingLevel"),
                 Get("legalTitleType"),
-                Get("commercialSubtype")),
+                Get("commercialSubtype"),
+                Get("constructionYear"),
+                Get("parkingSpaceCount"),
+                Get("features")),
             Get("description"));
     }
 

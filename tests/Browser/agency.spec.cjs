@@ -1,9 +1,9 @@
 const { test, expect, signIn, ready, loseAnswers } = require("./helpers.cjs");
 
 const file = [
-  "نوع العقار,نوع العرض,صفة المعلن,عنوان الإعلان,المحافظة,المدينة,السعر,العملة",
-  'شقة,للبيع,مكتب عقاري,شقة من ملف أولى,حلب,حلب,"50,000",دولار',
-  "بيت,للبيع,مكتب عقاري,بيت من ملف ثان,حمص,حمص,70000,دولار",
+  "نوع العقار,نوع العرض,صفة المعلن,عنوان الإعلان,المحافظة,المدينة,السعر,العملة,سنة البناء,المزايا",
+  'شقة,للبيع,مكتب عقاري,شقة من ملف أولى,حلب,حلب,"50,000",دولار,2015,"مصعد، بئر"',
+  "بيت,للبيع,مكتب عقاري,بيت من ملف ثان,حمص,حمص,70000,دولار,,",
 ].join("\r\n");
 
 test("an agency imports a file once, and a moderator refuses its verification with a reason", async ({ page, browser }) => {
@@ -32,6 +32,17 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await page.setInputFiles("#csv", csv);
   await upload.locator("button").click();
   await expect(page.getByText("كل إعلانات الملف موجودة لديك أصلاً")).toBeVisible();
+
+  // The ready file can be uploaded as it is, with its example (ADR-0221).
+  const template = await (await page.request.get("/my/import/template")).body();
+  await page.setInputFiles("#csv", { name: "diyarak-import.xlsx", mimeType: "application/octet-stream", buffer: template });
+  await upload.locator("button").click();
+  await expect(page.getByText("الإعلانات التي حُفظت مسودات: 1")).toBeVisible();
+  await page.goto("/my");
+  await page.locator(".my-item", { hasText: "مثال: شقة ثلاث غرف مع شرفة" }).getByRole("link").first().click();
+  await expect(page.locator("[name=constructionYear]")).toHaveValue("2015");
+  await expect(page.locator("[name=parkingSpaceCount]")).toHaveValue("1");
+  await expect(page.locator("[name=features]:checked")).toHaveCount(2);
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.MODERATOR_PHONE);
