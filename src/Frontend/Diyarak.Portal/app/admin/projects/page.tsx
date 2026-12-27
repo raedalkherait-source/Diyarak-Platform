@@ -20,6 +20,7 @@ interface ModerationProject {
   agencyName: string;
   isPublished: boolean;
   suspensionReason: string | null;
+  reviewRequestedAt: string | null;
   createdAt: string;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
@@ -43,6 +44,9 @@ function ProjectItem({ project }: { project: ModerationProject }) {
           {" · "}<time dateTime={project.createdAt}>{dateFormat.format(new Date(project.createdAt))}</time>
         </p>
         {project.suspensionReason ? <p className="warning">السبب: {project.suspensionReason}</p> : null}
+        {project.reviewRequestedAt ? (
+          <p><strong>طلب المكتب المراجعة</strong> · <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time></p>
+        ) : null}
         {project.description ? <p className="project-description">{project.description}</p> : null}
         {project.reportCount > 0 ? (
           <>
@@ -74,9 +78,18 @@ function ProjectItem({ project }: { project: ModerationProject }) {
             <button className="button secondary danger" type="submit" name="action" value="suspend">إيقاف المشروع</button>
           </ActionForm>
         ) : (
-          <ActionForm action={decide}>
-            <button className="button" type="submit" name="action" value="reinstate">إعادة النشر</button>
-          </ActionForm>
+          <>
+            <ActionForm action={decide}>
+              <button className="button" type="submit" name="action" value="reinstate">إعادة النشر</button>
+            </ActionForm>
+            <ActionForm action={decide} className="suspend-form">
+              <label className="field">
+                ما الذي ما زال خطأ؟ (يظهر للمكتب)
+                <input name="note" required maxLength={500} />
+              </label>
+              <button className="button secondary" type="submit" name="action" value="keep-suspended">إبقاء المشروع موقوفاً</button>
+            </ActionForm>
+          </>
         )}
       </div>
     </li>

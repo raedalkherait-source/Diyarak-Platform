@@ -38,6 +38,9 @@ public static class OffPlanProjectErrors
     public static Error IdentifierTaken { get; } =
         Error.Conflict("market.offplan.identifier_taken", "A project with this identifier already exists.");
 
+    public static Error Suspended { get; } =
+        Error.Conflict("market.offplan.suspended", "Moderators took the project down, so it cannot be deleted.");
+
     public static Error InvalidTransition { get; } =
         Error.Conflict("market.offplan.invalid_transition", "This action is not possible in the project's current state.");
 }
@@ -198,8 +201,42 @@ public sealed class DeleteOffPlanProjectUseCase(IAgencyRepository agencies, IOff
         if (project.IsPublished)
             return Result.Failure(OffPlanProjectErrors.InvalidTransition);
 
+        // Deleting it would drop the moderators' decision, and the same project could be added again.
+        if (project.SuspensionReason is not null)
+            return Result.Failure(OffPlanProjectErrors.Suspended);
+
         await projects.DeleteAsync(projectId, cancellationToken);
         return Result.Success();
+    }
+}
+
+/// <summary>The agency of a suspended project says that it is corrected, and asks moderators to look again (ADR-0192).</summary>
+public sealed class RequestProjectReviewUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, TimeProvider timeProvider)
+{
+    public async Task<Result> ExecuteAsync(Guid actorUserId, Guid projectId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result.Failure(OffPlanProjectErrors.InvalidRequest);
+
+        Agency? agency = await agencies.FindByOwnerAsync(actorUserId, cancellationToken);
+        if (agency is null)
+            return Result.Failure(OffPlanProjectErrors.NotAnAgency);
+
+        OffPlanProject? project = await projects.FindByIdAsync(projectId, cancellationToken);
+        if (project is null || project.AgencyId != agency.Id)
+            return Result.Failure(OffPlanProjectErrors.NotFound);
+
+        if (project.SuspensionReason is null)
+            return Result.Failure(OffPlanProjectErrors.InvalidTransition);
+
+        if (project.ReviewRequestedAt is not null)
+            return Result.Success();
+
+        long expectedVersion = project.Version;
+        project.RequestReview(timeProvider.GetUtcNow());
+        return await projects.TrySaveAsync(project, expectedVersion, cancellationToken)
+            ? Result.Success()
+            : Result.Failure(OffPlanProjectErrors.ConcurrentModification);
     }
 }
 

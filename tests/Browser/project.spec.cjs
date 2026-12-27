@@ -66,7 +66,7 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.FIFTH_MODERATOR_PHONE, "/admin");
-  await moderator.getByRole("link", { name: /المشاريع · مبلّغ عنها/ }).click();
+  await moderator.getByRole("link", { name: /المشاريع · تنتظر قرارك/ }).click();
   const item = moderator.locator("li.moderation-item", { hasText: `أبراج ${digits}` });
   await expect(item).toHaveCount(1);
   await expect(item).toContainText(`لا يوجد بناء ${digits}`);
@@ -78,6 +78,21 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await page.goto("/my/projects");
   await expect(page.getByText("السبب: أرسل رخصة البناء")).toBeVisible();
   await expect(page.getByRole("button", { name: "نشر", exact: true })).toHaveCount(0);
+
+  // Its agency cannot delete it, and asks for another look (ADR-0192).
+  await expect(page.getByText("حذف المشروع…")).toHaveCount(0);
+  await ready(page.locator("form", { hasText: "اطلب المراجعة" }));
+  await page.getByRole("button", { name: "اطلب المراجعة" }).click();
+  await expect(page.getByText("موقوف · بانتظار المراجعة")).toBeVisible();
+  await moderator.reload();
+  await expect(item).toContainText("طلب المكتب المراجعة");
+  await ready(item.locator("form").first());
+  await item.locator("[name=note]").fill("الرخصة غير واضحة");
+  await item.getByRole("button", { name: "إبقاء المشروع موقوفاً" }).click();
+  await expect(item).toContainText("السبب: الرخصة غير واضحة");
+  await page.reload();
+  await expect(page.getByText("السبب: الرخصة غير واضحة")).toBeVisible();
+  await expect(page.getByRole("button", { name: "اطلب المراجعة" })).toBeVisible();
 
   await item.getByRole("button", { name: "إعادة النشر" }).click();
   await expect(item.getByRole("button", { name: "إيقاف المشروع" })).toBeVisible();

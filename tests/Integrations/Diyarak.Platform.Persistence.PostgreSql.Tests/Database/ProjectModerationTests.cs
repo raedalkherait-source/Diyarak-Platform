@@ -28,6 +28,7 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
             reports,
             services.GetRequiredService<IMarketTransactionRunner>(),
             services.GetRequiredService<IModerationLog>(),
+            services.GetRequiredService<IOwnerNoticeOutbox>(),
             TimeProvider.System);
 
         Assert.True((await report.ExecuteAsync(project.Id, ProjectReportReason.FraudOrScam, "المشروع غير موجود")).IsSuccess);
@@ -55,7 +56,17 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
         var publish = new PublishOffPlanProjectUseCase(services.GetRequiredService<IAgencyRepository>(), projects);
         Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await publish.ExecuteAsync(agency.OwnerUserId, project.Id, suspended.Version, true)).Error);
 
+        // Its agency asks for another look, and gets two answers.
+        var request = new RequestProjectReviewUseCase(services.GetRequiredService<IAgencyRepository>(), projects, TimeProvider.System);
+        Assert.True((await request.ExecuteAsync(agency.OwnerUserId, project.Id)).IsSuccess);
+        Assert.Equal(new[] { project.Id, other.Id }.Order(), (await FindAsync(ProjectModerationFilter.Waiting)).Select(item => item.Project.Id).Order());
+        Assert.NotNull((await FindAsync(ProjectModerationFilter.Suspended)).Single().Project.ReviewRequestedAt);
+        Assert.True((await moderate.ExecuteAsync(project.Id, Moderator, ProjectModerationAction.KeepSuspended, "أرسل الرخصة")).IsSuccess);
+        Assert.Equal([other.Id], (await FindAsync(ProjectModerationFilter.Waiting)).Select(item => item.Project.Id));
+        Assert.Equal(OwnerNoticeKind.ProjectSuspended, await WaitingNoticeAsync());
+
         Assert.True((await moderate.ExecuteAsync(project.Id, Moderator, ProjectModerationAction.Reinstate)).IsSuccess);
+        Assert.Null(await WaitingNoticeAsync());
         Assert.True((await projects.FindByIdAsync(project.Id))!.IsPublished);
         Assert.Equal(ProjectModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(project.Id, Moderator, ProjectModerationAction.Reinstate)).Error);
         Assert.Equal(ProjectModerationErrors.NoOpenReports, (await moderate.ExecuteAsync(project.Id, Moderator, ProjectModerationAction.DismissReports)).Error);
@@ -65,8 +76,11 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
 
         IReadOnlyList<ModerationLogItem> log = await services.GetRequiredService<IModerationLog>().ListForSubjectAsync(ModerationLogSubject.Project, project.Id, 10);
         Assert.Equal(
-            [(ModerationLogAction.ProjectReinstated, null, null), (ModerationLogAction.ProjectSuspended, "إعلان وهمي", "resolvedReports=2")],
+            [(ModerationLogAction.ProjectReinstated, null, null), (ModerationLogAction.ProjectKeptSuspended, "أرسل الرخصة", null), (ModerationLogAction.ProjectSuspended, "إعلان وهمي", "resolvedReports=2")],
             log.Select(item => (item.Entry.Action, item.Entry.Note, item.Entry.Details)));
+
+        async Task<OwnerNoticeKind?> WaitingNoticeAsync() =>
+            (await services.GetRequiredService<IOwnerNoticeOutbox>().ListWaitingAsync(1000)).SingleOrDefault(notice => notice.SubjectId == project.Id)?.Kind;
 
         async Task<ProjectForModeration[]> FindAsync(ProjectModerationFilter filter) =>
             [.. (await reports.ListAsync(filter, 0, 50)).Items.Where(item => item.Project.Id == project.Id || item.Project.Id == other.Id)];
@@ -86,11 +100,15 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
         await reports.AddAsync(new ProjectReport(Guid.NewGuid(), closed.Id, ProjectReportReason.Other, null, now));
         Assert.Equal(1, await reports.CountRecentAsync(closed.Id, now.AddHours(-1)));
 
+        IOwnerNoticeOutbox notices = services.GetRequiredService<IOwnerNoticeOutbox>();
+        await notices.RecordAsync(closed.Id, OwnerNoticeKind.ProjectSuspended, now);
+
         await projects.DeleteAsync(deleted.Id);
         Assert.True(await services.GetRequiredService<IAgencyClosureStore>().TryCloseAsync(closing.Id, 1));
 
         Assert.Equal(0, await reports.CountRecentAsync(deleted.Id, now.AddHours(-1)));
         Assert.Equal(0, await reports.CountRecentAsync(closed.Id, now.AddHours(-1)));
+        Assert.DoesNotContain(await notices.ListWaitingAsync(1000), notice => notice.SubjectId == closed.Id);
     }
 
     private static async Task<(Agency Agency, OffPlanProject Project)> AddPublishedProjectAsync(IServiceProvider services, string name)

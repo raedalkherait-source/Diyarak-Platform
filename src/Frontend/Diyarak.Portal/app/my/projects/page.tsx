@@ -8,7 +8,7 @@ import { projectCompletion } from "@/lib/projectCompletion";
 import { constructionStatusLabels, governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
-import { deleteOffPlanProject, toggleOffPlanPublish } from "../actions";
+import { deleteOffPlanProject, requestProjectReview, toggleOffPlanPublish } from "../actions";
 
 export const metadata: Metadata = { title: "مشاريعي على المخطط", robots: { index: false } };
 
@@ -18,8 +18,11 @@ const notices: Record<string, string> = {
   created: "أُنشئ المشروع كمسودة. انشره ليظهر في صفحة المشاريع.",
   published: "نُشر المشروع، ويظهر الآن في صفحة المشاريع.",
   unpublished: "أُلغي نشر المشروع.",
+  "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
   deleted: "حُذف المشروع.",
 };
+
+const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 function priceRange(project: ManagedOffPlanProject): string | null {
   const { minPriceUsd: min, maxPriceUsd: max } = project;
@@ -76,7 +79,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                 return (
                   <li key={project.id} className="panel">
                     <span className={`status status-${project.isPublished ? "published" : project.suspensionReason ? "suspended" : "draft"}`}>
-                      {project.isPublished ? "منشور" : project.suspensionReason ? "موقوف" : "مسودة"}
+                      {project.isPublished ? "منشور" : project.suspensionReason ? (project.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف") : "مسودة"}
                     </span>
                     <h2>
                       {project.isPublished ? <Link href={`/projects/${project.id}`}>{project.name}</Link> : project.name}
@@ -93,9 +96,24 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                       <p className="warning">مضى موعد التسليم الذي أعلنته: {completion.day}. حدّثه إن تغيّر، أو ألغِ نشر المشروع إن انتهى.</p>
                     ) : null}
                     {project.suspensionReason ? (
-                      <p className="warning">
-                        أوقف فريق ديارك هذا المشروع. السبب: {project.suspensionReason}. صحّح بياناته ثم <Link href="/contact">تواصل معنا</Link> لإعادة نشره.
-                      </p>
+                      <>
+                        <p className="warning">أوقفت الإدارة هذا المشروع. السبب: {project.suspensionReason}</p>
+                        {project.reviewRequestedAt ? (
+                          <p className="notice">
+                            أرسلت طلب المراجعة في <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time>.
+                            {" "}سيراجع فريق ديارك المشروع، وستجد القرار هنا.
+                          </p>
+                        ) : (
+                          <>
+                            <p className="notice">صحّح المشكلة بتعديل المشروع، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه.</p>
+                            <div className="card-actions">
+                              <ActionForm action={requestProjectReview.bind(null, project.id)}>
+                                <button type="submit" className="button">اطلب المراجعة</button>
+                              </ActionForm>
+                            </div>
+                          </>
+                        )}
+                      </>
                     ) : null}
                     {project.suspensionReason ? null : <div className="card-actions">
                       <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
@@ -108,7 +126,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                       <summary>تعديل المشروع</summary>
                       <OffPlanProjectForm project={project} />
                     </details>
-                    {project.isPublished ? null : (
+                    {project.isPublished || project.suspensionReason ? null : (
                       <details className="close-listing">
                         <summary>حذف المشروع…</summary>
                         <ActionForm action={deleteOffPlanProject.bind(null, project.id)} className="danger-confirm-form">

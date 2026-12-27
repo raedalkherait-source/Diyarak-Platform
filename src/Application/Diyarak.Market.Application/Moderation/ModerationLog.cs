@@ -28,6 +28,7 @@ public enum ModerationLogAction
     ProjectSuspended = 17,
     ProjectReinstated = 18,
     ProjectReportsDismissed = 19,
+    ProjectKeptSuspended = 20,
 }
 
 public enum ModerationLogSubject

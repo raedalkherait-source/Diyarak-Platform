@@ -30,5 +30,7 @@ internal sealed class MarketOffPlanProjectRecord
 
     public string? SuspensionReason { get; set; }
 
+    public DateTimeOffset? ReviewRequestedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

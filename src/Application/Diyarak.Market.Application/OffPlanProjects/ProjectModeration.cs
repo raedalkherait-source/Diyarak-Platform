@@ -10,11 +10,14 @@ public enum ProjectModerationFilter
     /// <summary>Published projects with open reports, the one reported longest ago first.</summary>
     Reported = 1,
 
-    /// <summary>Projects that moderators took down, newest first.</summary>
+    /// <summary>Projects that moderators took down: first those whose agency asks for another look, the longest waiting first.</summary>
     Suspended = 2,
 
     /// <summary>Every published project, newest first.</summary>
     Published = 3,
+
+    /// <summary>What waits for a decision: reported ones, and those whose agency asks for another look.</summary>
+    Waiting = 4,
 }
 
 /// <param name="Project">The project.</param>
@@ -106,14 +109,19 @@ public enum ProjectModerationAction
     Suspend = 1,
     Reinstate = 2,
     DismissReports = 3,
+    KeepSuspended = 4,
 }
 
-/// <summary>Moderators take a project down, publish it again, or dismiss its reports. The log records each.</summary>
+/// <summary>
+/// Moderators take a project down, keep it down, publish it again, or dismiss its reports. The log records
+/// each, and the agency hears of all but the last (ADR-0192).
+/// </summary>
 public sealed class ModerateProjectUseCase(
     IOffPlanProjectRepository projects,
     IProjectReportRepository reports,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
+    IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(
@@ -126,7 +134,7 @@ public sealed class ModerateProjectUseCase(
         if (projectId == Guid.Empty ||
             moderatorUserId == Guid.Empty ||
             !Enum.IsDefined(action) ||
-            (action == ProjectModerationAction.Suspend && reason?.Trim() is not { Length: > 0 and <= OffPlanProject.MaximumSuspensionReasonLength }))
+            (NeedsReason(action) && reason?.Trim() is not { Length: > 0 and <= OffPlanProject.MaximumSuspensionReasonLength }))
         {
             return Result.Failure(ProjectModerationErrors.InvalidRequest);
         }
@@ -145,6 +153,8 @@ public sealed class ModerateProjectUseCase(
                     {
                         if (action == ProjectModerationAction.Suspend)
                             project.Suspend(reason!);
+                        else if (action == ProjectModerationAction.KeepSuspended)
+                            project.KeepSuspended(reason!);
                         else
                             project.Reinstate();
                     }
@@ -161,27 +171,49 @@ public sealed class ModerateProjectUseCase(
                         return Result.Failure(OffPlanProjectErrors.ConcurrentModification);
                 }
 
-                int closed = action == ProjectModerationAction.Reinstate ? 0 : await reports.DeleteByProjectAsync(projectId, token);
+                int closed = action is ProjectModerationAction.Suspend or ProjectModerationAction.DismissReports
+                    ? await reports.DeleteByProjectAsync(projectId, token)
+                    : 0;
                 if (action == ProjectModerationAction.DismissReports && closed == 0)
                     return Result.Failure(ProjectModerationErrors.NoOpenReports);
 
+                DateTimeOffset now = timeProvider.GetUtcNow();
                 await log.AppendAsync(
                     ModerationLogEntries.Create(
-                        timeProvider.GetUtcNow(),
+                        now,
                         moderatorUserId,
                         action switch
                         {
                             ProjectModerationAction.Suspend => ModerationLogAction.ProjectSuspended,
+                            ProjectModerationAction.KeepSuspended => ModerationLogAction.ProjectKeptSuspended,
                             ProjectModerationAction.Reinstate => ModerationLogAction.ProjectReinstated,
                             _ => ModerationLogAction.ProjectReportsDismissed,
                         },
                         ModerationLogSubject.Project,
                         projectId,
-                        action == ProjectModerationAction.Suspend ? reason : null,
+                        NeedsReason(action) ? reason : null,
                         closed == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"resolvedReports={closed}")),
                     token);
+
+                if (action != ProjectModerationAction.DismissReports)
+                {
+                    await notices.RecordAsync(
+                        projectId,
+                        action switch
+                        {
+                            ProjectModerationAction.Suspend => OwnerNoticeKind.ProjectSuspended,
+                            ProjectModerationAction.KeepSuspended => OwnerNoticeKind.ProjectKeptSuspended,
+                            _ => OwnerNoticeKind.ProjectReinstated,
+                        },
+                        now,
+                        token);
+                }
+
                 return Result.Success();
             },
             cancellationToken);
     }
+
+    private static bool NeedsReason(ProjectModerationAction action) =>
+        action is ProjectModerationAction.Suspend or ProjectModerationAction.KeepSuspended;
 }

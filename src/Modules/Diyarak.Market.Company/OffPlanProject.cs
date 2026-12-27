@@ -57,6 +57,9 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
     /// <summary>Why moderators took the project down (ADR-0191); <see langword="null"/> unless they did.</summary>
     public string? SuspensionReason { get; private set; }
 
+    /// <summary>When the agency said that the suspended project is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    public DateTimeOffset? ReviewRequestedAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static OffPlanProject Create(
@@ -93,12 +96,14 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         DateOnly? expectedCompletion,
         bool isPublished,
         DateTimeOffset createdAt,
-        string? suspensionReason = null)
+        string? suspensionReason = null,
+        DateTimeOffset? reviewRequestedAt = null)
     {
         var project = new OffPlanProject(id, agencyId, version)
         {
             IsPublished = isPublished,
             SuspensionReason = suspensionReason,
+            ReviewRequestedAt = reviewRequestedAt,
             CreatedAt = createdAt,
         };
         project.SetDetailsUnchecked(name, description, governorate, district, constructionStatus, totalUnits, minPriceUsd, maxPriceUsd, expectedCompletion);
@@ -150,6 +155,30 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         SuspensionReason = kept;
     }
 
+    /// <summary>
+    /// The agency says that the project is corrected. Asking again keeps the first request's time, so it
+    /// cannot move the project ahead of others.
+    /// </summary>
+    public void RequestReview(DateTimeOffset requestedAt)
+    {
+        if (SuspensionReason is null)
+            throw new InvalidOperationException("Moderators did not take the project down.");
+
+        ReviewRequestedAt ??= requestedAt;
+    }
+
+    /// <summary>Moderators looked again and keep the project down, with what is still wrong. Any request is answered.</summary>
+    public void KeepSuspended(string reason)
+    {
+        string kept = Required(reason, MaximumSuspensionReasonLength, nameof(reason));
+
+        if (SuspensionReason is null)
+            throw new InvalidOperationException("Moderators did not take the project down.");
+
+        SuspensionReason = kept;
+        ReviewRequestedAt = null;
+    }
+
     /// <summary>Moderators publish a project again that they took down.</summary>
     public void Reinstate()
     {
@@ -157,6 +186,7 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
             throw new InvalidOperationException("Moderators did not take the project down.");
 
         SuspensionReason = null;
+        ReviewRequestedAt = null;
         IsPublished = true;
     }
 
