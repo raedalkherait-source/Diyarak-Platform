@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createListing, type CreateListingState } from "@/app/my/actions";
+import Link from "next/link";
+import { createListing, savedHeadline, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
 import { PropertyFields } from "@/components/PropertyFields";
 import { newId } from "@/lib/newId";
@@ -11,7 +12,7 @@ import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { useFormAction } from "@/lib/formAction";
 import { readValues } from "@/lib/listingForm";
-import { forgetUnsent, keepUnsent, readUnsent, type UnsentListing } from "@/lib/unsentListing";
+import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered, type UnsentListing } from "@/lib/unsentListing";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
 const newListingIds = () => ({ propertyId: newId(), listingId: newId() });
@@ -19,9 +20,28 @@ const newListingIds = () => ({ propertyId: newId(), listingId: newId() });
 /** The form for a new listing. What was typed comes back after a reload or a new sign-in (ADR-0142). */
 export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner: string }) {
   const [start, setStart] = useState<{ round: number; unsent: UnsentListing | null }>({ round: 0, unsent: null });
+  const [saved, setSaved] = useState<{ id: string; headline: string } | null>(null);
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     const unsent = readUnsent(owner);
-    if (unsent) setStart({ round: 1, unsent });
+    if (!unsent) return;
+    setStart({ round: 1, unsent });
+    if (!mayBeSaved(unsent)) return;
+    let here = true;
+    setChecking(true);
+    // Without a connection the form is still there to read and to correct.
+    const longEnough = setTimeout(() => setChecking(false), 10_000);
+    savedHeadline(unsent.ids.listingId).then((headline) => {
+      // Typing over a saved listing would replace it. Whoever has changed something means the same listing.
+      if (!here || !headline || !mayBeSaved(readUnsent(owner))) return;
+      forgetUnsent();
+      setSaved({ id: unsent.ids.listingId, headline });
+      setStart({ round: 2, unsent: null });
+    }, () => undefined).finally(() => { if (here) setChecking(false); });
+    return () => {
+      here = false;
+      clearTimeout(longEnough);
+    };
   }, [owner]);
 
   const startOver = () => {
@@ -31,22 +51,34 @@ export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner:
 
   return (
     <>
-      {start.unsent ? (
+      {saved ? (
+        <div className="panel toolbar" role="status">
+          <span>إعلانك السابق «{saved.headline}» محفوظ. هذا النموذج لإعلان جديد.</span>
+          <Link className="button secondary" href={`/my/listings/${saved.id}`}>افتح الإعلان المحفوظ</Link>
+        </div>
+      ) : null}
+      {checking ? <p className="panel" role="status">نتحقق هل حُفظ إعلانك السابق…</p> : start.unsent ? (
         <div className="panel toolbar" role="status">
           <span>أعدنا ما كتبته في هذا النموذج ولم يُحفظ بعد.</span>
           <button type="button" className="button secondary" onClick={startOver}>ابدأ من جديد</button>
         </div>
       ) : null}
-      <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} />
+      <div inert={checking}>
+        <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} />
+      </div>
     </>
   );
 }
 
 function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; owner: string; unsent: UnsentListing | null }) {
   const [ids] = useState(() => unsent?.ids ?? newListingIds());
-  const send = (previous: CreateListingState, form: FormData) => {
+  const send = async (previous: CreateListingState, form: FormData) => {
+    keepUnsent({ owner, ids, values: readValues(form) }, true);
     for (const [name, id] of Object.entries(ids)) form.set(name, id);
-    return createListing(previous, form);
+    const answer = await createListing(previous, form);
+    // Nothing comes back when it was saved and its page is on the way.
+    if (answer?.errors || answer?.formError) unsentWasAnswered();
+    return answer;
   };
   const [state, action, pending] = useFormAction<CreateListingState>(send, (formError, { values }) => ({ formError, values }));
   const form = useShownAnswer(state);

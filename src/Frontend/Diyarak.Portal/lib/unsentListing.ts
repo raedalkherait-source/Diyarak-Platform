@@ -6,21 +6,41 @@ export interface UnsentListing {
   owner: string;
   ids: { propertyId: string; listingId: string };
   values: FormValues;
+  /** How often it was sent without an answer, and whether it still stands as it was sent (ADR-0179). */
+  unanswered?: number;
+  unchanged?: boolean;
 }
 
 const key = "diyarak_new_listing";
 /** These have a value before anybody has typed. */
 const preset = new Set(["publishingRole", "priceMode", "priceCurrency", "allowCalls", "allowWhatsApp"]);
 
-export function keepUnsent(unsent: UnsentListing): void {
+export function keepUnsent(unsent: Pick<UnsentListing, "owner" | "ids" | "values">, sending = false): void {
   const typed = Object.entries(unsent.values).some(([name, value]) => !preset.has(name) && value.length > 0);
   try {
-    if (typed) sessionStorage.setItem(key, JSON.stringify(unsent));
+    const before = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<UnsentListing> | null;
+    const same = before?.ids?.listingId === unsent.ids.listingId ? before : null;
+    const unanswered = (same?.unanswered ?? 0) + (sending ? 1 : 0);
+    const unchanged = sending || (same?.unchanged === true && JSON.stringify(same.values) === JSON.stringify(unsent.values));
+    if (typed) sessionStorage.setItem(key, JSON.stringify({ ...unsent, unanswered, unchanged }));
     else sessionStorage.removeItem(key);
   } catch {
     // Storage can be full or switched off. The form works without it.
   }
 }
+
+/** An answer came, and it was not "saved". */
+export function unsentWasAnswered(): void {
+  try {
+    const unsent = JSON.parse(sessionStorage.getItem(key) ?? "null") as UnsentListing | null;
+    if (unsent) sessionStorage.setItem(key, JSON.stringify({ ...unsent, unanswered: 0, unchanged: false }));
+  } catch {
+    // As above.
+  }
+}
+
+/** After two lost answers, nobody knows which of them was saved. */
+export const mayBeSaved = (unsent: UnsentListing | null): boolean => unsent?.unanswered === 1 && unsent.unchanged === true;
 
 export function readUnsent(owner: string): UnsentListing | null {
   try {
