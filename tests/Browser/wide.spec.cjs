@@ -3,10 +3,14 @@ const { test, expect, signIn, openNewListing, fillListing, save } = require("./h
 // A laptop. All other tests have the width of a phone.
 test.use({ viewport: { width: 1280, height: 720 } });
 
-const box = (locator) => locator.evaluate((element) => {
-  const { left, right, top, bottom, width } = element.getBoundingClientRect();
-  return { left, right, top, bottom, width };
-});
+async function box(locator) {
+  // The content arrives hidden, and has no width until it is shown.
+  await expect(locator).toBeVisible();
+  return locator.evaluate((element) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect();
+    return { left, right, top, bottom, width };
+  });
+}
 
 test("on a wide screen the results stand beside the filters, and the contact beside the photos", async ({ page }) => {
   await signIn(page);
