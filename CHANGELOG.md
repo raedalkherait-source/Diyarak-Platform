@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add terms of use, linked from the footer, the sign-in page and wherever something was taken down (ADR-0205)
 - Add a list for moderators of what changes on listings after their publication (ADR-0204)
 - Add the review of names of agencies before visitors see them (ADR-0203)
 - Fix a saved listing that stayed in the form for a new one when its page was left at once on a slow phone (ADR-0142)
