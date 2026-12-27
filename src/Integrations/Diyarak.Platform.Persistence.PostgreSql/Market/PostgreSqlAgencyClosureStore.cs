@@ -43,9 +43,14 @@ internal sealed class PostgreSqlAgencyClosureStore
             await _context.MarketOwnerNotices
                 .Where(notice => subjectIds.Contains(notice.SubjectId))
                 .ToListAsync(cancellationToken));
-        _context.MarketOffPlanProjects.RemoveRange(
-            await _context.MarketOffPlanProjects
-                .Where(project => project.AgencyId == agencyId)
+        List<MarketOffPlanProjectRecord> projects = await _context.MarketOffPlanProjects
+            .Where(project => project.AgencyId == agencyId)
+            .ToListAsync(cancellationToken);
+        _context.MarketOffPlanProjects.RemoveRange(projects);
+        List<Guid> projectIds = [.. projects.Select(project => project.Id)];
+        _context.MarketProjectReports.RemoveRange(
+            await _context.MarketProjectReports
+                .Where(report => projectIds.Contains(report.ProjectId))
                 .ToListAsync(cancellationToken));
         await _context.RemoveReviewsAsync(
             _context.MarketReviews

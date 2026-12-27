@@ -2,6 +2,7 @@ using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
+using Diyarak.Platform.Domain.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -176,6 +177,40 @@ public sealed class OffPlanProjectTests
     }
 
     [Fact]
+    public async Task The_number_is_shown_only_while_the_project_is_published()
+    {
+        var agencies = new InMemoryAgencyRepo([TestAgency]);
+        var projects = new InMemoryProjectRepo();
+        OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
+            .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        var publish = new PublishOffPlanProjectUseCase(agencies, projects);
+        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(OwnerUserId));
+
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
+
+        await publish.ExecuteAsync(OwnerUserId, project.Id, 1, true);
+        Assert.Equal("+963912345678", (await contact.ExecuteAsync(project.Id)).Value.Value);
+
+        await publish.ExecuteAsync(OwnerUserId, project.Id, 2, false);
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
+    }
+
+    [Fact]
+    public async Task A_project_without_a_verified_number_or_that_does_not_exist_has_no_contact()
+    {
+        var agencies = new InMemoryAgencyRepo([TestAgency]);
+        var projects = new InMemoryProjectRepo();
+        OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
+            .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        await new PublishOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, project.Id, 1, true);
+        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(Guid.NewGuid()));
+
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(Guid.NewGuid())).Error);
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(Guid.Empty)).Error);
+    }
+
+    [Fact]
     public void Domain_entity_validates_price_range()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -195,6 +230,12 @@ public sealed class OffPlanProjectTests
                 null, null, null, DateTimeOffset.UtcNow));
     }
 
+
+    private sealed class Phones(Guid owner) : IPublisherPhoneLookup
+    {
+        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(userId == owner ? PhoneNumber.Create("+963912345678") : null);
+    }
 
     private sealed class InMemoryAgencyRepo(List<Agency> agencies) : IAgencyRepository
     {

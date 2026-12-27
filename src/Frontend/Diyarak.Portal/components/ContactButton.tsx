@@ -14,10 +14,15 @@ type State =
   | { kind: "error"; message: string };
 
 /**
- * The number of a listing, on request. With a price it also stays at the lower edge of a phone while
+ * The number of a listing or of a project, on request. With a price it also stays at the lower edge of a phone while
  * its own place is out of view (ADR-0177); both show the same, so the number is asked for once.
  */
-export function ContactButton({ listingId, headline, dockedPrice }: { listingId: string; headline: string; dockedPrice?: string }) {
+export function ContactButton({ subject, headline, dockedPrice }: {
+  subject: { listing: string } | { project: string };
+  headline: string;
+  dockedPrice?: string;
+}) {
+  const address = "listing" in subject ? `/api/contact/${subject.listing}` : `/api/contact/project/${subject.project}`;
   const [state, setState] = useState<State>({ kind: "idle" });
   const placeRef = useRef<HTMLDivElement>(null);
   const [dock, setDock] = useState<HTMLElement | null>(null);
@@ -34,13 +39,13 @@ export function ContactButton({ listingId, headline, dockedPrice }: { listingId:
   async function reveal() {
     setState({ kind: "loading" });
     try {
-      const response = await fetch(`/api/contact/${listingId}`, { cache: "no-store" });
+      const response = await fetch(address, { cache: "no-store" });
       if (response.status === 429) {
         setState({ kind: "error", message: "طُلبت أرقام كثيرة من شبكتك. سجّل الدخول لإظهار الرقم، أو حاول بعد ربع ساعة." });
         return;
       }
       if (response.status === 404) {
-        setState({ kind: "error", message: "معلومات التواصل غير متاحة لهذا الإعلان." });
+        setState({ kind: "error", message: "معلومات التواصل غير متاحة حالياً." });
         return;
       }
       if (!response.ok) {

@@ -42,7 +42,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return services;
     }
 
-    /// <summary>Anonymous reporting of a public listing or a review; mapped regardless of authentication.</summary>
+    /// <summary>Anonymous reporting of a public listing, a review or a project; mapped regardless of authentication.</summary>
     internal static IEndpointRouteBuilder MapPublicReportEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints
@@ -57,6 +57,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             .AllowAnonymous()
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ReportPolicy)
             .WithTags("Moderation").WithSummary("Report a review").WithName("ReportReview");
+
+        endpoints.MapProjectReportEndpoint();
 
         return endpoints;
     }
@@ -92,6 +94,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapPost("/reviews/{reviewId}/dismiss-reports", DismissReviewReportsAsync).WithTags("Moderation").WithSummary("Keep a reported review and dismiss its reports").WithName("DismissReviewReports");
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
+        group.MapProjectModerationEndpoints();
         endpoints.MapModeratorManagementEndpoints();
         return endpoints;
     }

@@ -75,8 +75,8 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                 const completion = projectCompletion(project.expectedCompletion, new Date());
                 return (
                   <li key={project.id} className="panel">
-                    <span className={`status status-${project.isPublished ? "published" : "draft"}`}>
-                      {project.isPublished ? "منشور" : "مسودة"}
+                    <span className={`status status-${project.isPublished ? "published" : project.suspensionReason ? "suspended" : "draft"}`}>
+                      {project.isPublished ? "منشور" : project.suspensionReason ? "موقوف" : "مسودة"}
                     </span>
                     <h2>
                       {project.isPublished ? <Link href={`/projects/${project.id}`}>{project.name}</Link> : project.name}
@@ -92,13 +92,18 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                     {completion?.passed ? (
                       <p className="warning">مضى موعد التسليم الذي أعلنته: {completion.day}. حدّثه إن تغيّر، أو ألغِ نشر المشروع إن انتهى.</p>
                     ) : null}
-                    <div className="card-actions">
+                    {project.suspensionReason ? (
+                      <p className="warning">
+                        أوقف فريق ديارك هذا المشروع. السبب: {project.suspensionReason}. صحّح بياناته ثم <Link href="/contact">تواصل معنا</Link> لإعادة نشره.
+                      </p>
+                    ) : null}
+                    {project.suspensionReason ? null : <div className="card-actions">
                       <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
                         <button type="submit" className={`button${project.isPublished ? " secondary" : ""}`}>
                           {project.isPublished ? "إلغاء النشر" : "نشر"}
                         </button>
                       </ActionForm>
-                    </div>
+                    </div>}
                     <details className="manage-disclosure">
                       <summary>تعديل المشروع</summary>
                       <OffPlanProjectForm project={project} />

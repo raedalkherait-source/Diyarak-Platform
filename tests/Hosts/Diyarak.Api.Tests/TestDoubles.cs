@@ -2,6 +2,7 @@ using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Favorites;
+using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Application.SavedSearches;
@@ -243,6 +244,21 @@ internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerati
 
     public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
+}
+
+internal sealed class EmptyProjectReportRepository : IProjectReportRepository
+{
+    public Task AddAsync(ProjectReport report, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<int> CountRecentAsync(Guid projectId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<int> DeleteByProjectAsync(Guid projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<ProjectModerationPage> ListAsync(ProjectModerationFilter filter, int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ProjectModerationPage([], false));
 }
 
 internal sealed class EmptyReviewReportRepository : IReviewReportRepository

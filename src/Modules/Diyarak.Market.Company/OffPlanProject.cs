@@ -15,6 +15,7 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
     public const int MaximumNameLength = 120;
     public const int MaximumDescriptionLength = 4000;
     public const int MaximumDistrictLength = 100;
+    public const int MaximumSuspensionReasonLength = 500;
 
     private OffPlanProject(Guid id, Guid agencyId, long version)
         : base(id)
@@ -53,6 +54,9 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
 
     public bool IsPublished { get; private set; }
 
+    /// <summary>Why moderators took the project down (ADR-0191); <see langword="null"/> unless they did.</summary>
+    public string? SuspensionReason { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static OffPlanProject Create(
@@ -88,11 +92,13 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         decimal? maxPriceUsd,
         DateOnly? expectedCompletion,
         bool isPublished,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string? suspensionReason = null)
     {
         var project = new OffPlanProject(id, agencyId, version)
         {
             IsPublished = isPublished,
+            SuspensionReason = suspensionReason,
             CreatedAt = createdAt,
         };
         project.SetDetailsUnchecked(name, description, governorate, district, constructionStatus, totalUnits, minPriceUsd, maxPriceUsd, expectedCompletion);
@@ -118,6 +124,9 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         if (IsPublished)
             throw new InvalidOperationException("The project is already published.");
 
+        if (SuspensionReason is not null)
+            throw new InvalidOperationException("Moderators took the project down.");
+
         IsPublished = true;
     }
 
@@ -127,6 +136,28 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
             throw new InvalidOperationException("The project is not published.");
 
         IsPublished = false;
+    }
+
+    /// <summary>Moderators take a published project down. Its agency reads the reason and cannot publish it again.</summary>
+    public void Suspend(string reason)
+    {
+        string kept = Required(reason, MaximumSuspensionReasonLength, nameof(reason));
+
+        if (!IsPublished)
+            throw new InvalidOperationException("The project is not published.");
+
+        IsPublished = false;
+        SuspensionReason = kept;
+    }
+
+    /// <summary>Moderators publish a project again that they took down.</summary>
+    public void Reinstate()
+    {
+        if (SuspensionReason is null)
+            throw new InvalidOperationException("Moderators did not take the project down.");
+
+        SuspensionReason = null;
+        IsPublished = true;
     }
 
     private void SetDetails(

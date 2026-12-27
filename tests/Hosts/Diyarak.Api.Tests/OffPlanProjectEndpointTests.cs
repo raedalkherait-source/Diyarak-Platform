@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
+using Diyarak.Platform.Domain.Primitives;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -38,6 +40,47 @@ public sealed class OffPlanProjectEndpointTests
         HttpResponseMessage response = await client.GetAsync($"/api/market/public/offplan/{Guid.NewGuid()}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Contact_of_a_published_project_is_shown_to_anyone_and_not_cached()
+    {
+        using var factory = new TestApiFactory();
+        OffPlanProject project = factory.SeedProject(factory.SeedAgency(UserId).Id);
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient owner = factory.ClientFor(UserId);
+        string url = $"/api/market/public/offplan/{project.Id}/contact";
+
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(url)).StatusCode);
+
+        await owner.PutAsJsonAsync($"/api/market/offplan/{project.Id}/publish", new { ExpectedVersion = 1L, Publish = true });
+        HttpResponseMessage response = await visitor.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Equal("noindex, nofollow", response.Headers.GetValues("X-Robots-Tag").Single());
+        JsonElement contact = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("tel:+963912345678", contact.GetProperty("callUrl").GetString());
+        Assert.Equal("https://wa.me/963912345678", contact.GetProperty("whatsAppUrl").GetString());
+        Assert.DoesNotContain("912345678", await visitor.GetStringAsync($"/api/market/public/offplan/{project.Id}"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Anyone_reports_a_published_project_but_only_moderators_decide()
+    {
+        using var factory = new TestApiFactory();
+        Guid agencyId = factory.SeedAgency(UserId).Id;
+        OffPlanProject draft = factory.SeedProject(agencyId);
+        OffPlanProject published = factory.SeedPublishedProject(agencyId);
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient owner = factory.ClientFor(UserId);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{published.Id}/reports", new { reason = "FraudOrScam" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{published.Id}/reports", new { reason = "7" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{draft.Id}/reports", new { reason = "Other" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/moderation/projects")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync($"/api/moderation/projects/{published.Id}/suspend", new { note = "سبب" })).StatusCode);
+        Assert.True(published.IsPublished);
     }
 
     [Fact]
@@ -254,7 +297,15 @@ public sealed class OffPlanProjectEndpointTests
             services.AddSingleton<IAgencyRepository>(_agencies);
             services.RemoveAll<IOffPlanProjectRepository>();
             services.AddSingleton<IOffPlanProjectRepository>(_projects);
+            services.RemoveAll<IPublisherPhoneLookup>();
+            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
         }
+    }
+
+    private sealed class Phones : IPublisherPhoneLookup
+    {
+        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(userId == UserId ? PhoneNumber.Create("+963912345678") : null);
     }
 
     private sealed class InMemoryAgencyRepository : IAgencyRepository

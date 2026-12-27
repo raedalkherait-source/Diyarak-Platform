@@ -22,9 +22,10 @@ describe("moderation log labels", () => {
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
       "reviewReportsDismissed", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
+      "projectSuspended", "projectReinstated", "projectReportsDismissed",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
-    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "moderator", "paymentOrder", "review"]);
+    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "listing", "moderator", "paymentOrder", "project", "review"]);
     for (const value of [...Object.values(moderationLogActionLabels), ...Object.values(moderationLogSubjectLabels)])
       expect(value.trim().length).toBeGreaterThan(0);
   });

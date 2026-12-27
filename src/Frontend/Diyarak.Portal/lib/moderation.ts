@@ -20,6 +20,15 @@ export const reviewReportReasonLabels: Record<string, string> = {
   Other: "سبب آخر",
 };
 
+/** Why a visitor reports an off-plan project; keys are the API's ProjectReportReason names. */
+export const projectReportReasonLabels: Record<string, string> = {
+  FraudOrScam: "احتيال أو نصب",
+  IncorrectInformation: "معلومات غير صحيحة",
+  Abandoned: "المشروع متوقف أو غير موجود",
+  InappropriateContent: "محتوى غير لائق",
+  Other: "سبب آخر",
+};
+
 /** Arabic labels for the moderation log actions (API values are camelCase). */
 export const moderationLogActionLabels: Record<string, string> = {
   listingSuspended: "إيقاف إعلان",
@@ -38,9 +47,12 @@ export const moderationLogActionLabels: Record<string, string> = {
   moderatorRemoved: "إزالة مشرف",
   listingApproved: "موافقة على نشر إعلان",
   listingRejected: "رفض نشر إعلان",
+  projectSuspended: "إيقاف مشروع",
+  projectReinstated: "إعادة نشر مشروع",
+  projectReportsDismissed: "رفض بلاغات مشروع",
 };
 
-export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator";
+export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator" | "project";
 
 /** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
@@ -57,6 +69,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
   paymentOrder: "طلب الدفع",
   review: "التقييم",
   moderator: "المشرف",
+  project: "المشروع",
 };
 
 const detailLabels: Record<string, string> = {

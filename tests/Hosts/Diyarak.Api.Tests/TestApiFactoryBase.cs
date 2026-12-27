@@ -109,6 +109,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IReviewRepository>(new EmptyReviewRepository());
         services.RemoveAll<Diyarak.Market.Application.Reviews.IReviewModerationQuery>();
         services.AddSingleton<Diyarak.Market.Application.Reviews.IReviewModerationQuery>(new EmptyReviewRepository());
+        services.RemoveAll<Diyarak.Market.Application.OffPlanProjects.IProjectReportRepository>();
+        services.AddSingleton<Diyarak.Market.Application.OffPlanProjects.IProjectReportRepository>(new EmptyProjectReportRepository());
         services.RemoveAll<Diyarak.Market.Application.Reviews.IReviewReportRepository>();
         services.AddSingleton<Diyarak.Market.Application.Reviews.IReviewReportRepository>(new EmptyReviewReportRepository());
         services.RemoveAll<IListingFavoriteStore>();

@@ -44,6 +44,12 @@ test("on a wide screen the results stand beside the filters, and the contact bes
   expect(contact.right).toBeLessThan(photos.left);
   expect(Math.abs(contact.top - photos.top)).toBeLessThan(5);
 
+  // The bar of the comparison covers neither button of the filters.
+  await page.getByRole("button", { name: /قارن/ }).first().click();
+  await page.goto("/search");
+  await expect(page.locator(".compare-bar")).toBeVisible();
+  expect((await box(page.locator(".filters"))).bottom).toBeLessThanOrEqual((await box(page.locator(".compare-bar"))).top);
+
   await page.goto("/");
   const search = await box(page.locator(".search-card"));
   expect((await box(page.locator(".search-card .button"))).left - search.left).toBeLessThan(30);
