@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix a press on "publish" that could do nothing right after photos were uploaded (ADR-0186)
+- Fix the moderation page, which hid what waits on a phone and showed codes instead of words (ADR-0185)
 - Fix the forms of contractors and off-plan projects and the public page of a project, which had no styles (ADR-0184)
 - Fix the owner's page of a published listing, which began with a form to pay instead of its state and photos (ADR-0183)
 - Add the choice of the largest package of an agency, and turn on the pausing of listings nobody confirms for 60 days (ADR-0182)
