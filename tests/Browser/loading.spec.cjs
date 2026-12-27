@@ -35,6 +35,52 @@ test("a page opened by its address leads to the error page when its own file doe
   await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
 });
 
+/** Loses each matching file so many times, and lets it through then. */
+async function loseTimes(page, pattern, times) {
+  const asked = new Map();
+  await page.route((url) => url.pathname.startsWith("/_next/static/") && pattern.test(url.pathname), async (route) => {
+    const file = new URL(route.request().url()).pathname;
+    asked.set(file, (asked.get(file) ?? 0) + 1);
+    // Not at once: the text of the page has to be there (ADR-0144).
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return asked.get(file) <= times ? route.abort() : route.fallback();
+  });
+  return asked;
+}
+
+test("a page all of whose scripts got lost at first comes to life by itself", async ({ page }) => {
+  const asked = await loseTimes(page, /\.js$/, 1);
+  await page.goto("/compare");
+  await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+  await ready(page.locator(".mobile-nav-toggle"));
+  await expect(banner(page)).toBeHidden();
+  expect(asked.size).toBeGreaterThan(4);
+});
+
+test("a link leads on although the file of its page got lost twice", async ({ page }) => {
+  await page.goto("/");
+  await ready(page.locator(".mobile-nav-toggle"));
+  const asked = await loseTimes(page, /app\/compare\/page/, 2);
+  await page.locator('footer a[href="/compare"]').click();
+  await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+  expect([...asked.values()][0]).toBeGreaterThanOrEqual(3);
+  await expect(page.getByRole("heading", { name: "لم يكتمل تحميل الصفحة" })).toHaveCount(0);
+});
+
+test("a file that the server no longer has is not asked for again and again", async ({ page }) => {
+  await page.goto("/");
+  await ready(page.locator(".mobile-nav-toggle"));
+  let asked = 0;
+  await page.route((url) => url.pathname.startsWith("/_next/static/") && url.pathname.includes("app/compare/page"), (route) => {
+    asked++;
+    return route.fulfill({ status: 404, contentType: "text/plain", body: "" });
+  });
+  await page.locator('footer a[href="/compare"]').click();
+  await expect(page.getByRole("heading", { name: "لم يكتمل تحميل الصفحة" })).toBeVisible();
+  // Once as a script, perhaps once ahead of the press, and once to learn why.
+  expect(asked).toBeLessThanOrEqual(3);
+});
+
 test("a page whose own file is lost before the others arrive says that it is incomplete", async ({ page }) => {
   const arrive = await loseFile(page, "app/compare/page");
   await page.route((url) => /\/_next\/.*(webpack|main-app)/.test(url.pathname), async (route) => {
