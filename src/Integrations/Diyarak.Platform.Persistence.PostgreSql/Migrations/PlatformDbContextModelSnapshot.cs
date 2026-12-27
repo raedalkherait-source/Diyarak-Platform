@@ -789,9 +789,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 16");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 19");
 
-                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 5");
+                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 6");
                         });
                 });
 
@@ -868,6 +868,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("SuspensionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("suspension_reason");
+
                     b.Property<int>("TotalUnits")
                         .HasColumnType("integer")
                         .HasColumnName("total_units");
@@ -891,6 +895,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                             t.HasCheckConstraint("ck_market_off_plan_projects_name_length", "char_length(name) BETWEEN 3 AND 120");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_price_range", "min_price_usd IS NULL OR max_price_usd IS NULL OR min_price_usd <= max_price_usd");
+
+                            t.HasCheckConstraint("ck_market_off_plan_projects_suspension", "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_total_units", "total_units > 0");
                         });
@@ -1039,6 +1045,42 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasName("pk_market_photo_file_deletions");
 
                     b.ToTable("photo_file_deletions", "market");
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketProjectReportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_project_reports");
+
+                    b.HasIndex("ProjectId", "CreatedAt")
+                        .HasDatabaseName("ix_market_project_reports_project_id_created_at");
+
+                    b.ToTable("project_reports", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_project_reports_comment_length", "comment IS NULL OR char_length(comment) <= 500");
+
+                            t.HasCheckConstraint("ck_market_project_reports_reason", "reason BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPropertyRecord", b =>

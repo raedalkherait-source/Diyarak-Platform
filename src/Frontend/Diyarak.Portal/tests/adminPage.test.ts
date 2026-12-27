@@ -47,13 +47,13 @@ beforeEach(() => {
 });
 
 describe("the review panel", () => {
-  it("makes its eight API calls at once", async () => {
+  it("makes its nine API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(8);
-    expect(mostInFlight).toBe(8);
+    expect(calls).toHaveLength(9);
+    expect(mostInFlight).toBe(9);
   });
 
   it("shows problems on the server first, and one quiet line when there are none (ADR-0119)", async () => {

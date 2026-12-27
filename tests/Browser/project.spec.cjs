@@ -6,7 +6,7 @@ const space = (form) => form.evaluate((element) => {
   return Math.min(...boxes.slice(1).map((box, index) => box.top - boxes[index].bottom));
 });
 
-test("an agency adds a project, and visitors see its facts in order", async ({ page }) => {
+test("an agency adds a project, and visitors see its facts in order", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 1300 });
   const digits = (await signIn(page)).slice(-7);
   await page.goto("/my/contractor");
@@ -52,4 +52,35 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await expect(page.locator("#review-comment")).toHaveCSS("border-top-left-radius", "10px");
   await page.goto("/projects");
   await expect(page.locator(".project-card", { hasText: digits }).first()).toContainText("1,200 وحدة");
+
+  // A visitor reports it, and a moderator takes it down and publishes it again (ADR-0191).
+  await page.locator("a.project-card", { hasText: digits }).first().click();
+  await page.waitForURL("**/projects/*");
+  const address = new URL(page.url()).pathname;
+  const report = page.locator("details.report");
+  await report.locator("summary").click();
+  await report.locator("[name=reason]").selectOption("Abandoned");
+  await report.locator("[name=comment]").fill(`لا يوجد بناء ${digits}`);
+  await report.locator("button").click();
+  await expect(page.getByText("وصل بلاغك")).toBeVisible();
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.FIFTH_MODERATOR_PHONE, "/admin");
+  await moderator.getByRole("link", { name: /المشاريع · مبلّغ عنها/ }).click();
+  const item = moderator.locator("li.moderation-item", { hasText: `أبراج ${digits}` });
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText(`لا يوجد بناء ${digits}`);
+  await ready(item.locator("form").first());
+  await item.locator("[name=note]").fill("أرسل رخصة البناء");
+  await item.getByRole("button", { name: "إيقاف المشروع" }).click();
+  await expect(item.getByRole("button", { name: "إعادة النشر" })).toBeVisible();
+  expect((await page.goto(address)).status()).toBe(404);
+  await page.goto("/my/projects");
+  await expect(page.getByText("السبب: أرسل رخصة البناء")).toBeVisible();
+  await expect(page.getByRole("button", { name: "نشر", exact: true })).toHaveCount(0);
+
+  await item.getByRole("button", { name: "إعادة النشر" }).click();
+  await expect(item.getByRole("button", { name: "إيقاف المشروع" })).toBeVisible();
+  expect((await page.goto(address)).status()).toBe(200);
+  await moderator.context().close();
 });

@@ -144,3 +144,24 @@ export async function dismissReviewReports(reviewId: string): Promise<ActionAnsw
   revalidatePath("/admin");
   return {};
 }
+
+const projectDecisions = new Set(["suspend", "reinstate", "dismiss-reports"]);
+
+/** Takes a project down with a reason, publishes it again, or dismisses its reports (ADR-0191). */
+export async function moderateProject(projectId: string, form: FormData): Promise<ActionAnswer> {
+  const action = String(form.get("action") ?? "");
+  const note = String(form.get("note") ?? "").trim();
+  if (!isListingId(projectId) || !projectDecisions.has(action)) return outdated;
+  if (action === "suspend" && (note.length === 0 || note.length > 500)) return noteMissing;
+
+  const result = await managementFetch(`/api/moderation/projects/${projectId}/${action}`, {
+    method: "POST",
+    json: action === "suspend" ? { note } : {},
+    allowForbidden: true,
+  });
+  if (!result.ok) return failure(result);
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin");
+  refreshPublicPages();
+  return {};
+}

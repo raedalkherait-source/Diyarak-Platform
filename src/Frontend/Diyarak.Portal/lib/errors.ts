@@ -45,6 +45,8 @@ const messages: Record<string, string> = {
   "market.offplan.identifier_taken": "حُفظ هذا المشروع من قبل. حدّث الصفحة.",
   "market.offplan.invalid_request": "بعض بيانات المشروع غير صالحة. راجع الحقول ونطاق السعر.",
   "market.offplan.invalid_transition": "لا يمكن تنفيذ هذا الآن. ألغِ نشر المشروع قبل حذفه.",
+  "moderation.project.invalid_transition": "تغيّرت حالة المشروع قبل قرارك. حدّث الصفحة.",
+  "moderation.project.no_open_reports": "لا بلاغات مفتوحة على هذا المشروع. حدّث الصفحة.",
   "market.offplan.not_an_agency": "المشاريع على المخطط متاحة للمكاتب العقارية فقط.",
   "market.offplan.not_found": "لم نجد المشروع. حدّث الصفحة.",
   "moderation.moderator.invalid_request": "رقم الهاتف غير صالح. اكتبه مثل 0933123456 أو +963933123456.",

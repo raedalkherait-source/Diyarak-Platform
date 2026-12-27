@@ -28,5 +28,7 @@ internal sealed class MarketOffPlanProjectRecord
 
     public bool IsPublished { get; set; }
 
+    public string? SuspensionReason { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

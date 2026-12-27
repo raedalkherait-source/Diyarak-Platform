@@ -219,6 +219,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         maxPriceUsd = project.MaxPriceUsd,
         expectedCompletion = project.ExpectedCompletion?.ToString("yyyy-MM-dd"),
         isPublished = project.IsPublished,
+        suspensionReason = project.SuspensionReason,
         createdAt = project.CreatedAt,
     };
 

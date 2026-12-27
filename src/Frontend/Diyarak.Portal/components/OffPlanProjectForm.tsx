@@ -21,6 +21,8 @@ export interface ManagedOffPlanProject {
   maxPriceUsd: number | null;
   expectedCompletion: string | null;
   isPublished: boolean;
+  /** Why moderators took it down, or null (ADR-0191). */
+  suspensionReason: string | null;
   createdAt: string;
 }
 

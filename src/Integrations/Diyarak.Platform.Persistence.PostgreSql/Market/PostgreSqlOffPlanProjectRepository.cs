@@ -93,6 +93,10 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
 
     public async Task DeleteAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
+        // The reports first: without its reports a project is still whole, while the opposite is not.
+        await context.MarketProjectReports
+            .Where(report => report.ProjectId == projectId)
+            .ExecuteDeleteAsync(cancellationToken);
         await context.MarketOffPlanProjects
             .Where(p => p.Id == projectId)
             .ExecuteDeleteAsync(cancellationToken);
@@ -113,10 +117,11 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         MaxPriceUsd = project.MaxPriceUsd,
         ExpectedCompletion = project.ExpectedCompletion,
         IsPublished = project.IsPublished,
+        SuspensionReason = project.SuspensionReason,
         CreatedAt = project.CreatedAt,
     };
 
-    private static OffPlanProject ToDomain(MarketOffPlanProjectRecord record) =>
+    internal static OffPlanProject ToDomain(MarketOffPlanProjectRecord record) =>
         OffPlanProject.Restore(
             record.Id,
             record.AgencyId,
@@ -131,5 +136,6 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
             record.MaxPriceUsd,
             record.ExpectedCompletion,
             record.IsPublished,
-            record.CreatedAt);
+            record.CreatedAt,
+            record.SuspensionReason);
 }

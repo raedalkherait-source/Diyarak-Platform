@@ -66,6 +66,24 @@ public sealed class OffPlanProjectEndpointTests
     }
 
     [Fact]
+    public async Task Anyone_reports_a_published_project_but_only_moderators_decide()
+    {
+        using var factory = new TestApiFactory();
+        Guid agencyId = factory.SeedAgency(UserId).Id;
+        OffPlanProject draft = factory.SeedProject(agencyId);
+        OffPlanProject published = factory.SeedPublishedProject(agencyId);
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient owner = factory.ClientFor(UserId);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{published.Id}/reports", new { reason = "FraudOrScam" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{published.Id}/reports", new { reason = "7" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.PostAsJsonAsync($"/api/market/public/offplan/{draft.Id}/reports", new { reason = "Other" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/moderation/projects")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync($"/api/moderation/projects/{published.Id}/suspend", new { note = "سبب" })).StatusCode);
+        Assert.True(published.IsPublished);
+    }
+
+    [Fact]
     public async Task List_mine_unauthenticated_returns_401()
     {
         using var factory = new TestApiFactory();

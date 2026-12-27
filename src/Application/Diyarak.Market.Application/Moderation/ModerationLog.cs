@@ -24,6 +24,10 @@ public enum ModerationLogAction
 
     /// <summary>A listing waiting for review before publication went back to Draft with a note (ADR-0108).</summary>
     ListingRejected = 16,
+
+    ProjectSuspended = 17,
+    ProjectReinstated = 18,
+    ProjectReportsDismissed = 19,
 }
 
 public enum ModerationLogSubject
@@ -35,6 +39,9 @@ public enum ModerationLogSubject
 
     /// <summary>A moderator added from the panel; the subject id is their user id (ADR-0107).</summary>
     Moderator = 5,
+
+    /// <summary>An off-plan project (ADR-0191).</summary>
+    Project = 6,
 }
 
 /// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>
