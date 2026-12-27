@@ -29,6 +29,9 @@ internal static class ImportWords
         ("bathroomCount", ["bathroomCount", "الحمامات"]),
         ("floorNumber", ["floorNumber", "الطابق"]),
         ("buildingFloorCount", ["buildingFloorCount", "عدد طوابق البناء"]),
+        ("constructionYear", ["constructionYear", "سنة البناء"]),
+        ("parkingSpaceCount", ["parkingSpaceCount", "عدد مواقف السيارات", "مواقف السيارات", "المواقف"]),
+        ("features", ["features", "المزايا"]),
         ("finishingLevel", ["finishingLevel", "الإكساء"]),
         ("legalTitleType", ["legalTitleType", "الوضع القانوني"]),
         ("commercialSubtype", ["commercialSubtype", "نوع العقار التجاري"]));
@@ -90,6 +93,26 @@ internal static class ImportWords
         (CommercialPropertySubtype.Retail, ["محل تجاري", "محل"]),
         (CommercialPropertySubtype.CommercialPlot, ["أرض تجارية"]));
 
+    private static readonly Dictionary<string, PropertyFeature> Features = Index<PropertyFeature>(
+        (PropertyFeature.FittedKitchen, ["مطبخ مجهز"]),
+        (PropertyFeature.Elevator, ["مصعد"]),
+        (PropertyFeature.BalconyOrTerrace, ["شرفة / تراس", "شرفة", "تراس", "بلكون"]),
+        (PropertyFeature.GuestToilet, ["حمام ضيوف"]),
+        (PropertyFeature.GardenOrSharedGardenUse, ["حديقة"]),
+        (PropertyFeature.Basement, ["قبو"]),
+        (PropertyFeature.StepFreeAccess, ["مدخل بدون درج"]),
+        (PropertyFeature.SuitableForVacationRental, ["مناسب للإيجار السياحي", "إيجار سياحي"]),
+        (PropertyFeature.HistoricMonument, ["بناء تراثي"]),
+        (PropertyFeature.GarageOrParkingSpace, ["كراج / موقف", "كراج", "موقف"]),
+        (PropertyFeature.SolarPowerSystem, ["طاقة شمسية"]),
+        (PropertyFeature.GeneratorSubscription, ["اشتراك أمبير", "أمبير", "أمبيرات"]),
+        (PropertyFeature.WaterTank, ["خزان مياه", "خزان"]),
+        (PropertyFeature.WaterWell, ["بئر"]),
+        (PropertyFeature.CentralHeating, ["تدفئة مركزية"]),
+        (PropertyFeature.AirConditioning, ["تكييف", "مكيف"]),
+        (PropertyFeature.Furnished, ["مفروش"]),
+        (PropertyFeature.SecurityGuard, ["حارس"]));
+
     private static readonly Dictionary<string, int> Floors = Index<int>(
         (0, ["أرضي", "الطابق الأرضي"]),
         (-1, ["قبو"]));
@@ -119,6 +142,8 @@ internal static class ImportWords
     public static LegalTitleType? LegalTitle(string? text) => Find(LegalTitles, text);
 
     public static CommercialPropertySubtype? CommercialSubtype(string? text) => Find(CommercialSubtypes, text);
+
+    public static PropertyFeature? Feature(string? text) => Find(Features, text);
 
     /// <summary>The floor as a word or a number, negative for basements.</summary>
     public static int? Floor(string? text)

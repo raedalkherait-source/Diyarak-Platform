@@ -364,7 +364,8 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
             services.GetRequiredService<IMarketPropertyRepository>(),
             services.GetRequiredService<IMarketListingRepository>(),
             services.GetRequiredService<IImportedListingQuery>(),
-            services.GetRequiredService<IMarketTransactionRunner>());
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            TimeProvider.System);
 
     private static BulkImportRow[] Rows(int count) =>
         [.. Enumerable.Range(1, count).Select(i => new BulkImportRow("Apartment", "حلب", "Aleppo", null, $"شقة رقم {i}", "Owner", "Sell", 50_000m + i, "USD", false, true, false))];

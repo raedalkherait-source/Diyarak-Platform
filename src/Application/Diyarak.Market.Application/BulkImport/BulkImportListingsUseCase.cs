@@ -70,7 +70,8 @@ public sealed class BulkImportListingsUseCase(
     IMarketPropertyRepository properties,
     IMarketListingRepository listings,
     IImportedListingQuery importedListings,
-    IMarketTransactionRunner transactionRunner)
+    IMarketTransactionRunner transactionRunner,
+    TimeProvider timeProvider)
 {
     public const int MaximumRows = 200;
 
@@ -98,6 +99,7 @@ public sealed class BulkImportListingsUseCase(
         if (agency is null)
             return Result.Failure<BulkImportResult>(BulkImportErrors.NotAnAgency);
 
+        int thisYear = timeProvider.GetUtcNow().Year;
         int failed = 0;
         List<(int Number, MarketProperty Property, MarketListing Listing)> ready = [];
         List<BulkImportProblem> problems = [];
@@ -106,7 +108,7 @@ public sealed class BulkImportListingsUseCase(
         {
             BulkImportRow row = rows[i].Number > 0 ? rows[i] : rows[i] with { Number = i + 1 };
 
-            List<BulkImportProblem> found = ReadRow(row, actorUserId, out MarketProperty? property, out MarketListing? listing);
+            List<BulkImportProblem> found = ReadRow(row, actorUserId, thisYear, out MarketProperty? property, out MarketListing? listing);
             if (found.Count > 0)
             {
                 problems.AddRange(found);
@@ -166,6 +168,7 @@ public sealed class BulkImportListingsUseCase(
     private static List<BulkImportProblem> ReadRow(
         BulkImportRow row,
         Guid actorUserId,
+        int thisYear,
         out MarketProperty? property,
         out MarketListing? listing)
     {
@@ -189,7 +192,7 @@ public sealed class BulkImportListingsUseCase(
         Check(row.Description is null || ListingDescription.Tidy(row.Description).Length <= ListingDescription.MaximumLength, "description", null);
 
         Func<PropertyAddress, Guid, MarketProperty> createProperty =
-            (row.Details ?? new BulkImportDetails()).Read(category, (column, value) => Check(false, column, value));
+            (row.Details ?? new BulkImportDetails()).Read(category, thisYear, (column, value) => Check(false, column, value));
 
         ListingPrice price = ListingPrice.OnRequest();
         if (!row.IsOnRequest)

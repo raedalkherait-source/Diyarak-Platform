@@ -189,9 +189,9 @@ public sealed class BulkImportTests
     {
         (BulkImportListingsUseCase useCase, Guid userId, InMemoryPropertyRepo properties, _) = CreateUseCaseWithAgency();
         const string csv = """
-            نوع العقار;المدينة;عنوان الإعلان;صفة المعلن;نوع العرض;السعر عند الطلب;المساحة (م²);عدد الغرف;غرف النوم;الحمامات;الطابق;عدد طوابق البناء;الإكساء;الوضع القانوني;نوع العقار التجاري
-            عقار تجاري;حلب;مكتب للبيع;المالك;للبيع;نعم;١٢٠٫٥;4;3;1;قبو;6;سوبر ديلوكس;طابو أخضر;مكتب / عيادة
-            شقة;حلب;شقة للبيع;المالك;للبيع;نعم;;;;;;;;;
+            نوع العقار;المدينة;عنوان الإعلان;صفة المعلن;نوع العرض;السعر عند الطلب;المساحة (م²);عدد الغرف;غرف النوم;الحمامات;الطابق;عدد طوابق البناء;الإكساء;الوضع القانوني;نوع العقار التجاري;سنة البناء;عدد مواقف السيارات;المزايا
+            عقار تجاري;حلب;مكتب للبيع;المالك;للبيع;نعم;١٢٠٫٥;4;3;1;قبو;6;سوبر ديلوكس;طابو أخضر;مكتب / عيادة;٢٠١٥;2;"المصعد، شرفة / تراس; طاقه شمسية, مصعد،"
+            شقة;حلب;شقة للبيع;المالك;للبيع;نعم;;;;;;;;;;;;
             """;
 
         BulkImportResult result = (await useCase.ExecuteAsync(userId, CsvParser.Parse(csv).Value)).Value;
@@ -203,6 +203,10 @@ public sealed class BulkImportTests
         Assert.Equal((-1, 6), (office.FloorNumber, office.BuildingFloorCount));
         Assert.Equal((FinishingLevel.SuperDeluxe, LegalTitleType.GreenTitleDeed), (office.FinishingLevel, office.LegalTitleType));
         Assert.Equal(CommercialPropertySubtype.OfficeOrPractice, office.CommercialSubtype);
+        Assert.Equal((2015, 2), (office.ConstructionYear, office.ParkingSpaceCount));
+        Assert.Equal([PropertyFeature.Elevator, PropertyFeature.BalconyOrTerrace, PropertyFeature.SolarPowerSystem], office.Features);
+        Assert.Null(properties.All[1].ConstructionYear);
+        Assert.Empty(properties.All[1].Features);
         Assert.Null(properties.All[1].LivingArea);
         Assert.Null(properties.All[1].FloorNumber);
     }
@@ -213,7 +217,7 @@ public sealed class BulkImportTests
         (BulkImportListingsUseCase useCase, Guid userId, _, _) = CreateUseCaseWithAgency();
         BulkImportRow[] rows =
         [
-            MakeRow() with { Details = new("0.5", "3.5", "101", "كثير", "201", "0", "فاخر", "ملك", "قلعة") },
+            MakeRow() with { Details = new("0.5", "3.5", "101", "كثير", "201", "0", "فاخر", "ملك", "قلعة", "15", "1001", "مصعد، مسبح، مهبط") },
             MakeRow() with { Details = new("100001", FloorNumber: "4", BuildingFloorCount: "3", CommercialSubtype: "محل") },
             MakeRow() with { Details = new("85.5555", "-1", FloorNumber: "-6") },
         ];
@@ -222,8 +226,9 @@ public sealed class BulkImportTests
 
         Assert.Equal(3, result.Failed);
         Assert.Equal(
-            ["livingArea", "totalRooms", "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "finishingLevel", "legalTitleType", "commercialSubtype"],
+            ["livingArea", "totalRooms", "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "finishingLevel", "legalTitleType", "commercialSubtype", "constructionYear", "parkingSpaceCount", "features", "features"],
             result.Problems.Where(problem => problem.Row == 1).Select(problem => problem.Column));
+        Assert.Equal(["مسبح", "مهبط"], result.Problems.Where(problem => problem.Column == "features").Select(problem => problem.Value));
         Assert.Equal(["livingArea", "floorNumber", "commercialSubtype"], result.Problems.Where(problem => problem.Row == 2).Select(problem => problem.Column));
         Assert.Equal(["livingArea", "totalRooms", "floorNumber"], result.Problems.Where(problem => problem.Row == 3).Select(problem => problem.Column));
     }
@@ -360,7 +365,7 @@ public sealed class BulkImportTests
     private static BulkImportListingsUseCase CreateUseCase(bool withAgency)
     {
         var agencies = new InMemoryAgencyRepo();
-        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo(), new StoredListings([], []), new DirectRunner());
+        return new BulkImportListingsUseCase(agencies, new InMemoryPropertyRepo(), new InMemoryListingRepo(), new StoredListings([], []), new DirectRunner(), TimeProvider.System);
     }
 
     private static (BulkImportListingsUseCase, Guid, InMemoryPropertyRepo, InMemoryListingRepo) CreateUseCaseWithAgency()
@@ -371,7 +376,7 @@ public sealed class BulkImportTests
         agencies.Add(agency);
         var props = new InMemoryPropertyRepo();
         var listings = new InMemoryListingRepo();
-        return (new BulkImportListingsUseCase(agencies, props, listings, new StoredListings(props.All, listings.All), new DirectRunner()), userId, props, listings);
+        return (new BulkImportListingsUseCase(agencies, props, listings, new StoredListings(props.All, listings.All), new DirectRunner(), TimeProvider.System), userId, props, listings);
     }
 
     private sealed class InMemoryAgencyRepo : IAgencyRepository

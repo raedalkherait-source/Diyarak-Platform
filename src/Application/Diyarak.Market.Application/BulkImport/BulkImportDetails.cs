@@ -14,16 +14,26 @@ public sealed record BulkImportDetails(
     string? BuildingFloorCount = null,
     string? FinishingLevel = null,
     string? LegalTitleType = null,
-    string? CommercialSubtype = null)
+    string? CommercialSubtype = null,
+    string? ConstructionYear = null,
+    string? ParkingSpaceCount = null,
+    string? Features = null)
 {
     // The limits of the portal's listing form.
     private const int MaximumArea = 100_000;
     private const int MaximumCount = 100;
+    private const int MaximumParkingSpaces = 1000;
+    private const int EarliestConstructionYear = 1000;
+    private const int YearsAhead = 10;
+
+    /// <summary>What people write between features. A slash is part of names such as شرفة / تراس.</summary>
+    private static readonly char[] FeatureSeparators = ['،', ',', '؛', ';', '\n', '\r'];
 
     /// <summary>Makes the property with these facts, or reports each that is wrong.</summary>
     /// <param name="category">The category, or null when the row has none that is valid.</param>
+    /// <param name="thisYear">Flats are sold years before they are built, but not many years.</param>
     /// <param name="report">Takes the column and the text of a mistake.</param>
-    internal Func<PropertyAddress, Guid, MarketProperty> Read(PropertyCategory? category, Action<string, string?> report)
+    internal Func<PropertyAddress, Guid, MarketProperty> Read(PropertyCategory? category, int thisYear, Action<string, string?> report)
     {
         decimal? area = Number("livingArea", LivingArea, 1, MaximumArea, decimals: 2);
         int? rooms = Count("totalRooms", TotalRooms, 0, MaximumCount);
@@ -34,6 +44,17 @@ public sealed record BulkImportDetails(
         FinishingLevel? finishing = Valid("finishingLevel", FinishingLevel, ImportWords.Finishing(FinishingLevel));
         LegalTitleType? title = Valid("legalTitleType", LegalTitleType, ImportWords.LegalTitle(LegalTitleType));
         CommercialPropertySubtype? subtype = Valid("commercialSubtype", CommercialSubtype, ImportWords.CommercialSubtype(CommercialSubtype));
+
+        int? year = Count("constructionYear", ConstructionYear, EarliestConstructionYear, thisYear + YearsAhead);
+        int? parkingSpaces = Count("parkingSpaceCount", ParkingSpaceCount, 0, MaximumParkingSpaces);
+        PropertyFeature[] features =
+        [
+            .. (Features ?? "")
+                .Split(FeatureSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(word => Valid("features", word, ImportWords.Feature(word)))
+                .OfType<PropertyFeature>()
+                .Distinct(),
+        ];
 
         if (floor > floors)
             report("floorNumber", FloorNumber);
@@ -48,7 +69,10 @@ public sealed record BulkImportDetails(
             totalRooms: rooms,
             bedroomCount: bedrooms,
             bathroomCount: bathrooms,
+            features: features,
+            constructionYear: year,
             commercialSubtype: subtype,
+            parkingSpaceCount: parkingSpaces,
             ownerUserId: ownerUserId,
             legalTitleType: title,
             finishingLevel: finishing,
