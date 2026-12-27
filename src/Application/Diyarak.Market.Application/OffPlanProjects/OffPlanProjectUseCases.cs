@@ -13,7 +13,7 @@ public interface IOffPlanProjectRepository
 
     public Task<IReadOnlyList<OffPlanProject>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default);
 
-    public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, Guid? agencyId = null, CancellationToken cancellationToken = default);
 
     /// <summary>Adds it, and returns <see langword="false"/> when its identifier is in use already.</summary>
     public Task<bool> TryAddAsync(OffPlanProject project, CancellationToken cancellationToken = default);
@@ -313,7 +313,11 @@ public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository p
 {
     public const int PageSize = 24;
 
-    public async Task<Result<PublicOffPlanProjectPage>> ExecuteAsync(int page, string? governorate, CancellationToken cancellationToken = default)
+    /// <param name="page">From 1.</param>
+    /// <param name="governorate">Only projects there, or null.</param>
+    /// <param name="agencyId">Only projects of this agency, for its page (ADR-0210), or null.</param>
+    /// <param name="cancellationToken">Stops the search.</param>
+    public async Task<Result<PublicOffPlanProjectPage>> ExecuteAsync(int page, string? governorate, Guid? agencyId = null, CancellationToken cancellationToken = default)
     {
         if (page is < 1 or > 100)
             return Result.Failure<PublicOffPlanProjectPage>(OffPlanProjectErrors.InvalidRequest);
@@ -322,6 +326,7 @@ public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository p
             (page - 1) * PageSize,
             PageSize + 1,
             governorate,
+            agencyId,
             cancellationToken);
 
         OffPlanProject[] items = [.. found.Take(PageSize)];

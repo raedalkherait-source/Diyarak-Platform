@@ -36,6 +36,23 @@ public sealed class OffPlanProjectEndpointTests
     }
 
     [Fact]
+    public async Task List_public_can_be_limited_to_one_agency()
+    {
+        using var factory = new TestApiFactory();
+        Guid agencyId = factory.SeedAgency(UserId).Id;
+        OffPlanProject project = factory.SeedPublishedProject(agencyId);
+        factory.SeedProject(agencyId);
+        factory.SeedPublishedProject(factory.SeedAgency(StrangerId).Id);
+        using HttpClient client = factory.CreateClient();
+
+        JsonElement all = await client.GetFromJsonAsync<JsonElement>("/api/market/public/offplan");
+        Assert.Equal(2, all.GetProperty("items").GetArrayLength());
+        JsonElement ofAgency = await client.GetFromJsonAsync<JsonElement>($"/api/market/public/offplan?agencyId={agencyId}");
+        Assert.Equal(project.Id, Assert.Single(ofAgency.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/market/public/offplan?agencyId=x")).StatusCode);
+    }
+
+    [Fact]
     public async Task Get_public_non_existing_returns_404()
     {
         using var factory = new TestApiFactory();
@@ -444,8 +461,8 @@ public sealed class OffPlanProjectEndpointTests
         public Task<IReadOnlyList<OffPlanProject>> ListByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Values.Where(p => p.AgencyId == agencyId)]);
 
-        public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Values.Where(p => p.IsPublished).Skip(offset).Take(take)]);
+        public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, Guid? agencyId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Values.Where(p => p.IsPublished && (agencyId is null || p.AgencyId == agencyId)).Skip(offset).Take(take)]);
 
         public Task<bool> TryAddAsync(OffPlanProject project, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.TryAdd(project.Id, project));

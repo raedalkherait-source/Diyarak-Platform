@@ -25,7 +25,7 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         return [.. records.Select(ToDomain)];
     }
 
-    public async Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, Guid? agencyId = null, CancellationToken cancellationToken = default)
     {
         IQueryable<MarketOffPlanProjectRecord> query = context.MarketOffPlanProjects.AsNoTracking()
             .Where(p => p.IsPublished &&
@@ -33,6 +33,9 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
 
         if (!string.IsNullOrEmpty(governorate))
             query = query.Where(p => p.Governorate == governorate);
+
+        if (agencyId is not null)
+            query = query.Where(p => p.AgencyId == agencyId);
 
         List<MarketOffPlanProjectRecord> records = await query
             .OrderByDescending(p => p.CreatedAt)

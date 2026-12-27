@@ -352,8 +352,8 @@ public sealed class OffPlanProjectTests
             Task.FromResult(Items.Find(p => p.Id == projectId));
         public Task<IReadOnlyList<OffPlanProject>> ListByAgencyAsync(Guid agencyId, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Where(p => p.AgencyId == agencyId)]);
-        public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Where(p => p.IsPublished && (governorate == null || p.Governorate == governorate)).Skip(offset).Take(take)]);
+        public Task<IReadOnlyList<OffPlanProject>> ListPublishedAsync(int offset, int take, string? governorate, Guid? agencyId = null, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<OffPlanProject>>([.. Items.Where(p => p.IsPublished && (governorate == null || p.Governorate == governorate) && (agencyId == null || p.AgencyId == agencyId)).Skip(offset).Take(take)]);
         public Task<bool> TryAddAsync(OffPlanProject project, CancellationToken ct = default)
         {
             if (Items.Exists(item => item.Id == project.Id)) return Task.FromResult(false);

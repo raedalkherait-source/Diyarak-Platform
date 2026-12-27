@@ -34,11 +34,12 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         HttpContext httpContext,
         int? page,
         string? governorate,
+        Guid? agencyId,
         ListPublicOffPlanProjectsUseCase useCase,
         CancellationToken cancellationToken)
     {
         Result<PublicOffPlanProjectPage> result = await useCase.ExecuteAsync(
-            page ?? 1, governorate, cancellationToken);
+            page ?? 1, governorate, agencyId, cancellationToken);
 
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);

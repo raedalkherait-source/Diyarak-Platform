@@ -116,9 +116,10 @@ export interface PublicOffPlanProjectsPage {
   hasMore: boolean;
 }
 
-export function listOffPlanProjects(page = 1, governorate?: string): Promise<PublicOffPlanProjectsPage | null> {
+export function listOffPlanProjects(page = 1, governorate?: string, agencyId?: string): Promise<PublicOffPlanProjectsPage | null> {
   const params = new URLSearchParams({ page: String(page) });
   if (governorate) params.set("governorate", governorate);
+  if (agencyId) params.set("agencyId", agencyId);
   return getJson<PublicOffPlanProjectsPage>(`/api/market/public/offplan?${params.toString()}`);
 }
 
