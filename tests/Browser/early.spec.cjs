@@ -107,3 +107,23 @@ test("a page that comes to life does not move away under the finger", async ({ p
   await page.mouse.up();
   await expect(page.locator(".status-published")).toBeVisible();
 });
+
+test("the text of a page appears before its scripts, also when the browser draws no frame", async ({ page, browser }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "نص بلا إطار");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const path = new URL(page.url()).pathname.replace("/my/", "/");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.addInitScript(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  const arrive = await openEarly(visitor, path);
+  await expect(visitor.getByRole("heading", { level: 1, name: "نص بلا إطار" })).toBeVisible({ timeout: 5000 });
+  arrive();
+  await visitor.context().close();
+});
