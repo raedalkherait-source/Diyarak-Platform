@@ -119,6 +119,8 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         IsPublished = project.IsPublished,
         SuspensionReason = project.SuspensionReason,
         ReviewRequestedAt = project.ReviewRequestedAt,
+        RejectionReason = project.RejectionReason,
+        WasPublished = project.WasPublished,
         CreatedAt = project.CreatedAt,
     };
 
@@ -139,5 +141,7 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
             record.IsPublished,
             record.CreatedAt,
             record.SuspensionReason,
-            record.ReviewRequestedAt);
+            record.ReviewRequestedAt,
+            record.RejectionReason,
+            record.WasPublished);
 }

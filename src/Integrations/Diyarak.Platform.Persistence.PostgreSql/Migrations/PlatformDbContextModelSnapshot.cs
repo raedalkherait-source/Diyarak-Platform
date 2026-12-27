@@ -789,7 +789,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 20");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 22");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 6");
                         });
@@ -868,6 +868,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
                     b.Property<DateTimeOffset?>("ReviewRequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("review_requested_at");
@@ -885,6 +889,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
+                    b.Property<bool>("WasPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_published");
+
                     b.HasKey("Id")
                         .HasName("pk_market_off_plan_projects");
 
@@ -900,11 +908,15 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_price_range", "min_price_usd IS NULL OR max_price_usd IS NULL OR min_price_usd <= max_price_usd");
 
-                            t.HasCheckConstraint("ck_market_off_plan_projects_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+                            t.HasCheckConstraint("ck_market_off_plan_projects_rejection", "rejection_reason IS NULL OR (NOT was_published AND review_requested_at IS NULL AND char_length(rejection_reason) BETWEEN 1 AND 500)");
+
+                            t.HasCheckConstraint("ck_market_off_plan_projects_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL OR NOT was_published");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_suspension", "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_total_units", "total_units > 0");
+
+                            t.HasCheckConstraint("ck_market_off_plan_projects_was_published", "was_published OR (NOT is_published AND suspension_reason IS NULL)");
                         });
                 });
 
@@ -950,7 +962,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 17");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 19");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

@@ -16,8 +16,11 @@ public enum ProjectModerationFilter
     /// <summary>Every published project, newest first.</summary>
     Published = 3,
 
-    /// <summary>What waits for a decision: reported ones, and those whose agency asks for another look.</summary>
+    /// <summary>What waits for a decision: reported ones, those whose agency asks for another look, and drafts to publish.</summary>
     Waiting = 4,
+
+    /// <summary>Drafts that wait for their first publication, the longest waiting first (ADR-0193).</summary>
+    Pending = 5,
 }
 
 /// <param name="Project">The project.</param>
@@ -110,10 +113,12 @@ public enum ProjectModerationAction
     Reinstate = 2,
     DismissReports = 3,
     KeepSuspended = 4,
+    Approve = 5,
+    Reject = 6,
 }
 
 /// <summary>
-/// Moderators take a project down, keep it down, publish it again, or dismiss its reports. The log records
+/// Moderators decide on the first publication of a project, take it down, keep it down, publish it again, or dismiss its reports. The log records
 /// each, and the agency hears of all but the last (ADR-0192).
 /// </summary>
 public sealed class ModerateProjectUseCase(
@@ -151,12 +156,24 @@ public sealed class ModerateProjectUseCase(
                     long expectedVersion = project.Version;
                     try
                     {
-                        if (action == ProjectModerationAction.Suspend)
-                            project.Suspend(reason!);
-                        else if (action == ProjectModerationAction.KeepSuspended)
-                            project.KeepSuspended(reason!);
-                        else
-                            project.Reinstate();
+                        switch (action)
+                        {
+                            case ProjectModerationAction.Suspend:
+                                project.Suspend(reason!);
+                                break;
+                            case ProjectModerationAction.KeepSuspended:
+                                project.KeepSuspended(reason!);
+                                break;
+                            case ProjectModerationAction.Approve:
+                                project.Approve();
+                                break;
+                            case ProjectModerationAction.Reject:
+                                project.Reject(reason!);
+                                break;
+                            default:
+                                project.Reinstate();
+                                break;
+                        }
                     }
                     catch (InvalidOperationException)
                     {
@@ -186,6 +203,8 @@ public sealed class ModerateProjectUseCase(
                         {
                             ProjectModerationAction.Suspend => ModerationLogAction.ProjectSuspended,
                             ProjectModerationAction.KeepSuspended => ModerationLogAction.ProjectKeptSuspended,
+                            ProjectModerationAction.Approve => ModerationLogAction.ProjectApproved,
+                            ProjectModerationAction.Reject => ModerationLogAction.ProjectRejected,
                             ProjectModerationAction.Reinstate => ModerationLogAction.ProjectReinstated,
                             _ => ModerationLogAction.ProjectReportsDismissed,
                         },
@@ -203,6 +222,8 @@ public sealed class ModerateProjectUseCase(
                         {
                             ProjectModerationAction.Suspend => OwnerNoticeKind.ProjectSuspended,
                             ProjectModerationAction.KeepSuspended => OwnerNoticeKind.ProjectKeptSuspended,
+                            ProjectModerationAction.Approve => OwnerNoticeKind.ProjectApproved,
+                            ProjectModerationAction.Reject => OwnerNoticeKind.ProjectRejected,
                             _ => OwnerNoticeKind.ProjectReinstated,
                         },
                         now,
@@ -215,5 +236,5 @@ public sealed class ModerateProjectUseCase(
     }
 
     private static bool NeedsReason(ProjectModerationAction action) =>
-        action is ProjectModerationAction.Suspend or ProjectModerationAction.KeepSuspended;
+        action is ProjectModerationAction.Suspend or ProjectModerationAction.KeepSuspended or ProjectModerationAction.Reject;
 }

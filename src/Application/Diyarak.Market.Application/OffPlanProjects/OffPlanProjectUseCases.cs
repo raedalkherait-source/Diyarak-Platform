@@ -147,7 +147,15 @@ public sealed class UpdateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
     }
 }
 
-public sealed class PublishOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects)
+/// <summary>
+/// Publishes a project, or sends it to moderators first (ADR-0193); and takes it back, from the public or
+/// from the moderators.
+/// </summary>
+public sealed class PublishOffPlanProjectUseCase(
+    IAgencyRepository agencies,
+    IOffPlanProjectRepository projects,
+    ProjectReviewPolicy review,
+    TimeProvider timeProvider)
 {
     public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, Guid projectId, long expectedVersion, bool publish, CancellationToken cancellationToken = default)
     {
@@ -167,10 +175,14 @@ public sealed class PublishOffPlanProjectUseCase(IAgencyRepository agencies, IOf
 
         try
         {
-            if (publish)
-                project.Publish();
-            else
+            if (!publish && project.IsAwaitingApproval)
+                project.WithdrawFromReview();
+            else if (!publish)
                 project.Unpublish();
+            else if (review.RequiresReview(agency, project, await projects.ListByAgencyAsync(agency.Id, cancellationToken)))
+                project.SubmitForReview(timeProvider.GetUtcNow());
+            else
+                project.Publish();
         }
         catch (InvalidOperationException)
         {
@@ -240,19 +252,24 @@ public sealed class RequestProjectReviewUseCase(IAgencyRepository agencies, IOff
     }
 }
 
-public sealed class ListMyOffPlanProjectsUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects)
+/// <param name="Project">The project.</param>
+/// <param name="NeedsReview">Whether publishing it now would send it to moderators first (ADR-0193).</param>
+public sealed record MyOffPlanProject(OffPlanProject Project, bool NeedsReview);
+
+public sealed class ListMyOffPlanProjectsUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects, ProjectReviewPolicy review)
 {
-    public async Task<Result<IReadOnlyList<OffPlanProject>>> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<MyOffPlanProject>>> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default)
     {
         if (actorUserId == Guid.Empty)
-            return Result.Failure<IReadOnlyList<OffPlanProject>>(OffPlanProjectErrors.InvalidRequest);
+            return Result.Failure<IReadOnlyList<MyOffPlanProject>>(OffPlanProjectErrors.InvalidRequest);
 
         Agency? agency = await agencies.FindByOwnerAsync(actorUserId, cancellationToken);
         if (agency is null)
-            return Result.Failure<IReadOnlyList<OffPlanProject>>(OffPlanProjectErrors.NotAnAgency);
+            return Result.Failure<IReadOnlyList<MyOffPlanProject>>(OffPlanProjectErrors.NotAnAgency);
 
         IReadOnlyList<OffPlanProject> list = await projects.ListByAgencyAsync(agency.Id, cancellationToken);
-        return Result.Success(list);
+        return Result.Success<IReadOnlyList<MyOffPlanProject>>(
+            [.. list.Select(project => new MyOffPlanProject(project, review.RequiresReview(agency, project, list)))]);
     }
 }
 

@@ -25,6 +25,11 @@ export interface ManagedOffPlanProject {
   suspensionReason: string | null;
   /** When the agency asked for another look, or null (ADR-0192). */
   reviewRequestedAt: string | null;
+  /** A draft that waits for moderators before its first publication (ADR-0193). */
+  isAwaitingApproval: boolean;
+  rejectionReason: string | null;
+  /** Whether publishing sends it to moderators first. */
+  needsReview: boolean;
   createdAt: string;
 }
 

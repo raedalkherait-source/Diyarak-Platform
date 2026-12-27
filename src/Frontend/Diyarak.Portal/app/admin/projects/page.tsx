@@ -21,6 +21,8 @@ interface ModerationProject {
   isPublished: boolean;
   suspensionReason: string | null;
   reviewRequestedAt: string | null;
+  /** A draft that waits for its first publication (ADR-0193). */
+  isAwaitingApproval: boolean;
   createdAt: string;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
@@ -45,7 +47,7 @@ function ProjectItem({ project }: { project: ModerationProject }) {
         </p>
         {project.suspensionReason ? <p className="warning">السبب: {project.suspensionReason}</p> : null}
         {project.reviewRequestedAt ? (
-          <p><strong>طلب المكتب المراجعة</strong> · <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time></p>
+          <p><strong>{project.isAwaitingApproval ? "أُرسل للموافقة على نشره" : "طلب المكتب المراجعة"}</strong> · <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time></p>
         ) : null}
         {project.description ? <p className="project-description">{project.description}</p> : null}
         {project.reportCount > 0 ? (
@@ -80,14 +82,18 @@ function ProjectItem({ project }: { project: ModerationProject }) {
         ) : (
           <>
             <ActionForm action={decide}>
-              <button className="button" type="submit" name="action" value="reinstate">إعادة النشر</button>
+              <button className="button" type="submit" name="action" value={project.isAwaitingApproval ? "approve" : "reinstate"}>
+                {project.isAwaitingApproval ? "الموافقة والنشر" : "إعادة النشر"}
+              </button>
             </ActionForm>
             <ActionForm action={decide} className="suspend-form">
               <label className="field">
-                ما الذي ما زال خطأ؟ (يظهر للمكتب)
+                {project.isAwaitingApproval ? "سبب الرفض (يظهر للمكتب)" : "ما الذي ما زال خطأ؟ (يظهر للمكتب)"}
                 <input name="note" required maxLength={500} />
               </label>
-              <button className="button secondary" type="submit" name="action" value="keep-suspended">إبقاء المشروع موقوفاً</button>
+              <button className="button secondary" type="submit" name="action" value={project.isAwaitingApproval ? "reject" : "keep-suspended"}>
+                {project.isAwaitingApproval ? "رفض النشر" : "إبقاء المشروع موقوفاً"}
+              </button>
             </ActionForm>
           </>
         )}
@@ -108,12 +114,12 @@ function ProjectSection({ id, title, projects }: { id: string; title: string; pr
   );
 }
 
-/** Off-plan projects for moderators: reported, taken down, and all published ones (ADR-0191). */
+/** Off-plan projects for moderators: waiting for approval, reported, taken down, and all published ones (ADR-0191, ADR-0193). */
 export default async function ProjectModerationPage({ searchParams }: Props) {
   const current = moderationLogPage((await firstParams(searchParams)).page);
   const load = (show: string, page = 1) =>
     managementFetch<Projects>(`/api/moderation/projects?show=${show}&page=${page}`, { allowForbidden: true });
-  const [published, reported, suspended] = await Promise.all([load("published", current), load("reported"), load("suspended")]);
+  const [published, pending, reported, suspended] = await Promise.all([load("published", current), load("pending"), load("reported"), load("suspended")]);
 
   if (!published.ok && published.status === 403) {
     return (
@@ -133,9 +139,10 @@ export default async function ProjectModerationPage({ searchParams }: Props) {
       <p className="notice">
         المشروع الموقوف يختفي من الموقع فوراً، ولا يستطيع المكتب نشره من جديد. تُسجَّل قراراتك في <Link href="/admin/log">سجل المراجعة</Link>.
       </p>
-      {!published.ok || !reported.ok || !suspended.ok ? (
+      {!published.ok || !pending.ok || !reported.ok || !suspended.ok ? (
         <div className="form-error" role="alert">تعذّر تحميل بعض المشاريع. حاول مرة أخرى بعد قليل.</div>
       ) : null}
+      {current === 1 && pending.ok ? <ProjectSection id="pending" title="بانتظار الموافقة على النشر" projects={pending.value} /> : null}
       {current === 1 && reported.ok ? <ProjectSection id="reported" title="مشاريع مبلّغ عنها" projects={reported.value} /> : null}
       {current === 1 && suspended.ok ? <ProjectSection id="suspended" title="مشاريع موقوفة" projects={suspended.value} /> : null}
       {published.ok ? (

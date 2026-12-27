@@ -52,6 +52,12 @@ public enum OwnerNoticeKind
 
     /// <summary>Moderators published the project again (ADR-0192).</summary>
     ProjectReinstated = 17,
+
+    /// <summary>The project the agency sent for review is now public (ADR-0193).</summary>
+    ProjectApproved = 18,
+
+    /// <summary>The project the agency sent for review is a draft again, with a reason (ADR-0193).</summary>
+    ProjectRejected = 19,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order or project.</summary>
@@ -95,7 +101,7 @@ public static class OwnerNoticeRules
             or OwnerNoticeKind.AgencyPackageEnding => OwnerNoticeSubject.AgencyPackage,
         OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
         OwnerNoticeKind.ProjectSuspended or OwnerNoticeKind.ProjectKeptSuspended
-            or OwnerNoticeKind.ProjectReinstated => OwnerNoticeSubject.Project,
+            or OwnerNoticeKind.ProjectReinstated or OwnerNoticeKind.ProjectApproved or OwnerNoticeKind.ProjectRejected => OwnerNoticeSubject.Project,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -185,7 +191,8 @@ public static class OwnerNoticeRules
         return kind switch
         {
             OwnerNoticeKind.ProjectSuspended or OwnerNoticeKind.ProjectKeptSuspended => project.SuspensionReason is not null,
-            OwnerNoticeKind.ProjectReinstated => project.IsPublished,
+            OwnerNoticeKind.ProjectReinstated or OwnerNoticeKind.ProjectApproved => project.IsPublished,
+            OwnerNoticeKind.ProjectRejected => project.RejectionReason is not null,
             _ => false,
         };
     }
