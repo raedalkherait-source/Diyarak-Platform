@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the number to call to the page of an off-plan project (ADR-0190)
+- Add reports on off-plan projects, and a page where moderators take projects down (ADR-0191)
 - Fix the search page, the listing page and the search box of the home page on wide screens (ADR-0188)
 - Fix pages that a photo covered when their style sheet got lost, by asking for it again (ADR-0189)
 - Add a command that prepares and checks a new server before its first start (ADR-0187)
