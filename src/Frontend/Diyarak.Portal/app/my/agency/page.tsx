@@ -28,6 +28,8 @@ export default async function MyAgencyPage({ searchParams }: Props) {
   const { notice, error } = await firstParams(searchParams);
   const result = await managementFetch<OwnerAgency>("/api/market/agency");
   const agency = result.ok ? result.value : null;
+  // Only the API can say that there is no agency yet; any other failure says nothing about it (ADR-0201).
+  const unavailable = !result.ok && result.status !== 404;
   const quota = agency ? await managementFetch<QuotaInfo>("/api/market/quota") : null;
 
   return (
@@ -36,7 +38,9 @@ export default async function MyAgencyPage({ searchParams }: Props) {
       <h1>مكتبي العقاري</h1>
       {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
-      {!agency ? (
+      {unavailable ? (
+        <p className="form-error" role="alert">تعذر تحميل بيانات مكتبك الآن. حدّث الصفحة بعد قليل.</p>
+      ) : !agency ? (
         <p className="notice">إن كنت مكتباً عقارياً، أنشئ صفحة لمكتبك تظهر عليها كل إعلاناتك، ويظهر اسم المكتب على كل إعلان. يمكنك بعدها طلب التوثيق.</p>
       ) : agency.suspensionReason ? (
         <>
@@ -71,10 +75,12 @@ export default async function MyAgencyPage({ searchParams }: Props) {
         </p>
       )}
 
-      <section className="panel">
-        <h2>بيانات المكتب</h2>
-        <AgencyProfileForm agency={agency} />
-      </section>
+      {unavailable ? null : (
+        <section className="panel">
+          <h2>بيانات المكتب</h2>
+          <AgencyProfileForm agency={agency} />
+        </section>
+      )}
 
       {agency && !agency.suspensionReason && (agency.verificationStatus === "None" || agency.verificationStatus === "Rejected") ? (
         <section className="panel">
@@ -87,7 +93,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
         </section>
       ) : null}
 
-      {agency && !agency.suspensionReason ? <CloseAgencyForm version={agency.version} activePackage={quota?.ok ? quota.value.activePackage : null} /> : null}
+      {agency && !agency.suspensionReason ? <CloseAgencyForm version={agency.version} activePackage={quota?.ok ? quota.value.activePackage : "unknown"} /> : null}
     </div>
   );
 }

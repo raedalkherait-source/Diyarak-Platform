@@ -13,6 +13,7 @@ import type { ListingStatistics } from "@/lib/statistics";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { PublishButton } from "@/components/PublishButton";
 import { ScrollToHash } from "@/components/ScrollToHash";
+import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { ShareButtons } from "@/components/ShareButtons";
 import { isListingId } from "@/lib/contact";
 import { formatPrice } from "@/lib/format";
@@ -69,7 +70,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   if (!isListingId(id)) notFound();
 
   const listing = await managementFetch<ManagementListing>(`/api/market/listings/${id}`);
-  if (!listing.ok) notFound();
+  // Only the API can say that there is no such listing; any other failure is about to pass (ADR-0201).
+  if (!listing.ok) {
+    if (listing.status === 404) notFound();
+    return <ServiceUnavailable />;
+  }
 
   const value = listing.value;
   // A draft's publish button says beforehand whether it publishes or sends for review (ADR-0109).
@@ -97,6 +102,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   // The API lists the newest first.
   const latestOrder = orders?.ok ? orders.value.items.find((order) => order.listingId === id) : undefined;
   const offered = catalog?.ok && catalog.value.products.length > 0 && catalog.value.methods.length > 0;
+
+  // Without them nobody knows whether a payment waits already, and the owner might send the money twice.
+  const paymentUnknown = isPublished
+    ? catalog?.ok === false || (offered && (orders?.ok === false || promotion?.ok === false))
+    : orders?.ok === false || promotion?.ok === false;
 
   const property =
     editable && value.subject.subjectType === "market.property"
@@ -265,7 +275,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {/* Above all other forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
       <section className="panel" id="photos" tabIndex={-1}>
         <ScrollToHash id="photos" />
-        <h2>الصور ({items.length})</h2>
+        <h2>الصور{photos.ok ? ` (${items.length})` : null}</h2>
         {photoNotice ? <p className="form-error" role="alert">{photoNotice}</p> : null}
         {items.length > 1 && editable ? (
           <p className="notice">الصورة الأولى هي الغلاف الذي يظهر في نتائج البحث. غيّر الترتيب بالأزرار تحت كل صورة.</p>
@@ -302,16 +312,18 @@ export default async function ManageListingPage({ params, searchParams }: Props)
               </li>
             ))}
           </ul>
-        ) : (
+        ) : photos.ok ? (
           <p className="notice">لا توجد صور بعد.</p>
+        ) : (
+          <p className="form-error" role="alert">تعذر تحميل صور الإعلان الآن. حدّث الصفحة بعد قليل.</p>
         )}
-        {editable ? <PhotoUploader listingId={id} remaining={30 - items.length} /> : null}
+        {editable && photos.ok ? <PhotoUploader listingId={id} remaining={30 - items.length} /> : null}
       </section>
 
       {value.status === "Draft" ? (
         <section className="panel">
           <h2>النشر</h2>
-          <PublishButton listingId={id} version={value.version} photoCount={items.length} reviewBeforePublication={reviewBeforePublication} />
+          <PublishButton listingId={id} version={value.version} photoCount={photos.ok ? items.length : null} reviewBeforePublication={reviewBeforePublication} />
           <p className="notice">يمكنك إكمال تفاصيل العقار أدناه قبل النشر أو بعده. ما كتبته فيها ولم تحفظه نحفظه عند النشر.</p>
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
@@ -326,7 +338,12 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {/* To read and to buy, after what the listing itself needs (ADR-0183). */}
       {stats?.ok ? <ListingStatsPanel stats={stats.value} /> : null}
 
-      {offered && catalog?.ok ? (
+      {paymentUnknown ? (
+        <section className="panel feature-panel">
+          <h2>تمييز الإعلان</h2>
+          <p className="form-error" role="alert">تعذر تحميل حالة التمييز وطلبات الدفع الآن. حدّث الصفحة قبل أن ترسل أي مبلغ.</p>
+        </section>
+      ) : offered && catalog?.ok ? (
         <FeatureListingPanel
           listingId={id}
           catalog={catalog.value}
@@ -334,7 +351,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           order={latestOrder}
         />
       ) : null}
-      {isPublished ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
+      {isPublished || paymentUnknown ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
 
       {editable && value.status !== "Draft" ? (
         <section className="panel">
@@ -354,6 +371,11 @@ export default async function ManageListingPage({ params, searchParams }: Props)
             initialValues={propertyFormValues(property.value)}
             mapConfig={mapConfig()}
           />
+        </section>
+      ) : property && property.status !== 404 ? (
+        <section className="panel">
+          <h2>تفاصيل العقار</h2>
+          <p className="form-error" role="alert">تعذر تحميل تفاصيل العقار الآن. حدّث الصفحة بعد قليل.</p>
         </section>
       ) : null}
     </div>

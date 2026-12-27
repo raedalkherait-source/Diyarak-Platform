@@ -56,6 +56,20 @@ describe("the review panel", () => {
     expect(mostInFlight).toBe(11);
   });
 
+  it("does not say that nothing waits when a list could not be loaded (ADR-0201)", async () => {
+    const failed: Reply = { ok: false, status: 503, code: null };
+    expect(await render()).not.toContain("تعذّر تحميل:");
+    replies.set("/api/moderation/payments", failed);
+    replies.set("/api/moderation/queue", failed);
+    replies.set("/api/moderation/projects?show=waiting&page=1", failed);
+
+    const html = await render();
+    expect(html).toContain("تعذّر تحميل: المدفوعات، البلاغات، المشاريع.");
+    for (const text of ["لا توجد مدفوعات", "لا توجد بلاغات", "مدفوعات بانتظار التأكيد (0)"]) expect(html).not.toContain(text);
+    expect(html).toContain("لا توجد طلبات توثيق.");
+    expect(html).toContain("طلبات توثيق المكاتب (0)");
+  });
+
   it("shows problems on the server first, and one quiet line when there are none (ADR-0119)", async () => {
     const well = await render();
     expect(well).toContain("الخادم سليم: آخر نسخة احتياطية");
