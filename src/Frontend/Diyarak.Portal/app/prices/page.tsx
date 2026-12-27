@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getPriceReport, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
+import { currencySymbol } from "@/lib/format";
 import { governorateLabels, categoryLabels, transactionIntentLabels, label } from "@/lib/labels";
 import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData } from "@/lib/seo";
@@ -19,6 +20,16 @@ export const metadata: Metadata = {
 
 const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 });
 const fmtSmall = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
+
+const columns = {
+  median: "السعر الوسيط",
+  perSquareMeter: "سعر المتر",
+  lowest: "أقل سعر",
+  highest: "أعلى سعر",
+  count: "عدد الإعلانات",
+};
+
+const amount = (value: number, currency: string) => `${fmt.format(value)} ${currencySymbol(currency)}`;
 
 /** Rents per square metre are small: keep cents below 100 so 4.33 does not read as 4. */
 function formatPerSquareMeter(value: number): string {
@@ -112,31 +123,28 @@ export default async function PricesPage({
               )}
             </h2>
             <div className="table-wrap" role="region" aria-label={`جدول أسعار ${isDistrict ? area : label(governorateLabels, area)}`} tabIndex={0}>
-              <table className="price-table">
+              {/* The roles stay when the styles turn each row into a card on a phone (ADR-0178). */}
+              <table className="price-table" role="table">
                 <caption className="sr-only">أسعار العقارات في {isDistrict ? area : label(governorateLabels, area)}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">نوع العقار</th>
-                    <th scope="col">نوع المعاملة</th>
-                    <th scope="col">عدد الإعلانات</th>
-                    <th scope="col">السعر الوسيط</th>
-                    <th scope="col">أقل سعر</th>
-                    <th scope="col">أعلى سعر</th>
-                    <th scope="col">سعر المتر</th>
-                    <th scope="col">العملة</th>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">العقار</th>
+                    <th scope="col" role="columnheader">{columns.median}</th>
+                    <th scope="col" role="columnheader">{columns.perSquareMeter}</th>
+                    <th scope="col" role="columnheader">{columns.lowest}</th>
+                    <th scope="col" role="columnheader">{columns.highest}</th>
+                    <th scope="col" role="columnheader">{columns.count}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {areaEntries.map((e, i) => (
-                    <tr key={i}>
-                      <td>{label(categoryLabels, e.propertyCategory)}</td>
-                      <td>{label(transactionIntentLabels, e.transactionIntent)}</td>
-                      <td>{fmt.format(e.listingCount)}</td>
-                      <td className="price-avg">{fmt.format(e.medianPrice)}</td>
-                      <td>{fmt.format(e.minPrice)}</td>
-                      <td>{fmt.format(e.maxPrice)}</td>
-                      <td>{e.medianPricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : formatPerSquareMeter(e.medianPricePerSquareMeter)}</td>
-                      <td>{e.currency}</td>
+                <tbody role="rowgroup">
+                  {areaEntries.map((e) => (
+                    <tr key={`${e.propertyCategory} ${e.transactionIntent} ${e.currency}`} role="row">
+                      <th scope="row" role="rowheader">{label(categoryLabels, e.propertyCategory)} {label(transactionIntentLabels, e.transactionIntent)}</th>
+                      <td role="cell" data-label={columns.median} className="price-avg">{amount(e.medianPrice, e.currency)}</td>
+                      <td role="cell" data-label={columns.perSquareMeter}>{e.medianPricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : `${formatPerSquareMeter(e.medianPricePerSquareMeter)} ${currencySymbol(e.currency)}`}</td>
+                      <td role="cell" data-label={columns.lowest}>{amount(e.minPrice, e.currency)}</td>
+                      <td role="cell" data-label={columns.highest}>{amount(e.maxPrice, e.currency)}</td>
+                      <td role="cell" data-label={columns.count}>{fmt.format(e.listingCount)}</td>
                     </tr>
                   ))}
                 </tbody>

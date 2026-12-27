@@ -14,9 +14,11 @@ export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }
 
+export const currencySymbol = (currency: string): string => label(currencyLabels, currency);
+
 /** An amount with its currency symbol, e.g. "65,000 $" or "1,200,000 ل.س". */
 export function formatAmount(amount: number, currency: string | null): string {
-  const symbol = currency ? (label(currencyLabels, currency)) : "";
+  const symbol = currency ? currencySymbol(currency) : "";
   return `${formatNumber(amount)} ${symbol}`.trim();
 }
 
