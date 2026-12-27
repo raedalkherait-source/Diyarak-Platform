@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add confirmation of a contractor's phone number by a code before the profile is published (ADR-0195)
 - Add reports on contractors, and a page where moderators take profiles down (ADR-0194)
 - Add review of off-plan projects before their first publication, under the setting for listings (ADR-0193)
 - Add notices to agencies about decisions on their projects, and a way to ask for another look (ADR-0192)
