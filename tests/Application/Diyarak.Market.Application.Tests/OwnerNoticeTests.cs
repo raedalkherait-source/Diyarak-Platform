@@ -17,6 +17,7 @@ public sealed class OwnerNoticeTests
     private readonly Listings _listings = new();
     private readonly Agencies _agencies = new();
     private readonly Packages _packages = new();
+    private readonly OffPlanProjectTests.InMemoryProjectRepo _projects = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly PaymentUseCaseTests.Orders _orders = new();
@@ -38,6 +39,10 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.AgencyVerified, OwnerNoticeKind.AgencyRejected, OwnerNoticeKind.AgencyRejected)]
     [InlineData(null, OwnerNoticeKind.AgencyPackageRevoked, OwnerNoticeKind.AgencyPackageRevoked)]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked, null)]
+    [InlineData(null, OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectSuspended)]
+    [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectSuspended)]
+    [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated, null)]
+    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectReinstated, OwnerNoticeKind.ProjectReinstated)]
     public void A_new_decision_merges_into_the_waiting_notice(OwnerNoticeKind? waiting, OwnerNoticeKind decision, OwnerNoticeKind? expected) =>
         Assert.Equal(expected, OwnerNoticeRules.Merge(waiting, decision));
 
@@ -375,13 +380,37 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
+    public async Task The_owner_of_the_agency_hears_of_a_decision_on_a_project_that_still_applies()
+    {
+        var agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب", null, "Damascus", "دمشق");
+        _agencies.Items[agency.Id] = agency;
+        OffPlanProject suspended = NewProject();
+        suspended.Suspend("سبب");
+        OffPlanProject published = NewProject();
+        _projects.Items.AddRange([suspended, published]);
+        await _outbox.RecordAsync(suspended.Id, OwnerNoticeKind.ProjectSuspended, _timeProvider.GetUtcNow());
+        await _outbox.RecordAsync(published.Id, OwnerNoticeKind.ProjectKeptSuspended, _timeProvider.GetUtcNow());
+        await _outbox.RecordAsync(Guid.NewGuid(), OwnerNoticeKind.ProjectReinstated, _timeProvider.GetUtcNow());
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 2, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal((agency.OwnerUserId, suspended.Id, OwnerNoticeKind.ProjectSuspended), Assert.Single(_notifier.Sent));
+
+        OffPlanProject NewProject()
+        {
+            var project = OffPlanProject.Create(Guid.NewGuid(), agency.Id, "مشروع", null, "Damascus", "المزة", ConstructionStatus.Planned, 5, null, null, null, _timeProvider.GetUtcNow());
+            project.Publish();
+            return project;
+        }
+    }
+
+    [Fact]
     public async Task Run_limits_must_be_positive()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(0, MaximumAge));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _notifier, _timeProvider);
 
     [Theory]
     [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]

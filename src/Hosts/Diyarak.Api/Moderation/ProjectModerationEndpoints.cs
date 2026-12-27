@@ -19,6 +19,8 @@ internal static class ProjectModerationEndpoints
         group.MapGet("/projects", ListAsync).WithTags("Moderation").WithSummary("List reported, suspended or published projects").WithName("ListProjectsForModeration");
         group.MapPost("/projects/{projectId}/suspend", (Guid projectId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateProjectUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(projectId, ProjectModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Take a project down").WithName("SuspendProject");
+        group.MapPost("/projects/{projectId}/keep-suspended", (Guid projectId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateProjectUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(projectId, ProjectModerationAction.KeepSuspended, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Keep a project down with a new reason").WithName("KeepProjectSuspended");
         group.MapPost("/projects/{projectId}/reinstate", (Guid projectId, IAuthenticatedActorAccessor actor, ModerateProjectUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(projectId, ProjectModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a project again").WithName("ReinstateProject");
         group.MapPost("/projects/{projectId}/dismiss-reports", (Guid projectId, IAuthenticatedActorAccessor actor, ModerateProjectUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -79,6 +81,7 @@ internal static class ProjectModerationEndpoints
                 item.AgencyName,
                 item.Project.IsPublished,
                 item.Project.SuspensionReason,
+                item.Project.ReviewRequestedAt,
                 item.Project.CreatedAt,
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
@@ -110,6 +113,7 @@ internal static class ProjectModerationEndpoints
         string AgencyName,
         bool IsPublished,
         string? SuspensionReason,
+        DateTimeOffset? ReviewRequestedAt,
         DateTimeOffset CreatedAt,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);

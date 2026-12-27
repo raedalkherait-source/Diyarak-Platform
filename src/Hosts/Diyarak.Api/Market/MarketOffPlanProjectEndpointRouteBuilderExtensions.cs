@@ -22,6 +22,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project").WithName("CreateOffPlanProject");
         endpoints.MapPut("/api/market/offplan/{projectId}", UpdateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Update an off-plan project").WithName("UpdateOffPlanProject");
         endpoints.MapPut("/api/market/offplan/{projectId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Publish or unpublish a project").WithName("ToggleOffPlanProjectPublish");
+        endpoints.MapPost("/api/market/offplan/{projectId}/review-request", RequestReviewAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Ask moderators to look at a suspended project again").WithName("RequestOffPlanProjectReview");
         endpoints.MapDelete("/api/market/offplan/{projectId}", DeleteAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Delete an off-plan project").WithName("DeleteOffPlanProject");
 
         return endpoints;
@@ -169,6 +170,17 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         return Results.Ok(ToManagementResponse(result.Value));
     }
 
+    internal static async Task<IResult> RequestReviewAsync(
+        Guid projectId,
+        HttpContext httpContext,
+        IAuthenticatedActorAccessor actorAccessor,
+        RequestProjectReviewUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), projectId, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
     internal static async Task<IResult> DeleteAsync(
         Guid projectId,
         HttpContext httpContext,
@@ -220,6 +232,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         expectedCompletion = project.ExpectedCompletion?.ToString("yyyy-MM-dd"),
         isPublished = project.IsPublished,
         suspensionReason = project.SuspensionReason,
+        reviewRequestedAt = project.ReviewRequestedAt,
         createdAt = project.CreatedAt,
     };
 

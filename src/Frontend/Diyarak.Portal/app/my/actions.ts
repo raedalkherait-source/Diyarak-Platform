@@ -402,6 +402,15 @@ export async function toggleOffPlanPublish(projectId: string, expectedVersion: n
   redirect(`/my/projects?notice=${publish ? "published" : "unpublished"}`);
 }
 
+/** Asks moderators to look at a suspended project again (ADR-0192). */
+export async function requestProjectReview(projectId: string): Promise<void> {
+  if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
+  const result = await managementFetch(`/api/market/offplan/${projectId}/review-request`, { method: "POST", json: {} });
+  revalidatePath("/my/projects");
+  if (!result.ok) failedTo("/my/projects", result);
+  redirect("/my/projects?notice=review-requested");
+}
+
 export async function deleteOffPlanProject(projectId: string, form: FormData): Promise<void> {
   if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
   if (form.get("confirm") !== "yes") failedTo("/my/projects", { status: 400, code: "confirm_required" });

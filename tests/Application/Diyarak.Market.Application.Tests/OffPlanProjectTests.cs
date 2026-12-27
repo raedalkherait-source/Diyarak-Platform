@@ -115,6 +115,33 @@ public sealed class OffPlanProjectTests
     }
 
     [Fact]
+    public async Task A_suspended_project_cannot_be_deleted_and_its_agency_asks_for_another_look_once()
+    {
+        var agencies = new InMemoryAgencyRepo([TestAgency]);
+        var projects = new InMemoryProjectRepo();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, clock).ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        var request = new RequestProjectReviewUseCase(agencies, projects, clock);
+        project.Publish();
+
+        Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await request.ExecuteAsync(OwnerUserId, project.Id)).Error);
+        project.Suspend("سبب");
+        Assert.Equal(OffPlanProjectErrors.Suspended, (await new DeleteOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, project.Id)).Error);
+        Assert.Equal(OffPlanProjectErrors.NotAnAgency, (await request.ExecuteAsync(Guid.NewGuid(), project.Id)).Error);
+        Assert.Equal(OffPlanProjectErrors.NotFound, (await request.ExecuteAsync(OwnerUserId, Guid.NewGuid())).Error);
+
+        DateTimeOffset asked = clock.GetUtcNow();
+        Assert.True((await request.ExecuteAsync(OwnerUserId, project.Id)).IsSuccess);
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.True((await request.ExecuteAsync(OwnerUserId, project.Id)).IsSuccess);
+        OffPlanProject waiting = Assert.Single(projects.Items);
+        Assert.Equal(asked, waiting.ReviewRequestedAt);
+
+        waiting.KeepSuspended("ما زال ناقصاً");
+        Assert.Equal(("ما زال ناقصاً", null, false), (waiting.SuspensionReason, waiting.ReviewRequestedAt, waiting.IsPublished));
+    }
+
+    [Fact]
     public async Task Delete_succeeds_when_unpublished()
     {
         var agencies = new InMemoryAgencyRepo([TestAgency]);
@@ -253,7 +280,7 @@ public sealed class OffPlanProjectTests
         public Task<bool> TrySaveAsync(Agency agency, long expectedVersion, CancellationToken ct = default) => Task.FromResult(true);
     }
 
-    private sealed class InMemoryProjectRepo : IOffPlanProjectRepository
+    internal sealed class InMemoryProjectRepo : IOffPlanProjectRepository
     {
         public List<OffPlanProject> Items { get; } = [];
 
@@ -278,7 +305,8 @@ public sealed class OffPlanProjectTests
                     project.Id, project.AgencyId, expectedVersion + 1,
                     project.Name, project.Description, project.Governorate, project.District,
                     project.ConstructionStatus, project.TotalUnits, project.MinPriceUsd, project.MaxPriceUsd,
-                    project.ExpectedCompletion, project.IsPublished, project.CreatedAt);
+                    project.ExpectedCompletion, project.IsPublished, project.CreatedAt,
+                    project.SuspensionReason, project.ReviewRequestedAt);
             }
             return Task.FromResult(true);
         }

@@ -23,6 +23,8 @@ export interface ManagedOffPlanProject {
   isPublished: boolean;
   /** Why moderators took it down, or null (ADR-0191). */
   suspensionReason: string | null;
+  /** When the agency asked for another look, or null (ADR-0192). */
+  reviewRequestedAt: string | null;
   createdAt: string;
 }
 

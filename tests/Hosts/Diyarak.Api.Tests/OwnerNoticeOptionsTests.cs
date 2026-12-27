@@ -83,6 +83,9 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "https://diyarak.app/my")]
     [InlineData(OwnerNoticeKind.AgencyPackageEnding, "ديارك: تنتهي باقة مكتبك قريباً. التاريخ في صفحة إعلاناتك. لتجديدها تواصل معنا قبل انتهائها:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.ProjectSuspended, "ديارك: أوقفت الإدارة أحد مشاريعك. السبب وطلب المراجعة في صفحة مشاريعك:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, "ديارك: راجعت الإدارة مشروعك وأبقته موقوفاً. السبب الجديد في صفحة مشاريعك:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectReinstated, "ديارك: راجعت الإدارة مشروعك وأعادت نشره.", "https://diyarak.app/my/projects")]
     [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
     public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
     {
