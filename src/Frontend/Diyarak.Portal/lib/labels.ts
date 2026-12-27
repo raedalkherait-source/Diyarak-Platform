@@ -117,3 +117,9 @@ export function label(map: Record<string, string>, value: string | null | undefi
   if (!value) return "";
   return textFor(map, value) ?? value;
 }
+
+export const paymentMethodLabels: Record<string, string> = {
+  BankTransfer: "تحويل مصرفي",
+  SyriatelCash: "Syriatel Cash",
+  MtnCash: "MTN Cash",
+};

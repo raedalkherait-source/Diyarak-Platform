@@ -75,6 +75,9 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await signIn(moderator, process.env.SECOND_MODERATOR_PHONE);
   await moderator.goto("/admin");
   const item = (text) => moderator.locator("li.moderation-item, li.my-item", { hasText: text });
+  // What waits is named at the top, and leads to its queue below the header.
+  await moderator.getByRole("link", { name: /^بلاغات \(/ }).click();
+  await expect(moderator.getByRole("heading", { name: /^البلاغات المفتوحة/ })).toBeInViewport();
   await ready(item(`TX${digits}`).locator("form").first());
   await item(`TX${digits}`).getByRole("button", { name: "وصل المبلغ" }).click();
   await expect(item(`TX${digits}`)).toHaveCount(0);
@@ -107,6 +110,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await expect(visitor.getByText("لا توجد تقييمات بعد")).toBeVisible();
   await moderator.goto("/admin/log");
   await expect(moderator.getByText("السعر غير واقعي").first()).toBeVisible();
+  await expect(moderator.locator(".moderation-log-item", { hasText: "تأكيد دفعة" }).first()).toContainText("تمييز 7 أيام");
 
   // The account goes, and everything of it.
   await page.goto("/my/settings");

@@ -1,3 +1,4 @@
+import { formatAmount, formatDays } from "@/lib/format";
 import { label } from "./labels";
 import { textFor } from "./pageParams";
 
@@ -75,6 +76,15 @@ const detailValueLabels: Record<string, Record<string, string>> = {
   reviewedType: { agency: "مكتب", contractor: "مقاول" },
 };
 
+/** Values the API writes as codes: what was paid for, and how much. */
+function detailValue(key: string, value: string): string {
+  const days = key === "product" ? /^FeaturedListing(\d+)Days$/.exec(value) : null;
+  if (days) return `تمييز ${formatDays(Number(days[1]))}`;
+  const amount = key === "amount" ? /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(value) : null;
+  if (amount) return formatAmount(Number(amount[1]), amount[2]!);
+  return label(textFor(detailValueLabels, key) ?? {}, value);
+}
+
 /** Splits "key=value; key=value" details into labelled parts; unknown keys keep their name. */
 export function parseModerationDetails(details: string | null): { key: string; label: string; value: string }[] {
   if (!details) return [];
@@ -86,7 +96,7 @@ export function parseModerationDetails(details: string | null): { key: string; l
       const separator = part.indexOf("=");
       const key = separator > 0 ? part.slice(0, separator).trim() : part;
       const value = separator > 0 ? part.slice(separator + 1).trim() : "";
-      return { key, label: label(detailLabels, key), value: label(textFor(detailValueLabels, key) ?? {}, value) };
+      return { key, label: label(detailLabels, key), value: detailValue(key, value) };
     });
 }
 

@@ -49,9 +49,15 @@ describe("parseModerationDetails", () => {
 
   it("keeps unknown keys and values that contain separators", () => {
     expect(parseModerationDetails("amount=25 USD; future=a=b")).toEqual([
-      { key: "amount", label: "المبلغ", value: "25 USD" },
+      { key: "amount", label: "المبلغ", value: "25 $" },
       { key: "future", label: "future", value: "a=b" },
     ]);
+  });
+
+  it("says what was paid for and how much in words, and keeps what it does not know (ADR-0185)", () => {
+    const values = (details: string) => parseModerationDetails(details).map((part) => part.value);
+    expect(values("product=FeaturedListing7Days; amount=50000.00 SYP")).toEqual(["تمييز 7 أيام", "50,000 ل.س"]);
+    expect(values("product=Banner; amount=many")).toEqual(["Banner", "many"]);
   });
 
   it("translates the reviewed type of a removed review", () => {
