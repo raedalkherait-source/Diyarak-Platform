@@ -9,6 +9,7 @@ const overlap = (page, one, other) =>
   }, [one, other]);
 
 test("on a phone the number stays within reach, and nothing hides the end of the page", async ({ page }) => {
+  test.setTimeout(80_000);
   // It took 26 of the 40 seconds in WebKit on the machines of GitHub.
   test.slow();
   const phone = await signIn(page);

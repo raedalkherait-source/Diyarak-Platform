@@ -155,7 +155,6 @@ public sealed class ReviewTests
                 ReviewSubjectType.Contractor, 4, new string('أ', 1001), DateTimeOffset.UtcNow));
     }
 
-
     private sealed class InMemoryReviewRepo : IReviewRepository
     {
         public List<Review> Items { get; } = [];
@@ -190,8 +189,6 @@ public sealed class ReviewTests
             Task.FromResult(Items.Find(c => c.Id == id));
         public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken ct = default) =>
             Task.FromResult(Items.Find(c => c.OwnerUserId == ownerUserId));
-        public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<Contractor>>([]);
         public Task<bool> TryAddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.FromResult(true); }
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken ct = default) =>
             Task.FromResult(true);

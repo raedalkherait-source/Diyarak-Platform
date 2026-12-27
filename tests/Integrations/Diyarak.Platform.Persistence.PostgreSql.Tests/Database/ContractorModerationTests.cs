@@ -115,7 +115,7 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
         Assert.True(await IsListedAsync(ContractorModerationFilter.Pending));
         Assert.True(await IsListedAsync(ContractorModerationFilter.Waiting));
         Assert.False(await IsListedAsync(ContractorModerationFilter.Suspended));
-        Assert.DoesNotContain(await contractors.ListPublishedAsync(0, 100, null, null), item => item.Id == id);
+        Assert.DoesNotContain((await services.GetRequiredService<IContractorDirectoryQuery>().ListAsync(null, null, [], 0, 1000)).Items, item => item.Contractor.Id == id);
 
         Assert.Equal(ContractorModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(id, Moderator, ContractorModerationAction.Reject, " ")).Error);
         Assert.True((await moderate.ExecuteAsync(id, Moderator, ContractorModerationAction.Reject, "الاسم ليس لورشة")).IsSuccess);

@@ -66,6 +66,7 @@ internal sealed class PostgreSqlAgencyDirectoryQuery(PlatformDbContext db) : IAg
             rows.Count > take);
     }
 
-    private static string Simple(string word) =>
+    /// <summary>Letters that people often mix up, made equal.</summary>
+    internal static string Simple(string word) =>
         word.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ة', 'ه').Replace('ى', 'ي');
 }

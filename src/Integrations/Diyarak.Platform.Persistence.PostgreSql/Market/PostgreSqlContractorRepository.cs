@@ -23,32 +23,6 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         return record is null ? null : ToDomain(record);
     }
 
-    public async Task<IReadOnlyList<Contractor>> ListPublishedAsync(
-        int offset,
-        int take,
-        string? governorate,
-        ContractorSpecialty? specialty,
-        CancellationToken cancellationToken = default)
-    {
-        IQueryable<MarketContractorRecord> query = context.MarketContractors
-            .AsNoTracking()
-            .Where(r => r.IsPublished);
-
-        if (governorate is not null)
-            query = query.Where(r => r.Governorate == governorate);
-
-        if (specialty is not null)
-            query = query.Where(r => r.Specialty == (int)specialty);
-
-        var records = await query
-            .OrderByDescending(r => r.CreatedAt)
-            .Skip(offset)
-            .Take(take)
-            .ToListAsync(cancellationToken);
-
-        return records.Select(ToDomain).ToArray();
-    }
-
     public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default) =>
         context.TryInsertAsync(FromDomain(contractor), cancellationToken);
 

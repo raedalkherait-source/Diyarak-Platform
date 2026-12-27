@@ -56,7 +56,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
 
   const visitor = await (await browser.newContext()).newPage();
   await signIn(visitor);
-  await visitor.goto("/contractors");
+  await visitor.goto(`/contractors?q=${digits}`);
   await visitor.getByRole("link", { name: `مقاول ${digits}` }).first().click();
   await visitor.waitForURL("**/contractors/*-*");
   const contractor = new URL(visitor.url()).pathname;

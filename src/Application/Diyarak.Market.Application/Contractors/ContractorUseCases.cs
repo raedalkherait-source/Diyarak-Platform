@@ -9,7 +9,6 @@ public interface IContractorRepository
 {
     public Task<Contractor?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
     public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
-    public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default);
     /// <summary>
     /// Returns <see langword="false"/>, and keeps nothing, when the owner already has a profile. The caller has looked before, but
     /// two requests at the same moment both find nothing (ADR-0160).
@@ -249,26 +248,6 @@ public sealed class GetMyContractorUseCase(IContractorRepository repository)
 /// <param name="Contractor">The published profile.</param>
 /// <param name="Photos">Photos of its work, the cover first (ADR-0215).</param>
 public sealed record PublicContractorItem(Contractor Contractor, IReadOnlyList<ListingPhoto> Photos);
-
-public sealed class ListPublicContractorsUseCase(IContractorRepository repository, IContractorPhotoRepository photos)
-{
-    private const int PageSize = 20;
-    private const int LastPage = 1000;
-
-    public async Task<Result<IReadOnlyList<PublicContractorItem>>> ExecuteAsync(
-        int page,
-        string? governorate,
-        ContractorSpecialty? specialty,
-        CancellationToken cancellationToken = default)
-    {
-        page = Math.Clamp(page, 1, LastPage);
-        int offset = (page - 1) * PageSize;
-        var items = await repository.ListPublishedAsync(offset, PageSize + 1, governorate, specialty, cancellationToken);
-        IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>> photoMap = await photos.ListByListingsAsync([.. items.Select(contractor => contractor.Id)], cancellationToken);
-        return Result.Success<IReadOnlyList<PublicContractorItem>>(
-            [.. items.Select(contractor => new PublicContractorItem(contractor, photoMap.GetValueOrDefault(contractor.Id, [])))]);
-    }
-}
 
 /// <summary>Anyone can open a published contractor profile; unpublished ones are not found.</summary>
 public sealed class GetPublicContractorUseCase(IContractorRepository repository, IContractorPhotoRepository photos)

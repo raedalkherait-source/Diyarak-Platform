@@ -266,7 +266,6 @@ public sealed class ContractorTests
                 (ContractorSpecialty)999, "+963912345678", DateTimeOffset.UtcNow));
     }
 
-
     /// <summary>Every account signs in with the number of <see cref="ValidCommand"/>.</summary>
     private sealed class AccountPhones : IPublisherPhoneLookup
     {
@@ -300,10 +299,6 @@ public sealed class ContractorTests
             Task.FromResult(Items.Find(c => c.Id == id));
         public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken ct = default) =>
             Task.FromResult(Items.Find(c => c.OwnerUserId == ownerUserId));
-        public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<Contractor>>([.. Items
-                .Where(c => c.IsPublished && (governorate == null || c.Governorate == governorate) && (!specialty.HasValue || c.Specialty == specialty.Value))
-                .Skip(offset).Take(take)]);
         public Task<bool> TryAddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.FromResult(true); }
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken ct = default)
         {

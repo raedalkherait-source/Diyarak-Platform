@@ -162,8 +162,13 @@ export interface PublicContractor {
   photos: PublicListingPhoto[];
 }
 
+export interface ContractorInDirectory extends PublicContractor {
+  averageRating: number | null;
+  reviewCount: number;
+}
+
 export interface PublicContractorsPage {
-  items: PublicContractor[];
+  items: ContractorInDirectory[];
   hasMore: boolean;
 }
 
@@ -172,10 +177,12 @@ export const getContractor = cache((contractorId: string): Promise<PublicContrac
   return getJson<PublicContractor>(`/api/market/public/contractors/${contractorId}`);
 });
 
-export function listContractors(page = 1, governorate?: string, specialty?: string): Promise<PublicContractorsPage | null> {
+/** Published contractors, the best rated first (ADR-0216). */
+export function listContractors(page = 1, governorate?: string, specialty?: string, search?: string): Promise<PublicContractorsPage | null> {
   const params = new URLSearchParams({ page: String(page) });
   if (governorate) params.set("governorate", governorate);
   if (specialty) params.set("specialty", specialty);
+  if (search) params.set("q", search);
   return getJson<PublicContractorsPage>(`/api/market/public/contractors?${params.toString()}`);
 }
 

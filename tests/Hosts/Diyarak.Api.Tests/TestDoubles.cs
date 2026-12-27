@@ -162,6 +162,12 @@ internal sealed class EmptyAgencyDirectoryQuery : IAgencyDirectoryQuery
         Task.FromResult(new AgencyDirectoryPage([], false));
 }
 
+internal sealed class EmptyContractorDirectoryQuery : IContractorDirectoryQuery
+{
+    public Task<ContractorDirectoryPage> ListAsync(string? governorate, ContractorSpecialty? specialty, IReadOnlyCollection<string> words, int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ContractorDirectoryPage([], false));
+}
+
 internal sealed class EmptyAgencyNameQuery : IAgencyNameQuery
 {
     public Task<IReadOnlyList<NamedAgency>> ListAsync(bool verifiedOnly, CancellationToken cancellationToken = default) =>
@@ -220,9 +226,6 @@ internal sealed class EmptyContractorRepository : IContractorRepository
 
     public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
         Task.FromResult<Contractor?>(null);
-
-    public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Contractor>>([]);
 
     public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
