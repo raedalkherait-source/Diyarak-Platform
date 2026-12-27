@@ -43,6 +43,8 @@ public sealed class OwnerNoticeTests
     [InlineData(null, OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectSuspended)]
     [InlineData(OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorKeptSuspended, OwnerNoticeKind.ContractorSuspended)]
     [InlineData(OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorReinstated, null)]
+    [InlineData(OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyKeptSuspended, OwnerNoticeKind.AgencySuspended)]
+    [InlineData(OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyReinstated, null)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectSuspended)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated, null)]
     [InlineData(OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectReinstated, OwnerNoticeKind.ProjectReinstated)]

@@ -52,6 +52,11 @@ public sealed class CloseMyAgencyUseCase
         if (agency.Version != expectedVersion)
             return Result.Failure(AgencyErrors.ConcurrentModification);
 
+        // Closing it would drop the moderators' decision, and the same agency could be opened again.
+        // Deleting the account still removes it.
+        if (agency.IsSuspended)
+            return Result.Failure(AgencyErrors.Suspended);
+
         return await _closure.TryCloseAsync(agency.Id, expectedVersion, cancellationToken)
             ? Result.Success()
             : Result.Failure(AgencyErrors.ConcurrentModification);

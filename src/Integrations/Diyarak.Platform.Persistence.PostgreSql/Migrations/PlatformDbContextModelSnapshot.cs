@@ -283,6 +283,14 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("registration_number");
 
+                    b.Property<DateTimeOffset?>("ReviewRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_requested_at");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("suspension_reason");
+
                     b.Property<string>("VerificationNote")
                         .HasColumnType("text")
                         .HasColumnName("verification_note");
@@ -316,7 +324,47 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                             t.HasCheckConstraint("ck_market_agencies_registration", "verification_status = 0 OR registration_number IS NOT NULL");
 
+                            t.HasCheckConstraint("ck_market_agencies_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_market_agencies_suspension", "suspension_reason IS NULL OR (verification_status = 0 AND char_length(suspension_reason) BETWEEN 1 AND 500)");
+
                             t.HasCheckConstraint("ck_market_agencies_verified_at", "(verification_status = 2) = (verified_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketAgencyReportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_agency_reports");
+
+                    b.HasIndex("AgencyId", "CreatedAt")
+                        .HasDatabaseName("ix_market_agency_reports_agency_id_created_at");
+
+                    b.ToTable("agency_reports", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_agency_reports_comment_length", "comment IS NULL OR char_length(comment) <= 500");
+
+                            t.HasCheckConstraint("ck_market_agency_reports_reason", "reason BETWEEN 1 AND 5");
                         });
                 });
 
@@ -843,7 +891,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 26");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 30");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 7");
                         });
@@ -1016,7 +1064,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 22");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 25");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

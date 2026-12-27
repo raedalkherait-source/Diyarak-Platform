@@ -11,6 +11,10 @@ export interface OwnerAgency {
   registrationNumber: string | null;
   verificationNote: string | null;
   verifiedAt: string | null;
+  /** Why moderators took it down, or null (ADR-0196). */
+  suspensionReason: string | null;
+  /** When the owner asked for another look, or null. */
+  reviewRequestedAt: string | null;
 }
 
 export interface PublicAgencyProfile {

@@ -41,6 +41,9 @@ public static class OffPlanProjectErrors
     public static Error Suspended { get; } =
         Error.Conflict("market.offplan.suspended", "Moderators took the project down, so it cannot be deleted.");
 
+    public static Error AgencySuspended { get; } =
+        Error.Conflict("market.offplan.agency_suspended", "Moderators took the agency down.");
+
     public static Error InvalidTransition { get; } =
         Error.Conflict("market.offplan.invalid_transition", "This action is not possible in the project's current state.");
 }
@@ -173,6 +176,10 @@ public sealed class PublishOffPlanProjectUseCase(
         if (project.Version != expectedVersion)
             return Result.Failure<OffPlanProject>(OffPlanProjectErrors.ConcurrentModification);
 
+        // Visitors would not see it (ADR-0196).
+        if (publish && agency.IsSuspended)
+            return Result.Failure<OffPlanProject>(OffPlanProjectErrors.AgencySuspended);
+
         try
         {
             if (!publish && project.IsAwaitingApproval)
@@ -299,7 +306,7 @@ public sealed class ListPublicOffPlanProjectsUseCase(IOffPlanProjectRepository p
             : new Dictionary<Guid, Agency>();
 
         PublicOffPlanProjectItem[] result = [.. items
-            .Where(p => agencyMap.ContainsKey(p.AgencyId))
+            .Where(p => agencyMap.TryGetValue(p.AgencyId, out Agency? agency) && !agency.IsSuspended)
             .Select(p => new PublicOffPlanProjectItem(p, agencyMap[p.AgencyId]))];
 
         return Result.Success(new PublicOffPlanProjectPage(result, found.Count > PageSize));
@@ -318,7 +325,7 @@ public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository pro
             return Result.Failure<PublicOffPlanProjectItem>(OffPlanProjectErrors.NotFound);
 
         Agency? agency = await agencies.FindByIdAsync(project.AgencyId, cancellationToken);
-        if (agency is null)
+        if (agency is not { IsSuspended: false })
             return Result.Failure<PublicOffPlanProjectItem>(OffPlanProjectErrors.NotFound);
 
         return Result.Success(new PublicOffPlanProjectItem(project, agency));

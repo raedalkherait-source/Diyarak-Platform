@@ -26,8 +26,17 @@ internal sealed class PostgreSqlAccountErasureStore
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        if (await _context.MarketAgencies.AnyAsync(agency => agency.OwnerUserId == userId, cancellationToken))
+        MarketAgencyRecord? agency = await _context.MarketAgencies
+            .SingleOrDefaultAsync(candidate => candidate.OwnerUserId == userId, cancellationToken);
+        if (agency is { SuspensionReason: null })
+        {
+            _context.Entry(agency).State = EntityState.Detached;
             return new AccountErasure(AccountErasureStatus.AgencyOwned, []);
+        }
+
+        // Its owner cannot close a suspended agency (ADR-0196), so it goes with the account.
+        if (agency is not null)
+            await PostgreSqlAgencyClosureStore.StageAsync(_context, agency, cancellationToken);
 
         List<MarketListingRecord> listings = await _context.MarketListings
             .Where(listing => listing.PublisherUserId == userId)

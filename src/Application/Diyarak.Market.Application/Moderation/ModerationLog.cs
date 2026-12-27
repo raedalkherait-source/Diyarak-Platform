@@ -36,6 +36,11 @@ public enum ModerationLogAction
     ContractorKeptSuspended = 24,
     ContractorReinstated = 25,
     ContractorReportsDismissed = 26,
+
+    AgencySuspended = 27,
+    AgencyKeptSuspended = 28,
+    AgencyReinstated = 29,
+    AgencyReportsDismissed = 30,
 }
 
 public enum ModerationLogSubject

@@ -7,6 +7,7 @@ const space = (form) => form.evaluate((element) => {
 });
 
 test("an agency adds a project, and visitors see its facts in order", async ({ page, browser }) => {
+  test.setTimeout(80_000);
   await page.setViewportSize({ width: 390, height: 1300 });
   const digits = (await signIn(page)).slice(-7);
   await page.goto("/my/contractor");
@@ -96,6 +97,38 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
 
   await item.getByRole("button", { name: "إعادة النشر" }).click();
   await expect(item.getByRole("button", { name: "إيقاف المشروع" })).toBeVisible();
+  expect((await page.goto(address)).status()).toBe(200);
+
+  // Another office uses the agency's name: the agency goes with its project, and comes back (ADR-0196).
+  await page.locator(".facts-table > div", { hasText: "المطور" }).getByRole("link").click();
+  await page.waitForURL("**/agencies/*");
+  const office = new URL(page.url()).pathname;
+  await report.last().locator("summary").click();
+  await report.last().locator("[name=reason]").selectOption("Impersonation");
+  await report.last().locator("[name=comment]").fill(`هذا اسم مكتبي ${digits}`);
+  await report.last().locator("button").click();
+  await expect(page.getByText("وصل بلاغك")).toBeVisible();
+  await moderator.goto("/admin");
+  await moderator.getByRole("link", { name: /بلاغات المكاتب · تنتظر قرارك/ }).click();
+  const reportedOffice = moderator.locator("li.moderation-item", { hasText: `مطوّر ${digits}` });
+  await expect(reportedOffice).toContainText(`هذا اسم مكتبي ${digits}`);
+  await ready(reportedOffice.locator("form").first());
+  await reportedOffice.locator("[name=note]").fill("الاسم لمكتب آخر");
+  await reportedOffice.getByRole("button", { name: "إيقاف المكتب" }).click();
+  await expect(reportedOffice).toContainText("السبب: الاسم لمكتب آخر");
+  expect((await page.goto(office)).status()).toBe(404);
+  expect((await page.goto(address)).status()).toBe(404);
+  await page.goto("/my/agency");
+  await expect(page.getByText("السبب: الاسم لمكتب آخر")).toBeVisible();
+  await ready(page.locator("form", { hasText: "اطلب المراجعة" }));
+  await page.getByRole("button", { name: "اطلب المراجعة" }).click();
+  await expect(page.getByText("موقوف · بانتظار المراجعة")).toBeVisible();
+  await moderator.reload();
+  await expect(reportedOffice).toContainText("طلب المكتب المراجعة");
+  await ready(reportedOffice.locator("form").first());
+  await reportedOffice.getByRole("button", { name: "إعادة الإظهار" }).click();
+  await expect(reportedOffice).toHaveCount(0);
+  expect((await page.goto(office)).status()).toBe(200);
   expect((await page.goto(address)).status()).toBe(200);
   await moderator.context().close();
 });

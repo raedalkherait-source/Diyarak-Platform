@@ -24,6 +24,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         endpoints.MapPut("/api/market/agency", SaveMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Create or update my agency").WithName("SaveMyAgency");
         endpoints.MapDelete("/api/market/agency", CloseMineAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Permanently close my agency").WithName("CloseMyAgency");
         endpoints.MapPost("/api/market/agency/verification", RequestVerificationAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Request agency verification").WithName("RequestAgencyVerification");
+        endpoints.MapPost("/api/market/agency/review-request", RequestReviewAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Ask moderators to look at my suspended agency again").WithName("RequestAgencyReview");
 
         RouteGroupBuilder moderation = endpoints.MapGroup("/api/moderation/agencies");
         moderation.RequireAuthorization(ModerationEndpointRouteBuilderExtensions.ModeratorPolicy);
@@ -84,6 +85,12 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
 
         Result<Agency> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), request.RegistrationNumber, request.Version.Value, token);
         return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
+    }
+
+    internal static async Task<IResult> RequestReviewAsync(IAuthenticatedActorAccessor actor, RequestAgencyReviewUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        Result result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     internal static async Task<IResult> GetPublicAsync(string agencyId, GetPublicAgencyUseCase useCase, HttpContext http, CancellationToken token)
@@ -218,6 +225,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             item.Agency.VerificationStatus.ToString(),
             item.Agency.RegistrationNumber,
             item.Agency.VerifiedAt,
+            item.Agency.SuspensionReason,
             item.OwnerPhoneNumber,
             item.ActivePackage is { } package
                 ? new PackageResponse(package.Id, package.ListingQuota, package.ExpiresAt, package.Note, package.CreatedAt)
@@ -234,7 +242,9 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             agency.VerificationStatus.ToString(),
             agency.RegistrationNumber,
             agency.VerificationNote,
-            agency.VerifiedAt);
+            agency.VerifiedAt,
+            agency.SuspensionReason,
+            agency.ReviewRequestedAt);
 
     internal sealed record SaveAgencyRequest(string? Name, string? Description, string? Governorate, string? City, long? Version);
 
@@ -253,7 +263,9 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string VerificationStatus,
         string? RegistrationNumber,
         string? VerificationNote,
-        DateTimeOffset? VerifiedAt);
+        DateTimeOffset? VerifiedAt,
+        string? SuspensionReason,
+        DateTimeOffset? ReviewRequestedAt);
 
     internal sealed record PendingAgenciesResponse(IReadOnlyList<OwnerAgencyResponse> Items);
 
@@ -266,6 +278,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string VerificationStatus,
         string? RegistrationNumber,
         DateTimeOffset? VerifiedAt,
+        string? SuspensionReason,
         string? OwnerPhoneNumber,
         PackageResponse? ActivePackage);
 

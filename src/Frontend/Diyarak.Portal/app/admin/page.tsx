@@ -25,7 +25,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, access, pending, system] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, system] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -33,6 +33,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/projects?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/contractors?show=waiting&page=1", { allowForbidden: true }),
+    managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/agency-reports?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/pending", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
@@ -101,6 +102,12 @@ export default async function AdminPage() {
           المقاولون
           {waitingContractors.ok && waitingContractors.value.items.length > 0 ? (
             <strong> · تنتظر قرارك: {waitingContractors.value.items.length}{waitingContractors.value.hasMore ? "+" : ""}</strong>
+          ) : null}
+        </Link>
+        <Link className="chip" href="/admin/agencies/reports">
+          بلاغات المكاتب
+          {waitingAgencies.ok && waitingAgencies.value.items.length > 0 ? (
+            <strong> · تنتظر قرارك: {waitingAgencies.value.items.length}{waitingAgencies.value.hasMore ? "+" : ""}</strong>
           ) : null}
         </Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>

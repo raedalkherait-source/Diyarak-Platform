@@ -15,6 +15,7 @@ public sealed class Agency : AggregateRoot<Guid>
     public const int MaximumCityLength = 100;
     public const int MaximumRegistrationLength = 60;
     public const int MaximumNoteLength = 500;
+    public const int MaximumSuspensionReasonLength = 500;
 
     private Agency(Guid id, Guid ownerUserId, long version)
         : base(id)
@@ -51,6 +52,15 @@ public sealed class Agency : AggregateRoot<Guid>
 
     public DateTimeOffset? VerifiedAt { get; private set; }
 
+    /// <summary>Why moderators took the agency down (ADR-0196); <see langword="null"/> unless they did.</summary>
+    public string? SuspensionReason { get; private set; }
+
+    /// <summary>When the owner said that the suspended agency is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    public DateTimeOffset? ReviewRequestedAt { get; private set; }
+
+    /// <summary>Visitors see neither the agency nor its projects. The owner's listings stay, without the agency.</summary>
+    public bool IsSuspended => SuspensionReason is not null;
+
     public bool IsVerified => VerificationStatus == AgencyVerificationStatus.Verified;
 
     public static Agency Create(Guid id, Guid ownerUserId, string name, string? description, string? governorate, string city)
@@ -72,7 +82,9 @@ public sealed class Agency : AggregateRoot<Guid>
         AgencyVerificationStatus status,
         string? registrationNumber,
         string? verificationNote,
-        DateTimeOffset? verifiedAt)
+        DateTimeOffset? verifiedAt,
+        string? suspensionReason = null,
+        DateTimeOffset? reviewRequestedAt = null)
     {
         var agency = new Agency(id, ownerUserId, version);
         agency.SetProfile(name, description, governorate, city);
@@ -82,6 +94,8 @@ public sealed class Agency : AggregateRoot<Guid>
         agency.RegistrationNumber = registrationNumber;
         agency.VerificationNote = verificationNote;
         agency.VerifiedAt = verifiedAt;
+        agency.SuspensionReason = suspensionReason;
+        agency.ReviewRequestedAt = reviewRequestedAt;
         return agency;
     }
 
@@ -101,7 +115,7 @@ public sealed class Agency : AggregateRoot<Guid>
 
     public void RequestVerification(string registrationNumber)
     {
-        if (VerificationStatus is not (AgencyVerificationStatus.None or AgencyVerificationStatus.Rejected))
+        if (IsSuspended || VerificationStatus is not (AgencyVerificationStatus.None or AgencyVerificationStatus.Rejected))
             throw new InvalidOperationException("Verification can be requested only when none is pending or granted.");
 
         string trimmed = Required(registrationNumber, MaximumRegistrationLength, nameof(registrationNumber));
@@ -127,6 +141,61 @@ public sealed class Agency : AggregateRoot<Guid>
 
         VerificationNote = Required(note, MaximumNoteLength, nameof(note));
         VerificationStatus = AgencyVerificationStatus.Rejected;
+    }
+
+    /// <summary>
+    /// Moderators take the agency down. Its badge, or its request for one, goes with it: once it is back it
+    /// asks again.
+    /// </summary>
+    public void Suspend(string reason)
+    {
+        string kept = CheckedReason(reason);
+        if (IsSuspended)
+            throw new InvalidOperationException("Moderators took the agency down already.");
+
+        SuspensionReason = kept;
+        VerificationStatus = AgencyVerificationStatus.None;
+        VerifiedAt = null;
+        VerificationNote = null;
+    }
+
+    /// <summary>The owner says that the agency is corrected. Asking again keeps the first request's time.</summary>
+    public void RequestReview(DateTimeOffset requestedAt)
+    {
+        EnsureSuspended();
+        ReviewRequestedAt ??= requestedAt;
+    }
+
+    /// <summary>Moderators looked again and keep the agency down, with what is still wrong. Any request is answered.</summary>
+    public void KeepSuspended(string reason)
+    {
+        string kept = CheckedReason(reason);
+        EnsureSuspended();
+        SuspensionReason = kept;
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>Moderators show an agency again that they took down.</summary>
+    public void Reinstate()
+    {
+        EnsureSuspended();
+        SuspensionReason = null;
+        ReviewRequestedAt = null;
+    }
+
+    private void EnsureSuspended()
+    {
+        if (SuspensionReason is null)
+            throw new InvalidOperationException("Moderators did not take the agency down.");
+    }
+
+    private static string CheckedReason(string reason)
+    {
+        string? trimmed = reason?.Trim();
+        if (trimmed is not { Length: > 0 and <= MaximumSuspensionReasonLength } || trimmed.Any(char.IsControl))
+            throw new ArgumentException($"A reason of at most {MaximumSuspensionReasonLength} characters is required.", nameof(reason));
+
+        return trimmed;
     }
 
     private void SetProfile(string name, string? description, string? governorate, string city)

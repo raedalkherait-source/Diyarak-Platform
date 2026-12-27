@@ -23,4 +23,8 @@ internal sealed class MarketAgencyRecord
     public string? VerificationNote { get; set; }
 
     public DateTimeOffset? VerifiedAt { get; set; }
+
+    public string? SuspensionReason { get; set; }
+
+    public DateTimeOffset? ReviewRequestedAt { get; set; }
 }

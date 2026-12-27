@@ -236,6 +236,14 @@ export async function closeAgency(version: number, _state: CloseAgencyState, for
   redirect("/my/agency?notice=closed");
 }
 
+/** Asks moderators to look at the suspended agency again (ADR-0196). */
+export async function requestAgencyReview(): Promise<void> {
+  const result = await managementFetch("/api/market/agency/review-request", { method: "POST", json: {} });
+  revalidatePath("/my/agency");
+  if (!result.ok) failedTo("/my/agency", result);
+  redirect("/my/agency?notice=review-requested");
+}
+
 /** Creates or updates the signed-in user's agency profile. */
 export async function saveAgency(version: number | null, _state: AgencyFormState, form: FormData): Promise<AgencyFormState> {
   const values = {
