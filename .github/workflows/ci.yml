@@ -67,6 +67,8 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    # Takes about six minutes. A download of the browser once hung, and GitHub would have waited for six hours.
+    timeout-minutes: 25
     # The portal in a browser, with the API and the database behind it (ADR-0143). WebKit is what every
     # browser of an iPhone uses (ADR-0172).
     strategy:

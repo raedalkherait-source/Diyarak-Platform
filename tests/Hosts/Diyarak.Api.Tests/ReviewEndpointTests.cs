@@ -204,9 +204,6 @@ public sealed class ReviewEndpointTests
         public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.Values.FirstOrDefault(c => c.OwnerUserId == ownerUserId));
 
-        public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Contractor>>([.. Items.Values.Where(c => c.IsPublished).Skip(offset).Take(take)]);
-
         public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default)
         {
             Items[contractor.Id] = contractor;

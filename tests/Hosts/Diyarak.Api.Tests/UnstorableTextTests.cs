@@ -15,6 +15,7 @@ public sealed class UnstorableTextTests : IDisposable
     [InlineData("/api/market/public/listings?city=a%00b")]
     [InlineData("/api/market/public/offplan?governorate=%00")]
     [InlineData("/api/market/public/contractors?governorate=%00")]
+    [InlineData("/api/market/public/contractors?q=%00")]
     public async Task Nul_in_a_query_value_is_refused(string path)
     {
         using HttpClient client = _factory.CreateClient();

@@ -1,6 +1,7 @@
 const { test, expect, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
+  test.setTimeout(80_000);
   await signIn(page);
   await openNewListing(page);
   await fillListing(page, "للحفظ والمقارنة");

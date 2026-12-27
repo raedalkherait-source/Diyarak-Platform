@@ -42,6 +42,13 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await expect(page.locator("meta[property='og:image']")).toHaveAttribute("content", new RegExp(media));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goto("/contractors?specialty=Painting&governorate=Aleppo");
+  // The search takes one of the words, and the filters stay (ADR-0216).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("مقاولون في حلب — دهان");
+  const search = page.getByRole("search");
+  await search.locator("[name=q]").fill(phone.slice(-7));
+  await search.getByRole("button", { name: "بحث" }).click();
+  await page.waitForURL((url) => url.searchParams.get("q") === phone.slice(-7) && url.searchParams.get("specialty") === "Painting" && url.searchParams.get("governorate") === "Aleppo");
+  await expect(page.locator(".contractor-card")).toHaveCount(1);
   const card = page.locator(".contractor-card", { hasText: name });
   await expect(card.locator("img")).toBeVisible();
   await expect(card.getByText("2 صور")).toBeVisible();

@@ -103,6 +103,21 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
+    public async Task List_public_searches_by_word_and_says_the_ratings()
+    {
+        using var factory = new TestApiFactory();
+        factory.SeedPublished(ContractorSpecialty.Plumbing, "Damascus");
+        using HttpClient client = factory.CreateClient();
+
+        JsonElement body = await client.GetFromJsonAsync<JsonElement>("/api/market/public/contractors?q=%20دهان%20%20المزة");
+        Assert.Equal("دهان|المزة", factory.Contractors.Words);
+        JsonElement item = Assert.Single(body.GetProperty("items").EnumerateArray());
+        Assert.Equal(4.5, item.GetProperty("averageRating").GetDouble());
+        Assert.Equal(2, item.GetProperty("reviewCount").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/market/public/contractors?q={new string('a', 101)}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Get_public_returns_a_published_contractor_only()
     {
         using var factory = new TestApiFactory();
@@ -457,6 +472,8 @@ public sealed class ContractorEndpointTests
         {
             services.RemoveAll<IContractorRepository>();
             services.AddSingleton<IContractorRepository>(_contractors);
+            services.RemoveAll<IContractorDirectoryQuery>();
+            services.AddSingleton<IContractorDirectoryQuery>(_contractors);
             services.RemoveAll<IContractorPhotoRepository>();
             services.AddSingleton<IContractorPhotoRepository>(new ListingPhotoEndpointTests.InMemoryListingPhotoRepository());
             services.RemoveAll<IListingPhotoStorage>();
@@ -488,8 +505,19 @@ public sealed class ContractorEndpointTests
             Task.FromResult(code == "123456" ? Result.Success() : Result.Failure(PhoneAuthenticationErrors.VerificationFailed));
     }
 
-    private sealed class InMemoryContractorRepository : IContractorRepository
+    private sealed class InMemoryContractorRepository : IContractorRepository, IContractorDirectoryQuery
     {
+        public string? Words { get; private set; }
+
+        public Task<ContractorDirectoryPage> ListAsync(string? governorate, ContractorSpecialty? specialty, IReadOnlyCollection<string> words, int skip, int take, CancellationToken cancellationToken = default)
+        {
+            Words = string.Join('|', words);
+            Contractor[] found = [.. Items.Values
+                .Where(c => c.IsPublished && (governorate is null || c.Governorate == governorate) && (specialty is null || c.Specialty == specialty))
+                .Skip(skip)];
+            return Task.FromResult(new ContractorDirectoryPage([.. found.Take(take).Select(c => new ContractorWithRating(c, 4.5, 2))], found.Length > take));
+        }
+
         public Dictionary<Guid, Contractor> Items { get; } = [];
 
         public Task<Contractor?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -497,13 +525,6 @@ public sealed class ContractorEndpointTests
 
         public Task<Contractor?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.Values.FirstOrDefault(c => c.OwnerUserId == ownerUserId));
-
-        public Task<IReadOnlyList<Contractor>> ListPublishedAsync(int offset, int take, string? governorate, ContractorSpecialty? specialty, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<Contractor>>([.. Items.Values
-                .Where(c => c.IsPublished)
-                .Where(c => governorate is null || c.Governorate == governorate)
-                .Where(c => specialty is null || c.Specialty == specialty)
-                .Skip(offset).Take(take)]);
 
         public Task<bool> TryAddAsync(Contractor contractor, CancellationToken cancellationToken = default)
         {

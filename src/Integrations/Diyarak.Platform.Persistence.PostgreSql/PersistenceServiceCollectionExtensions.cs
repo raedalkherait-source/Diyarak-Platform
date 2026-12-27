@@ -154,6 +154,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlAgencyDirectoryQuery>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Contractors.IContractorDirectoryQuery,
+            PostgreSqlContractorDirectoryQuery>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Agencies.IAgencyNameQuery,
             PostgreSqlAgencyNameQuery>();
 

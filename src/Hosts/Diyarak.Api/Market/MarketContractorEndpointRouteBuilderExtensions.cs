@@ -32,6 +32,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         int? page,
         string? governorate,
         string? specialty,
+        string? q,
+        HttpContext httpContext,
         ListPublicContractorsUseCase useCase,
         CancellationToken cancellationToken)
     {
@@ -42,19 +44,26 @@ public static class MarketContractorEndpointRouteBuilderExtensions
                 ? value
                 : null;
 
-        var result = await useCase.ExecuteAsync(page ?? 1, governorate, parsedSpecialty, cancellationToken);
-        if (!result.IsSuccess) return Results.Problem(statusCode: 500);
-
-        const int pageSize = 20;
-        var items = result.Value;
-        bool hasMore = items.Count > pageSize;
-        var pageItems = hasMore ? items.Take(pageSize).ToArray() : items;
-
-        return Results.Ok(new
-        {
-            items = pageItems.Select(ToPublicResponse).ToArray(),
-            hasMore,
-        });
+        Result<PublicContractorPage> result = await useCase.ExecuteAsync(page ?? 1, governorate, parsedSpecialty, q, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(new
+            {
+                items = result.Value.Items.Select(item => new
+                {
+                    id = item.Contractor.Id,
+                    name = item.Contractor.Name,
+                    description = item.Contractor.Description,
+                    governorate = item.Contractor.Governorate,
+                    district = item.Contractor.District,
+                    specialty = item.Contractor.Specialty.ToString(),
+                    phone = item.Contractor.Phone,
+                    photos = item.Photos.Select(MarketContractorPhotoEndpoints.ToPublicResponse),
+                    averageRating = item.AverageRating,
+                    reviewCount = item.ReviewCount,
+                }).ToArray(),
+                hasMore = result.Value.HasMore,
+            })
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> GetPublicAsync(
