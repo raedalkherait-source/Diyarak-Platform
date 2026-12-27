@@ -66,10 +66,11 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
                 .OrderBy(account => account.CreatedAt)
                 .Select(account => account.PhoneNumber)
                 .FirstOrDefault(),
-            // The same package GetListingQuotaUseCase uses: active, latest expiry first.
+            // The same package GetListingQuotaUseCase uses: active, largest quota first (ADR-0182).
             ActivePackage = db.MarketAgencyPackages
                 .Where(package => package.AgencyId == agency.Id && !package.IsRevoked && package.ExpiresAt > now)
-                .OrderByDescending(package => package.ExpiresAt)
+                .OrderByDescending(package => package.ListingQuota)
+                .ThenByDescending(package => package.ExpiresAt)
                 .FirstOrDefault(),
         });
 

@@ -17,7 +17,9 @@ internal sealed class PostgreSqlEndingPackageQuery(PlatformDbContext context) : 
                 !package.IsRevoked && package.ExpiresAt > now && package.ExpiresAt <= endingBefore &&
                 package.CreatedAt < assignedBefore &&
                 !context.MarketAgencyPackages.Any(other =>
-                    other.AgencyId == package.AgencyId && !other.IsRevoked && other.ExpiresAt > package.ExpiresAt) &&
+                    other.AgencyId == package.AgencyId && !other.IsRevoked &&
+                    ((other.ExpiresAt > package.ExpiresAt && other.ListingQuota >= package.ListingQuota) ||
+                        (other.ExpiresAt == package.ExpiresAt && other.ListingQuota > package.ListingQuota))) &&
                 !context.MarketOwnerNotices.Any(notice =>
                     notice.SubjectId == package.Id && notice.Kind == (int)OwnerNoticeKind.AgencyPackageEnding))
             .OrderBy(package => package.ExpiresAt)

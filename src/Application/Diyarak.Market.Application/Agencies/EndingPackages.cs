@@ -7,7 +7,7 @@ public interface IEndingPackageQuery
 {
     /// <summary>
     /// Packages that end between <paramref name="now"/> and <paramref name="endingBefore"/>, were assigned
-    /// before <paramref name="assignedBefore"/>, are not followed by a longer one, and whose owner was
+    /// before <paramref name="assignedBefore"/>, are not outlasted by one with at least the same quota, and whose owner was
     /// not told yet; first to end first.
     /// </summary>
     public Task<IReadOnlyList<Guid>> ListUnannouncedAsync(

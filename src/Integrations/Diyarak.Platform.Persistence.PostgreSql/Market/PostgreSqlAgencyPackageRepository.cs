@@ -26,7 +26,8 @@ internal sealed class PostgreSqlAgencyPackageRepository : IAgencyPackageReposito
     {
         MarketAgencyPackageRecord? record = await _context.MarketAgencyPackages.AsNoTracking()
             .Where(p => p.AgencyId == agencyId && !p.IsRevoked && p.ExpiresAt > now)
-            .OrderByDescending(p => p.ExpiresAt)
+            .OrderByDescending(p => p.ListingQuota)
+            .ThenByDescending(p => p.ExpiresAt)
             .FirstOrDefaultAsync(cancellationToken);
         return record is null ? null : ToDomain(record);
     }
