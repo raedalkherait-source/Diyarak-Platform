@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
+import { ProjectCard } from "@/components/ProjectCard";
 import { ReportForm } from "@/components/ReportForm";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { getAgency, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
+import { getAgency, listOffPlanProjects, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, label } from "@/lib/labels";
 import { agencyReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
@@ -19,6 +20,9 @@ function pageNumber(value: string | undefined): number {
   const page = Number(value ?? "1");
   return Number.isInteger(page) && page >= 1 && page <= 100 ? page : 1;
 }
+
+/** Projects shown here; the others are on a page of their own. */
+const maximumProjectsShown = 6;
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const [{ id }, { page }] = await Promise.all([params, firstParams(searchParams)]);
@@ -47,7 +51,8 @@ export default async function AgencyPage({ params, searchParams }: Props) {
 
   const { agency, items, hasMore } = data;
 
-  const [reviewsData, ratingData, token] = await Promise.all([
+  const [projects, reviewsData, ratingData, token] = await Promise.all([
+    current === 1 ? orUnavailable(listOffPlanProjects(1, undefined, agency.agencyId)) : null,
     orNull(listReviews(agency.agencyId)),
     orNull(getSubjectRating(agency.agencyId)),
     getSessionToken(),
@@ -61,6 +66,9 @@ export default async function AgencyPage({ params, searchParams }: Props) {
     address: { "@type": "PostalAddress", addressLocality: agency.city, addressRegion: label(governorateLabels, agency.governorate) || undefined, addressCountry: "SY" },
     description: agency.description ?? undefined,
   };
+
+  const projectItems = projects && projects !== unavailable ? projects.items : [];
+  const allProjects = projects !== unavailable && (projects?.hasMore || projectItems.length > maximumProjectsShown);
 
   const place = [agency.city, label(governorateLabels, agency.governorate)].filter(Boolean).join("، ");
   const avgRating = ratingData?.average ?? 0;
@@ -98,27 +106,49 @@ export default async function AgencyPage({ params, searchParams }: Props) {
               <span className="rating-text">{avgRating.toFixed(1)} ({reviewCount} تقييم)</span>
             </p>
           ) : null}
-          <p className="notice">{items.length}{hasMore ? "+" : ""} إعلان منشور</p>
+          {items.length > 0 ? <p className="notice">{items.length}{hasMore ? "+" : ""} إعلان منشور</p> : null}
           {agency.description ? <p className="agency-description">{agency.description}</p> : null}
         </div>
       </header>
 
-      <h2 className="section-subtitle">إعلانات المكتب</h2>
-      {items.length === 0 ? (
-        <div className="empty">لا توجد إعلانات منشورة لهذا المكتب حالياً.</div>
-      ) : (
+      {items.length > 0 || projectItems.length === 0 ? (
         <>
-          <div className="grid">
-            {items.map((listing) => (
-              <ListingCard key={listing.listingId} listing={listing} />
+          <h2 className="section-subtitle">إعلانات المكتب</h2>
+          {items.length === 0 ? (
+            <div className="empty">لا توجد إعلانات منشورة لهذا المكتب حالياً.</div>
+          ) : (
+            <>
+              <div className="grid">
+                {items.map((listing) => (
+                  <ListingCard key={listing.listingId} listing={listing} />
+                ))}
+              </div>
+              <nav className="pagination" aria-label="الصفحات">
+                {current > 1 ? <Link className="button secondary" href={`/agencies/${agency.agencyId}?page=${current - 1}`}>→ السابق</Link> : null}
+                {hasMore ? <Link className="button secondary" href={`/agencies/${agency.agencyId}?page=${current + 1}`}>التالي ←</Link> : null}
+              </nav>
+            </>
+          )}
+        </>
+      ) : null}
+
+      {projects === unavailable ? (
+        <p className="notice" role="status">تعذّر تحميل مشاريع المكتب الآن. حدّث الصفحة بعد قليل.</p>
+      ) : projectItems.length > 0 ? (
+        <section>
+          <h2 className="section-subtitle">مشاريع المكتب على المخطط</h2>
+          <div className="project-grid">
+            {projectItems.slice(0, maximumProjectsShown).map((project) => (
+              <ProjectCard key={project.id} project={project} heading="h3" />
             ))}
           </div>
-          <nav className="pagination" aria-label="الصفحات">
-            {current > 1 ? <Link className="button secondary" href={`/agencies/${agency.agencyId}?page=${current - 1}`}>→ السابق</Link> : null}
-            {hasMore ? <Link className="button secondary" href={`/agencies/${agency.agencyId}?page=${current + 1}`}>التالي ←</Link> : null}
-          </nav>
-        </>
-      )}
+          {allProjects ? (
+            <p>
+              <Link className="button secondary" href={`/projects?agency=${agency.agencyId}`}>كل مشاريع المكتب</Link>
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <ReviewSection
         subjectId={agency.agencyId}

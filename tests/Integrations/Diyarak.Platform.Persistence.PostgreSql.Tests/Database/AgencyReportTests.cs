@@ -147,6 +147,8 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
         {
             Assert.Equal(expected, (await agencies.FindByOwnersAsync([owner])).Count == 1);
             Assert.Equal(expected, (await projects.ListPublishedAsync(0, 1000, null)).Any(item => item.Id == project.Id));
+            Assert.Equal(expected ? [project.Id] : [], (await projects.ListPublishedAsync(0, 1000, null, project.AgencyId)).Select(item => item.Id));
+            Assert.Empty(await projects.ListPublishedAsync(0, 1000, "Daraa", project.AgencyId));
             Assert.Equal(expected, (await new GetPublicOffPlanProjectUseCase(projects, agencies, services.GetRequiredService<IProjectPhotoRepository>()).ExecuteAsync(project.Id)).IsSuccess);
         }
 

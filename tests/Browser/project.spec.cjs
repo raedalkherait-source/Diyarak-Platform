@@ -182,4 +182,17 @@ test("photos of a project are shown to visitors, with the first as its cover", a
   const card = page.locator(".project-card", { hasText: `ضاحية ${digits}` }).first();
   await expect(card.locator("img")).toBeVisible();
   await expect(card.getByText("2 صور")).toBeVisible();
+
+  // The page of the agency shows its projects, and not only that it has no listings (ADR-0210).
+  await card.click();
+  await page.waitForURL(`**/projects/${id}`);
+  await page.getByRole("link", { name: `عمران ${digits}` }).first().click();
+  await page.waitForURL("**/agencies/*");
+  await expect(page.getByRole("heading", { name: "مشاريع المكتب على المخطط" })).toBeVisible();
+  await expect(page.getByText("لا توجد إعلانات منشورة")).toHaveCount(0);
+  await expect(page.locator(".project-card")).toHaveCount(1);
+  await page.goto(`/projects?agency=${new URL(page.url()).pathname.split("/").pop()}`);
+  await expect(page.locator(".project-card")).toHaveCount(1);
+  await page.getByRole("link", { name: "كل المشاريع" }).click();
+  await page.waitForURL((url) => url.pathname === "/projects" && !url.search);
 });
