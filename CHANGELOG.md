@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a check that refuses the name of a verified agency to others, and show moderators agencies with the same name (ADR-0197)
 - Add reports on agencies, and let moderators take an agency down with its projects and badge (ADR-0196)
 - Add confirmation of a contractor's phone number by a code before the profile is published (ADR-0195)
 - Add reports on contractors, and a page where moderators take profiles down (ADR-0194)
