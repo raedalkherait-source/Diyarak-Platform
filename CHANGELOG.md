@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add notices to agencies about decisions on their projects, and a way to ask for another look (ADR-0192)
 - Add the number to call to the page of an off-plan project (ADR-0190)
 - Add reports on off-plan projects, and a page where moderators take projects down (ADR-0191)
 - Fix the search page, the listing page and the search box of the home page on wide screens (ADR-0188)
