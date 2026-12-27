@@ -68,7 +68,10 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
       ) : (
         <>
           <p className="notice">أنشئ ملفك كمقاول أو متعهد، ثم انشره ليظهر في دليل المقاولين.</p>
-          <ContractorForm existing={null} />
+          <section className="panel">
+            <h2>بيانات الملف</h2>
+            <ContractorForm existing={null} />
+          </section>
         </>
       )}
     </div>

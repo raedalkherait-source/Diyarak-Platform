@@ -26,13 +26,13 @@ export function ContractorForm({ existing }: { existing: OwnerContractor | null 
   const form = useShownAnswer(state);
 
   return (
-    <form ref={form} action={formAction} onSubmit={keepInput(formAction)} className="form-stack">
+    <form ref={form} action={formAction} onSubmit={keepInput(formAction)} className="listing-form">
       {existing ? <input type="hidden" name="version" value={existing.version} /> : null}
       {state.status === "error" && <p className="form-error" role="alert">{state.message}</p>}
       {state.status === "saved" && <p className="form-success" role="status">{state.message}</p>}
 
       <label className="field">
-        الاسم
+        الاسم *
         <input name="name" autoComplete="organization" required minLength={2} maxLength={100} defaultValue={existing?.name ?? ""} />
       </label>
 
@@ -42,7 +42,7 @@ export function ContractorForm({ existing }: { existing: OwnerContractor | null 
       </label>
 
       <label className="field">
-        المحافظة
+        المحافظة *
         <select name="governorate" required defaultValue={existing?.governorate ?? ""}>
           <option value="">اختر</option>
           {Object.entries(governorateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -55,14 +55,14 @@ export function ContractorForm({ existing }: { existing: OwnerContractor | null 
       </label>
 
       <label className="field">
-        التخصص
+        التخصص *
         <select name="specialty" required defaultValue={existing?.specialty ?? "GeneralConstruction"}>
           {Object.entries(contractorSpecialtyLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </label>
 
       <label className="field">
-        رقم الهاتف
+        رقم الهاتف *
         <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={existing?.phone ?? ""} dir="ltr" />
       </label>
 

@@ -285,6 +285,7 @@ img { max-width: 100%; display: block; }
 .facts-table div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
 .facts-table dt { color: var(--muted); font-size: 0.85rem; }
 .facts-table dd { margin: 0; font-weight: 700; }
+.facts-table dd a { color: var(--brand); text-decoration: underline; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .chips li { background: var(--brand-soft); color: var(--brand-strong); border-radius: 999px; padding: 4px 12px; font-size: 0.9rem; font-weight: 600; }
 .notice { color: var(--muted); font-size: 0.9rem; }
@@ -821,7 +822,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .narrow-form { max-width: 600px; }
 
 /* Project description */
-.project-description { margin-top: 2rem; white-space: pre-wrap; line-height: 1.8; }
+.project-description { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.8; }
 
 /* Reviews */
 .reviews-section { margin-top: 2rem; }

@@ -84,7 +84,7 @@ export function CurrencyToggle() {
               autoFocus
             />
           </label>
-          <button type="button" className="button small" onClick={saveRate}>حفظ</button>
+          <button type="button" className="button" onClick={saveRate}>حفظ</button>
         </div>
       ) : null}
     </div>

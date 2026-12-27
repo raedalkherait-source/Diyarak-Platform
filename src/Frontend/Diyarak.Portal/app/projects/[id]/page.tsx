@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { formatNumber } from "@/lib/format";
 import { projectCompletion } from "@/lib/projectCompletion";
 import { notFound } from "next/navigation";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
@@ -49,6 +51,14 @@ export default async function ProjectDetailPage({ params }: Props) {
   };
 
   const completion = projectCompletion(project.expectedCompletion, new Date());
+  const facts: [string, ReactNode][] = [
+    ["الموقع", `${label(governorateLabels, project.governorate)} — ${project.district}`],
+    ["حالة البناء", label(constructionStatusLabels, project.constructionStatus)],
+    ["عدد الوحدات", formatNumber(project.totalUnits)],
+    ["نطاق الأسعار", formatPrice(project.minPriceUsd, project.maxPriceUsd)],
+    ...(completion ? [[completion.name, `${completion.day}${completion.passed ? " (مضى)" : ""}`] as [string, ReactNode]] : []),
+    ["المطور", <Link key="agency" href={`/agencies/${project.agency.id}`}>{project.agency.name}{project.agency.isVerified ? " ✓" : ""}</Link>],
+  ];
 
   return (
     <div className="container section">
@@ -68,44 +78,24 @@ export default async function ProjectDetailPage({ params }: Props) {
 
       <h1>{project.name}</h1>
 
-      <dl className="detail-grid">
-        <dt>الموقع</dt>
-        <dd>
-          {label(governorateLabels, project.governorate)}
-          {" — "}
-          {project.district}
-        </dd>
+      <section className="panel">
+        <h2>تفاصيل المشروع</h2>
+        <dl className="facts-table">
+          {facts.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-        <dt>حالة البناء</dt>
-        <dd>{label(constructionStatusLabels, project.constructionStatus)}</dd>
-
-        <dt>عدد الوحدات</dt>
-        <dd>{project.totalUnits}</dd>
-
-        <dt>نطاق الأسعار</dt>
-        <dd>{formatPrice(project.minPriceUsd, project.maxPriceUsd)}</dd>
-
-        {completion && (
-          <>
-            <dt>{completion.name}</dt>
-            <dd>{completion.day}{completion.passed ? " (مضى)" : ""}</dd>
-          </>
-        )}
-
-        <dt>المطور</dt>
-        <dd>
-          <Link href={`/agencies/${project.agency.id}`}>
-            {project.agency.name}
-            {project.agency.isVerified && " ✓"}
-          </Link>
-        </dd>
-      </dl>
-
-      {project.description && (
-        <div className="project-description">
-          {project.description}
-        </div>
-      )}
+      {project.description ? (
+        <section className="panel">
+          <h2>عن المشروع</h2>
+          <p className="project-description">{project.description}</p>
+        </section>
+      ) : null}
     </div>
   );
 }
