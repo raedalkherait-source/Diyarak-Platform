@@ -1,7 +1,7 @@
 const { mkdirSync } = require("node:fs");
 const { join } = require("node:path");
 const { randomBytes, randomInt } = require("node:crypto");
-const { defineConfig } = require("playwright/test");
+const { defineConfig, devices } = require("playwright/test");
 
 // The processes that run the tests read this file again, and inherit these from the first one.
 process.env.MODERATOR_PHONE ??= `+96394${randomInt(1_000_000, 9_999_999)}`;
@@ -11,7 +11,9 @@ process.env.THIRD_MODERATOR_PHONE ??= `+96392${randomInt(1_000_000, 9_999_999)}`
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
 const root = join(__dirname, "../..");
-const portal = "http://localhost:3200";
+// chromium, or webkit for what an iPhone does: every browser there is Safari inside (ADR-0172).
+const browserName = process.env.BROWSER ?? "chromium";
+const portal = "https://localhost:3201";
 const api = "http://127.0.0.1:5199";
 if (!process.env.ConnectionStrings__Postgres) throw new Error("Set ConnectionStrings__Postgres to a database with the migrations.");
 mkdirSync(join(__dirname, "test-results"), { recursive: true });
@@ -28,7 +30,10 @@ module.exports = defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: "list",
   use: {
+    ...(browserName === "webkit" ? devices["iPhone 13"] : {}),
+    browserName,
     baseURL: portal,
+    ignoreHTTPSErrors: true,
     locale: "ar",
     viewport: { width: 390, height: 844 },
     // The service worker would answer in the place of the network that the tests cut.
@@ -65,8 +70,9 @@ module.exports = defineConfig({
     {
       command: "exec node server.js",
       cwd: join(root, "src/Frontend/Diyarak.Portal/.next/standalone"),
-      url: `${portal}/api/health`,
+      url: "http://localhost:3200/api/health",
       env: { PORT: "3200", HOSTNAME: "0.0.0.0", DIYARAK_API_URL: api, PORTAL_PUBLIC_URL: portal },
     },
+    { command: "exec node https.cjs 3201 3200", url: `${portal}/api/health`, ignoreHTTPSErrors: true },
   ],
 });
