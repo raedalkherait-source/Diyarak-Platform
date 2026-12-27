@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
+import { ReportForm } from "@/components/ReportForm";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getAgency, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, label } from "@/lib/labels";
+import { agencyReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
 import { getSessionToken } from "@/lib/session";
 import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
@@ -124,6 +126,8 @@ export default async function AgencyPage({ params, searchParams }: Props) {
         hasMore={reviewsData?.hasMore ?? false}
         signedIn={token !== null}
       />
+
+      <ReportForm url={`/api/agency-report/${agency.agencyId}`} reasons={agencyReportReasonLabels} summary="الإبلاغ عن هذا المكتب" />
     </div>
   );
 }

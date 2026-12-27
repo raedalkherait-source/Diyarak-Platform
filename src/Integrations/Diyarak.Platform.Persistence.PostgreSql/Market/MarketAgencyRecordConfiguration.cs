@@ -20,6 +20,12 @@ internal sealed class MarketAgencyRecordConfiguration
                 tableBuilder.HasCheckConstraint(
                     "ck_market_agencies_registration",
                     "verification_status = 0 OR registration_number IS NOT NULL");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_agencies_suspension",
+                    "suspension_reason IS NULL OR (verification_status = 0 AND char_length(suspension_reason) BETWEEN 1 AND 500)");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_agencies_review_request",
+                    "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
             });
 
         builder.HasKey(record => record.Id).HasName("pk_market_agencies");
@@ -41,5 +47,7 @@ internal sealed class MarketAgencyRecordConfiguration
         builder.Property(record => record.RegistrationNumber).HasColumnName("registration_number").HasColumnType("text");
         builder.Property(record => record.VerificationNote).HasColumnName("verification_note").HasColumnType("text");
         builder.Property(record => record.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamp with time zone");
+        builder.Property(record => record.SuspensionReason).HasColumnName("suspension_reason").HasColumnType("text");
+        builder.Property(record => record.ReviewRequestedAt).HasColumnName("review_requested_at").HasColumnType("timestamp with time zone");
     }
 }

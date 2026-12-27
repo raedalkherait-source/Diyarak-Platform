@@ -40,7 +40,7 @@ internal sealed class PostgreSqlAgencyRepository
 
         Guid[] owners = [.. ownerUserIds.Distinct()];
         List<MarketAgencyRecord> records = await _context.MarketAgencies.AsNoTracking()
-            .Where(agency => owners.Contains(agency.OwnerUserId))
+            .Where(agency => owners.Contains(agency.OwnerUserId) && agency.SuspensionReason == null)
             .ToListAsync(cancellationToken);
 
         return records.ToDictionary(record => record.OwnerUserId, ToDomain);
@@ -133,6 +133,8 @@ internal sealed class PostgreSqlAgencyRepository
         RegistrationNumber = agency.RegistrationNumber,
         VerificationNote = agency.VerificationNote,
         VerifiedAt = agency.VerifiedAt,
+        SuspensionReason = agency.SuspensionReason,
+        ReviewRequestedAt = agency.ReviewRequestedAt,
     };
 
     internal static Agency ToDomain(MarketAgencyRecord record) =>
@@ -147,5 +149,7 @@ internal sealed class PostgreSqlAgencyRepository
             (AgencyVerificationStatus)record.VerificationStatus,
             record.RegistrationNumber,
             record.VerificationNote,
-            record.VerifiedAt);
+            record.VerifiedAt,
+            record.SuspensionReason,
+            record.ReviewRequestedAt);
 }

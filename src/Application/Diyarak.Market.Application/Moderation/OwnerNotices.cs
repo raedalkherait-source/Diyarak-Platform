@@ -68,6 +68,15 @@ public enum OwnerNoticeKind
 
     /// <summary>Moderators published the profile again (ADR-0194).</summary>
     ContractorReinstated = 22,
+
+    /// <summary>Moderators took the owner's agency down (ADR-0196).</summary>
+    AgencySuspended = 23,
+
+    /// <summary>Moderators looked at the agency again and keep it down (ADR-0196).</summary>
+    AgencyKeptSuspended = 24,
+
+    /// <summary>Moderators show the agency again (ADR-0196).</summary>
+    AgencyReinstated = 25,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
@@ -107,7 +116,9 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.ListingSuspended or OwnerNoticeKind.ListingKeptSuspended or OwnerNoticeKind.ListingReinstated
             or OwnerNoticeKind.ListingApproved or OwnerNoticeKind.ListingRejected or OwnerNoticeKind.ListingExpired
             or OwnerNoticeKind.ListingConfirmationRequested => OwnerNoticeSubject.Listing,
-        OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected => OwnerNoticeSubject.Agency,
+        OwnerNoticeKind.AgencyVerified or OwnerNoticeKind.AgencyRejected
+            or OwnerNoticeKind.AgencySuspended or OwnerNoticeKind.AgencyKeptSuspended
+            or OwnerNoticeKind.AgencyReinstated => OwnerNoticeSubject.Agency,
         OwnerNoticeKind.AgencyPackageAssigned or OwnerNoticeKind.AgencyPackageRevoked
             or OwnerNoticeKind.AgencyPackageEnding => OwnerNoticeSubject.AgencyPackage,
         OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
@@ -129,7 +140,7 @@ public static class OwnerNoticeRules
     /// The notice to keep waiting for a subject after a new decision, given the notice already waiting
     /// (if any); <c>null</c> means nothing is left to tell. The latest decision wins, except:
     /// <list type="bullet">
-    /// <item>A waiting suspension absorbs keeping the listing, project or profile suspended: the owner has not heard
+    /// <item>A waiting suspension absorbs keeping the listing, project, profile or agency suspended: the owner has not heard
     /// of the suspension yet, and their page shows the latest note.</item>
     /// <item>Reinstating cancels a waiting suspension: the listing is back as the publisher left it.</item>
     /// <item>Revoking a package cancels its waiting assignment: the owner never had it (ADR-0096).</item>
@@ -148,6 +159,8 @@ public static class OwnerNoticeRules
             (OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated) => null,
             (OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorKeptSuspended) => OwnerNoticeKind.ContractorSuspended,
             (OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorReinstated) => null,
+            (OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyKeptSuspended) => OwnerNoticeKind.AgencySuspended,
+            (OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyReinstated) => null,
             (OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked) => null,
             _ => decision,
         };
@@ -186,6 +199,18 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.AgencyRejected => status == AgencyVerificationStatus.Rejected,
         _ => false,
     };
+
+    /// <summary>The same for an agency that moderators took down or show again (ADR-0196).</summary>
+    public static bool StillApplies(OwnerNoticeKind kind, Agency agency)
+    {
+        ArgumentNullException.ThrowIfNull(agency);
+        return kind switch
+        {
+            OwnerNoticeKind.AgencySuspended or OwnerNoticeKind.AgencyKeptSuspended => agency.IsSuspended,
+            OwnerNoticeKind.AgencyReinstated => !agency.IsSuspended,
+            _ => StillApplies(kind, agency.VerificationStatus),
+        };
+    }
 
     /// <summary>Whether the package is still in the state the notice describes.</summary>
     public static bool StillApplies(OwnerNoticeKind kind, AgencyPackage package, DateTimeOffset now)
@@ -366,7 +391,7 @@ public sealed class SendOwnerNoticesUseCase(
 
             case OwnerNoticeSubject.Agency:
                 Agency? agency = await agencies.FindByIdAsync(notice.SubjectId, cancellationToken);
-                return agency is not null && OwnerNoticeRules.StillApplies(notice.Kind, agency.VerificationStatus) ? (agency.OwnerUserId, agency.Id) : null;
+                return agency is not null && OwnerNoticeRules.StillApplies(notice.Kind, agency) ? (agency.OwnerUserId, agency.Id) : null;
 
             case OwnerNoticeSubject.PaymentOrder:
                 // An order kept for the accounts after its payer's account was deleted has nobody to tell.

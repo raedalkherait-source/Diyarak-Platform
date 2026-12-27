@@ -24,6 +24,7 @@ public sealed class EndpointAuthorizationAuditTests : IDisposable
             "/api/market/public/listings/{listingId}/views",
             "/api/market/public/listings/{listingId}/reports",
             "/api/market/public/reviews/{reviewId}/reports",
+            "/api/market/public/agencies/{agencyId}/reports",
             "/api/market/public/contractors/{contractorId}/reports",
             "/api/market/public/offplan/{projectId}/reports",
         ];

@@ -18,6 +18,7 @@ export interface ModerationAgency {
   verificationStatus: OwnerAgency["verificationStatus"];
   registrationNumber: string | null;
   verifiedAt: string | null;
+  suspensionReason: string | null;
   ownerPhoneNumber: string | null;
   activePackage: ModerationAgencyPackage | null;
 }

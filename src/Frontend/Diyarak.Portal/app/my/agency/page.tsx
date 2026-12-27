@@ -1,25 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActionForm } from "@/components/ActionForm";
 import { AgencyProfileForm, VerificationRequestForm } from "@/components/AgencyForms";
 import { CloseAgencyForm } from "@/components/CloseAgencyForm";
 import { verificationStatusLabels, type OwnerAgency } from "@/lib/agency";
+import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
+import { requestAgencyReview } from "../actions";
 
 export const metadata: Metadata = { title: "مكتبي العقاري", robots: { index: false } };
 
-type Props = { searchParams: Promise<{ notice?: string }> };
+type Props = { searchParams: Promise<{ notice?: string; error?: string }> };
 
 const notices: Record<string, string> = {
   saved: "تم حفظ بيانات المكتب.",
   requested: "تم إرسال طلب التوثيق. سنراجعه قريباً.",
+  "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
   closed: "أُغلق المكتب. بقيت إعلاناتك منشورة كإعلانات شخصية.",
 };
+
+const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 type QuotaInfo = { activePackage: { listingQuota: number; expiresAt: string } | null };
 
 export default async function MyAgencyPage({ searchParams }: Props) {
-  const { notice } = await firstParams(searchParams);
+  const { notice, error } = await firstParams(searchParams);
   const result = await managementFetch<OwnerAgency>("/api/market/agency");
   const agency = result.ok ? result.value : null;
   const quota = agency ? await managementFetch<QuotaInfo>("/api/market/quota") : null;
@@ -29,8 +35,33 @@ export default async function MyAgencyPage({ searchParams }: Props) {
       <Link href="/my" className="notice">→ إعلاناتي</Link>
       <h1>مكتبي العقاري</h1>
       {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
+      {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
       {!agency ? (
         <p className="notice">إن كنت مكتباً عقارياً، أنشئ صفحة لمكتبك تظهر عليها كل إعلاناتك، ويظهر اسم المكتب على كل إعلان. يمكنك بعدها طلب التوثيق.</p>
+      ) : agency.suspensionReason ? (
+        <>
+          <p>
+            <span className="status status-suspended">{agency.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف"}</span>
+          </p>
+          <section className="panel" aria-labelledby="suspended-title">
+            <h2 id="suspended-title">أوقفت الإدارة مكتبك</h2>
+            <p className="warning">السبب: {agency.suspensionReason}</p>
+            <p className="notice">لا تظهر صفحة المكتب ومشاريعه للزوار الآن. إعلاناتك باقية، لكن دون اسم المكتب.</p>
+            {agency.reviewRequestedAt ? (
+              <p className="notice">
+                أرسلت طلب المراجعة في <time dateTime={agency.reviewRequestedAt}>{dateFormat.format(new Date(agency.reviewRequestedAt))}</time>.
+                {" "}سيراجع فريق ديارك مكتبك، وستجد القرار هنا.
+              </p>
+            ) : (
+              <>
+                <p className="notice">صحّح بيانات المكتب واحفظها، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه.</p>
+                <ActionForm action={requestAgencyReview}>
+                  <button type="submit" className="button">اطلب المراجعة</button>
+                </ActionForm>
+              </>
+            )}
+          </section>
+        </>
       ) : (
         <p>
           <span className={`verification verification-${agency.verificationStatus.toLowerCase()}`}>
@@ -45,7 +76,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
         <AgencyProfileForm agency={agency} />
       </section>
 
-      {agency && (agency.verificationStatus === "None" || agency.verificationStatus === "Rejected") ? (
+      {agency && !agency.suspensionReason && (agency.verificationStatus === "None" || agency.verificationStatus === "Rejected") ? (
         <section className="panel">
           <h2>التوثيق</h2>
           {agency.verificationStatus === "Rejected" && agency.verificationNote ? (
@@ -56,7 +87,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
         </section>
       ) : null}
 
-      {agency ? <CloseAgencyForm version={agency.version} activePackage={quota?.ok ? quota.value.activePackage : null} /> : null}
+      {agency && !agency.suspensionReason ? <CloseAgencyForm version={agency.version} activePackage={quota?.ok ? quota.value.activePackage : null} /> : null}
     </div>
   );
 }

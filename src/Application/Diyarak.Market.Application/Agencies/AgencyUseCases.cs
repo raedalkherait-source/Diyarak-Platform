@@ -10,7 +10,7 @@ public interface IAgencyRepository
 
     public Task<Agency?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
 
-    /// <summary>Agencies of the given publishers, keyed by owner (for listing pages).</summary>
+    /// <summary>Agencies of the given publishers, keyed by owner (for listing pages), without suspended ones.</summary>
     public Task<IReadOnlyDictionary<Guid, Agency>> FindByOwnersAsync(IReadOnlyCollection<Guid> ownerUserIds, CancellationToken cancellationToken = default);
 
     public Task<IReadOnlyDictionary<Guid, Agency>> FindByIdsAsync(IReadOnlyCollection<Guid> agencyIds, CancellationToken cancellationToken = default);
@@ -33,6 +33,12 @@ public static class AgencyErrors
 
     public static Error ConcurrentModification { get; } =
         Error.Conflict("market.agency.concurrent_modification", "The agency changed meanwhile; reload and try again.");
+
+    public static Error Suspended { get; } =
+        Error.Conflict("market.agency.suspended", "Moderators took the agency down.");
+
+    public static Error NotSuspended { get; } =
+        Error.Conflict("market.agency.not_suspended", "Moderators did not take the agency down.");
 
     public static Error InvalidTransition { get; } =
         Error.Conflict("market.agency.invalid_transition", "This verification step is not possible in the agency's current state.");
@@ -131,6 +137,29 @@ public sealed class RequestAgencyVerificationUseCase(IAgencyRepository agencies)
     }
 }
 
+/// <summary>The owner of a suspended agency says that it is corrected, and asks moderators to look again (ADR-0196).</summary>
+public sealed class RequestAgencyReviewUseCase(IAgencyRepository agencies, TimeProvider timeProvider)
+{
+    public async Task<Result> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        Agency? agency = actorUserId == Guid.Empty ? null : await agencies.FindByOwnerAsync(actorUserId, cancellationToken);
+        if (agency is null)
+            return Result.Failure(AgencyErrors.NotFound);
+
+        if (!agency.IsSuspended)
+            return Result.Failure(AgencyErrors.NotSuspended);
+
+        if (agency.ReviewRequestedAt is not null)
+            return Result.Success();
+
+        long expectedVersion = agency.Version;
+        agency.RequestReview(timeProvider.GetUtcNow());
+        return await agencies.TrySaveAsync(agency, expectedVersion, cancellationToken)
+            ? Result.Success()
+            : Result.Failure(AgencyErrors.ConcurrentModification);
+    }
+}
+
 public enum AgencyVerificationDecision
 {
     Verify = 1,
@@ -217,7 +246,7 @@ public sealed class GetPublicAgencyUseCase(IAgencyRepository agencies, IPublishe
             return Result.Failure<PublicAgencyPage>(AgencyErrors.InvalidRequest);
 
         Agency? agency = await agencies.FindByIdAsync(agencyId, cancellationToken);
-        if (agency is null)
+        if (agency is not { IsSuspended: false })
             return Result.Failure<PublicAgencyPage>(AgencyErrors.NotFound);
 
         IReadOnlyList<PublishedListingProjection> found = await listings.ListPageAsync(

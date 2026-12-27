@@ -61,6 +61,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
         endpoints.MapProjectReportEndpoint();
         endpoints.MapContractorReportEndpoint();
+        endpoints.MapAgencyReportEndpoint();
 
         return endpoints;
     }
@@ -98,6 +99,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
         group.MapProjectModerationEndpoints();
         group.MapContractorModerationEndpoints();
+        group.MapAgencyReportEndpoints();
         endpoints.MapModeratorManagementEndpoints();
         return endpoints;
     }

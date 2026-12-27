@@ -2,7 +2,7 @@ import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { assignPackage, revokePackage } from "../../actions";
+import { assignPackage, moderateAgency, revokePackage } from "../../actions";
 import { isAgencyId, verificationStatusLabels } from "@/lib/agency";
 import {
   freeListingQuota,
@@ -55,8 +55,25 @@ export default async function AgencyPackagesPage({ params }: Props) {
           </p>
           <p className="notice">
             المالك: {agency.value.ownerPhoneNumber ? <bdi className="nowrap" dir="ltr" translate="no">{agency.value.ownerPhoneNumber}</bdi> : "حساب محذوف"} ·{" "}
-            <Link href={`/agencies/${agency.value.agencyId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link>
+            {agency.value.suspensionReason ? "المكتب موقوف" : (
+              <Link href={`/agencies/${agency.value.agencyId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link>
+            )}
           </p>
+          {agency.value.suspensionReason ? (
+            <p className="warning">السبب: {agency.value.suspensionReason} — القرار في <Link href="/admin/agencies/reports">بلاغات المكاتب</Link>.</p>
+          ) : (
+            <details>
+              <summary>إيقاف المكتب…</summary>
+              <p className="notice">تختفي صفحته ومشاريعه من الموقع، ويفقد شارة التوثيق. تبقى إعلانات مالكه دون اسم المكتب.</p>
+              <ActionForm action={moderateAgency.bind(null, agency.value.agencyId)} className="suspend-form">
+                <label className="field">
+                  سبب الإيقاف (يظهر للمكتب)
+                  <input name="note" required maxLength={500} />
+                </label>
+                <button className="button secondary danger" type="submit" name="action" value="suspend">إيقاف المكتب</button>
+              </ActionForm>
+            </details>
+          )}
 
           <section className="panel agency-quota">
             <h2>الحصة الحالية</h2>

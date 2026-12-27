@@ -38,6 +38,15 @@ export const contractorReportReasonLabels: Record<string, string> = {
   Other: "سبب آخر",
 };
 
+/** Why a visitor reports an agency; keys are the API's AgencyReportReason names. */
+export const agencyReportReasonLabels: Record<string, string> = {
+  FraudOrScam: "احتيال أو نصب",
+  IncorrectInformation: "معلومات غير صحيحة",
+  Impersonation: "يستعمل اسم مكتب آخر",
+  InappropriateContent: "محتوى غير لائق",
+  Other: "سبب آخر",
+};
+
 /** Arabic labels for the moderation log actions (API values are camelCase). */
 export const moderationLogActionLabels: Record<string, string> = {
   listingSuspended: "إيقاف إعلان",
@@ -66,6 +75,10 @@ export const moderationLogActionLabels: Record<string, string> = {
   contractorKeptSuspended: "إبقاء ملف مقاول موقوفاً",
   contractorReinstated: "إعادة نشر ملف مقاول",
   contractorReportsDismissed: "رفض بلاغات ملف مقاول",
+  agencySuspended: "إيقاف مكتب",
+  agencyKeptSuspended: "إبقاء مكتب موقوفاً",
+  agencyReinstated: "إعادة إظهار مكتب",
+  agencyReportsDismissed: "رفض بلاغات مكتب",
 };
 
 export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator" | "project" | "contractor";

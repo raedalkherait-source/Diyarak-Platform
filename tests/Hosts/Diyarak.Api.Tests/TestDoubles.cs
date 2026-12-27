@@ -276,6 +276,21 @@ internal sealed class EmptyContractorReportRepository : IContractorReportReposit
         Task.FromResult(new ContractorModerationPage([], false));
 }
 
+internal sealed class EmptyAgencyReportRepository : IAgencyReportRepository
+{
+    public Task AddAsync(AgencyReport report, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<int> CountRecentAsync(Guid agencyId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<int> DeleteByAgencyAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
+    public Task<ReportedAgencyPage> ListAsync(AgencyModerationFilter filter, int skip, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReportedAgencyPage([], false));
+}
+
 internal sealed class EmptyReviewReportRepository : IReviewReportRepository
 {
     public Task AddAsync(ReviewReport report, CancellationToken cancellationToken = default) =>
