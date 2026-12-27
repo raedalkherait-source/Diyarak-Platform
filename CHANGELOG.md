@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the order of search results by price and by area, which the API ignored (ADR-0211)
 - Add the off-plan projects of an agency to its page, and a list of all of them (ADR-0210)
 - Add photos to off-plan projects, shown on their pages, cards and shared links and to moderators (ADR-0209)
 - Add a note for moderators when a published off-plan project or contractor profile changes its name, text or place (ADR-0208)
