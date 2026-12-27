@@ -117,7 +117,7 @@ export default async function SearchPage({ searchParams }: Props) {
           العملة
           <select name="priceCurrency" defaultValue={value("priceCurrency") || "USD"}>
             <option value="USD">دولار أمريكي</option>
-            <option value="SYP">ليرة سورية</option>
+            <option value="SYP">ليرة سورية جديدة</option>
           </select>
         </label>
         <label className="field">

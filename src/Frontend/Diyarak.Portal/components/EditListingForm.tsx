@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
+import { newPoundHint } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
 import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/listingFormStates";
@@ -78,10 +79,11 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
             العملة
             <select name="priceCurrency" defaultValue={value("priceCurrency") || "USD"}>
               <option value="USD">دولار أمريكي</option>
-              <option value="SYP">ليرة سورية</option>
+              <option value="SYP">ليرة سورية جديدة</option>
             </select>
             {error("priceCurrency")}
           </label>
+          <p className="notice wide">{newPoundHint}</p>
         </div>
       ) : null}
 

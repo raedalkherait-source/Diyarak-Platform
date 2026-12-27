@@ -28,9 +28,9 @@ test("a phone shows two listings beside each other, and keeps the names of the r
 
   await compare(2);
   await page.getByRole("button", { name: "تحويل العملة" }).click();
-  await page.getByLabel("كم ليرة سعر الدولار؟").fill("118");
+  await page.getByLabel("كم ليرة جديدة سعر الدولار؟").fill("118");
   await page.keyboard.press("Enter");
-  await expect(wrapper.locator(".price-converted")).toHaveText(["≈ 7,670,000 ل.س", "≈ 15,340,000 ل.س"]);
+  await expect(wrapper.locator(".price-converted")).toHaveText(["≈ 7,670,000 ل.س جديدة", "≈ 15,340,000 ل.س جديدة"]);
   expect(await wrapper.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 
   await compare(4);

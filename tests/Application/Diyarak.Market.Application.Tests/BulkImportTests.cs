@@ -162,7 +162,10 @@ public sealed class BulkImportTests
 
     [Theory]
     [InlineData("شقة", "طرطوس", "شقة للبيع", "مكتب عقاري", "للبيع", "5000", "دولار", null)]
-    [InlineData("ارض", "اللاذقيه", "شقة للبيع", "المالك", "بيع", "5000", "ل.س", null)]
+    [InlineData("ارض", "اللاذقيه", "شقة للبيع", "المالك", "بيع", "5000", "ل.س جديدة", null)]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "5000", "ليرة سورية جديدة", null)]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "5000", "ليرة سورية", "currency")]
+    [InlineData("House", null, "بيت للبيع", "Owner", "Sell", "5000", "ل.س", "currency")]
     [InlineData("apartment", "damascus", "شقة للبيع", "owner", "sell", "0.5", "usd", "price")]
     [InlineData("1", null, "شقة للبيع", "Owner", "Sell", "5000", "$", "category")]
     [InlineData("House", null, "بيت", "Owner", "Sell", "5000", "USD", "headline")]

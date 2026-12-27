@@ -10,11 +10,14 @@ interface Price {
   currency: string | null;
 }
 
-/** A typed exchange rate in Syrian pounds for a dollar, or null when it is not one. */
+/** A typed exchange rate in new Syrian pounds for a dollar, or null when it is not one. */
 export function readRate(typed: string): number | null {
   const rate = Number(typedNumber(typed) ?? NaN);
   return rate > 0 && Number.isFinite(rate) ? rate : null;
 }
+
+/** From here on a rate looks like one in old pounds: a dollar cost about 118 new ones when they came (ADR-0214). */
+export const suspiciousRate = 1000;
 
 /** The rate this visitor typed. The site knows none itself (ADR-0212). */
 export function storedRate(): number | null {
@@ -48,7 +51,7 @@ export function watchRate(changed: () => void): () => void {
   };
 }
 
-/** A price in the other currency at the visitor's rate, e.g. "≈ 14,500,000 ل.س", or null without one. */
+/** A price in the other currency at the visitor's rate, e.g. "≈ 14,500,000 ل.س جديدة", or null without one. */
 export function convertedPrice(price: Price, rate: number | null): string | null {
   if (rate === null || price.isOnRequest || price.amount === null) return null;
   if (price.currency === "USD") return `≈ ${formatAmount(Math.round(price.amount * rate), "SYP")}`;

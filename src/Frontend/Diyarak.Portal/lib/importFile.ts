@@ -30,7 +30,7 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   legalTitleType: { label: "الوضع القانوني", hint: Object.values(legalTitleLabels).join("، ") },
   commercialSubtype: { label: "نوع العقار التجاري", hint: `للعقار التجاري فقط: ${Object.values(commercialSubtypeLabels).join("، ")}` },
   price: { label: "السعر", hint: "رقم، مثل 50,000" },
-  currency: { label: "العملة", hint: "دولار، ليرة سورية، يورو" },
+  currency: { label: "العملة", hint: "دولار، ليرة سورية جديدة (احذف صفرين من السعر القديم)، يورو" },
   isOnRequest: { label: "السعر عند الطلب", hint: "نعم أو لا. إن كتبت نعم، فاترك السعر والعملة فارغين" },
   allowCalls: { label: "اتصال", hint: "نعم أو لا" },
   allowWhatsApp: { label: "واتساب", hint: "نعم أو لا" },

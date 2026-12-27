@@ -3,7 +3,8 @@ import type { PublicListing, PublicListingArea } from "./types";
 
 const currencyLabels: Record<string, string> = {
   USD: "$",
-  SYP: "ل.س",
+  // The pound of 2026, worth 100 old ones: without "new" a price could be read a hundredfold wrong (ADR-0214).
+  SYP: "ل.س جديدة",
   EUR: "€",
 };
 
@@ -14,9 +15,12 @@ export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }
 
+/** Below the field for a price. */
+export const newPoundHint = "السعر بالليرة يُكتب بالليرة الجديدة: احذف صفرين من السعر القديم. 100,000 قديمة = 1,000 جديدة.";
+
 export const currencySymbol = (currency: string): string => label(currencyLabels, currency);
 
-/** An amount with its currency symbol, e.g. "65,000 $" or "1,200,000 ل.س". */
+/** An amount with its currency symbol, e.g. "65,000 $" or "1,200,000 ل.س جديدة". */
 export function formatAmount(amount: number, currency: string | null): string {
   const symbol = currency ? currencySymbol(currency) : "";
   return `${formatNumber(amount)} ${symbol}`.trim();
