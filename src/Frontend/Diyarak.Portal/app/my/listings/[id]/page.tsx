@@ -11,9 +11,8 @@ import { ListingStatsPanel } from "@/components/ListingStatsPanel";
 import { FeaturedPaymentStatus, FeatureListingPanel, type PaymentCatalog, type PaymentOrderView } from "@/components/FeatureListingPanel";
 import { firstParams, textFor } from "@/lib/pageParams";
 import type { ListingStatistics } from "@/lib/statistics";
-import { PhotoUploader } from "@/components/PhotoUploader";
+import { OwnerPhotos } from "@/components/OwnerPhotos";
 import { PublishButton } from "@/components/PublishButton";
-import { ScrollToHash } from "@/components/ScrollToHash";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { ShareButtons } from "@/components/ShareButtons";
 import { isListingId } from "@/lib/contact";
@@ -25,8 +24,6 @@ import { isExpired } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing, type ManagementPhoto } from "@/lib/managementApi";
 import { closureShownUntil } from "@/lib/endedListing";
 import { ownerStatusFormAction } from "@/lib/ownerListingStatus";
-import { photoFormAction } from "@/lib/photoOrder";
-import { photoGridSizes, previewSources } from "@/lib/photoPreview";
 import { siteUrl } from "@/lib/site";
 import { ownerListingStatusLabel } from "@/lib/status";
 
@@ -54,12 +51,6 @@ const notices: Record<string, [string, "success" | "form-error"]> = {
   "withdraw-failed": ["تعذر سحب الإعلان من المراجعة. ربما راجعه فريق ديارك للتو، وحالته الحالية ظاهرة في هذه الصفحة.", "form-error"],
   confirmed: ["شكراً لتأكيدك. يبقى الإعلان ظاهراً للزوار، والموعد الجديد للتأكيد في قسم «حالة الإعلان».", "success"],
   "confirm-failed": ["تعذر تأكيد الإعلان. ربما تغيّرت حالته للتو، وحالته الحالية ظاهرة في هذه الصفحة.", "form-error"],
-};
-
-/** Shown in the photos section, where the photo buttons return to (ADR-0099). */
-const photoNotices: Record<string, string> = {
-  "photo-outdated": "تغيّرت الصور في مكان آخر، فعرضنا ترتيبها الحالي. حاول مجدداً.",
-  "photo-failed": "تعذّر تعديل الصور. حاول مرة أخرى بعد قليل.",
 };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
@@ -113,11 +104,9 @@ export default async function ManageListingPage({ params, searchParams }: Props)
     editable && value.subject.subjectType === "market.property"
       ? await managementFetch<ManagementProperty>(`/api/market/properties/${value.subject.subjectId}`)
       : null;
-  // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts and photos/route.ts.
+  // Plain form posts, not server actions: see app/my/listings/[id]/status/route.ts and lib/photoButtons.ts.
   const statusAction = ownerStatusFormAction(id);
-  const photosAction = photoFormAction(id);
   const shownNotice = textFor(notices, notice);
-  const photoNotice = textFor(photoNotices, notice);
 
   return (
     <div className="container section narrow">
@@ -276,52 +265,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       ) : null}
 
       {/* Above all other forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
-      <section className="panel" id="photos" tabIndex={-1}>
-        <ScrollToHash id="photos" />
-        <h2>الصور{photos.ok ? ` (${items.length})` : null}</h2>
-        {photoNotice ? <p className="form-error" role="alert">{photoNotice}</p> : null}
-        {items.length > 1 && editable ? (
-          <p className="notice">الصورة الأولى هي الغلاف الذي يظهر في نتائج البحث. غيّر الترتيب بالأزرار تحت كل صورة.</p>
-        ) : null}
-        {items.length > 0 ? (
-          <ul className="photo-grid" role="list">
-            {items.map((photo, index) => (
-              <li key={photo.photoId}>
-                <div className="photo-frame">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img {...previewSources(`/my/photo/${id}/${photo.photoId}`)} sizes={photoGridSizes} alt={`صورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
-                  {index === 0 ? <span className="badge">الغلاف</span> : null}
-                  {editable ? (
-                    <form method="post" action={photosAction}>
-                      <input type="hidden" name="photo" value={photo.photoId} />
-                      <button className="photo-delete" type="submit" name="action" value="delete" aria-label={`حذف الصورة ${index + 1}`}>×</button>
-                    </form>
-                  ) : null}
-                </div>
-                {editable && items.length > 1 ? (
-                  <form className="photo-order" method="post" action={photosAction}>
-                    <input type="hidden" name="photo" value={photo.photoId} />
-                    {index > 0 ? (
-                      <button type="submit" name="action" value="earlier" aria-label={`تقديم الصورة ${index + 1}`} title="تقديم">→</button>
-                    ) : <span />}
-                    {index > 0 ? (
-                      <button type="submit" name="action" value="cover" aria-label={`اجعل الصورة ${index + 1} الغلاف`}>اجعلها الغلاف</button>
-                    ) : null}
-                    {index < items.length - 1 ? (
-                      <button type="submit" name="action" value="later" aria-label={`تأخير الصورة ${index + 1}`} title="تأخير">←</button>
-                    ) : <span />}
-                  </form>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : photos.ok ? (
-          <p className="notice">لا توجد صور بعد.</p>
-        ) : (
-          <p className="form-error" role="alert">تعذر تحميل صور الإعلان الآن. حدّث الصفحة بعد قليل.</p>
-        )}
-        {editable && photos.ok ? <PhotoUploader listingId={id} remaining={30 - items.length} /> : null}
-      </section>
+      <OwnerPhotos id={id} items={photos.ok ? items : null} editable={editable} notice={notice} />
 
       {value.status === "Draft" ? (
         <section className="panel">

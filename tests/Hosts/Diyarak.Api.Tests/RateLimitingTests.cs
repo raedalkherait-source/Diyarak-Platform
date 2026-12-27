@@ -77,8 +77,11 @@ public sealed class RateLimitingTests
         Assert.Equal(
             [
                 "/api/market/listings/{listingId}/photos/{photoId}/content",
+                "/api/market/offplan/{projectId}/photos/{photoId}/content",
                 "/api/market/public/listings/{listingId}/photos/{photoId}",
+                "/api/market/public/offplan/{projectId}/photos/{photoId}",
                 "/api/moderation/listings/{listingId}/photos/{photoId}/content",
+                "/api/moderation/projects/{projectId}/photos/{photoId}/content",
             ],
             routes);
     }

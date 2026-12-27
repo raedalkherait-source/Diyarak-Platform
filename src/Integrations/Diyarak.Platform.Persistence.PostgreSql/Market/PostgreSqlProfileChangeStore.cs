@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Company;
 using Microsoft.EntityFrameworkCore;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
@@ -25,6 +26,17 @@ internal sealed class PostgreSqlProfileChangeStore(PlatformDbContext context) : 
                         .SetProperty(contractor => contractor.ChangedFirstAt, (DateTimeOffset?)null)
                         .SetProperty(contractor => contractor.ChangedLastAt, (DateTimeOffset?)null),
                     cancellationToken)) > 0;
+
+    public Task NoteProjectPhotosAsync(Guid projectId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        context.MarketOffPlanProjects
+            .Where(project => project.Id == projectId && project.WasPublished && project.SuspensionReason == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(project => project.ChangedWhat, project => (project.ChangedWhat ?? 0) | (int)ProfileChange.Photos)
+                    .SetProperty(project => project.ChangedFirstAt, project => project.ChangedFirstAt ?? at)
+                    .SetProperty(project => project.ChangedLastAt, at)
+                    .SetProperty(project => project.Version, project => project.Version + 1),
+                cancellationToken);
 
     public Task<bool> HasAnyAsync(ModerationLogSubject subject, Guid id, CancellationToken cancellationToken = default) =>
         subject == ModerationLogSubject.Project

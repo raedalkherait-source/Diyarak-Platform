@@ -11,6 +11,7 @@ import {
 } from "@/lib/listingForm";
 import { managementFetch } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
+import { uploadPhoto } from "@/lib/uploadPhoto";
 
 /**
  * The forms of the owner's listing page, run by the route handlers under app/my/listings/[id]/
@@ -97,26 +98,9 @@ export async function publishFromForm(listingId: string, form: FormData): Promis
 
 /** One photo per post; the page loads afresh after the last one (see PhotoUploader). */
 export async function uploadFromForm(listingId: string, form: FormData): Promise<FormReply<PhotoUploadState>> {
-  const file = form.get("photo");
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "اختر صورة." };
-  if (file.size > 10 * 1024 * 1024) return { ok: false, error: errorMessage("market.listing_photo.too_large") };
-
-  // The same each time this photo is sent, so that it is added once (ADR-0146).
-  const photoId = String(form.get("photoId") ?? "");
-  const query = isListingId(photoId) ? `?photoId=${photoId}` : "";
-
-  const result = await managementFetch(`/api/market/listings/${listingId}/photos${query}`, {
-    method: "POST",
-    body: Buffer.from(await file.arrayBuffer()),
-    contentType: "application/octet-stream",
-  });
-  if (!result.ok) {
-    const retry = result.status >= 500 || result.status === 429 || result.code === "market.listing_photo.concurrent_modification";
-    return { ok: false, error: errorMessage(result.code, result.status), ...(retry ? { retry } : {}) };
-  }
-
-  listingChanged(listingId);
-  return { ok: true };
+  const reply = await uploadPhoto(`/api/market/listings/${listingId}/photos`, form);
+  if (reply.ok) listingChanged(listingId);
+  return reply;
 }
 
 const paymentMessages: Record<string, string> = {

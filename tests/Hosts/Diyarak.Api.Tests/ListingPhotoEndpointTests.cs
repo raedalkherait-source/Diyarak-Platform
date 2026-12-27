@@ -394,7 +394,7 @@ public sealed class ListingPhotoEndpointTests : IDisposable
             Task.FromResult(true);
     }
 
-    private sealed class InMemoryListingPhotoRepository : IListingPhotoRepository
+    internal sealed class InMemoryListingPhotoRepository : IProjectPhotoRepository
     {
         public List<ListingPhoto> Photos { get; } = [];
 
@@ -402,7 +402,7 @@ public sealed class ListingPhotoEndpointTests : IDisposable
             Task.FromResult<IReadOnlyList<ListingPhoto>>([.. Photos.Where(p => p.ListingId == listingId).OrderBy(p => p.Position)]);
 
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>> ListByListingsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(new Dictionary<Guid, IReadOnlyList<ListingPhoto>>());
+            Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>>>(Photos.Where(p => listingIds.Contains(p.ListingId)).GroupBy(p => p.ListingId).ToDictionary(group => group.Key, group => (IReadOnlyList<ListingPhoto>)[.. group.OrderBy(p => p.Position)]));
 
         public Task<ListingPhoto?> FindAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Photos.FirstOrDefault(p => p.ListingId == listingId && p.Id == photoId));

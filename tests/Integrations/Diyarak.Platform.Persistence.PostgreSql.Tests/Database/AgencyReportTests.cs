@@ -4,6 +4,7 @@ using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Company;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +30,7 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
         var report = new ReportAgencyUseCase(agencies, reports, TimeProvider.System);
         var request = new RequestAgencyReviewUseCase(agencies, TimeProvider.System);
         var close = new CloseMyAgencyUseCase(agencies, services.GetRequiredService<IAgencyClosureStore>());
-        var publicProject = new GetPublicOffPlanProjectUseCase(projects, agencies);
+        var publicProject = new GetPublicOffPlanProjectUseCase(projects, agencies, services.GetRequiredService<IProjectPhotoRepository>());
 
         var agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب", null, "Aleppo", "حلب");
         agency.RequestVerification("123");
@@ -146,7 +147,7 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
         {
             Assert.Equal(expected, (await agencies.FindByOwnersAsync([owner])).Count == 1);
             Assert.Equal(expected, (await projects.ListPublishedAsync(0, 1000, null)).Any(item => item.Id == project.Id));
-            Assert.Equal(expected, (await new GetPublicOffPlanProjectUseCase(projects, agencies).ExecuteAsync(project.Id)).IsSuccess);
+            Assert.Equal(expected, (await new GetPublicOffPlanProjectUseCase(projects, agencies, services.GetRequiredService<IProjectPhotoRepository>()).ExecuteAsync(project.Id)).IsSuccess);
         }
 
         async Task<bool> IsWaitingAsync()

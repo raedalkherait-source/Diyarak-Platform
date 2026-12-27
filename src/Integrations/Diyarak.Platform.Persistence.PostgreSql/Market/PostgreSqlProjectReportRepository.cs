@@ -94,6 +94,11 @@ internal sealed class PostgreSqlProjectReportRepository(PlatformDbContext db) : 
                     .ThenByDescending(report => report.Id)
                     .Take(ProjectForModeration.MaximumReportsShown)
                     .ToList(),
+                PhotoIds = db.MarketProjectPhotos
+                    .Where(photo => photo.ListingId == project.Id)
+                    .OrderBy(photo => photo.Position)
+                    .Select(photo => photo.Id)
+                    .ToList(),
             })
             .ToListAsync(cancellationToken);
 
@@ -107,7 +112,8 @@ internal sealed class PostgreSqlProjectReportRepository(PlatformDbContext db) : 
                     report.ProjectId,
                     (ProjectReportReason)report.Reason,
                     report.Comment,
-                    report.CreatedAt))]))],
+                    report.CreatedAt))],
+                row.PhotoIds))],
             rows.Count > take);
     }
 }

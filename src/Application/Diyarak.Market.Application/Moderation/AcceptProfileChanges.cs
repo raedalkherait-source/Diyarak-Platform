@@ -11,6 +11,12 @@ public interface IProfileChangeStore
     /// <returns>Whether there was something to forget.</returns>
     public Task<bool> ForgetAsync(ModerationLogSubject subject, Guid id, DateTimeOffset lastAt, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Notes new photos on a project that was published and is not taken down (ADR-0209). It becomes a new version, so that
+    /// a save of its details at the same moment cannot undo the note.
+    /// </summary>
+    public Task NoteProjectPhotosAsync(Guid projectId, DateTimeOffset at, CancellationToken cancellationToken = default);
+
     public Task<bool> HasAnyAsync(ModerationLogSubject subject, Guid id, CancellationToken cancellationToken = default);
 }
 

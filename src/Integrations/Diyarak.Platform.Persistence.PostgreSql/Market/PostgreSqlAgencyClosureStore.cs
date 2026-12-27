@@ -45,7 +45,8 @@ internal sealed class PostgreSqlAgencyClosureStore
     }
 
     /// <summary>Marks the agency and all that exists only through it for deletion; the caller saves.</summary>
-    internal static async Task StageAsync(PlatformDbContext context, MarketAgencyRecord agency, CancellationToken cancellationToken)
+    /// <returns>The files of its projects' photos. They are queued, so what the caller leaves is deleted within the hours after.</returns>
+    internal static async Task<IReadOnlyList<string>> StageAsync(PlatformDbContext context, MarketAgencyRecord agency, CancellationToken cancellationToken)
     {
         context.MarketAgencies.Remove(agency);
         List<MarketAgencyPackageRecord> packages = await context.MarketAgencyPackages
@@ -58,6 +59,12 @@ internal sealed class PostgreSqlAgencyClosureStore
             .ToListAsync(cancellationToken);
         context.MarketOffPlanProjects.RemoveRange(projects);
         List<Guid> projectIds = [.. projects.Select(project => project.Id)];
+        List<MarketProjectPhotoRecord> photos = await context.MarketProjectPhotos
+            .Where(photo => projectIds.Contains(photo.ListingId))
+            .ToListAsync(cancellationToken);
+        List<string> photoFiles = [.. photos.Select(photo => photo.StorageKey)];
+        context.MarketProjectPhotos.RemoveRange(photos);
+        context.QueuePhotoFileDeletions(photoFiles);
 
         // Notices about the agency, its packages and its projects (ADR-0096, ADR-0192): nothing is left to tell, and they
         // point at rows that are going.
@@ -78,5 +85,6 @@ internal sealed class PostgreSqlAgencyClosureStore
             await context.MarketAgencyReports
                 .Where(report => report.AgencyId == agency.Id)
                 .ToListAsync(cancellationToken));
+        return photoFiles;
     }
 }

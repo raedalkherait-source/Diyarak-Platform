@@ -19,7 +19,7 @@ internal sealed class MarketListingPhotoRecordConfiguration
                 // transaction, so the unique position index never sees two photos swap (ADR-0099).
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listing_photos_position_range",
-                    $"position >= 0 AND position < {PostgreSqlListingPhotoRepository.PositionLimitDuringReorder}");
+                    $"position >= 0 AND position < {PostgreSqlPhotoRepository.PositionLimitDuringReorder}");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_listing_photos_size_range",
                     $"size_bytes > 0 AND size_bytes <= {ListingPhoto.MaximumSizeBytes}");

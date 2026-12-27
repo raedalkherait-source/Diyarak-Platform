@@ -18,6 +18,8 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ContactPolicy)
             .WithTags("Off-Plan Projects").WithSummary("Get contact details of an off-plan project").WithName("GetOffPlanProjectContact");
 
+        endpoints.MapMarketProjectPhotoEndpoints();
+
         endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("List my off-plan projects").WithName("ListMyOffPlanProjects");
         endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project").WithName("CreateOffPlanProject");
         endpoints.MapPut("/api/market/offplan/{projectId}", UpdateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Update an off-plan project").WithName("UpdateOffPlanProject");
@@ -43,7 +45,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
 
         return Results.Ok(new
         {
-            items = result.Value.Items.Select(item => ToPublicResponse(item.Project, item.Agency)),
+            items = result.Value.Items.Select(item => ToPublicResponse(item)),
             hasMore = result.Value.HasMore
         });
     }
@@ -59,7 +61,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return Results.Ok(ToPublicResponse(result.Value.Project, result.Value.Agency));
+        return Results.Ok(ToPublicResponse(result.Value));
     }
 
     internal static async Task<IResult> GetContactAsync(
@@ -89,7 +91,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return Results.Ok(new { items = result.Value.Select(item => ToManagementResponse(item.Project, item.NeedsReview)) });
+        return Results.Ok(new { items = result.Value.Select(item => ToManagementResponse(item.Project, item.NeedsReview, item.Photos.Count)) });
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -197,27 +199,28 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         return Results.NoContent();
     }
 
-    private static object ToPublicResponse(OffPlanProject project, Agency agency) => new
+    private static object ToPublicResponse(PublicOffPlanProjectItem item) => new
     {
-        id = project.Id,
-        name = project.Name,
-        description = project.Description,
-        governorate = project.Governorate,
-        district = project.District,
-        constructionStatus = project.ConstructionStatus.ToString(),
-        totalUnits = project.TotalUnits,
-        minPriceUsd = project.MinPriceUsd,
-        maxPriceUsd = project.MaxPriceUsd,
-        expectedCompletion = project.ExpectedCompletion?.ToString("yyyy-MM-dd"),
+        id = item.Project.Id,
+        name = item.Project.Name,
+        description = item.Project.Description,
+        governorate = item.Project.Governorate,
+        district = item.Project.District,
+        constructionStatus = item.Project.ConstructionStatus.ToString(),
+        totalUnits = item.Project.TotalUnits,
+        minPriceUsd = item.Project.MinPriceUsd,
+        maxPriceUsd = item.Project.MaxPriceUsd,
+        expectedCompletion = item.Project.ExpectedCompletion?.ToString("yyyy-MM-dd"),
+        photos = item.Photos.Select(MarketProjectPhotoEndpoints.ToPublicResponse),
         agency = new
         {
-            id = agency.Id,
-            name = agency.Name,
-            isVerified = agency.IsVerified,
+            id = item.Agency.Id,
+            name = item.Agency.Name,
+            isVerified = item.Agency.IsVerified,
         },
     };
 
-    private static object ToManagementResponse(OffPlanProject project, bool? needsReview = null) => new
+    private static object ToManagementResponse(OffPlanProject project, bool? needsReview = null, int? photoCount = null) => new
     {
         id = project.Id,
         version = project.Version,
@@ -236,6 +239,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         isAwaitingApproval = project.IsAwaitingApproval,
         rejectionReason = project.RejectionReason,
         needsReview,
+        photoCount,
         createdAt = project.CreatedAt,
     };
 

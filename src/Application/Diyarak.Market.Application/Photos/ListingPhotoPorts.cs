@@ -42,6 +42,9 @@ public interface IListingPhotoRepository
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>The photos of off-plan projects, apart from those of listings (ADR-0209).</summary>
+public interface IProjectPhotoRepository : IListingPhotoRepository;
+
 /// <summary>Stores photo binaries by opaque key (local disk, S3-compatible object storage, ...).</summary>
 public interface IListingPhotoStorage
 {

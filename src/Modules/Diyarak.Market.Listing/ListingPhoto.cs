@@ -3,7 +3,7 @@ using Diyarak.Platform.SharedKernel;
 namespace Diyarak.Market.Listing;
 
 /// <summary>
-/// A photo attached to a Listing. The binary content lives in external storage under
+/// A photo attached to a Listing, or to an off-plan project (ADR-0209). The binary content lives in external storage under
 /// <see cref="StorageKey"/>; the aggregate holds only immutable metadata and display position.
 /// </summary>
 public sealed class ListingPhoto : AggregateRoot<Guid>
@@ -61,6 +61,7 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
         UploadedAt = uploadedAt;
     }
 
+    /// <summary>The Listing, or the project for a photo of a project.</summary>
     public Guid ListingId { get; }
 
     public string StorageKey { get; }
@@ -79,4 +80,7 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
 
     public static string CreateStorageKey(Guid listingId, Guid photoId, ListingPhotoFormat format) =>
         $"listings/{listingId:N}/{photoId:N}.{format.ToFileExtension()}";
+
+    public static string CreateProjectStorageKey(Guid projectId, Guid photoId, ListingPhotoFormat format) =>
+        $"projects/{projectId:N}/{photoId:N}.{format.ToFileExtension()}";
 }

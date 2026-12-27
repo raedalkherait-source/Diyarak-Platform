@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.OffPlanProjects;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.Domain.Primitives;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +18,7 @@ namespace Diyarak.Api.Tests;
 public sealed class OffPlanProjectEndpointTests
 {
     private static readonly Guid UserId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+    private static readonly Guid StrangerId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
 
     [Fact]
     public async Task List_public_returns_empty()
@@ -261,6 +265,86 @@ public sealed class OffPlanProjectEndpointTests
         Assert.False(project.IsPublished);
     }
 
+    [Fact]
+    public async Task Photos_are_the_agencys_until_the_project_is_public()
+    {
+        using var factory = new TestApiFactory();
+        OffPlanProject project = factory.SeedProject(factory.SeedAgency(UserId).Id);
+        factory.SeedAgency(StrangerId);
+        using HttpClient owner = factory.ClientFor(UserId);
+        using HttpClient stranger = factory.ClientFor(StrangerId);
+        using HttpClient visitor = factory.CreateClient();
+        string photos = $"/api/market/offplan/{project.Id}/photos";
+        Guid id = Guid.NewGuid();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostAsync(photos, Png())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync(photos, Png())).StatusCode);
+        using var notAPhoto = new ByteArrayContent([1, 2, 3]);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await owner.PostAsync(photos, notAPhoto)).StatusCode);
+
+        HttpResponseMessage added = await owner.PostAsync($"{photos}?photoId={id}", Png());
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        Assert.Equal($"{photos}/{id}/content", added.Headers.Location?.ToString());
+        Guid second = (await (await owner.PostAsync(photos, Png())).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photoId").GetGuid();
+
+        foreach (HttpClient other in new[] { stranger, visitor })
+        {
+            HttpStatusCode refused = other == visitor ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound;
+            Assert.Equal(refused, (await other.GetAsync(photos)).StatusCode);
+            Assert.Equal(refused, (await other.GetAsync($"{photos}/{id}/content")).StatusCode);
+            Assert.Equal(refused, (await other.DeleteAsync($"{photos}/{id}")).StatusCode);
+            Assert.Equal(refused, (await other.PutAsJsonAsync($"{photos}/order", new { photoIds = new[] { second, id } })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"/api/moderation/projects/{project.Id}/photos/{id}/content")).StatusCode);
+        Assert.Equal("image/png", (await owner.GetAsync($"{photos}/{id}/content")).Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsJsonAsync($"{photos}/order", new { photoIds = new[] { second, id } })).StatusCode);
+
+        string open = $"/api/market/public/offplan/{project.Id}/photos/{id}";
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(open)).StatusCode);
+        project.Publish();
+        HttpResponseMessage shown = await visitor.GetAsync(open);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+        Assert.NotNull(shown.Headers.ETag);
+        JsonElement body = await visitor.GetFromJsonAsync<JsonElement>($"/api/market/public/offplan/{project.Id}");
+        Assert.Equal([second, id], body.GetProperty("photos").EnumerateArray().Select(photo => photo.GetProperty("photoId").GetGuid()));
+        Assert.Equal(open, body.GetProperty("photos")[1].GetProperty("url").GetString());
+        JsonElement mine = await owner.GetFromJsonAsync<JsonElement>("/api/market/offplan");
+        Assert.Equal(2, mine.GetProperty("items")[0].GetProperty("photoCount").GetInt32());
+
+        project.Suspend("سبب");
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(open)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"{photos}/{second}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync($"{photos}/{second}")).StatusCode);
+    }
+
+    private static ByteArrayContent Png()
+    {
+        var content = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        return content;
+    }
+
+    private sealed class PhotoFiles : IListingPhotoStorage
+    {
+        private readonly ConcurrentDictionary<string, byte[]> _files = new();
+
+        public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default)
+        {
+            _files[key] = content.ToArray();
+            return Task.CompletedTask;
+        }
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content) : null);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+        {
+            _files.TryRemove(key, out _);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryAgencyRepository _agencies = new();
@@ -297,6 +381,12 @@ public sealed class OffPlanProjectEndpointTests
             services.AddSingleton<IAgencyRepository>(_agencies);
             services.RemoveAll<IOffPlanProjectRepository>();
             services.AddSingleton<IOffPlanProjectRepository>(_projects);
+            services.RemoveAll<IProjectPhotoRepository>();
+            services.AddSingleton<IProjectPhotoRepository>(new ListingPhotoEndpointTests.InMemoryListingPhotoRepository());
+            services.RemoveAll<IListingPhotoStorage>();
+            services.AddSingleton<IListingPhotoStorage>(new PhotoFiles());
+            services.RemoveAll<IMarketTransactionRunner>();
+            services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
             services.RemoveAll<IPublisherPhoneLookup>();
             services.AddSingleton<IPublisherPhoneLookup>(new Phones());
         }
@@ -366,10 +456,10 @@ public sealed class OffPlanProjectEndpointTests
             return Task.FromResult(true);
         }
 
-        public Task DeleteAsync(Guid projectId, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<string>> DeleteAsync(Guid projectId, CancellationToken cancellationToken = default)
         {
             Items.Remove(projectId);
-            return Task.CompletedTask;
+            return Task.FromResult<IReadOnlyList<string>>([]);
         }
     }
 }

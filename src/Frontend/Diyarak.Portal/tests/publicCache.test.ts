@@ -158,10 +158,10 @@ describe("changes that public pages show", () => {
       [
         "app/admin/actions.ts",
         "app/my/actions.ts",
-        "app/my/listings/[id]/photos/route.ts",
         "app/my/listings/[id]/status/route.ts",
         "app/my/listings/bulk/route.ts",
         "lib/ownerListingForms.ts",
+        "lib/photoButtons.ts",
       ].map((path) => join(...path.split("/"))),
     );
   });

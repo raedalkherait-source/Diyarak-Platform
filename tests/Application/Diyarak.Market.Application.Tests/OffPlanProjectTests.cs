@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
@@ -108,7 +109,7 @@ public sealed class OffPlanProjectTests
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
         var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System);
-        var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects);
+        var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects, new StubMarketTransactionRunner(), new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles()));
 
         Result<OffPlanProject> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         await publishUseCase.ExecuteAsync(OwnerUserId, created.Value.Id, 1, true);
@@ -129,7 +130,7 @@ public sealed class OffPlanProjectTests
 
         Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await request.ExecuteAsync(OwnerUserId, project.Id)).Error);
         project.Suspend("سبب");
-        Assert.Equal(OffPlanProjectErrors.Suspended, (await new DeleteOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, project.Id)).Error);
+        Assert.Equal(OffPlanProjectErrors.Suspended, (await new DeleteOffPlanProjectUseCase(agencies, projects, new StubMarketTransactionRunner(), new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles())).ExecuteAsync(OwnerUserId, project.Id)).Error);
         Assert.Equal(OffPlanProjectErrors.NotAnAgency, (await request.ExecuteAsync(Guid.NewGuid(), project.Id)).Error);
         Assert.Equal(OffPlanProjectErrors.NotFound, (await request.ExecuteAsync(OwnerUserId, Guid.NewGuid())).Error);
 
@@ -193,7 +194,7 @@ public sealed class OffPlanProjectTests
         var review = new ProjectReviewPolicy(ReviewBeforePublicationMode.All);
         var publish = new PublishOffPlanProjectUseCase(agencies, projects, review, TimeProvider.System);
 
-        Assert.True(Assert.Single((await new ListMyOffPlanProjectsUseCase(agencies, projects, review).ExecuteAsync(OwnerUserId)).Value).NeedsReview);
+        Assert.True(Assert.Single((await new ListMyOffPlanProjectsUseCase(agencies, projects, review, new NoProjectPhotos()).ExecuteAsync(OwnerUserId)).Value).NeedsReview);
         Assert.True((await publish.ExecuteAsync(OwnerUserId, project.Id, 1, true)).IsSuccess);
         Assert.Equal((false, true), (projects.Items[0].IsPublished, projects.Items[0].IsAwaitingApproval));
         Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await publish.ExecuteAsync(OwnerUserId, project.Id, 2, true)).Error);
@@ -211,7 +212,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects);
+        var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects, new StubMarketTransactionRunner(), new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles()));
 
         Result<OffPlanProject> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         Result deleteResult = await deleteUseCase.ExecuteAsync(OwnerUserId, created.Value.Id);
@@ -256,7 +257,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var listUseCase = new ListMyOffPlanProjectsUseCase(agencies, projects, NoReview);
+        var listUseCase = new ListMyOffPlanProjectsUseCase(agencies, projects, NoReview, new NoProjectPhotos());
 
         await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand() with { Name = "برج الأمل" });
@@ -274,7 +275,7 @@ public sealed class OffPlanProjectTests
         OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
             .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
         var publish = new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System);
-        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(OwnerUserId));
+        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies, new NoProjectPhotos()), new Phones(OwnerUserId));
 
         Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
 
@@ -293,7 +294,7 @@ public sealed class OffPlanProjectTests
         OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
             .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
         await new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System).ExecuteAsync(OwnerUserId, project.Id, 1, true);
-        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(Guid.NewGuid()));
+        var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies, new NoProjectPhotos()), new Phones(Guid.NewGuid()));
 
         Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
         Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(Guid.NewGuid())).Error);
@@ -373,10 +374,10 @@ public sealed class OffPlanProjectTests
             }
             return Task.FromResult(true);
         }
-        public Task DeleteAsync(Guid projectId, CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> DeleteAsync(Guid projectId, CancellationToken ct = default)
         {
             Items.RemoveAll(p => p.Id == projectId);
-            return Task.CompletedTask;
+            return Task.FromResult<IReadOnlyList<string>>([]);
         }
     }
 }

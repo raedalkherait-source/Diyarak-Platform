@@ -20,7 +20,8 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) =>
         context.MarketPhotoFileDeletions.CountAsync(
             record => record.QueuedAt < queuedBefore &&
-                !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey),
+                !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey) &&
+                !context.MarketProjectPhotos.Any(photo => photo.StorageKey == record.StorageKey),
             cancellationToken);
 
     public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)

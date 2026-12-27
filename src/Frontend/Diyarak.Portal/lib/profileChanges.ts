@@ -11,4 +11,5 @@ export const profileChangeLabels: Record<string, string> = {
   Description: "الوصف",
   Place: "المكان",
   Specialty: "الاختصاص",
+  Photos: "صور جديدة",
 };

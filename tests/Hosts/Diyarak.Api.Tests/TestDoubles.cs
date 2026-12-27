@@ -111,7 +111,7 @@ internal sealed class AnyProperty : IMarketPropertyRepository
         Task.FromResult(true);
 }
 
-internal sealed class EmptyListingPhotoRepository : IListingPhotoRepository
+internal sealed class EmptyListingPhotoRepository : IProjectPhotoRepository
 {
     public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ListingPhoto>>([]);

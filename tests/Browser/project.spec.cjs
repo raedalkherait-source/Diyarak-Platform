@@ -132,3 +132,54 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   expect((await page.goto(address)).status()).toBe(200);
   await moderator.context().close();
 });
+
+test("photos of a project are shown to visitors, with the first as its cover", async ({ page }) => {
+  test.setTimeout(80_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const digits = (await signIn(page)).slice(-7);
+  await page.goto("/my/agency");
+  const agency = page.locator("form", { has: page.locator("[name=city]") });
+  await ready(agency);
+  await agency.locator("[name=name]").fill(`عمران ${digits}`);
+  await agency.locator("[name=governorate]").selectOption("Aleppo");
+  await agency.locator("[name=city]").fill("حلب");
+  await agency.locator("button[type=submit]").click();
+  await expect(page.locator("[name=registrationNumber]")).toBeVisible();
+  await page.goto("/my/projects");
+  const form = page.locator(".new-project form");
+  await ready(form);
+  await form.locator("[name=name]").fill(`ضاحية ${digits}`);
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=district]").fill("الفرقان");
+  await form.locator("[name=totalUnits]").fill("20");
+  await form.locator("button[type=submit]").click();
+
+  await page.getByRole("link", { name: "أضف صوراً للمشروع" }).click();
+  await page.waitForURL("**/my/projects/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const buffer = await page.screenshot({ type: "jpeg" });
+  await page.setInputFiles("input[type=file]", [1, 2].map((n) => ({ name: `${n}.jpg`, mimeType: "image/jpeg", buffer })));
+  const photos = page.locator("#photos img");
+  await expect(photos).toHaveCount(2, { timeout: 20_000 });
+  await expect.poll(() => photos.evaluateAll((images) => images.every((image) => image.naturalWidth > 0))).toBe(true);
+  const first = /project-photo\/[^/]+\/([^?/]+)/.exec(await photos.first().getAttribute("src"))[1];
+
+  // The second becomes the cover, and the page stays with its photos.
+  await page.locator("#photos").getByRole("button", { name: "اجعل الصورة 2 الغلاف" }).click();
+  await expect(photos.last()).toHaveAttribute("src", new RegExp(first));
+  const cover = /project-photo\/[^/]+\/([^?/]+)/.exec(await photos.first().getAttribute("src"))[1];
+
+  expect((await page.request.get(`/media/projects/${id}/photos/${cover}`)).status()).toBe(404);
+  await page.goto("/my/projects");
+  await expect(page.getByRole("link", { name: "صور المشروع (2)" })).toBeVisible();
+  await page.getByRole("button", { name: "نشر", exact: true }).click();
+  await page.getByRole("link", { name: `ضاحية ${digits}` }).click();
+  await page.waitForURL(`**/projects/${id}`);
+  await expect(page.locator(`img[src*="${cover}"], img[srcset*="${cover}"]`).first()).toBeVisible();
+  await expect(page.locator("meta[property='og:image']")).toHaveAttribute("content", new RegExp(`/media/projects/${id}/photos/${cover}`));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goto("/projects");
+  const card = page.locator(".project-card", { hasText: `ضاحية ${digits}` }).first();
+  await expect(card.locator("img")).toBeVisible();
+  await expect(card.getByText("2 صور")).toBeVisible();
+});

@@ -9,6 +9,7 @@ import { useFormAction } from "@/lib/formAction";
 
 /** An off-plan project as its agency sees it (GET /api/market/offplan). */
 export interface ManagedOffPlanProject {
+  photoCount?: number | null;
   id: string;
   version: number;
   name: string;
