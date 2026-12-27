@@ -1,3 +1,4 @@
+import { RulesLink } from "@/components/RulesLink";
 import { ForgetUnsentListing } from "@/components/ForgetUnsentListing";
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
@@ -167,6 +168,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>أوقفت الإدارة هذا الإعلان</h2>
           <p className="form-error" role="alert">{value.moderationNote}</p>
+          <RulesLink />
           {value.reviewRequestedAt ? (
             <p className="notice">
               أرسلت طلب المراجعة في <time dateTime={value.reviewRequestedAt}>{dateFormat.format(new Date(value.reviewRequestedAt))}</time>.
@@ -194,6 +196,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>لم توافق الإدارة على نشر هذا الإعلان</h2>
           <p className="form-error" role="alert">{value.moderationNote}</p>
+          <RulesLink />
           <p className="notice">
             {reviewBeforePublication
               ? "صحّح ذلك بتعديل الإعلان أو صوره، ثم أرسله مرة أخرى من قسم «النشر» في هذه الصفحة ليراجعه فريق ديارك."

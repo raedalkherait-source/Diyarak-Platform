@@ -1,3 +1,4 @@
+import { RulesLink } from "@/components/RulesLink";
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -62,7 +63,10 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
             )}
           </div>
           {contractor.rejectionReason ? (
-            <p className="warning">لم توافق الإدارة على نشر ملفك. السبب: {contractor.rejectionReason}</p>
+            <>
+              <p className="warning">لم توافق الإدارة على نشر ملفك. السبب: {contractor.rejectionReason}</p>
+              <RulesLink />
+            </>
           ) : null}
           {contractor.isAwaitingApproval ? (
             <p className="notice">يراجع فريق ديارك ملفك قبل نشره، وستجد القرار هنا. يمكنك تعديله أو سحبه حتى ذلك الحين.</p>
@@ -94,6 +98,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
             <section className="panel" aria-labelledby="suspended-title">
               <h2 id="suspended-title">أوقفت الإدارة ملفك</h2>
               <p className="warning">السبب: {contractor.suspensionReason}</p>
+              <RulesLink />
               {contractor.reviewRequestedAt ? (
                 <p className="notice">
                   أرسلت طلب المراجعة في <time dateTime={contractor.reviewRequestedAt}>{dateFormat.format(new Date(contractor.reviewRequestedAt))}</time>.

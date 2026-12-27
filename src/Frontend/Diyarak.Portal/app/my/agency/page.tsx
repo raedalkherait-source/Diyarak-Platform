@@ -1,3 +1,4 @@
+import { RulesLink } from "@/components/RulesLink";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
@@ -50,6 +51,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
           <section className="panel" aria-labelledby="suspended-title">
             <h2 id="suspended-title">أوقفت الإدارة مكتبك</h2>
             <p className="warning">السبب: {agency.suspensionReason}</p>
+            <RulesLink />
             <p className="notice">لا تظهر صفحة المكتب ومشاريعه للزوار الآن. إعلاناتك باقية، لكن دون اسم المكتب.</p>
             {agency.reviewRequestedAt ? (
               <p className="notice">
