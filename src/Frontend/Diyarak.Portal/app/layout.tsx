@@ -4,6 +4,7 @@ import { AddListingLink } from "@/components/AddListing";
 import { NavLink } from "@/components/NavLink";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { dockId } from "@/lib/dock";
 import { CompareBar } from "@/components/CompareListings";
 import { BackToTop } from "@/components/BackToTop";
 import { IncompletePage } from "@/components/IncompletePage";
@@ -91,9 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <TranslationGuard />
         <ServiceWorkerRegistration />
         <KeepFocus />
-        <CompareBar />
         <main id="main-content" tabIndex={-1}>{children}</main>
-        <BackToTop />
         <footer className="site-footer">
           <div className="container footer-grid">
             <nav className="footer-col" aria-label="تصفح العقارات">
@@ -121,6 +120,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <span>© {new Date().getFullYear()} ديارك — منصة العقارات في سوريا</span>
           </div>
         </footer>
+        {/* Last, because it takes its own place at the end of the page and covers nothing there (ADR-0177). */}
+        <div className="dock">
+          <BackToTop />
+          <div id={dockId} />
+          <CompareBar />
+        </div>
       </body>
     </html>
   );

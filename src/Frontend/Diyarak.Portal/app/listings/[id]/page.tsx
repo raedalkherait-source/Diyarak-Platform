@@ -148,7 +148,7 @@ export default async function ListingPage({ params }: Props) {
           <RecentlyViewedRecorder id={listing.listingId} headline={listing.headline} price={formatPrice(listing.price)} />
 
           <div className="mobile-only spaced-top">
-            <ContactPanel listing={listing} />
+            <ContactPanel listing={listing} docked />
           </div>
 
           <section className="panel spaced-top">
@@ -209,7 +209,7 @@ export default async function ListingPage({ params }: Props) {
   );
 }
 
-function ContactPanel({ listing }: { listing: PublicListing }) {
+function ContactPanel({ listing, docked }: { listing: PublicListing; docked?: boolean }) {
   return (
     <div className="panel">
       <div className="notice">{label(transactionIntentLabels, listing.context.transactionIntent)}</div>
@@ -224,7 +224,7 @@ function ContactPanel({ listing }: { listing: PublicListing }) {
         <p className="notice">المعلن: {label(publishingRoleLabels, listing.context.publishingRole)}</p>
       )}
       {listing.contact ? (
-        <ContactButton listingId={listing.listingId} headline={listing.headline} />
+        <ContactButton listingId={listing.listingId} headline={listing.headline} dockedPrice={docked ? formatPrice(listing.price) : undefined} />
       ) : (
         <p className="notice">لم يحدد المعلن طريقة تواصل بعد.</p>
       )}
