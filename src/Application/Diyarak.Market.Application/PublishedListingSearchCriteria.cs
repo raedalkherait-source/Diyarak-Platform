@@ -21,8 +21,23 @@ public sealed record PublishedListingSearchCriteria(
     /// </summary>
     public PublishedMapArea? MapArea { get; init; }
 
-    /// <summary>The order of the results; featured Listings come first in each (ADR-0211).</summary>
+    /// <summary>The order of the results (ADR-0211).</summary>
     public PublishedListingOrder Order { get; init; }
+
+    /// <summary>Where featured Listings stand.</summary>
+    public PublishedFeaturedListings Featured { get; init; }
+}
+
+public enum PublishedFeaturedListings
+{
+    /// <summary>Before all others, as their owners paid for (ADR-0071).</summary>
+    First = 0,
+
+    /// <summary>Only they are listed (ADR-0213).</summary>
+    Only = 1,
+
+    /// <summary>In order with the others, for a list of what is new (ADR-0213).</summary>
+    Mixed = 2,
 }
 
 public enum PublishedListingOrder
