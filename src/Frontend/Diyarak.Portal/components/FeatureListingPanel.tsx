@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatAmount, formatDays } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
+import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormUrl, paymentFailed, type PaymentFormState } from "@/lib/listingFormStates";
 import { label } from "@/lib/labels";
 
@@ -88,6 +89,7 @@ export function FeatureListingPanel({
   order?: PaymentOrderView;
 }) {
   const { state, pending, onSubmit } = useFormPost<PaymentFormState>(listingFormUrl(listingId, "payment"), paymentFailed);
+  const form = useShownAnswer(state);
   const [method, setMethod] = useState(catalog.methods[0]?.method ?? "");
   const instructions = catalog.methods.find((item) => item.method === method)?.instructions;
 
@@ -105,34 +107,40 @@ export function FeatureListingPanel({
           <PendingOrderText order={order} /> سيُفعّل التمييز بعد تأكيد وصول المبلغ.
         </p>
       ) : (
-        <form method="post" action={listingFormUrl(listingId, "payment")} onSubmit={onSubmit} className="listing-form" noValidate>
+        <>
           <RejectedOrder order={order} />
-          {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
-          <div className="intent-tabs" role="radiogroup" aria-label="مدة التمييز">
-            {catalog.products.map((product, index) => (
-              <label key={product.product}>
-                <input type="radio" name="product" value={product.product} defaultChecked={index === 0} />
-                <span>
-                  {formatDays(product.days)} — {formatAmount(product.amount, product.currency)}
-                </span>
+          {/* Closed at first: its fields look like something that the listing needs (ADR-0183). */}
+          <details className="manage-disclosure" open={order?.status === "Rejected"}>
+            <summary>{featuredUntil ? "مدّد التمييز" : "اختر المدة وطريقة الدفع"}</summary>
+            <form ref={form} method="post" action={listingFormUrl(listingId, "payment")} onSubmit={onSubmit} className="listing-form" noValidate>
+              {state.status === "error" ? <p className="form-error" role="alert">{state.message}</p> : null}
+              <div className="intent-tabs" role="radiogroup" aria-label="مدة التمييز">
+                {catalog.products.map((product, index) => (
+                  <label key={product.product}>
+                    <input type="radio" name="product" value={product.product} defaultChecked={index === 0} />
+                    <span>
+                      {formatDays(product.days)} — {formatAmount(product.amount, product.currency)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <label className="field">
+                طريقة الدفع
+                <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
+                  {catalog.methods.map((item) => (
+                    <option key={item.method} value={item.method}>{label(methodLabels, item.method)}</option>
+                  ))}
+                </select>
               </label>
-            ))}
-          </div>
-          <label className="field">
-            طريقة الدفع
-            <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
-              {catalog.methods.map((item) => (
-                <option key={item.method} value={item.method}>{label(methodLabels, item.method)}</option>
-              ))}
-            </select>
-          </label>
-          {instructions ? <p className="payment-instructions">{instructions}</p> : null}
-          <label className="field">
-            رقم العملية أو الحوالة *
-            <input name="reference" maxLength={60} enterKeyHint="done" required dir="ltr" spellCheck={false} autoCapitalize="off" />
-          </label>
-          <button className="button" type="submit" disabled={pending}>{pending ? "جارٍ الإرسال…" : "أرسلت المبلغ — تأكيد الطلب"}</button>
-        </form>
+              {instructions ? <p className="payment-instructions">{instructions}</p> : null}
+              <label className="field">
+                رقم العملية أو الحوالة *
+                <input name="reference" maxLength={60} enterKeyHint="done" required dir="ltr" spellCheck={false} autoCapitalize="off" />
+              </label>
+              <button className="button" type="submit" disabled={pending}>{pending ? "جارٍ الإرسال…" : "أرسلت المبلغ — تأكيد الطلب"}</button>
+            </form>
+          </details>
+        </>
       )}
     </section>
   );

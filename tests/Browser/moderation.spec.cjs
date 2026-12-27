@@ -17,6 +17,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   // The owner pays for a featured place, and corrects the price.
   const payment = page.locator("form", { has: page.locator("[name=reference]") });
   await ready(payment);
+  await page.getByText("اختر المدة وطريقة الدفع").click();
   await payment.locator("[name=reference]").fill(`TX${digits}`);
   await payment.locator("button").click();
   await expect(page.getByText("تم إرسال طلب التمييز")).toBeFocused();
