@@ -671,11 +671,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Lightbox */
 .lightbox { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: rgba(0, 0, 0, 0.92); display: flex; align-items: center; justify-content: center; }
 .lightbox-content { position: relative; width: 90vw; height: 85vh; }
-.lightbox-close { position: absolute; top: 12px; right: 16px; z-index: 1001; background: none; border: none; color: #fff; font-size: 1.8rem; cursor: pointer; padding: 8px; }
-.lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 1.5rem; cursor: pointer; padding: 12px 16px; border-radius: 50%; }
+.lightbox-close { position: absolute; top: 12px; top: calc(12px + env(safe-area-inset-top)); right: 16px; z-index: 1001; background: none; border: none; color: #fff; font-size: 1.8rem; cursor: pointer; padding: 8px; }
+.lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.4); color: #fff; font-size: 1.5rem; cursor: pointer; padding: 12px 16px; border-radius: 50%; }
 .lightbox-prev { right: 16px; }
 .lightbox-next { left: 16px; }
-.lightbox-counter { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.8); font-size: 0.9rem; }
+.lightbox-counter { position: absolute; bottom: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.8); font-size: 0.9rem; }
 
 /* Stats bar */
 .stats-bar { display: flex; justify-content: center; gap: 32px; padding: 20px 0; flex-wrap: wrap; }
@@ -914,6 +914,8 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
   .compare-toggle, .currency-toggle-btn, .currency-rate-btn, .notes-toggle, .photo-order button, .checkbox-field { min-height: 40px; }
   .compare-bar-chip button { min-width: 32px; min-height: 32px; }
   .mobile-nav-toggle { padding: 13px 10px; }
+  .gallery-nav button { min-width: 40px; min-height: 40px; }
+  .gallery-nav { padding: 0 6px; }
   .leaflet-host .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
 }
 

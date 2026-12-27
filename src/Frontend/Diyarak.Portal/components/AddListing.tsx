@@ -1,9 +1,10 @@
+import type { ComponentProps } from "react";
 import Link from "next/link";
 import { freeListingQuota } from "@/lib/agencyModeration";
 
 /** The form for a new listing, after signing in when needed. Not fetched ahead: most visitors do not press it. */
-export function AddListingLink({ className = "button", children = "أضف إعلانك" }: { className?: string; children?: string }) {
-  return <Link className={className} href="/my/new" prefetch={false}>{children}</Link>;
+export function AddListingLink({ className = "button", children = "أضف إعلانك", ...link }: { className?: string; children?: string } & Pick<ComponentProps<typeof Link>, "replace" | "onClick">) {
+  return <Link {...link} className={className} href="/my/new" prefetch={false}>{children}</Link>;
 }
 
 /** The home page's invitation to owners. On phones the header's button is inside the menu (ADR-0155). */
