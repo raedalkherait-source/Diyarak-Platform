@@ -2,14 +2,14 @@
 
 import { useEffect } from "react";
 import { loadAgain } from "@/lib/lostFiles";
-import { reportFailedPage } from "@/lib/pageErrors";
+import { isConnectionLost, reportFailedPage } from "@/lib/pageErrors";
 
 /**
  * The button loads the page again. The reset() of Next only draws it again: with the same missing file
  * or the same failed answer of the server, so that it never helped (ADR-0144).
  */
 export default function ErrorPage({ error }: { error: Error }) {
-  const incomplete = error.name === "ChunkLoadError";
+  const incomplete = isConnectionLost(error);
   useEffect(() => reportFailedPage(error), [error]);
 
   return (

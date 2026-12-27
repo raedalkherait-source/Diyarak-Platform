@@ -98,6 +98,7 @@ describe("the report of a page", () => {
     const sent = vi.fn();
     vi.stubGlobal("window", { diyarakPageError: sent });
     reportFailedPage(Object.assign(new Error("Loading chunk 5 failed"), { name: "ChunkLoadError" }));
+    for (const message of ["Load failed", "Failed to fetch", "network error", "NetworkError when attempting to fetch resource."]) reportFailedPage(new TypeError(message));
     reportFailedPage(Object.assign(new Error("An error occurred"), { digest: "123" }));
     expect(sent).not.toHaveBeenCalled();
     reportFailedPage(new TypeError("x is not a function"));
