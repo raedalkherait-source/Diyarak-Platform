@@ -29,3 +29,9 @@ export function normalizePhone(input: string): string | null {
 
   return `+${digits}`;
 }
+
+/** The six digits of a code field. Somebody may paste the whole message. */
+export function typedCode(form: FormData): string {
+  const typed = toWesternDigits(String(form.get("code") ?? "")).replace(/[\s\u061c\u200e\u200f]/g, "");
+  return /(?<!\d)\d{6}(?!\d)/.exec(typed)?.[0] ?? typed.slice(0, 20);
+}

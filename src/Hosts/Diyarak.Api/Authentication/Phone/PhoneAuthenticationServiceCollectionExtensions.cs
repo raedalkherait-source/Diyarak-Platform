@@ -1,4 +1,6 @@
+using Diyarak.Api.Market;
 using Diyarak.Api.Messaging;
+using Diyarak.Market.Application.Contractors;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -33,7 +35,12 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
         services.AddSingleton(new SignInCodeBudget(settings.UnusedNewNumberCodesPerHour));
 
         if (!settings.Enabled)
+        {
+            services.AddSingleton<IPhoneCodes, NoPhoneCodes>();
             return settings;
+        }
+
+        services.AddScoped<IPhoneCodes, ContractorPhoneCodes>();
 
         bool oidcEnabled = configuration.GetValue<bool>(
             $"{OidcAuthenticationOptions.SectionName}:Enabled");
@@ -52,6 +59,7 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
         }
         services.AddScoped<RequestPhoneVerificationUseCase>();
         services.AddScoped<VerifyPhoneUseCase>();
+        services.AddScoped<ConfirmPhoneUseCase>();
         services.AddScoped<RefreshSessionUseCase>();
         services.AddScoped<RevokeSessionUseCase>();
         services.AddScoped<RevokeAllSessionsUseCase>();

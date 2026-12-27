@@ -53,6 +53,9 @@ public sealed class Contractor : AggregateRoot<Guid>
 
     public string Phone { get; private set; }
 
+    /// <summary>Somebody with this profile's account entered a code that was sent to <see cref="Phone"/> (ADR-0195).</summary>
+    public bool PhoneConfirmedByCode { get; private set; }
+
     public bool IsPublished { get; private set; }
 
     /// <summary>Why moderators took the profile down (ADR-0194); <see langword="null"/> unless they did.</summary>
@@ -92,12 +95,14 @@ public sealed class Contractor : AggregateRoot<Guid>
         bool isPublished,
         DateTimeOffset createdAt,
         string? suspensionReason = null,
-        DateTimeOffset? reviewRequestedAt = null)
+        DateTimeOffset? reviewRequestedAt = null,
+        bool phoneConfirmedByCode = false)
     {
         var contractor = new Contractor(id, ownerUserId, version)
         {
             SuspensionReason = suspensionReason,
             ReviewRequestedAt = reviewRequestedAt,
+            PhoneConfirmedByCode = phoneConfirmedByCode,
             CreatedAt = createdAt,
             IsPublished = isPublished,
         };
@@ -113,8 +118,13 @@ public sealed class Contractor : AggregateRoot<Guid>
         ContractorSpecialty specialty,
         string phone)
     {
+        string before = Phone;
         SetDetails(name, description, governorate, district, specialty, phone);
+        PhoneConfirmedByCode &= Phone == before;
     }
+
+    /// <summary>The code sent to the profile's number was entered. It holds until the number changes.</summary>
+    public void ConfirmPhone() => PhoneConfirmedByCode = true;
 
     public void Publish()
     {

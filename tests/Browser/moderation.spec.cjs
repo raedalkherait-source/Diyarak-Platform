@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, codeFor } = require("./helpers.cjs");
 
 test("a moderator confirms a payment, suspends a reported listing and lets it back, and removes a review", async ({ page, browser }) => {
   test.setTimeout(80_000);
@@ -34,8 +34,18 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await ready(profile);
   await profile.locator("[name=name]").fill(`مقاول ${digits}`);
   await profile.locator("[name=governorate]").selectOption("Aleppo");
-  await profile.locator("[name=phone]").fill(phone);
+  const other = newPhone();
+  await profile.locator("[name=phone]").fill(other);
   await profile.locator("button[type=submit]").click();
+  // The number is not the one of the account: a code goes there first (ADR-0195).
+  await expect(page.getByRole("heading", { name: "أكّد رقم جوالك" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "انشر ملفك" })).toHaveCount(0);
+  await ready(page.locator("form", { hasText: "أرسل الرمز" }));
+  await page.getByRole("button", { name: "أرسل الرمز" }).click();
+  await expect(page.getByText("أرسلنا الرمز")).toBeVisible();
+  await page.locator("[name=code]").fill(await codeFor(other));
+  await page.getByRole("button", { name: "أكّد الرقم" }).click();
+  await expect(page.getByText("تأكد رقمك")).toBeVisible();
   const publish = page.getByRole("button", { name: /نشر/ });
   await expect(publish).toBeVisible();
   await ready(page.locator("form", { has: publish }));

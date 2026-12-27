@@ -382,6 +382,12 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
+                    b.Property<bool>("PhoneConfirmedByCode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("phone_confirmed_by_code");
+
                     b.Property<DateTimeOffset?>("ReviewRequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("review_requested_at");

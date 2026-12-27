@@ -5,14 +5,16 @@ import { ContractorForm, type OwnerContractor } from "@/components/ContractorFor
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
-import { deleteContractor, requestContractorReview, toggleContractorPublish } from "../actions";
+import { confirmContractorPhone, deleteContractor, requestContractorReview, sendContractorPhoneCode, toggleContractorPublish } from "../actions";
 
 export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
 
 type Props = { searchParams: Promise<{ notice?: string; error?: string }> };
 
 const notices: Record<string, string> = {
-  created: "أُنشئ ملفك كمسودة. انشره ليظهر في دليل المقاولين.",
+  created: "أُنشئ ملفك كمسودة. لا يظهر في دليل المقاولين قبل نشره.",
+  "code-sent": "أرسلنا الرمز. اكتبه أدناه خلال 5 دقائق.",
+  "phone-confirmed": "تأكد رقمك.",
   published: "نُشر ملفك، ويظهر الآن في دليل المقاولين.",
   unpublished: "أُلغي نشر ملفك.",
   "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
@@ -44,7 +46,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
               {contractor.isPublished ? "منشور في دليل المقاولين" : contractor.suspensionReason ? (contractor.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف") : "مسودة — لا يظهر في الدليل"}
             </span>
             {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
-            {contractor.suspensionReason ? null : (
+            {contractor.suspensionReason || (!contractor.isPublished && !contractor.isPhoneConfirmed) ? null : (
               <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
                 <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
                   {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
@@ -52,6 +54,27 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
               </ActionForm>
             )}
           </div>
+          {contractor.isPhoneConfirmed ? null : (
+            <section className="panel" aria-labelledby="confirm-phone-title">
+              <h2 id="confirm-phone-title">أكّد رقم جوالك</h2>
+              <p className="notice">
+                الرقم <span dir="ltr" translate="no">{contractor.phone}</span> ليس رقم حسابك. نرسل إليه رمزاً من 6 أرقام
+                لنتأكد أنه لك، ثم تستطيع نشر ملفك.
+              </p>
+              <div className="listing-form">
+                <ActionForm action={sendContractorPhoneCode.bind(null, contractor.id)}>
+                  <button type="submit" className="button">أرسل الرمز</button>
+                </ActionForm>
+                <ActionForm action={confirmContractorPhone.bind(null, contractor.id)} className="listing-form">
+                  <label className="field">
+                    رمز التأكيد
+                    <input name="code" inputMode="numeric" autoComplete="one-time-code" enterKeyHint="done" spellCheck={false} autoCapitalize="off" maxLength={300} dir="ltr" required />
+                  </label>
+                  <button type="submit" className="button secondary">أكّد الرقم</button>
+                </ActionForm>
+              </div>
+            </section>
+          )}
           {contractor.suspensionReason ? (
             <section className="panel" aria-labelledby="suspended-title">
               <h2 id="suspended-title">أوقفت الإدارة ملفك</h2>
@@ -63,7 +86,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
                 </p>
               ) : (
                 <>
-                  <p className="notice">صحّح بيانات الملف واحفظها، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه.</p>
+                  <p className="notice">صحّح بيانات الملف واحفظها، وأكّد رقمك إن غيّرته، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه.</p>
                   <ActionForm action={requestContractorReview.bind(null, contractor.id)}>
                     <button type="submit" className="button">اطلب المراجعة</button>
                   </ActionForm>

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/errors";
 import { publicPost } from "@/lib/managementApi";
-import { normalizePhone, toWesternDigits } from "@/lib/phone";
+import { normalizePhone, typedCode } from "@/lib/phone";
 import { safeNextPath } from "@/lib/redirects";
 import { setSessionTokens } from "@/lib/session";
 import { codeLifetimeMs, codePhoneCookie, cookieOptions, type SessionTokens } from "@/lib/sessionCookies";
@@ -36,9 +36,7 @@ export async function requestCode(state: LoginState, form: FormData): Promise<Lo
 }
 
 export async function verifyCode(state: LoginState, form: FormData): Promise<LoginState> {
-  const typed = toWesternDigits(String(form.get("code") ?? "")).replace(/[\s\u061c\u200e\u200f]/g, "");
-  // Somebody may paste the whole message.
-  const code = /(?<!\d)\d{6}(?!\d)/.exec(typed)?.[0] ?? typed.slice(0, 20);
+  const code = typedCode(form);
   const result = await publicPost<SessionTokens>(
     "/api/auth/phone/verify",
     { phoneNumber: state.phone, code },

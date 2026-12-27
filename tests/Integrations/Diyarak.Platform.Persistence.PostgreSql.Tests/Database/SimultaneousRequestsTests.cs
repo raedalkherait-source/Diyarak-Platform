@@ -71,8 +71,9 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         AssertOnce(profiles, ContractorErrors.AlreadyExists);
 
         Contractor profile = profiles.Single(result => result.IsSuccess).Value;
-        Assert.True((await InScopeAsync(services => new ToggleContractorPublishUseCase(services.GetRequiredService<IContractorRepository>())
-            .ExecuteAsync(owner, profile.Id, profile.Version, publish: true))).IsSuccess);
+        profile.ConfirmPhone();
+        profile.Publish();
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().TrySaveAsync(profile, profile.Version)));
 
         Result<Review>[] reviews = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
             new CreateReviewUseCase(

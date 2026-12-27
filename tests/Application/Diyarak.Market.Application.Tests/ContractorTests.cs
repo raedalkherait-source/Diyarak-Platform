@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
+using Diyarak.Platform.Domain.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -49,7 +50,7 @@ public sealed class ContractorTests
         Contractor created = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
         Assert.Equal(
             ContractorErrors.InvalidRequest,
-            (await new UpdateContractorUseCase(repo).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
+            (await new UpdateContractorUseCase(repo, new AccountPhones()).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var updateUseCase = new UpdateContractorUseCase(repo);
+        var updateUseCase = new UpdateContractorUseCase(repo, new AccountPhones());
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         var updatedCmd = ValidCommand() with { Name = "خالد للمقاولات" };
@@ -89,7 +90,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var toggleUseCase = new ToggleContractorPublishUseCase(repo);
+        var toggleUseCase = new ToggleContractorPublishUseCase(repo, new AccountPhones());
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
 
@@ -103,12 +104,48 @@ public sealed class ContractorTests
     }
 
     [Fact]
+    public async Task Only_a_confirmed_number_is_published()
+    {
+        var repo = new InMemoryContractorRepo();
+        var phones = new AccountPhones();
+        var codes = new PhoneCodes();
+        var update = new UpdateContractorUseCase(repo, phones);
+        var toggle = new ToggleContractorPublishUseCase(repo, phones);
+        var send = new SendContractorPhoneCodeUseCase(repo, phones, codes);
+        var confirm = new ConfirmContractorPhoneUseCase(repo, phones, codes);
+        SaveContractorCommand other = ValidCommand() with { Phone = "+963944555666" };
+        Contractor profile = (await new CreateContractorUseCase(repo, TimeProvider.System).ExecuteAsync(OwnerUserId, ValidCommand())).Value;
+        Guid id = profile.Id;
+
+        // The number of the account needs no code, and none is paid for.
+        Assert.Equal(ContractorErrors.PhoneAlreadyConfirmed, (await send.ExecuteAsync(OwnerUserId, id)).Error);
+        Assert.True((await toggle.ExecuteAsync(OwnerUserId, id, profile.Version, true)).IsSuccess);
+
+        // Another number takes the profile down until it is confirmed.
+        Assert.False((await update.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, other)).Value.IsPublished);
+        Assert.Equal(ContractorErrors.PhoneNotConfirmed, (await toggle.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, true)).Error);
+        Assert.Equal(ContractorErrors.NotFound, (await send.ExecuteAsync(Guid.NewGuid(), id)).Error);
+        Assert.Equal(ContractorErrors.NotFound, (await confirm.ExecuteAsync(Guid.NewGuid(), id, PhoneCodes.Code)).Error);
+        Assert.True((await send.ExecuteAsync(OwnerUserId, id)).IsSuccess);
+        Assert.Equal(other.Phone, Assert.Single(codes.SentTo));
+        Assert.Equal(PhoneCodes.Wrong, (await confirm.ExecuteAsync(OwnerUserId, id, "000000")).Error);
+        Assert.False(repo.Items.Single().PhoneConfirmedByCode);
+        Assert.True((await confirm.ExecuteAsync(OwnerUserId, id, PhoneCodes.Code)).IsSuccess);
+        Assert.True((await toggle.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, true)).IsSuccess);
+
+        // It holds while the number stays, and only for that number.
+        Assert.True((await update.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, other with { Name = "اسم جديد" })).Value.IsPublished);
+        Assert.False((await update.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, other with { Phone = "+963944777888" })).Value.IsPublished);
+        Assert.False((await update.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, other)).Value.PhoneConfirmedByCode);
+    }
+
+    [Fact]
     public async Task Delete_fails_when_published()
     {
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var toggleUseCase = new ToggleContractorPublishUseCase(repo);
+        var toggleUseCase = new ToggleContractorPublishUseCase(repo, new AccountPhones());
         var deleteUseCase = new DeleteContractorUseCase(repo);
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -185,6 +222,31 @@ public sealed class ContractorTests
     }
 
 
+    /// <summary>Every account signs in with the number of <see cref="ValidCommand"/>.</summary>
+    private sealed class AccountPhones : IPublisherPhoneLookup
+    {
+        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PhoneNumber?>(PhoneNumber.Create(ValidCommand().Phone));
+    }
+
+    private sealed class PhoneCodes : IPhoneCodes
+    {
+        public const string Code = "123456";
+
+        public static readonly Error Wrong = Error.Validation("test.wrong_code", "Wrong code.");
+
+        public List<string> SentTo { get; } = [];
+
+        public Task<Result> SendAsync(string phone, CancellationToken cancellationToken = default)
+        {
+            SentTo.Add(phone);
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result> ConfirmAsync(string phone, string? code, CancellationToken cancellationToken = default) =>
+            Task.FromResult(code == Code && SentTo.Contains(phone) ? Result.Success() : Result.Failure(Wrong));
+    }
+
     internal sealed class InMemoryContractorRepo : IContractorRepository
     {
         public List<Contractor> Items { get; } = [];
@@ -206,7 +268,8 @@ public sealed class ContractorTests
                 Items[idx] = Contractor.Restore(
                     contractor.Id, contractor.OwnerUserId, expectedVersion + 1,
                     contractor.Name, contractor.Description, contractor.Governorate, contractor.District,
-                    contractor.Specialty, contractor.Phone, contractor.IsPublished, contractor.CreatedAt);
+                    contractor.Specialty, contractor.Phone, contractor.IsPublished, contractor.CreatedAt,
+                    contractor.SuspensionReason, contractor.ReviewRequestedAt, contractor.PhoneConfirmedByCode);
             }
             return Task.FromResult(true);
         }

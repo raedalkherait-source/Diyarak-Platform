@@ -1,3 +1,5 @@
+using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Contractors;
 
 namespace Diyarak.Api.Market;
@@ -17,6 +19,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         endpoints.MapPut("/api/market/contractor/{contractorId}", UpdateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Update a contractor profile").WithName("UpdateContractor");
         endpoints.MapPut("/api/market/contractor/{contractorId}/publish", TogglePublishAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Publish or unpublish a contractor").WithName("ToggleContractorPublish");
         endpoints.MapPost("/api/market/contractor/{contractorId}/review-request", RequestReviewAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Ask moderators to look at a suspended profile again").WithName("RequestContractorReview");
+        endpoints.MapPost("/api/market/contractor/{contractorId}/phone-code", SendPhoneCodeAsync).RequireMappedUserManagement().RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy).WithTags("Contractors").WithSummary("Send a code to the number on my profile").WithName("SendContractorPhoneCode");
+        endpoints.MapPost("/api/market/contractor/{contractorId}/phone-confirmation", ConfirmPhoneAsync).RequireMappedUserManagement().RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpVerifyPolicy).WithTags("Contractors").WithSummary("Confirm the number on my profile with the code").WithName("ConfirmContractorPhone");
         endpoints.MapDelete("/api/market/contractor/{contractorId}", DeleteAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Delete a contractor profile").WithName("DeleteContractor");
 
         return endpoints;
@@ -70,12 +74,13 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         GetMyContractorUseCase useCase,
+        IPublisherPhoneLookup phones,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(ToManagementResponse(result.Value));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -83,6 +88,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         CreateContractorUseCase useCase,
+        IPublisherPhoneLookup phones,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
@@ -96,7 +102,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Created($"/api/market/contractor/{result.Value.Id}", ToManagementResponse(result.Value));
+        return Results.Created($"/api/market/contractor/{result.Value.Id}", await ToManagementResponseAsync(result.Value, phones, cancellationToken));
     }
 
     internal static async Task<IResult> UpdateAsync(
@@ -105,6 +111,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         UpdateContractorUseCase useCase,
+        IPublisherPhoneLookup phones,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ContractorSpecialty>(request.Specialty, ignoreCase: true, out var specialty))
@@ -118,7 +125,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
 
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, command, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(ToManagementResponse(result.Value));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
     }
 
     internal static async Task<IResult> TogglePublishAsync(
@@ -127,12 +134,13 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         ToggleContractorPublishUseCase useCase,
+        IPublisherPhoneLookup phones,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, contractorId, request.Version, request.Publish, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(ToManagementResponse(result.Value));
+        return Results.Ok(await ToManagementResponseAsync(result.Value, phones, cancellationToken));
     }
 
     internal static async Task<IResult> RequestReviewAsync(
@@ -143,6 +151,29 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), contractorId, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    internal static async Task<IResult> SendPhoneCodeAsync(
+        Guid contractorId,
+        HttpContext httpContext,
+        IAuthenticatedActorAccessor actorAccessor,
+        SendContractorPhoneCodeUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), contractorId, cancellationToken);
+        return result.IsSuccess ? Results.Accepted() : PhoneAuthenticationEndpointRouteBuilderExtensions.ToProblem(result.Error, httpContext);
+    }
+
+    internal static async Task<IResult> ConfirmPhoneAsync(
+        Guid contractorId,
+        ConfirmContractorPhoneRequest request,
+        HttpContext httpContext,
+        IAuthenticatedActorAccessor actorAccessor,
+        ConfirmContractorPhoneUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), contractorId, request.Code, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -170,20 +201,22 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         phone = c.Phone,
     };
 
-    private static object ToManagementResponse(Contractor c) => new
-    {
-        id = c.Id,
-        name = c.Name,
-        description = c.Description,
-        governorate = c.Governorate,
-        district = c.District,
-        specialty = c.Specialty.ToString(),
-        phone = c.Phone,
-        isPublished = c.IsPublished,
-        suspensionReason = c.SuspensionReason,
-        reviewRequestedAt = c.ReviewRequestedAt,
-        version = c.Version,
-    };
+    private static async Task<object> ToManagementResponseAsync(
+        Contractor c, IPublisherPhoneLookup phones, CancellationToken cancellationToken) => new
+        {
+            id = c.Id,
+            name = c.Name,
+            description = c.Description,
+            governorate = c.Governorate,
+            district = c.District,
+            specialty = c.Specialty.ToString(),
+            phone = c.Phone,
+            isPhoneConfirmed = await ContractorPhone.IsConfirmedAsync(c, phones, cancellationToken),
+            isPublished = c.IsPublished,
+            suspensionReason = c.SuspensionReason,
+            reviewRequestedAt = c.ReviewRequestedAt,
+            version = c.Version,
+        };
 
 
     internal sealed record CreateContractorRequest(
@@ -202,6 +235,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         string Specialty,
         string Phone,
         long Version);
+
+    internal sealed record ConfirmContractorPhoneRequest(string? Code);
 
     internal sealed record ToggleContractorPublishRequest(long Version, bool Publish);
 }

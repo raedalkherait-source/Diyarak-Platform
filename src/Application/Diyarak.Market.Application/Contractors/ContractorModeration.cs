@@ -118,6 +118,7 @@ public enum ContractorModerationAction
 public sealed class ModerateContractorUseCase(
     IContractorRepository contractors,
     IContractorReportRepository reports,
+    IPublisherPhoneLookup phones,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
@@ -144,6 +145,14 @@ public sealed class ModerateContractorUseCase(
                 Contractor? contractor = await contractors.FindByIdAsync(contractorId, token);
                 if (contractor is null)
                     return Result.Failure(ContractorErrors.NotFound);
+
+                // Its owner may have changed the number after asking for another look.
+                if (action == ContractorModerationAction.Reinstate &&
+                    contractor.SuspensionReason is not null &&
+                    !await ContractorPhone.IsConfirmedAsync(contractor, phones, token))
+                {
+                    return Result.Failure(ContractorErrors.PhoneNotConfirmed);
+                }
 
                 if (action != ContractorModerationAction.DismissReports)
                 {

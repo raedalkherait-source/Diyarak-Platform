@@ -32,6 +32,8 @@ const messages: Record<string, string> = {
   "market.contractor.cannot_delete_published": "ألغِ نشر الملف قبل حذفه.",
   "market.contractor.concurrent_modification": "تغيّر الملف في مكان آخر. حدّث الصفحة وحاول مجدداً.",
   "market.contractor.invalid_request": "بعض بيانات الملف غير صالحة. راجع الاسم ورقم الهاتف.",
+  "market.contractor.phone_not_confirmed": "رقم الجوال في هذا الملف غير مؤكد بعد. يجب تأكيده برمز قبل نشر الملف.",
+  "market.contractor.phone_already_confirmed": "رقمك مؤكد. حدّث الصفحة.",
   "market.contractor.suspended": "أوقفت الإدارة هذا الملف، فلا يمكن نشره أو حذفه. صحّحه ثم اطلب المراجعة.",
   "market.contractor.not_suspended": "لم يعد الملف موقوفاً. حدّث الصفحة.",
   "moderation.contractor.invalid_transition": "تغيّرت حالة الملف قبل قرارك. حدّث الصفحة.",
