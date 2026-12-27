@@ -129,20 +129,26 @@ test("a visitor's exchange rate shows prices in the other currency, on every pag
   await expect(page.locator(".price-converted")).toHaveCount(0);
 
   await page.getByRole("button", { name: "تحويل العملة" }).click();
-  const rate = page.getByLabel("كم ليرة سعر الدولار؟");
+  const rate = page.getByLabel("كم ليرة جديدة سعر الدولار؟");
   await rate.fill("صفر");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByText("اكتب رقماً أكبر من صفر.")).toBeVisible();
+  // A rate in old pounds is a hundredfold too high (ADR-0214).
+  await rate.fill("11800");
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.getByText("إن كان هذا السعر بالليرة القديمة")).toBeVisible();
+  await page.getByRole("button", { name: /الدولار =/ }).click();
   await rate.fill("١١٨");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
-  await expect(card.locator(".price-converted")).toHaveText("≈ 7,434,000 ل.س");
+  await expect(page.getByText("إن كان هذا السعر بالليرة القديمة")).toHaveCount(0);
+  await expect(card.locator(".price-converted")).toHaveText("≈ 7,434,000 ل.س جديدة");
   await expect(card.locator(".price")).toHaveText("63,000 $");
 
   await page.goto(`/listings/${id}`);
-  await expect(page.locator(".price-converted:visible").first()).toHaveText("≈ 7,434,000 ل.س");
+  await expect(page.locator(".price-converted:visible").first()).toHaveText("≈ 7,434,000 ل.س جديدة");
 
   await page.goto("/my/settings");
-  await page.getByRole("button", { name: "الدولار = 118 ل.س" }).click();
+  await page.getByRole("button", { name: "الدولار = 118 ل.س جديدة" }).click();
   await page.getByRole("button", { name: "إيقاف التحويل" }).click();
   await expect(page.getByRole("button", { name: "تحويل العملة" })).toBeVisible();
 });

@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { EarlyButton } from "@/components/EarlyButton";
-import { convertedPrice, readRate, storedRate, storeRate, watchRate } from "@/lib/currency";
+import { convertedPrice, readRate, storedRate, storeRate, suspiciousRate, watchRate } from "@/lib/currency";
 import { formatNumber } from "@/lib/format";
 import type { PublicListing } from "@/lib/types";
 
@@ -38,12 +38,15 @@ export function ExchangeRateButton() {
         className="currency-rate-btn"
         aria-expanded={draft !== null}
       >
-        {rate === null ? "⇄ تحويل العملة" : `⇄ الدولار = ${formatNumber(rate)} ل.س`}
+        {rate === null ? "⇄ تحويل العملة" : `⇄ الدولار = ${formatNumber(rate)} ل.س جديدة`}
       </EarlyButton>
+      {rate !== null && rate >= suspiciousRate && draft === null ? (
+        <span className="warning" role="status">إن كان هذا السعر بالليرة القديمة فاحذف منه صفرين، لأن أسعار الموقع بالليرة الجديدة.</span>
+      ) : null}
       {draft !== null ? (
         <div className="currency-rate-editor">
           <label>
-            كم ليرة سعر الدولار؟
+            كم ليرة جديدة سعر الدولار؟
             <input
               type="text"
               inputMode="decimal"

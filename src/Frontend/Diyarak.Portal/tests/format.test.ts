@@ -17,7 +17,7 @@ describe("formatNumber", () => {
 
 describe("formatPrice", () => {
   it("formats SYP amount", () => {
-    expect(formatPrice({ amount: 50000000, currency: "SYP", isOnRequest: false })).toBe("50,000,000 ل.س");
+    expect(formatPrice({ amount: 50000000, currency: "SYP", isOnRequest: false })).toBe("50,000,000 ل.س جديدة");
   });
 
   it("formats USD amount", () => {

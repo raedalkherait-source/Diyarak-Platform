@@ -95,7 +95,8 @@ internal static class ImportWords
 
     private static readonly Dictionary<string, string> Currencies = Index<string>(
         ("USD", ["USD", "دولار", "دولار أمريكي"]),
-        ("SYP", ["SYP", "ليرة", "ليرة سورية", "ل.س"]),
+        // A bare "pound" could mean the old one, a hundredfold of the price (ADR-0214).
+        ("SYP", ["SYP", "ليرة جديدة", "ليرة سورية جديدة", "ل.س جديدة"]),
         ("EUR", ["EUR", "يورو"]));
 
     private static readonly Dictionary<string, bool> Answers = Index<bool>(

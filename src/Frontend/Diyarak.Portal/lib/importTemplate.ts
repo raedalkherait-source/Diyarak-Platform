@@ -42,7 +42,7 @@ const columns: Record<string, TemplateColumn> = {
   legalTitleType: { example: "طابو أخضر", width: 20, choices: Object.values(legalTitleLabels) },
   commercialSubtype: { width: 20, choices: Object.values(commercialSubtypeLabels) },
   price: { example: 50000, width: 14, price: true },
-  currency: { example: "دولار", width: 12, choices: ["دولار", "ليرة سورية", "يورو"] },
+  currency: { example: "دولار", width: 18, choices: ["دولار", "ليرة سورية جديدة", "يورو"] },
   isOnRequest: { example: "لا", width: 17, choices: yesOrNo },
   allowCalls: { example: "نعم", width: 10, choices: yesOrNo },
   allowWhatsApp: { example: "نعم", width: 10, choices: yesOrNo },

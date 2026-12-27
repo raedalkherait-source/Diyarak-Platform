@@ -9,7 +9,7 @@ describe("a price in the other currency (ADR-0212)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("is shown both ways at the rate the visitor typed", () => {
-    expect(convertedPrice(price(100, "USD"), 118.5)).toBe("≈ 11,850 ل.س");
+    expect(convertedPrice(price(100, "USD"), 118.5)).toBe("≈ 11,850 ل.س جديدة");
     expect(convertedPrice(price(1_500_000, "SYP"), 11_800)).toBe("≈ 127 $");
     expect(convertedPrice(price(10_000, "SYP"), 15_000)).toBe("≈ 0.67 $");
   });
@@ -58,4 +58,16 @@ it("keeps no setting in the browser that no page reads (ADR-0212)", () => {
   const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
   for (const gone of ["diyarak_default_governorate", "diyarak_search_alerts", "diyarak_currency\""]) expect(text).not.toContain(gone);
   expect(existsSync(join(root, "app/my/searches/page.tsx"))).toBe(true);
+});
+
+it("names the new pound wherever a visitor chooses or reads pounds (ADR-0214)", () => {
+  const root = join(__dirname, "..");
+  const read = (file: string) => readFileSync(join(root, file), "utf8");
+  for (const form of ["components/ListingForm.tsx", "components/EditListingForm.tsx", "app/search/page.tsx"]) {
+    expect(read(form), form).toContain('<option value="SYP">ليرة سورية جديدة</option>');
+  }
+  for (const form of ["components/ListingForm.tsx", "components/EditListingForm.tsx"]) expect(read(form), form).toContain("{newPoundHint}");
+  // The import refuses a pound that does not say which one it is, so the template must offer the full name.
+  expect(read("lib/importTemplate.ts")).toContain('"ليرة سورية جديدة"');
+  expect(read("../../Application/Diyarak.Market.Application/BulkImport/ImportWords.cs")).toContain('"ليرة سورية جديدة"');
 });

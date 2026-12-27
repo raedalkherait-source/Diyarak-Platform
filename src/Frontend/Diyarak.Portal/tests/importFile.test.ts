@@ -29,7 +29,7 @@ describe("import files", () => {
     for (const [name, { label }] of Object.entries(importColumns)) expect(words).toContain(`("${name}", ["${name}", "${label}"`);
     for (const labels of allLabels)
       for (const [name, label] of Object.entries(labels)) expect(words).toContain(`.${name}, ["${label}"`);
-    for (const word of ["دولار", "ليرة سورية", "يورو", "نعم", "لا"]) expect(words).toContain(`"${word}"`);
+    for (const word of ["دولار", "ليرة سورية جديدة", "يورو", "نعم", "لا"]) expect(words).toContain(`"${word}"`);
   });
 
   it("the ready file has one example with a cell for each column but that of commercial properties", () => {

@@ -10,6 +10,7 @@ import { keepInput } from "@/lib/keepInput";
 import { useShownAnswer } from "@/lib/formErrors";
 import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
+import { newPoundHint } from "@/lib/format";
 import { useFormAction } from "@/lib/formAction";
 import { readValues } from "@/lib/listingForm";
 import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered, type UnsentListing } from "@/lib/unsentListing";
@@ -157,10 +158,11 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
               العملة
               <select name="priceCurrency" defaultValue={value("priceCurrency") || "USD"}>
                 <option value="USD">دولار أمريكي</option>
-                <option value="SYP">ليرة سورية</option>
+                <option value="SYP">ليرة سورية جديدة</option>
               </select>
               {error("priceCurrency")}
             </label>
+            <p className="notice wide">{newPoundHint}</p>
           </div>
         ) : null}
       </fieldset>

@@ -59,7 +59,7 @@ describe("parseModerationDetails", () => {
 
   it("says what was paid for and how much in words, and keeps what it does not know (ADR-0185)", () => {
     const values = (details: string) => parseModerationDetails(details).map((part) => part.value);
-    expect(values("product=FeaturedListing7Days; amount=50000.00 SYP")).toEqual(["تمييز 7 أيام", "50,000 ل.س"]);
+    expect(values("product=FeaturedListing7Days; amount=50000.00 SYP")).toEqual(["تمييز 7 أيام", "50,000 ل.س جديدة"]);
     expect(values("product=Banner; amount=many")).toEqual(["Banner", "many"]);
   });
 
