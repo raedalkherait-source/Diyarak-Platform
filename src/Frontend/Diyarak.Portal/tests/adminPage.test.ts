@@ -18,7 +18,7 @@ vi.mock("@/lib/managementApi", () => ({
     return replies.get(path) ?? { ok: true, value: { items: [], hasMore: false } };
   },
 }));
-vi.mock("@/app/admin/actions", () => ({ decideAgency: async () => {}, decidePayment: async () => {}, moderate: async () => {} }));
+vi.mock("@/app/admin/actions", () => ({ decideAgency: async () => {}, decidePayment: async () => {}, moderate: async () => {}, acceptChanges: async () => {} }));
 
 const { default: AdminPage } = await import("@/app/admin/page");
 
@@ -47,13 +47,13 @@ beforeEach(() => {
 });
 
 describe("the review panel", () => {
-  it("makes its eleven API calls at once", async () => {
+  it("makes its twelve API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(11);
-    expect(mostInFlight).toBe(11);
+    expect(calls).toHaveLength(12);
+    expect(mostInFlight).toBe(12);
   });
 
   it("does not say that nothing waits when a list could not be loaded (ADR-0201)", async () => {

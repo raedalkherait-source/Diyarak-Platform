@@ -22,7 +22,7 @@ describe("moderation log labels", () => {
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
       "reviewReportsDismissed", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
-      "agencyApproved", "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
+      "agencyApproved", "listingChangesAccepted", "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
       "contractorApproved", "contractorRejected", "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
       "projectSuspended", "projectApproved", "projectRejected", "projectKeptSuspended", "projectReinstated", "projectReportsDismissed",
     ];

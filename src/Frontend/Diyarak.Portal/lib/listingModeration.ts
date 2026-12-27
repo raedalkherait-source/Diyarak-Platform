@@ -42,6 +42,25 @@ export interface ModerationReport {
   createdAt: string;
 }
 
+/** What an owner changed after publication and no moderator has looked at yet (ADR-0204). */
+export interface ListingChanges {
+  what: string[];
+  previousHeadline: string | null;
+  firstAt: string;
+  lastAt: string;
+}
+
+const listingChangeLabels: Record<string, string> = {
+  Headline: "العنوان",
+  Offer: "نوع العرض أو صفة المعلن",
+  Photos: "صور جديدة",
+  Property: "نوع العقار أو موقعه أو وضعه القانوني",
+};
+
+export function changesText(changes: ListingChanges): string {
+  return changes.what.map((what) => label(listingChangeLabels, what)).join("، ");
+}
+
 /** GET /api/moderation/listings/{id}: the listing as it is now, in any status (ADR-0091). */
 export interface ModerationListingDetail {
   listing: ModerationListing;
@@ -49,6 +68,7 @@ export interface ModerationListingDetail {
   property: ManagementProperty | null;
   photos: { photoId: string; position: number; url: string }[];
   history: ModerationLogItem[];
+  changes: ListingChanges | null;
 }
 
 /** How many suspended listings wait for the review their owner asked for. */

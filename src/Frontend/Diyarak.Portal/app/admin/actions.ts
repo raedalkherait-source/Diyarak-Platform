@@ -38,6 +38,21 @@ export async function moderate(listingId: string, form: FormData): Promise<Actio
   return {};
 }
 
+/** Leaves a listing as its owner changed it, up to the change that the moderator was shown (ADR-0204). */
+export async function acceptChanges(listingId: string, lastAt: string): Promise<ActionAnswer> {
+  if (!isListingId(listingId) || typeof lastAt !== "string" || Number.isNaN(Date.parse(lastAt))) return outdated;
+
+  const result = await managementFetch(`/api/moderation/listings/${listingId}/accept-changes`, {
+    method: "POST",
+    json: { lastAt },
+    allowForbidden: true,
+  });
+  if (!result.ok) return failure(result);
+  revalidatePath("/admin");
+  revalidatePath(`/admin/listings/${listingId}`);
+  return {};
+}
+
 const agencyDecisions = new Set(["verify", "reject"]);
 
 export async function decideAgency(agencyId: string, form: FormData): Promise<ActionAnswer> {

@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Platform.BuildingBlocks;
 using MarketProperty = Diyarak.Market.Property.Property;
 
@@ -6,12 +7,15 @@ namespace Diyarak.Market.Application;
 public sealed class UpdatePropertyUseCase
 {
     private readonly IMarketPropertyRepository _propertyRepository;
+    private readonly ListingChangeRecorder? _changes;
 
     public UpdatePropertyUseCase(
-        IMarketPropertyRepository propertyRepository)
+        IMarketPropertyRepository propertyRepository,
+        ListingChangeRecorder? changes = null)
     {
         ArgumentNullException.ThrowIfNull(propertyRepository);
         _propertyRepository = propertyRepository;
+        _changes = changes;
     }
 
     public async Task<Result<long>> ExecuteAsync(
@@ -52,6 +56,7 @@ public sealed class UpdatePropertyUseCase
         }
 
         CreatePropertyCommand replacement = command.Replacement;
+        object previous = ListingChangeRecorder.Identity(property);
 
         try
         {
@@ -80,6 +85,10 @@ public sealed class UpdatePropertyUseCase
         {
             return Result.Failure<long>(UpdatePropertyErrors.InvalidRequest);
         }
+
+        // Before it is saved, so that no change is ever public without moderators hearing of it (ADR-0204).
+        if (_changes is not null && !ListingChangeRecorder.Identity(property).Equals(previous))
+            await _changes.RecordPropertyAsync(propertyId, cancellationToken);
 
         bool saved =
             await _propertyRepository.TrySaveAsync(

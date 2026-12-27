@@ -226,6 +226,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlPublicationHistory>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IListingChangeStore,
+            PostgreSqlListingChangeStore>();
+
+        services.AddScoped<
             Diyarak.Market.Application.IStaleListingQuery,
             PostgreSqlStaleListingQuery>();
         services.AddScoped<

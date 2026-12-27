@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagementProperty } from "@/lib/listingForm";
-import { awaitingReviewCount, moderationFacts, moderationListingHref, moderationPhotoSrc, type ModerationListing } from "@/lib/listingModeration";
+import { awaitingReviewCount, changesText, moderationFacts, moderationListingHref, moderationPhotoSrc, type ModerationListing } from "@/lib/listingModeration";
 import { moderationLogActionLabels } from "@/lib/moderation";
 
 const session = vi.hoisted(() => ({ token: "moderator-token" as string | null }));
@@ -123,8 +123,17 @@ describe("moderator photo route", () => {
 describe("moderation links", () => {
   const admin = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
 
-  it("open the review page from the reports queue, the suspended list and the listings waiting for review", () => {
-    expect(admin.match(/href=\{moderationListingHref\(listing\.listingId\)\}/g)).toHaveLength(3);
+  it("open the review page from the reports queue, the suspended list, the listings waiting for review and those that changed", () => {
+    expect(admin.match(/href=\{moderationListingHref\(listing\.listingId\)\}/g)).toHaveLength(4);
+  });
+});
+
+describe("changes after publication (ADR-0204)", () => {
+  it("are named in the order of the API", () => {
+    const at = "2026-12-27T09:30:15Z";
+    expect(changesText({ what: ["Headline", "Offer", "Photos", "Property"], previousHeadline: null, firstAt: at, lastAt: at })).toBe(
+      "العنوان، نوع العرض أو صفة المعلن، صور جديدة، نوع العقار أو موقعه أو وضعه القانوني",
+    );
   });
 });
 

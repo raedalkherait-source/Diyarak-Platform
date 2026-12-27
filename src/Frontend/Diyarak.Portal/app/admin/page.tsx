@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/ActionForm";
+import { ListingChangesPanel } from "@/components/ListingChangesPanel";
 import { AgencyNamesakes } from "@/components/AgencyNamesakes";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import type { PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { AgencyNamesake, OwnerAgency } from "@/lib/agency";
 import { formatAmount, formatDays, formatPrice } from "@/lib/format";
 import { label, paymentMethodLabels } from "@/lib/labels";
-import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
+import { awaitingReviewCount, moderationListingHref, type ListingChanges, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
 import { recentPageErrors, timesText } from "@/lib/pageErrors";
@@ -26,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, system] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, system] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[]; namesakes: Record<string, AgencyNamesake[]> }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -37,6 +38,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/agency-reports?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/pending", { allowForbidden: true }),
+    managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[] }>("/api/moderation/changed", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
   ]);
 
@@ -50,6 +52,7 @@ export default async function AdminPage() {
 
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
   const pendingListings = pending.ok ? pending.value.items : [];
+  const changedListings = changed.ok ? changed.value.items : [];
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
   const suspendedItems = suspended.ok ? suspended.value.items : [];
@@ -58,6 +61,7 @@ export default async function AdminPage() {
   // An empty section would say that nobody waits (ADR-0201).
   const notLoaded = [
     { name: "إعلانات قبل النشر", answer: pending },
+    { name: "إعلانات تغيّرت بعد النشر", answer: changed },
     { name: "المدفوعات", answer: payments },
     { name: "توثيق المكاتب", answer: agencies },
     { name: "البلاغات", answer: queue },
@@ -73,6 +77,7 @@ export default async function AdminPage() {
     { id: "agencies", name: "توثيق مكاتب", count: pendingAgencies.length },
     { id: "reports", name: "بلاغات", count: items.length },
     { id: "suspended", name: "طلبات مراجعة", count: awaitingReview },
+    { id: "changed", name: "تعديلات بعد النشر", count: changedListings.length },
   ].filter(({ count }) => count > 0);
 
   return (
@@ -319,6 +324,21 @@ export default async function AdminPage() {
           ))}
         </ul>
       </section>
+
+      {changedListings.length > 0 ? (
+        <section>
+          <h2 id="changed">إعلانات تغيّرت بعد النشر ({changedListings.length})</h2>
+          <p className="notice">الأقدم أولاً. تبقى منشورة ما لم توقفها. افتح الإعلان لترى صوره وتفاصيله أو لتوقفه.</p>
+          <ul className="my-list" role="list">
+            {changedListings.map(({ listing, changes }) => (
+              <li key={listing.listingId} className="panel">
+                <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
+                <ListingChangesPanel listingId={listing.listingId} changes={changes} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

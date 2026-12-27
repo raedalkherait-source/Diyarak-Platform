@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -11,7 +12,8 @@ public sealed class UploadListingPhotoUseCase(
     IMarketTransactionRunner transactionRunner,
     TimeProvider timeProvider,
     IPhotoFileDeletionStore fileDeletions,
-    PhotoFileRemover fileRemover)
+    PhotoFileRemover fileRemover,
+    ListingChangeRecorder? changes = null)
 {
     // The sender chooses requestedId, and sends the same one with each attempt, so that a photo whose
     // answer was lost is not added twice (ADR-0146).
@@ -90,6 +92,10 @@ public sealed class UploadListingPhotoUseCase(
         // when the phone loses its connection, the file is deleted later (ADR-0116).
         await fileDeletions.AddAsync(photo.StorageKey, photo.UploadedAt, cancellationToken);
         await storage.SaveAsync(photo.StorageKey, sanitized, format.ToContentType(), cancellationToken);
+
+        // Before the photo is added, so that none is ever public without moderators hearing of it (ADR-0204).
+        if (changes is not null)
+            await changes.RecordAsync(owned.Value, ListingChange.Photos, null, cancellationToken);
 
         if (!await photos.TryAddAsync(photo, cancellationToken))
         {
