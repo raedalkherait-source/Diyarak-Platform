@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add turning a listing's photos with a finger, and fix the way back, which left the page while a large photo or the menu was open (ADR-0176)
 - Fix the sign-in, which lost the place for the code when a phone loaded the page again, and let people change a mistyped number (ADR-0175)
 - Fix the floor field, in which iPhones could not enter a basement, and read Arabic digits in agency packages (ADR-0174)
 - Fix fields that made iPhones enlarge the page, and links too small for a finger (ADR-0173)
