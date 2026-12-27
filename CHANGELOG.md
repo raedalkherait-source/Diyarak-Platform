@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add search by word to the directory of contractors, with the best rated first (ADR-0216)
 - Add new Syrian pounds as the currency of amounts in pounds (ADR-0214)
 - Add photos of the work to contractor profiles (ADR-0215)
 - Fix photo uploads that did not go on when the connection came back at the moment they stopped (ADR-0215)
