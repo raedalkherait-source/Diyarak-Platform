@@ -234,6 +234,14 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlSupportMessageStore>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IModeratorReminderStore,
+            PostgreSqlModeratorReminderStore>();
+
+        services.AddScoped<
+            Diyarak.Market.Application.Moderation.IWaitingWorkQuery,
+            PostgreSqlWaitingWorkQuery>();
+
+        services.AddScoped<
             Diyarak.Market.Application.IStaleListingQuery,
             PostgreSqlStaleListingQuery>();
         services.AddScoped<

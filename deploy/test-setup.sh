@@ -67,6 +67,7 @@ broken "a password that breaks the connection" deploy/.env POSTGRES_PASSWORD 'ab
 broken "a short signing key" deploy/api.env Authentication__Phone__SigningKey c2hvcnQ= "SigningKey"
 broken "an issuer of another domain" deploy/api.env Authentication__Phone__Issuer https://api.other.app "✗ Authentication__Phone__Issuer"
 broken "notices that lead elsewhere" deploy/api.env OwnerNotices__PortalUrl http://diyarak.app "✗ OwnerNotices__PortalUrl"
+broken "reminders that lead elsewhere" deploy/api.env ModeratorReminders__PortalUrl https://other.app "✗ ModeratorReminders__PortalUrl"
 broken "a moderator without the country" deploy/api.env Moderation__ModeratorPhoneNumbers__0 0900000000 "رمز البلد"
 broken "an account of Twilio left open" deploy/api.env Messaging__Sms__Http__Parameters__From "<twilio-number>" "Parameters__From"
 
