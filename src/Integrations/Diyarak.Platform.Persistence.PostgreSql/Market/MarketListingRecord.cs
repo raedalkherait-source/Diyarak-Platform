@@ -25,6 +25,9 @@ internal sealed class MarketListingRecord
 
     public string? Description { get; set; }
 
+    /// <summary>The words that the headline and the description are found by (ADR-0219).</summary>
+    public string[] TextWords { get; set; } = [];
+
     public bool? PriceIsOnRequest { get; set; }
 
     public decimal? PriceAmount { get; set; }

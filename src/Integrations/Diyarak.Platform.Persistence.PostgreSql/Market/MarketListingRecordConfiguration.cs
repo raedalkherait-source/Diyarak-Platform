@@ -143,6 +143,15 @@ internal sealed class MarketListingRecordConfiguration
             .HasColumnName("description")
             .HasColumnType("text");
 
+        builder.Property(record => record.TextWords)
+            .HasColumnName("text_words")
+            .HasColumnType("text[]")
+            .IsRequired();
+
+        builder.HasIndex(record => record.TextWords)
+            .HasDatabaseName("ix_market_listings_text_words")
+            .HasMethod("gin");
+
         builder.Property(record => record.PriceIsOnRequest)
             .HasColumnName("price_is_on_request")
             .HasColumnType("boolean");

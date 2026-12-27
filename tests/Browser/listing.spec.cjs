@@ -37,6 +37,10 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
+  await expect(visitor.getByRole("link", { name: headline }).first()).toBeVisible();
+  // A word of the description, with another prefix and with one of the headline (ADR-0219).
+  await visitor.goto(`/search?q=${encodeURIComponent(`المصعد ${phone.slice(-7)}`)}`);
+  await expect(visitor.locator(".results-count")).toBeVisible();
   await visitor.getByRole("link", { name: headline }).first().click();
   await visitor.waitForURL(`**/listings/${id}`);
   await expect(visitor.locator("h1")).toHaveText(headline);

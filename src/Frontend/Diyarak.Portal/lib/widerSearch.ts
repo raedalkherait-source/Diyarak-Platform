@@ -7,9 +7,11 @@ import type { PublicListingPage } from "./types";
 export function describeSearch(params: RawSearchParams): string {
   const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
   const category = label(categoryPluralLabels, firstValue(params.propertyCategory)) || "عقارات";
+  const typed = toApiQuery(params).get("q");
+  const words = typed ? `، فيها «${typed}»` : "";
   const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
-  if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ");
-  return [category, intent, "في", place].filter(Boolean).join(" ");
+  if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ") + words;
+  return [category, intent, "في", place].filter(Boolean).join(" ") + words;
 }
 
 interface Condition {
@@ -27,6 +29,7 @@ const between = (min: string | null, max: string | null) => [min && `من ${min}
 
 /** The conditions of a search, those that matter least to most people first. */
 const conditions: Condition[] = [
+  named("q", "كلمة في الإعلان"),
   named("propertyFeature", "المزايا", featureLabels),
   named("finishingLevel", "الإكساء", finishingLevelLabels),
   named("legalTitleType", "الوضع القانوني", legalTitleLabels),

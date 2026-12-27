@@ -864,6 +864,11 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("subject_type");
 
+                    b.PrimitiveCollection<string[]>("TextWords")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("text_words");
+
                     b.Property<int?>("TransactionIntent")
                         .HasColumnType("integer")
                         .HasColumnName("transaction_intent");
@@ -874,6 +879,11 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TextWords")
+                        .HasDatabaseName("ix_market_listings_text_words");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TextWords"), "gin");
 
                     b.HasIndex("PublisherUserId", "Id")
                         .HasDatabaseName("ix_market_listings_publisher_user_id");

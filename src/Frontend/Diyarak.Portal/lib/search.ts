@@ -6,6 +6,7 @@ export const forwardedSearchKeys = [
   "propertyCategory",
   "governorate",
   "district",
+  "q",
   "city",
   "priceMin",
   "priceMax",

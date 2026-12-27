@@ -32,6 +32,7 @@ internal static class MarketListingRecordMapper
                     : (int)listing.Context.TransactionIntent,
             Headline = listing.Headline?.Value,
             Description = listing.Description?.Value,
+            TextWords = ListingWords.Of(listing.Headline?.Value, listing.Description?.Value),
             PriceIsOnRequest = listing.Price?.IsOnRequest,
             PriceAmount = knownPrice?.Amount,
             PriceCurrency = knownPrice?.Currency.Code,

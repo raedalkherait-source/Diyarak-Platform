@@ -21,7 +21,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         "totalRoomsMin", "totalRoomsMax", "bedroomCountMin", "bedroomCountMax",
         "bathroomCountMin", "bathroomCountMax", "furnishingQuality", "propertyFeature",
         "constructionYearMin", "constructionYearMax", "parkingSpaceCountMin", "parkingSpaceCountMax",
-        "legalTitleType", "finishingLevel", "floorMin", "floorMax", "bbox",
+        "legalTitleType", "finishingLevel", "floorMin", "floorMax", "bbox", "q",
     ], StringComparer.Ordinal);
 
     public static IEndpointRouteBuilder MapMarketSavedSearchEndpoints(

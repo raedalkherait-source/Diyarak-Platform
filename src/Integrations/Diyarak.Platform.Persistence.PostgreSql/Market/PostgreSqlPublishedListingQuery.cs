@@ -215,6 +215,16 @@ internal sealed class PostgreSqlPublishedListingQuery
         if (criteria?.PublisherUserId is { } publisherUserId)
             query = query.Where(listing => listing.PublisherUserId == publisherUserId);
 
+        if (criteria?.Text is { } text)
+        {
+            string[] words = ListingWords.Searched(text);
+
+            // Without a letter or digit there is nothing to find.
+            query = words.Length == 0
+                ? query.Where(listing => false)
+                : words.Aggregate(query, (found, word) => found.Where(listing => listing.TextWords.Contains(word)));
+        }
+
         if (criteria?.PublishedAfter is { } publishedAfter)
         {
             query =
