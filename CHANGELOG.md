@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the search page, the listing page and the search box of the home page on wide screens (ADR-0188)
+- Fix pages that a photo covered when their style sheet got lost, by asking for it again (ADR-0189)
 - Add a command that prepares and checks a new server before its first start (ADR-0187)
 - Fix a press on "publish" that could do nothing right after photos were uploaded (ADR-0186)
 - Fix the moderation page, which hid what waits on a phone and showed codes instead of words (ADR-0185)
