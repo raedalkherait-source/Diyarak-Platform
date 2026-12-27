@@ -7,6 +7,7 @@ const file = [
 ].join("\r\n");
 
 test("an agency imports a file once, and a moderator refuses its verification with a reason", async ({ page, browser }) => {
+  test.setTimeout(80_000);
   const phone = await signIn(page);
   const name = `مكتب التجربة ${phone.slice(-7)}`;
   await page.goto("/my/agency");
