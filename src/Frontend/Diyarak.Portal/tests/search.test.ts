@@ -22,6 +22,16 @@ describe("toApiQuery", () => {
     expect(describeSearch({ ...params, q: "ش".repeat(101) })).toBe("شقق في حلب");
   });
 
+  it("looks for kinds of commercial property, but not among flats", () => {
+    const params = { propertyCategory: "CommercialProperty", commercialSubtype: "Retail", governorate: "Aleppo", bathroomCountMin: "٢", constructionYearMin: "2010" };
+    const query = toApiQuery(params);
+    expect([query.get("commercialSubtype"), query.get("bathroomCountMin"), query.get("constructionYearMin")]).toEqual(["Retail", "2", "2010"]);
+    expect(describeSearch(params)).toBe("محلات تجارية في حلب");
+    const flats = { ...params, propertyCategory: "Apartment" };
+    expect(toApiQuery(flats).has("commercialSubtype")).toBe(false);
+    expect(describeSearch(flats)).toBe("شقق في حلب");
+  });
+
   it("names the features, and keeps the name of a saved search short enough", () => {
     const params = { governorate: "Aleppo", propertyFeature: ["Elevator", "SolarPowerSystem"], q: "حديقة" };
     expect(describeSearch(params)).toBe("عقارات في حلب، المزايا: مصعد، طاقة شمسية، فيها «حديقة»");

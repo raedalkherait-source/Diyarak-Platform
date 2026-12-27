@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CategoryFilter } from "@/components/CategoryFilter";
 import { FiltersDisclosure } from "@/components/FiltersDisclosure";
 import { ListingCard } from "@/components/ListingCard";
 import { ResultsMap } from "@/components/ListingMaps";
@@ -12,7 +13,6 @@ import { ApiUnavailableError, orNull, searchListings } from "@/lib/api";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 import {
-  categoryLabels,
   featureLabels,
   finishingLevelLabels,
   governorateLabels,
@@ -89,12 +89,7 @@ export default async function SearchPage({ searchParams }: Props) {
             <Options labels={transactionIntentLabels} placeholder="الكل" />
           </select>
         </label>
-        <label className="field">
-          نوع العقار
-          <select name="propertyCategory" defaultValue={value("propertyCategory")}>
-            <Options labels={categoryLabels} placeholder="الكل" />
-          </select>
-        </label>
+        <CategoryFilter category={value("propertyCategory")} subtype={value("commercialSubtype")} />
         <label className="field">
           المحافظة
           <select name="governorate" defaultValue={value("governorate")}>
@@ -138,9 +133,19 @@ export default async function SearchPage({ searchParams }: Props) {
             <Options labels={finishingLevelLabels} placeholder="الكل" />
           </select>
         </label>
+        <div className="row">
+          <label className="field">
+            غرف النوم من
+            <input name="bedroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bedroomCountMin")} />
+          </label>
+          <label className="field">
+            الحمامات من
+            <input name="bathroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bathroomCountMin")} />
+          </label>
+        </div>
         <label className="field">
-          غرف النوم (على الأقل)
-          <input name="bedroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bedroomCountMin")} />
+          سنة البناء من
+          <input name="constructionYearMin" inputMode="numeric" maxLength={6} placeholder="مثال: 2010" defaultValue={value("constructionYearMin")} />
         </label>
         <div className="row">
           <label className="field">

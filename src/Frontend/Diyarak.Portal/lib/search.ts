@@ -4,6 +4,7 @@ import { typedNumber } from "./typedNumber";
 export const forwardedSearchKeys = [
   "transactionIntent",
   "propertyCategory",
+  "commercialSubtype",
   "governorate",
   "district",
   "q",
@@ -14,6 +15,8 @@ export const forwardedSearchKeys = [
   "livingAreaMin",
   "livingAreaMax",
   "bedroomCountMin",
+  "bathroomCountMin",
+  "constructionYearMin",
   "legalTitleType",
   "finishingLevel",
   "propertyFeature",
@@ -37,6 +40,8 @@ const numberFields: Record<string, string> = {
   livingAreaMin: "المساحة من",
   livingAreaMax: "المساحة إلى",
   bedroomCountMin: "غرف النوم",
+  bathroomCountMin: "الحمامات",
+  constructionYearMin: "سنة البناء",
 };
 
 export const defaultPageSize = 12;
@@ -63,6 +68,9 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
       query.append(key, value);
     }
   }
+
+  // Left over from before another kind of property was chosen: no flat is a shop.
+  if (query.has("propertyCategory") && !query.getAll("propertyCategory").includes("CommercialProperty")) query.delete("commercialSubtype");
 
   // A currency only makes sense together with a price bound.
   if (!query.has("priceMin") && !query.has("priceMax")) query.delete("priceCurrency");

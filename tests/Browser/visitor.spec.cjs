@@ -74,6 +74,42 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await expect(page.locator(".results-count")).toBeVisible();
 });
 
+test("a shop is found among commercial properties, and a warehouse is not", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  const headline = `محل في السوق ${Date.now()}`;
+  await fillListing(page, headline);
+  await page.selectOption("[name=category]", "CommercialProperty");
+  await page.selectOption("[name=commercialSubtype]", "Retail");
+  await page.fill("[name=bathroomCount]", "2");
+  await page.fill("[name=constructionYear]", "2012");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto("/search");
+  await page.locator(".filters-disclosure > summary").click();
+  const filters = page.locator("form.filters");
+  await expect(filters.locator("[name=commercialSubtype]")).toHaveCount(0);
+  await filters.locator("[name=propertyCategory]").selectOption("CommercialProperty");
+  await filters.locator("[name=commercialSubtype]").selectOption("Retail");
+  await filters.locator("[name=bathroomCountMin]").fill("2");
+  await filters.locator("[name=constructionYearMin]").fill("2010");
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await expect(page.locator("h1")).toHaveText("محلات تجارية في سوريا");
+  const card = page.locator("article.card", { hasText: headline });
+  await expect(card.locator(".facts")).toContainText("محل تجاري");
+
+  const others = new URL(page.url());
+  others.searchParams.set("commercialSubtype", "HallOrProduction");
+  others.searchParams.set("q", headline.split(" ").pop());
+  await page.goto(others.href);
+  await expect(page.locator("h1")).toContainText("مستودعات وصالات إنتاج في سوريا");
+  await page.getByRole("link", { name: /^بلا «النوع التجاري: مستودع \/ صالة إنتاج»/ }).click();
+  await expect(card).toBeVisible();
+});
+
 test("the features, the year, the parking spaces and the free day of a property are typed, shown and searched for", async ({ page }) => {
   await signIn(page);
   await openNewListing(page);

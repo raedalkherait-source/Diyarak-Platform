@@ -1,13 +1,14 @@
 import { formatAmount, formatNumber } from "./format";
-import { categoryLabels, categoryPluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
+import { categoryLabels, categoryPluralLabels, commercialSubtypeLabels, commercialSubtypePluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
 import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
 import type { PublicListingPage } from "./types";
 
 /** What a search looks for, in words. */
 export function describeSearch(params: RawSearchParams): string {
   const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
-  const category = label(categoryPluralLabels, firstValue(params.propertyCategory)) || "عقارات";
   const query = toApiQuery(params);
+  const category =
+    label(commercialSubtypePluralLabels, query.get("commercialSubtype")) || label(categoryPluralLabels, firstValue(params.propertyCategory)) || "عقارات";
   const typed = query.get("q");
   const features = query.getAll("propertyFeature").map((feature) => label(featureLabels, feature)).filter(Boolean);
   const words = (features.length > 0 ? `، المزايا: ${features.join("، ")}` : "") + (typed ? `، فيها «${typed}»` : "");
@@ -33,6 +34,8 @@ const between = (min: string | null, max: string | null) => [min && `من ${min}
 const conditions: Condition[] = [
   named("q", "كلمة في الإعلان"),
   named("propertyFeature", "المزايا", featureLabels),
+  { keys: ["constructionYearMin"], text: (query) => `سنة البناء: من ${query.get("constructionYearMin")}` },
+  { keys: ["bathroomCountMin"], text: (query) => `الحمامات: ${query.get("bathroomCountMin")} على الأقل` },
   named("finishingLevel", "الإكساء", finishingLevelLabels),
   named("legalTitleType", "الوضع القانوني", legalTitleLabels),
   {
@@ -54,7 +57,8 @@ const conditions: Condition[] = [
   named("district", "الحي أو المدينة"),
   named("city", "المدينة"),
   named("governorate", "المحافظة", governorateLabels),
-  named("propertyCategory", "نوع العقار", categoryLabels),
+  named("commercialSubtype", "النوع التجاري", commercialSubtypeLabels),
+  { ...named("propertyCategory", "نوع العقار", categoryLabels), keys: ["propertyCategory", "commercialSubtype"] },
   named("transactionIntent", "نوع العرض", transactionIntentLabels),
 ];
 
