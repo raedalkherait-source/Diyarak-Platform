@@ -339,8 +339,13 @@ img { max-width: 100%; display: block; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
 .form-grid .wide { grid-column: 1 / -1; }
 .checkbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; margin-top: 16px; }
+.filter-features > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: 0.9rem; color: var(--muted); }
+.filter-features > summary::-webkit-details-marker { display: none; }
+.filter-features > summary::after { content: "+"; font-size: 1.3rem; }
+.filter-features[open] > summary::after { content: "−"; }
+.filter-features .checkbox-grid { margin-top: 0; }
 .checkbox { display: flex; gap: 8px; align-items: center; min-height: 36px; cursor: pointer; }
-.checkbox input { width: 18px; height: 18px; accent-color: var(--brand); }
+.checkbox input { flex: none; width: 18px; height: 18px; accent-color: var(--brand); }
 .my-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .my-item { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; }
 .my-item > div { min-width: 0; }

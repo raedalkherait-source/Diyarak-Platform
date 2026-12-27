@@ -32,7 +32,7 @@ export type ParseResult =
 
 const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "totalRooms",
-  "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "legalTitleType",
+  "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
   "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "priceMode", "priceAmount",
   "priceCurrency", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
@@ -55,6 +55,10 @@ export function readValues(form: FormData): FormValues {
 /** As in the property domain. */
 export const lowestFloor = -5;
 export const highestFloor = 200;
+
+/** Old houses count too, and flats are sold years before they are built. */
+const earliestConstructionYear = 1000;
+const yearsAhead = 10;
 
 function oneOf(value: string, allowed: Record<string, string>): boolean {
   return Object.prototype.hasOwnProperty.call(allowed, value);
@@ -79,7 +83,7 @@ function decimal(value: string, min: number, max: number): number | null | "inva
 /** Property fields the portal edits; any other property data is preserved on update. */
 export const managedPropertyKeys = [
   "livingArea", "totalRooms", "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount",
-  "legalTitleType", "finishingLevel", "commercialSubtype", "features",
+  "constructionYear", "parkingSpaceCount", "legalTitleType", "finishingLevel", "commercialSubtype", "features",
 ] as const;
 
 /**
@@ -111,6 +115,11 @@ function parsePropertyFields(values: FormValues, category: string, errors: Recor
   if (buildingFloorCount === "invalid") errors.buildingFloorCount = "عدد غير صالح.";
   if (typeof floorNumber === "number" && typeof buildingFloorCount === "number" && floorNumber > buildingFloorCount)
     errors.floorNumber = "الطابق أعلى من عدد طوابق البناء.";
+  const latestConstructionYear = new Date().getUTCFullYear() + yearsAhead;
+  const constructionYear = integer(v("constructionYear"), earliestConstructionYear, latestConstructionYear);
+  if (constructionYear === "invalid") errors.constructionYear = `أدخل السنة بأربعة أرقام، حتى ${latestConstructionYear}.`;
+  const parkingSpaceCount = integer(v("parkingSpaceCount"), 0, 1000);
+  if (parkingSpaceCount === "invalid") errors.parkingSpaceCount = "عدد غير صالح.";
 
   if (v("legalTitleType") && !oneOf(v("legalTitleType"), legalTitleLabels)) errors.legalTitleType = "قيمة غير صالحة.";
   if (v("finishingLevel") && !oneOf(v("finishingLevel"), finishingLevelLabels)) errors.finishingLevel = "قيمة غير صالحة.";
@@ -128,7 +137,7 @@ function parsePropertyFields(values: FormValues, category: string, errors: Recor
   };
   const optional: Record<string, unknown> = {
     livingArea: livingArea === null || livingArea === "invalid" ? undefined : { value: livingArea, unit: "SquareMeter" },
-    totalRooms, bedroomCount, bathroomCount, floorNumber, buildingFloorCount,
+    totalRooms, bedroomCount, bathroomCount, floorNumber, buildingFloorCount, constructionYear, parkingSpaceCount,
     legalTitleType: v("legalTitleType") || undefined,
     finishingLevel: v("finishingLevel") || undefined,
     commercialSubtype: category === "CommercialProperty" ? v("commercialSubtype") || undefined : undefined,
@@ -225,6 +234,8 @@ export function propertyFormValues(property: ManagementProperty): FormValues {
     bathroomCount: text(property.bathroomCount),
     floorNumber: text(property.floorNumber),
     buildingFloorCount: text(property.buildingFloorCount),
+    constructionYear: text(property.constructionYear),
+    parkingSpaceCount: text(property.parkingSpaceCount),
     legalTitleType: text(property.legalTitleType),
     finishingLevel: text(property.finishingLevel),
     commercialSubtype: text(property.commercialSubtype),
@@ -239,7 +250,7 @@ function withoutNulls(value: Record<string, unknown>): Record<string, unknown> {
 /**
  * Builds the full replacement body for PUT /api/market/properties/{id}: the stored property with
  * the portal-managed fields replaced by {@link edited}. Fields the portal does not show (street,
- * coordinates, other areas, years, features without a portal label…) are kept unchanged.
+ * other areas, the year of modernization, features without a portal label…) are kept unchanged.
  */
 export function mergePropertyReplacement(existing: ManagementProperty, edited: Record<string, unknown>): Record<string, unknown> {
   const { propertyId: _id, version, address, features, ...details } = existing;

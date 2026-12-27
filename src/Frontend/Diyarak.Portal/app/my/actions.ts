@@ -13,6 +13,7 @@ import { isSessionId } from "@/lib/devices";
 import type { ImportProblem } from "@/lib/importFile";
 import { typedNumber } from "@/lib/typedNumber";
 import { normalizePhone, typedCode } from "@/lib/phone";
+import { savedSearchName } from "@/lib/search";
 
 export interface CreateListingState {
   errors?: Record<string, string>;
@@ -166,7 +167,7 @@ const saveSearchMessages: Record<string, string> = {
  * can leave it stuck (ADR-0101).
  */
 export async function saveSearch(query: string, name: string, _state: SaveSearchState): Promise<SaveSearchState> {
-  const result = await managementFetch("/api/market/saved-searches", { method: "POST", json: { name, query } });
+  const result = await managementFetch("/api/market/saved-searches", { method: "POST", json: { name: savedSearchName(name), query } });
   if (!result.ok) return { status: "error", message: saveSearchMessages[result.code ?? ""] ?? errorMessage(result.code, result.status) };
 
   return { status: "saved", message: "تم حفظ البحث. ستجد عدد الإعلانات الجديدة في «عمليات البحث المحفوظة»." };

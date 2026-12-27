@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeSearch } from "@/lib/widerSearch";
-import { toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox } from "@/lib/search";
+import { savedSearchName, toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox } from "@/lib/search";
 
 describe("toApiQuery", () => {
   it("forwards known search keys", () => {
@@ -20,6 +20,15 @@ describe("toApiQuery", () => {
     expect(new URLSearchParams(savedSearchQuery(params)).get("q")).toBe("مصعد");
     expect(describeSearch(params)).toBe("شقق في حلب، فيها «مصعد»");
     expect(describeSearch({ ...params, q: "ش".repeat(101) })).toBe("شقق في حلب");
+  });
+
+  it("names the features, and keeps the name of a saved search short enough", () => {
+    const params = { governorate: "Aleppo", propertyFeature: ["Elevator", "SolarPowerSystem"], q: "حديقة" };
+    expect(describeSearch(params)).toBe("عقارات في حلب، المزايا: مصعد، طاقة شمسية، فيها «حديقة»");
+    expect(savedSearchName(describeSearch(params))).toBe(describeSearch(params));
+    const long = savedSearchName(describeSearch({ ...params, q: "ش".repeat(100) }));
+    expect(long).toHaveLength(80);
+    expect(long.endsWith("…")).toBe(true);
   });
 
   it("sets default page and pageSize", () => {

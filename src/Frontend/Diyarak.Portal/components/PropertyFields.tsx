@@ -123,6 +123,16 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
             {error("buildingFloorCount")}
           </label>
           <label className="field">
+            سنة البناء
+            <input name="constructionYear" inputMode="numeric" maxLength={10} placeholder="مثال: 2015" defaultValue={value("constructionYear")} />
+            {error("constructionYear")}
+          </label>
+          <label className="field">
+            عدد مواقف السيارات
+            <input name="parkingSpaceCount" inputMode="numeric" maxLength={10} defaultValue={value("parkingSpaceCount")} />
+            {error("parkingSpaceCount")}
+          </label>
+          <label className="field">
             الوضع القانوني
             <select name="legalTitleType" defaultValue={value("legalTitleType")}>
               <Options labels={legalTitleLabels} placeholder="غير محدد" />

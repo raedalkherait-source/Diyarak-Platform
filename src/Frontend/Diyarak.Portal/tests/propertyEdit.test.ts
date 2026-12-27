@@ -50,6 +50,8 @@ const edited = {
   bathroomCount: "2",
   floorNumber: "3",
   buildingFloorCount: "5",
+  constructionYear: "٢٠١٠",
+  parkingSpaceCount: "2",
   legalTitleType: "GreenTitleDeed",
   finishingLevel: "SuperDeluxe",
   features: ["SolarPowerSystem"],
@@ -62,6 +64,7 @@ describe("propertyFormValues", () => {
     const values = propertyFormValues(stored);
     expect(values.livingArea).toBe("150");
     expect(values.floorNumber).toBe("2");
+    expect(values.constructionYear).toBe("2005");
     expect(values.district).toBe("المزة");
     expect(values.features).toEqual(["Elevator"]);
     expect([values.latitude, values.longitude]).toEqual(["33.5", "36.25"]);
@@ -90,12 +93,22 @@ describe("parsePropertyEditForm", () => {
       bathroomCount: 2,
       furnishingQuality: "Normal",
       features: ["SolarPowerSystem", "UnlabelledFutureFeature"],
-      constructionYear: 2005,
+      constructionYear: 2010,
+      parkingSpaceCount: 2,
       legalTitleType: "GreenTitleDeed",
       finishingLevel: "SuperDeluxe",
       floorNumber: 3,
       buildingFloorCount: 5,
     });
+  });
+
+  it("clears the year and the parking spaces, and refuses a year that cannot be", () => {
+    const cleared = parsePropertyEditForm(form({ ...edited, constructionYear: "", parkingSpaceCount: "" }), stored);
+    expect(cleared.ok && ("constructionYear" in cleared.replacement || "parkingSpaceCount" in cleared.replacement)).toBe(false);
+    for (const constructionYear of ["15", "2500", "قديم"]) {
+      const result = parsePropertyEditForm(form({ ...edited, constructionYear }), stored);
+      expect(!result.ok && result.errors.constructionYear).toBeTruthy();
+    }
   });
 
   it("removes the pin when the publisher clears it", () => {
