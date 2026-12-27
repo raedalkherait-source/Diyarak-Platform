@@ -600,6 +600,8 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .contact-link { color: var(--accent); font-weight: 600; }
 .contact-form { display: flex; flex-direction: column; gap: 12px; max-width: 500px; }
 .contact-form textarea { resize: vertical; }
+.message-sender { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.message-text { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* FAQ */
 .faq-list { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; margin-bottom: 20px; }

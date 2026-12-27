@@ -53,6 +53,16 @@ export async function acceptChanges(listingId: string, lastAt: string): Promise<
   return {};
 }
 
+/** Closes a message from the contact page, which deletes it (ADR-0206). */
+export async function closeMessage(messageId: string): Promise<ActionAnswer> {
+  if (!isListingId(messageId)) return outdated;
+  const result = await managementFetch(`/api/moderation/messages/${messageId}/close`, { method: "POST", json: {}, allowForbidden: true });
+  if (!result.ok) return failure(result);
+  revalidatePath("/admin/messages");
+  revalidatePath("/admin");
+  return {};
+}
+
 const agencyDecisions = new Set(["verify", "reject"]);
 
 export async function decideAgency(agencyId: string, form: FormData): Promise<ActionAnswer> {

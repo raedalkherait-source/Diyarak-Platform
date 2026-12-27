@@ -939,9 +939,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 34");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 35");
 
-                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 7");
+                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 8");
                         });
                 });
 
@@ -1554,6 +1554,52 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                             t.HasCheckConstraint("ck_market_saved_searches_name_length", "char_length(name) BETWEEN 1 AND 80");
 
                             t.HasCheckConstraint("ck_market_saved_searches_query_length", "char_length(query) <= 1000");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketSupportMessageRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contact")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contact");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<int>("Topic")
+                        .HasColumnType("integer")
+                        .HasColumnName("topic");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_support_messages");
+
+                    b.HasIndex("Contact")
+                        .HasDatabaseName("ix_market_support_messages_contact");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_market_support_messages_created_at");
+
+                    b.ToTable("support_messages", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_support_messages_lengths", "char_length(name) BETWEEN 1 AND 100 AND char_length(contact) BETWEEN 1 AND 100 AND char_length(text) BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("ck_market_support_messages_topic", "topic BETWEEN 1 AND 5");
                         });
                 });
 

@@ -25,7 +25,7 @@ const holder = globalThis as typeof globalThis & { [key: symbol]: Kept | undefin
 const kept = (holder[Symbol.for("diyarak.pageErrors")] ??= { byKind: new Map(), minute: 0, inMinute: 0 });
 
 const segments = new Set(
-  "admin agencies agency compare contact contractor contractors estimator faq favorites import listings log login moderators mortgage my new prices privacy projects reports reviews search searches settings terms tools".split(" "),
+  "admin agencies agency compare contact contractor contractors estimator faq favorites import listings log login messages moderators mortgage my new prices privacy projects reports reviews search searches settings terms tools".split(" "),
 );
 
 /** "/listings/[id]" for the address of a listing, and null when we have no such page. */

@@ -47,13 +47,13 @@ beforeEach(() => {
 });
 
 describe("the review panel", () => {
-  it("makes its twelve API calls at once", async () => {
+  it("makes its thirteen API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(12);
-    expect(mostInFlight).toBe(12);
+    expect(calls).toHaveLength(13);
+    expect(mostInFlight).toBe(13);
   });
 
   it("does not say that nothing waits when a list could not be loaded (ADR-0201)", async () => {

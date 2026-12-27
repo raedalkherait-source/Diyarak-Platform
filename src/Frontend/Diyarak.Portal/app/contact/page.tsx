@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactForm } from "@/components/ContactForm";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript, supportWhatsAppDisplay, supportWhatsAppHref } from "@/lib/site";
 
@@ -55,35 +56,5 @@ export default function ContactPage() {
         <ContactForm />
       </section>
     </div>
-  );
-}
-
-function ContactForm() {
-  return (
-    <form className="contact-form" action="mailto:support@diyarak.app" method="post" encType="text/plain">
-      <label className="field">
-        الاسم
-        <input type="text" name="name" autoComplete="name" enterKeyHint="next" required maxLength={100} />
-      </label>
-      <label className="field">
-        البريد الإلكتروني أو رقم الهاتف
-        <input type="text" name="contact" autoComplete="email" enterKeyHint="next" autoCapitalize="off" spellCheck={false} required maxLength={100} />
-      </label>
-      <label className="field">
-        الموضوع
-        <select name="subject">
-          <option value="inquiry">استفسار عام</option>
-          <option value="support">دعم فني</option>
-          <option value="suggestion">اقتراح</option>
-          <option value="complaint">شكوى</option>
-          <option value="advertising">إعلان أو شراكة</option>
-        </select>
-      </label>
-      <label className="field">
-        الرسالة
-        <textarea name="message" rows={5} enterKeyHint="send" required maxLength={2000} />
-      </label>
-      <button type="submit" className="button">إرسال</button>
-    </form>
   );
 }

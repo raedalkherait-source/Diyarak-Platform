@@ -120,6 +120,7 @@ public sealed class ClientRateLimitingServiceCollectionExtensionsTests
         Assert.Equal(
             [
                 ("contact", "Contact", new ClientLimit(150, 30, 900)),
+                ("message", "Message", new ClientLimit(20, 10, 3600)),
                 ("otp", "Otp", new ClientLimit(30, 30, 900)),
                 ("otp-verify", "OtpVerify", new ClientLimit(90, 90, 900)),
                 ("photo", "Photo", new ClientLimit(3000, 600, 60)),

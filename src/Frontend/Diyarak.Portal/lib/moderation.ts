@@ -77,6 +77,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   contractorKeptSuspended: "إبقاء ملف مقاول موقوفاً",
   contractorReinstated: "إعادة نشر ملف مقاول",
   contractorReportsDismissed: "رفض بلاغات ملف مقاول",
+  supportMessageClosed: "إغلاق رسالة",
   listingChangesAccepted: "قبول تعديلات إعلان",
   agencyApproved: "الموافقة على اسم مكتب",
   agencySuspended: "إيقاف مكتب",
@@ -85,7 +86,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   agencyReportsDismissed: "رفض بلاغات مكتب",
 };
 
-export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator" | "project" | "contractor";
+export type ModerationLogSubjectType = "listing" | "agency" | "paymentOrder" | "review" | "moderator" | "project" | "contractor" | "supportMessage";
 
 /** Where a log entry's subject can be opened; payments have no public page and removed reviews are gone. */
 export function moderationLogSubjectHref(subjectType: string, subjectId: string): string | null {
@@ -104,6 +105,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
   moderator: "المشرف",
   project: "المشروع",
   contractor: "المقاول",
+  supportMessage: "رسالة من صفحة التواصل",
 };
 
 const detailLabels: Record<string, string> = {
