@@ -246,6 +246,9 @@ img { max-width: 100%; display: block; }
 
 .search-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; padding-top: 24px; padding-bottom: 48px; align-items: start; }
 .filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; position: sticky; top: 80px; }
+.filters-actions { display: grid; gap: 8px; }
+/* The path stands above both columns. In one of them it would push the results out of theirs. */
+.search-layout > .breadcrumbs { grid-column: 1 / -1; padding-top: 0; }
 .filters h2 { margin: 0; font-size: 1.1rem; }
 .filters .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
@@ -303,7 +306,14 @@ img { max-width: 100%; display: block; }
 @media (min-width: 901px) {
   .filters-disclosure > summary { display: none; }
   .filters-disclosure { position: sticky; top: 80px; }
-  .filters { position: static; }
+  /* Its last buttons stay on the screen, however many fields there are (ADR-0188). */
+  .filters { position: static; max-height: calc(100vh - 150px); overflow-y: auto; }
+  .filters-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+  .filters-actions .button { padding-right: 8px; padding-left: 8px; }
+}
+/* Open before the script has run. A browser that does not know this waits for the script. */
+@media (min-width: 901px) {
+  .filters-disclosure::details-content { content-visibility: visible; }
 }
 
 .mobile-only { display: none; }
@@ -508,6 +518,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 
 /* Compare */
 .compare-toggle { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 0.85rem; cursor: pointer; color: var(--text); }
+.favorite-wrap + .compare-toggle, .favorite-button + .compare-toggle { margin-right: 8px; }
 .compare-toggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .compare-full { margin: 6px 0 0; }
 .compare-failed { margin-bottom: 16px; }
@@ -886,6 +897,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mobile-nav-cta { color: var(--brand); }
 .mobile-nav-divider { border: none; border-top: 1px solid var(--line); margin: 8px 0; }
 .desktop-only { display: inline-flex; }
+@media (min-width: 901px) {
+  aside.desktop-only { display: block; position: sticky; top: 80px; }
+  .search-card { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .search-layout > .skeleton-page { grid-column: 2; }
+}
 @media (max-width: 768px) {
   .nav { display: none; }
   .desktop-only { display: none; }

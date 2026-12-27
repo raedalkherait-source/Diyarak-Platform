@@ -3,9 +3,9 @@ const { test, expect, signIn, mismatch } = require("./helpers.cjs");
 const open = ["/", "/search", "/prices", "/projects", "/contractors", "/tools", "/tools/estimator", "/tools/mortgage", "/compare", "/faq", "/privacy", "/contact", "/login"];
 const own = ["/my", "/my/new", "/my/agency", "/my/contractor", "/my/favorites", "/my/import", "/my/projects", "/my/searches", "/my/settings"];
 
-/** Each page opens without an error, has one title, and is no wider than a small phone. */
-async function check(page, paths) {
-  await page.setViewportSize({ width: 320, height: 640 });
+/** Each page opens without an error, has one title, and is no wider than the screen. */
+async function check(page, paths, width = 320) {
+  await page.setViewportSize({ width, height: 640 });
   const refused = [];
   let opened = [];
   const differ = new Set();
@@ -19,7 +19,7 @@ async function check(page, paths) {
     await expect.soft(page.locator("h1"), path).toHaveCount(1);
     // The content arrives hidden, and has no width until it is shown.
     await expect(page.locator("h1").first(), path).toBeVisible();
-    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `width of ${path}`).toBeLessThanOrEqual(320);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `width of ${path}`).toBeLessThanOrEqual(width);
   }
   expect(refused).toEqual([]);
 
@@ -39,4 +39,10 @@ test("the public pages open and fit a small phone", ({ page }) => check(page, op
 test("the pages of an account open and fit a small phone", async ({ page }) => {
   await signIn(page);
   await check(page, own);
+});
+
+// Just wide enough for two columns, where they are the narrowest.
+test("the pages fit a tablet", async ({ page }) => {
+  await signIn(page);
+  await check(page, [...open.filter((path) => path !== "/login"), ...own], 910);
 });

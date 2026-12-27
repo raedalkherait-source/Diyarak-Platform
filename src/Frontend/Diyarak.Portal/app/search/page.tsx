@@ -152,8 +152,10 @@ export default async function SearchPage({ searchParams }: Props) {
             ))}
           </select>
         </label>
-        <button className="button" type="submit">تطبيق</button>
-        <Link className="button secondary" href="/search">مسح الفلاتر</Link>
+        <div className="filters-actions">
+          <button className="button" type="submit">تطبيق</button>
+          <Link className="button secondary" href="/search">مسح الفلاتر</Link>
+        </div>
       </form>
       </FiltersDisclosure>
 
