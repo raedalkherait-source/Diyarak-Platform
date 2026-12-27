@@ -34,8 +34,13 @@ test("on a wide screen the results stand beside the filters, and the contact bes
   expect(Math.abs(results.top - filters.top)).toBeLessThan(40);
   await expect(page.locator(".card").first()).toBeInViewport();
   // The last field can be reached, and is not hidden by the buttons.
-  await page.locator("[name=sort]").focus();
-  expect((await box(page.locator("[name=sort]"))).bottom).toBeLessThan((await box(apply)).top);
+  // The page's script opens the filters. A field focused before that may stay out of view.
+  await expect(page.locator(".filters-disclosure")).toHaveAttribute("open");
+  await expect(async () => {
+    await page.locator("[name=sort]").blur();
+    await page.locator("[name=sort]").focus();
+    expect((await box(page.locator("[name=sort]"))).bottom).toBeLessThan((await box(apply)).top);
+  }).toPass({ timeout: 10_000 });
 
   await page.goto(`/listings/${id}`);
   const contact = await box(page.locator("aside .panel"));
