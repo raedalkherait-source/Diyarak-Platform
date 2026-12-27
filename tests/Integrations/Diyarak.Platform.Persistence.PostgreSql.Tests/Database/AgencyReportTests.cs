@@ -36,6 +36,8 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
         agency.Verify(DateTimeOffset.UtcNow);
         Assert.True(await agencies.TryAddAsync(agency));
         (Guid id, Guid owner) = (agency.Id, agency.OwnerUserId);
+        IAgencyNameQuery names = services.GetRequiredService<IAgencyNameQuery>();
+        Assert.Contains(new NamedAgency(id, "مكتب", "حلب", AgencyVerificationStatus.Verified, false), await names.ListAsync(verifiedOnly: true));
         OffPlanProject project = await AddPublishedProjectAsync(projects, id);
 
         Assert.Equal(AgencyErrors.NotSuspended, (await request.ExecuteAsync(owner)).Error);
@@ -52,6 +54,8 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
         Assert.Equal("الاسم لغيرك", Assert.Single(await FindAsync(AgencyModerationFilter.Suspended)).Agency.SuspensionReason);
 
         // Visitors see neither the agency nor its projects, and nobody rates or reports it.
+        Assert.DoesNotContain(await names.ListAsync(verifiedOnly: true), item => item.Id == id);
+        Assert.Contains(await names.ListAsync(verifiedOnly: false), item => item.Id == id && item.IsSuspended);
         Assert.False(await IsListedAsync());
         Assert.Empty(await agencies.FindByOwnersAsync([owner]));
         Assert.Equal(OffPlanProjectErrors.NotFound, (await publicProject.ExecuteAsync(project.Id)).Error);

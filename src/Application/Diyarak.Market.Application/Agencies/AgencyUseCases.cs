@@ -40,6 +40,9 @@ public static class AgencyErrors
     public static Error NotSuspended { get; } =
         Error.Conflict("market.agency.not_suspended", "Moderators did not take the agency down.");
 
+    public static Error NameTaken { get; } =
+        Error.Conflict("market.agency.name_taken", "A verified agency has this name.");
+
     public static Error InvalidTransition { get; } =
         Error.Conflict("market.agency.invalid_transition", "This verification step is not possible in the agency's current state.");
 }
@@ -47,7 +50,7 @@ public static class AgencyErrors
 public sealed record SaveAgencyCommand(string Name, string? Description, string? Governorate, string City, long? ExpectedVersion);
 
 /// <summary>Creates the actor's agency, or updates it when <see cref="SaveAgencyCommand.ExpectedVersion"/> is given.</summary>
-public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IMarketTransactionRunner transactionRunner)
+public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IAgencyNameQuery names, IMarketTransactionRunner transactionRunner)
 {
     public async Task<Result<Agency>> ExecuteAsync(Guid actorUserId, SaveAgencyCommand command, CancellationToken cancellationToken = default)
     {
@@ -72,6 +75,9 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IMarketTrans
                             return Result.Failure<Agency>(AgencyErrors.NotFound);
 
                         Agency created = Agency.Create(Guid.NewGuid(), actorUserId, command.Name, command.Description, command.Governorate, command.City);
+                        if (await IsTakenAsync(created, token))
+                            return Result.Failure<Agency>(AgencyErrors.NameTaken);
+
                         return await agencies.TryAddAsync(created, token)
                             ? Result.Success(created)
                             : Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
@@ -80,7 +86,12 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IMarketTrans
                     if (command.ExpectedVersion != existing.Version)
                         return Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
 
+                    string previousKey = AgencyName.Key(existing.Name);
                     existing.UpdateProfile(command.Name, command.Description, command.Governorate, command.City);
+
+                    // An agency that has the name already can still correct its other details.
+                    if (AgencyName.Key(existing.Name) != previousKey && await IsTakenAsync(existing, token))
+                        return Result.Failure<Agency>(AgencyErrors.NameTaken);
                 }
                 catch (ArgumentException)
                 {
@@ -92,6 +103,14 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IMarketTrans
                     : Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
             },
             cancellationToken);
+    }
+
+    /// <summary>Whether a verified agency has the name, in any spelling (ADR-0197).</summary>
+    private async Task<bool> IsTakenAsync(Agency agency, CancellationToken cancellationToken)
+    {
+        string key = AgencyName.Key(agency.Name);
+        return key.Length > 0 && (await names.ListAsync(verifiedOnly: true, cancellationToken))
+            .Any(other => other.Id != agency.Id && AgencyName.Key(other.Name) == key);
     }
 }
 

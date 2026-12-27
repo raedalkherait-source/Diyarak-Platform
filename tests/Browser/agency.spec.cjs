@@ -63,7 +63,6 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await expect(newPackage.locator(".form-error")).toContainText("أُضيفت هذه الباقة");
   await moderator.reload();
   await expect(moderator.locator("li.moderation-item")).toHaveCount(1);
-  await moderator.context().close();
 
   await page.goto("/my/agency");
   await expect(page.getByText("سبب الرفض: السجل غير واضح")).toBeVisible();
@@ -85,4 +84,42 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await page.waitForURL("**/my/projects?notice=created");
   await expect(page.locator(".my-list > li")).toHaveCount(1);
   await expect(page.locator(".my-list h2")).toHaveText("برج التجربة الثاني");
+
+  // Another agency has the same name. The moderator sees both, and verifies the first (ADR-0197).
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other);
+  await other.goto("/my/agency");
+  const copy = other.locator("form", { has: other.locator("[name=city]") });
+  await ready(copy);
+  await copy.locator("[name=name]").fill(`شركة التجربه ${phone.slice(-7)} للعقارات`);
+  await copy.locator("[name=city]").fill("حمص");
+  await copy.locator("button[type=submit]").click();
+  await expect(other.getByText("تم حفظ", { exact: false })).toBeVisible();
+
+  await page.goto("/my/agency");
+  await ready(request);
+  await request.locator("[name=registrationNumber]").fill("TEST-77");
+  await request.locator("button[type=submit]").click();
+  await expect(request).toHaveCount(0);
+  await moderator.goto("/admin");
+  await expect(item.locator(".warning")).toContainText("الاسم نفسه لدى مكاتب أخرى (1)");
+  await ready(item.locator("form").first());
+  await item.getByRole("button", { name: "توثيق" }).click();
+  await expect(item).toHaveCount(0);
+
+  // From now on nobody else can take the name; what was typed stays in the form.
+  await ready(copy);
+  await copy.locator("[name=name]").fill(`مكتب ${phone.slice(-7)}`);
+  const saved = other.waitForResponse((response) => response.request().method() === "POST");
+  await copy.locator("button[type=submit]").click();
+  await (await saved).finished();
+  await other.reload();
+  await expect(copy.locator("[name=name]")).toHaveValue(`مكتب ${phone.slice(-7)}`);
+  await ready(copy);
+  await copy.locator("[name=name]").fill(`التجربة ${phone.slice(-7)}`);
+  await copy.locator("button[type=submit]").click();
+  await expect(copy.getByText("هذا اسم مكتب موثّق")).toBeVisible();
+  await expect(copy.locator("[name=name]")).toHaveValue(`التجربة ${phone.slice(-7)}`);
+  await other.context().close();
+  await moderator.context().close();
 });

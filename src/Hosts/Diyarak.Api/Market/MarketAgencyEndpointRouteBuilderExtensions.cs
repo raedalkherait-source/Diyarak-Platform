@@ -117,11 +117,13 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             result.Value.HasMore));
     }
 
-    internal static async Task<IResult> ListPendingAsync(IAgencyRepository agencies, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> ListPendingAsync(IAgencyRepository agencies, FindAgencyNamesakesUseCase namesakes, HttpContext http, CancellationToken token)
     {
         IReadOnlyList<Agency> pending = await agencies.ListByStatusAsync(AgencyVerificationStatus.Pending, 100, token);
         http.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new PendingAgenciesResponse([.. pending.Select(ToOwnerResponse)]));
+        return Results.Ok(new PendingAgenciesResponse(
+            [.. pending.Select(ToOwnerResponse)],
+            ToResponse(await namesakes.ExecuteAsync(pending, token))));
     }
 
     internal static async Task<IResult> DecideAsync(string agencyId, AgencyVerificationDecision decision, string? note, IAuthenticatedActorAccessor actor, DecideAgencyVerificationUseCase useCase, HttpContext http, CancellationToken token)
@@ -204,7 +206,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
-    internal static async Task<IResult> GetForModerationAsync(string agencyId, GetAgencyForModerationUseCase useCase, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> GetForModerationAsync(string agencyId, GetAgencyForModerationUseCase useCase, FindAgencyNamesakesUseCase namesakes, HttpContext http, CancellationToken token)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!Guid.TryParse(agencyId, out Guid parsed))
@@ -212,9 +214,18 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
 
         Result<AgencyForModeration> result = await useCase.ExecuteAsync(parsed, token);
         return result.IsSuccess
-            ? Results.Ok(ToModerationResponse(result.Value))
+            ? Results.Ok(ToModerationResponse(result.Value) with
+            {
+                Namesakes = ToResponse(await namesakes.ExecuteAsync([result.Value.Agency], token)).GetValueOrDefault(parsed, []),
+            })
             : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
+
+    internal static Dictionary<Guid, IReadOnlyList<NamesakeResponse>> ToResponse(IReadOnlyDictionary<Guid, IReadOnlyList<NamedAgency>> namesakes) =>
+        namesakes.ToDictionary(
+            entry => entry.Key,
+            entry => (IReadOnlyList<NamesakeResponse>)[.. entry.Value.Select(agency =>
+                new NamesakeResponse(agency.Id, agency.Name, agency.City, agency.Status.ToString(), agency.IsSuspended))]);
 
     private static ModerationAgencyResponse ToModerationResponse(AgencyForModeration item) =>
         new(
@@ -267,7 +278,12 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string? SuspensionReason,
         DateTimeOffset? ReviewRequestedAt);
 
-    internal sealed record PendingAgenciesResponse(IReadOnlyList<OwnerAgencyResponse> Items);
+    internal sealed record PendingAgenciesResponse(
+        IReadOnlyList<OwnerAgencyResponse> Items,
+        IReadOnlyDictionary<Guid, IReadOnlyList<NamesakeResponse>> Namesakes);
+
+    /// <summary>Another agency with the same name, for moderators (ADR-0197).</summary>
+    internal sealed record NamesakeResponse(Guid AgencyId, string Name, string City, string VerificationStatus, bool Suspended);
 
     /// <summary>The moderators' view: the owner's phone and the package that sets the listing quota.</summary>
     internal sealed record ModerationAgencyResponse(
@@ -280,7 +296,11 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         DateTimeOffset? VerifiedAt,
         string? SuspensionReason,
         string? OwnerPhoneNumber,
-        PackageResponse? ActivePackage);
+        PackageResponse? ActivePackage)
+    {
+        /// <summary>Other agencies with the same name; only for a single agency.</summary>
+        public IReadOnlyList<NamesakeResponse>? Namesakes { get; init; }
+    }
 
     internal sealed record ModerationAgenciesResponse(IReadOnlyList<ModerationAgencyResponse> Items, int Page, bool HasMore);
 

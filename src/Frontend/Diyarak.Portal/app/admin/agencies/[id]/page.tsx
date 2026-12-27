@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/ActionForm";
+import { AgencyNamesakes } from "@/components/AgencyNamesakes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -74,6 +75,8 @@ export default async function AgencyPackagesPage({ params }: Props) {
               </ActionForm>
             </details>
           )}
+
+          <AgencyNamesakes agencies={agency.value.namesakes} />
 
           <section className="panel agency-quota">
             <h2>الحصة الحالية</h2>

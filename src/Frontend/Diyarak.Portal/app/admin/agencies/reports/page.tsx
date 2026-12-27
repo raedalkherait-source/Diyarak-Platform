@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { moderateAgency } from "../../actions";
 import { ActionForm } from "@/components/ActionForm";
+import { AgencyNamesakes } from "@/components/AgencyNamesakes";
+import type { AgencyNamesake } from "@/lib/agency";
 import { governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { agencyReportReasonLabels } from "@/lib/moderation";
@@ -21,11 +23,11 @@ interface ModerationAgency {
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
 
-type Agencies = { items: ModerationAgency[]; hasMore: boolean };
+type Agencies = { items: ModerationAgency[]; hasMore: boolean; namesakes: Record<string, AgencyNamesake[]> };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
-function AgencyItem({ agency }: { agency: ModerationAgency }) {
+function AgencyItem({ agency, namesakes }: { agency: ModerationAgency; namesakes: AgencyNamesake[] | undefined }) {
   const decide = moderateAgency.bind(null, agency.agencyId);
   return (
     <li className="panel moderation-item">
@@ -35,6 +37,7 @@ function AgencyItem({ agency }: { agency: ModerationAgency }) {
           {[agency.city, label(governorateLabels, agency.governorate)].filter(Boolean).join("، ")}
           {" · "}<Link href={`/admin/agencies/${agency.agencyId}`}>المالك والباقات</Link>
         </p>
+        <AgencyNamesakes agencies={namesakes} />
         {agency.suspensionReason ? <p className="warning">السبب: {agency.suspensionReason}</p> : null}
         {agency.reviewRequestedAt ? (
           <p><strong>طلب المكتب المراجعة</strong> · <time dateTime={agency.reviewRequestedAt}>{dateFormat.format(new Date(agency.reviewRequestedAt))}</time></p>
@@ -98,7 +101,7 @@ function AgencySection({ id, title, agencies }: { id: string; title: string; age
     <section aria-labelledby={id}>
       <h2 id={id}>{title} ({agencies.items.length}{agencies.hasMore ? "+" : ""})</h2>
       <ul className="my-list" role="list">
-        {agencies.items.map((agency) => <AgencyItem key={agency.agencyId} agency={agency} />)}
+        {agencies.items.map((agency) => <AgencyItem key={agency.agencyId} agency={agency} namesakes={agencies.namesakes[agency.agencyId]} />)}
       </ul>
     </section>
   );

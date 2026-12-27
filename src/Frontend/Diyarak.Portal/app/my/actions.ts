@@ -210,6 +210,7 @@ export interface AgencyFormState {
 const agencyMessages: Record<string, string> = {
   "market.agency.invalid_request": "تحقق من البيانات: الاسم بين 2 و 80 حرفاً والمدينة إلزامية.",
   "market.agency.concurrent_modification": "تغيّرت بيانات المكتب في مكان آخر. حدّث الصفحة وحاول مجدداً.",
+  "market.agency.name_taken": "هذا اسم مكتب موثّق. أضف إلى الاسم ما يميّز مكتبك، مثل اسم الحي أو المدينة.",
   "market.agency.invalid_transition": "لا يمكن تقديم طلب توثيق الآن.",
 };
 
