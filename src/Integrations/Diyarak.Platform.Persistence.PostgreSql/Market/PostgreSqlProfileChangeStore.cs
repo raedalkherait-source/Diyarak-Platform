@@ -38,6 +38,17 @@ internal sealed class PostgreSqlProfileChangeStore(PlatformDbContext context) : 
                     .SetProperty(project => project.Version, project => project.Version + 1),
                 cancellationToken);
 
+    public Task NoteContractorPhotosAsync(Guid contractorId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        context.MarketContractors
+            .Where(contractor => contractor.Id == contractorId && contractor.WasPublished && contractor.SuspensionReason == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(contractor => contractor.ChangedWhat, contractor => (contractor.ChangedWhat ?? 0) | (int)ProfileChange.Photos)
+                    .SetProperty(contractor => contractor.ChangedFirstAt, contractor => contractor.ChangedFirstAt ?? at)
+                    .SetProperty(contractor => contractor.ChangedLastAt, at)
+                    .SetProperty(contractor => contractor.Version, contractor => contractor.Version + 1),
+                cancellationToken);
+
     public Task<bool> HasAnyAsync(ModerationLogSubject subject, Guid id, CancellationToken cancellationToken = default) =>
         subject == ModerationLogSubject.Project
             ? context.MarketOffPlanProjects.AnyAsync(project => project.Id == id && project.ChangedWhat != null, cancellationToken)

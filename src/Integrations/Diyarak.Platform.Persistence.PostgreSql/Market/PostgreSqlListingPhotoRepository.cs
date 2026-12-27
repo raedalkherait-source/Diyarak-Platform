@@ -17,6 +17,10 @@ internal sealed class PostgreSqlListingPhotoRepository(PlatformDbContext context
 internal sealed class PostgreSqlProjectPhotoRepository(PlatformDbContext context)
     : PostgreSqlPhotoRepository<MarketProjectPhotoRecord>(context), IProjectPhotoRepository;
 
+/// <summary>The photos of contractors' work, in a table of their own (ADR-0215).</summary>
+internal sealed class PostgreSqlContractorPhotoRepository(PlatformDbContext context)
+    : PostgreSqlPhotoRepository<MarketContractorPhotoRecord>(context), IContractorPhotoRepository;
+
 internal abstract class PostgreSqlPhotoRepository<TRecord>
     : IListingPhotoRepository
     where TRecord : MarketPhotoRecord, new()

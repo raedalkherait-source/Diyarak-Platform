@@ -228,6 +228,7 @@ public sealed record ExportedReview(
 /// <param name="Phone">The contact number shown on the profile.</param>
 /// <param name="IsPublished">Whether the profile is public.</param>
 /// <param name="CreatedAt">When the profile was created.</param>
+/// <param name="Photos">The photos of the contractor's work, without their files.</param>
 public sealed record ExportedContractor(
     Guid Id,
     string Name,
@@ -237,7 +238,8 @@ public sealed record ExportedContractor(
     ContractorSpecialty Specialty,
     string Phone,
     bool IsPublished,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<ExportedPhoto> Photos);
 
 /// <param name="Id">The agency's identifier.</param>
 /// <param name="Name">The agency's name.</param>

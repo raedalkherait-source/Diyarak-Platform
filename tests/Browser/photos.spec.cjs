@@ -35,6 +35,31 @@ test("five photos arrive once and in order, although the connection is lost on t
   expect(shown.map((src) => sent.findIndex((id) => src.includes(id)))).toEqual([0, 1, 2, 3, 4]);
 });
 
+test("an upload goes on when the connection comes back at the very moment it stops", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "عودة سريعة");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const buffer = await page.screenshot({ type: "jpeg" });
+  let lost = 0;
+  await page.route("**/photos/upload", (route) => (lost === 3 ? route.fallback() : ((lost += 1), route.abort())));
+  // Back online as soon as the notice is on the page, before the page can have begun to wait for it.
+  await page.evaluate(() => {
+    let online = false;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector(".upload-stopped")) return;
+      observer.disconnect();
+      online = true;
+      window.dispatchEvent(new Event("online"));
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.setInputFiles("input[type=file]", { name: "1.jpg", mimeType: "image/jpeg", buffer });
+  await expect(page.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+  expect(lost).toBe(3);
+});
+
 test("an upload goes on when its page is left, and does not bring people back", async ({ page }) => {
   await signIn(page);
   await openNewListing(page);

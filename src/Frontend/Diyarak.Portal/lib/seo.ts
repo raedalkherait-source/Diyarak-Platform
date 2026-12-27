@@ -1,3 +1,4 @@
+import type { PhotoOwner } from "@/lib/photoOrder";
 import type { Metadata } from "next";
 import { siteUrl } from "./site";
 import type { PublicListing } from "./types";
@@ -85,8 +86,8 @@ export function linkPreviewPhoto(listing: PublicListing): string | null {
   return coverPreview(listing.listingId, listing.photos, "listings");
 }
 
-/** The same for a listing or a project (ADR-0209). */
-export function coverPreview(id: string, photos: { photoId: string }[], owner: "listings" | "projects"): string | null {
+/** The same for a listing, a project or a contractor (ADR-0209, ADR-0215). */
+export function coverPreview(id: string, photos: { photoId: string }[], owner: PhotoOwner): string | null {
   const cover = photos[0];
   return cover ? `${photoSrc(id, cover.photoId, owner)}?w=${linkPreviewPhotoWidth}` : null;
 }

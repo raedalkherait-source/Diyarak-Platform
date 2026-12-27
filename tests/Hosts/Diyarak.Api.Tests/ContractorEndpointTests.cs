@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
@@ -340,6 +343,83 @@ public sealed class ContractorEndpointTests
         Assert.False(body.RootElement.GetProperty("isPublished").GetBoolean());
     }
 
+    [Fact]
+    public async Task Photos_of_the_work_are_the_owners_until_the_profile_is_public()
+    {
+        using var factory = new TestApiFactory();
+        Contractor contractor = factory.SeedContractor(UserId);
+        var strangerId = Guid.NewGuid();
+        factory.SeedContractor(strangerId);
+        using HttpClient owner = factory.ClientFor(UserId);
+        using HttpClient stranger = factory.ClientFor(strangerId);
+        using HttpClient visitor = factory.CreateClient();
+        string photos = $"/api/market/contractor/{contractor.Id}/photos";
+        var id = Guid.NewGuid();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostAsync(photos, Png())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync(photos, Png())).StatusCode);
+
+        HttpResponseMessage added = await owner.PostAsync($"{photos}?photoId={id}", Png());
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        Assert.Equal($"{photos}/{id}/content", added.Headers.Location?.ToString());
+        Guid second = (await (await owner.PostAsync(photos, Png())).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photoId").GetGuid();
+
+        foreach (HttpClient other in new[] { stranger, visitor })
+        {
+            HttpStatusCode refused = other == visitor ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound;
+            Assert.Equal(refused, (await other.GetAsync(photos)).StatusCode);
+            Assert.Equal(refused, (await other.GetAsync($"{photos}/{id}/content")).StatusCode);
+            Assert.Equal(refused, (await other.DeleteAsync($"{photos}/{id}")).StatusCode);
+            Assert.Equal(refused, (await other.PutAsJsonAsync($"{photos}/order", new { photoIds = new[] { second, id } })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"/api/moderation/contractors/{contractor.Id}/photos/{id}/content")).StatusCode);
+        Assert.Equal("image/png", (await owner.GetAsync($"{photos}/{id}/content")).Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsJsonAsync($"{photos}/order", new { photoIds = new[] { second, id } })).StatusCode);
+
+        string open = $"/api/market/public/contractors/{contractor.Id}/photos/{id}";
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(open)).StatusCode);
+        contractor.Publish();
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(open)).StatusCode);
+        JsonElement body = await visitor.GetFromJsonAsync<JsonElement>($"/api/market/public/contractors/{contractor.Id}");
+        Assert.Equal([second, id], body.GetProperty("photos").EnumerateArray().Select(photo => photo.GetProperty("photoId").GetGuid()));
+        Assert.Equal(open, body.GetProperty("photos")[1].GetProperty("url").GetString());
+        JsonElement list = await visitor.GetFromJsonAsync<JsonElement>("/api/market/public/contractors");
+        Assert.Equal(second, list.GetProperty("items")[0].GetProperty("photos")[0].GetProperty("photoId").GetGuid());
+
+        contractor.Unpublish();
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(open)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"{photos}/{second}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync($"{photos}/{second}")).StatusCode);
+    }
+
+    private static ByteArrayContent Png()
+    {
+        var content = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        return content;
+    }
+
+    private sealed class PhotoFiles : IListingPhotoStorage
+    {
+        private readonly ConcurrentDictionary<string, byte[]> _files = new();
+
+        public Task SaveAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken = default)
+        {
+            _files[key] = content.ToArray();
+            return Task.CompletedTask;
+        }
+
+        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new MemoryStream(content) : null);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+        {
+            _files.TryRemove(key, out _);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class TestApiFactory : TestApiFactoryBase
     {
         private readonly InMemoryContractorRepository _contractors = new();
@@ -377,6 +457,12 @@ public sealed class ContractorEndpointTests
         {
             services.RemoveAll<IContractorRepository>();
             services.AddSingleton<IContractorRepository>(_contractors);
+            services.RemoveAll<IContractorPhotoRepository>();
+            services.AddSingleton<IContractorPhotoRepository>(new ListingPhotoEndpointTests.InMemoryListingPhotoRepository());
+            services.RemoveAll<IListingPhotoStorage>();
+            services.AddSingleton<IListingPhotoStorage>(new PhotoFiles());
+            services.RemoveAll<IMarketTransactionRunner>();
+            services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
             services.RemoveAll<IPublisherPhoneLookup>();
             services.AddSingleton<IPublisherPhoneLookup>(new Phones());
             services.RemoveAll<IPhoneCodes>();
@@ -433,7 +519,7 @@ public sealed class ContractorEndpointTests
 
         public bool ChangedByAnotherRequest { get; set; }
 
-        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
-            Task.FromResult(!ChangedByAnotherRequest && Items.Remove(id));
+        public Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>?>(!ChangedByAnotherRequest && Items.Remove(id) ? [] : null);
     }
 }

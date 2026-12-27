@@ -23,6 +23,8 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         endpoints.MapPost("/api/market/contractor/{contractorId}/phone-confirmation", ConfirmPhoneAsync).RequireMappedUserManagement().RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpVerifyPolicy).WithTags("Contractors").WithSummary("Confirm the number on my profile with the code").WithName("ConfirmContractorPhone");
         endpoints.MapDelete("/api/market/contractor/{contractorId}", DeleteAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Delete a contractor profile").WithName("DeleteContractor");
 
+        endpoints.MapMarketContractorPhotoEndpoints();
+
         return endpoints;
     }
 
@@ -194,15 +196,16 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         return Results.NoContent();
     }
 
-    private static object ToPublicResponse(Contractor c) => new
+    private static object ToPublicResponse(PublicContractorItem item) => new
     {
-        id = c.Id,
-        name = c.Name,
-        description = c.Description,
-        governorate = c.Governorate,
-        district = c.District,
-        specialty = c.Specialty.ToString(),
-        phone = c.Phone,
+        id = item.Contractor.Id,
+        name = item.Contractor.Name,
+        description = item.Contractor.Description,
+        governorate = item.Contractor.Governorate,
+        district = item.Contractor.District,
+        specialty = item.Contractor.Specialty.ToString(),
+        phone = item.Contractor.Phone,
+        photos = item.Photos.Select(MarketContractorPhotoEndpoints.ToPublicResponse),
     };
 
     private static async Task<object> ToManagementResponseAsync(

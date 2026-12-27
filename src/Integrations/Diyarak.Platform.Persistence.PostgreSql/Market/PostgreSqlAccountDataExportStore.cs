@@ -66,6 +66,12 @@ internal sealed class PostgreSqlAccountDataExportStore
             .Where(contractor => contractor.OwnerUserId == userId)
             .OrderBy(contractor => contractor.CreatedAt)
             .ToListAsync(cancellationToken);
+        List<Guid> contractorIds = [.. contractors.Select(contractor => contractor.Id)];
+        ILookup<Guid, MarketContractorPhotoRecord> contractorPhotos = (await _context.MarketContractorPhotos.AsNoTracking()
+                .Where(photo => contractorIds.Contains(photo.ListingId))
+                .OrderBy(photo => photo.Position)
+                .ToListAsync(cancellationToken))
+            .ToLookup(photo => photo.ListingId);
 
         List<MarketPaymentOrderRecord> paymentOrders = await _context.MarketPaymentOrders.AsNoTracking()
             .Where(order => order.UserId == userId)
@@ -107,7 +113,8 @@ internal sealed class PostgreSqlAccountDataExportStore
                 (ContractorSpecialty)contractor.Specialty,
                 contractor.Phone,
                 contractor.IsPublished,
-                contractor.CreatedAt))],
+                contractor.CreatedAt,
+                [.. contractorPhotos[contractor.Id].Select(ToExport)]))],
             await ExportAgencyAsync(userId, cancellationToken),
             [.. paymentOrders.Select(order => new ExportedPaymentOrder(
                 order.Id,

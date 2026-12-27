@@ -3,7 +3,7 @@ import { errorMessage } from "@/lib/errors";
 import type { PhotoUploadState } from "@/lib/listingFormStates";
 import { managementFetch } from "@/lib/managementApi";
 
-/** Sends the photo of a form post to the API, for a listing or a project. */
+/** Sends the photo of a form post to the API, for a listing, a project or a contractor. */
 export async function uploadPhoto(apiPath: string, form: FormData): Promise<PhotoUploadState> {
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "اختر صورة." };

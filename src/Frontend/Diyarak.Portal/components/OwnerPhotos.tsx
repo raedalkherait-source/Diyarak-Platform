@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import type { ManagementPhoto } from "@/lib/managementApi";
@@ -11,7 +12,9 @@ const photoNotices: Record<string, string> = {
   "photo-failed": "تعذّر تعديل الصور. حاول مرة أخرى بعد قليل.",
 };
 
-const privatePath = { listings: "/my/photo", projects: "/my/project-photo" };
+const privatePath = { listings: "/my/photo", projects: "/my/project-photo", contractors: "/my/contractor-photo" };
+
+const coverPlace = { listings: "نتائج البحث", projects: "قائمة المشاريع", contractors: "دليل المقاولين" };
 
 interface Props {
   id: string;
@@ -20,19 +23,22 @@ interface Props {
   editable: boolean;
   notice: string | undefined;
   owner?: PhotoOwner;
+  /** What to add, under the title. */
+  children?: ReactNode;
 }
 
-/** The photos of an owner's listing or project: add, delete and order them (ADR-0099, ADR-0209). */
-export function OwnerPhotos({ id, items, editable, notice, owner = "listings" }: Props) {
+/** The photos of an owner's listing, project or contractor profile: add, delete and order them (ADR-0099, ADR-0209, ADR-0215). */
+export function OwnerPhotos({ id, items, editable, notice, owner = "listings", children }: Props) {
   const photosAction = photoFormAction(id, owner);
   const photoNotice = textFor(photoNotices, notice);
   return (
     <section className="panel" id="photos" tabIndex={-1}>
       <ScrollToHash id="photos" />
       <h2>الصور{items ? ` (${items.length})` : null}</h2>
+      {children}
       {photoNotice ? <p className="form-error" role="alert">{photoNotice}</p> : null}
       {items && items.length > 1 && editable ? (
-        <p className="notice">الصورة الأولى هي الغلاف الذي يظهر في {owner === "projects" ? "قائمة المشاريع" : "نتائج البحث"}. غيّر الترتيب بالأزرار تحت كل صورة.</p>
+        <p className="notice">الصورة الأولى هي الغلاف الذي يظهر في {coverPlace[owner]}. غيّر الترتيب بالأزرار تحت كل صورة.</p>
       ) : null}
       {items && items.length > 0 ? (
         <ul className="photo-grid" role="list">

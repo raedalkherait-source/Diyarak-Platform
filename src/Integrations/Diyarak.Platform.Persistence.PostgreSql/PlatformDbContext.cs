@@ -35,6 +35,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketProjectPhotoRecord> MarketProjectPhotos =>
         Set<MarketProjectPhotoRecord>();
 
+    internal DbSet<MarketContractorPhotoRecord> MarketContractorPhotos =>
+        Set<MarketContractorPhotoRecord>();
+
     internal DbSet<MarketPhotoFileDeletionRecord> MarketPhotoFileDeletions =>
         Set<MarketPhotoFileDeletionRecord>();
 
@@ -132,6 +135,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketProjectPhotoRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketContractorPhotoRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketPhotoFileDeletionRecordConfiguration());

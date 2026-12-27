@@ -43,6 +43,11 @@ export function projectPage(projectId: string, notice: string | null = null): st
   return `/my/projects/${projectId}${notice ? `?notice=${notice}` : ""}`;
 }
 
+/** The owner's page of a contractor profile, of which an account has one (ADR-0215). */
+export function contractorPage(_contractorId: string, notice: string | null = null): string {
+  return `/my/contractor${notice ? `?notice=${notice}` : ""}`;
+}
+
 /**
  * Runs one of the listing page's forms (ADR-0100). A fetch post asking for JSON gets the form's state
  * to show, or { location } to load next. A plain post (sent before the page's script was ready) is

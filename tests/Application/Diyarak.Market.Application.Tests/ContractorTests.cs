@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
@@ -190,7 +191,7 @@ public sealed class ContractorTests
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
         var toggleUseCase = Toggle(repo, new AccountPhones());
-        var deleteUseCase = new DeleteContractorUseCase(repo);
+        var deleteUseCase = new DeleteContractorUseCase(repo, new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles()));
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         await toggleUseCase.ExecuteAsync(OwnerUserId, created.Value.Id, 1, true);
@@ -205,7 +206,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var deleteUseCase = new DeleteContractorUseCase(repo);
+        var deleteUseCase = new DeleteContractorUseCase(repo, new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles()));
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         Result deleteResult = await deleteUseCase.ExecuteAsync(OwnerUserId, created.Value.Id);
@@ -222,7 +223,7 @@ public sealed class ContractorTests
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         repo.ChangedByAnotherRequest = true;
 
-        Result deleteResult = await new DeleteContractorUseCase(repo).ExecuteAsync(OwnerUserId, created.Value.Id);
+        Result deleteResult = await new DeleteContractorUseCase(repo, new PhotoFileRemover(new InMemoryPhotoFileDeletions(), new NoPhotoFiles())).ExecuteAsync(OwnerUserId, created.Value.Id);
 
         Assert.Equal(ContractorErrors.ConcurrentModification, deleteResult.Error);
         Assert.Single(repo.Items);
@@ -233,16 +234,16 @@ public sealed class ContractorTests
     {
         var repo = new InMemoryContractorRepo();
         var create = new CreateContractorUseCase(repo, new FakeTimeProvider(DateTimeOffset.UtcNow));
-        var getPublic = new GetPublicContractorUseCase(repo);
+        var getPublic = new GetPublicContractorUseCase(repo, new NoProjectPhotos());
         Contractor contractor = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
 
         Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(contractor.Id)).Error);
 
         contractor.Publish();
-        Result<Contractor> found = await getPublic.ExecuteAsync(contractor.Id);
+        Result<PublicContractorItem> found = await getPublic.ExecuteAsync(contractor.Id);
 
         Assert.True(found.IsSuccess);
-        Assert.Equal(contractor.Id, found.Value.Id);
+        Assert.Equal(contractor.Id, found.Value.Contractor.Id);
         Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(Guid.NewGuid())).Error);
         Assert.Equal(ContractorErrors.NotFound, (await getPublic.ExecuteAsync(Guid.Empty)).Error);
     }
@@ -321,7 +322,7 @@ public sealed class ContractorTests
         /// <summary>When set, the profile behaves as if another request changed it after it was read.</summary>
         public bool ChangedByAnotherRequest { get; set; }
 
-        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
-            Task.FromResult(!ChangedByAnotherRequest && Items.RemoveAll(c => c.Id == id && c.Version == expectedVersion) > 0);
+        public Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<string>?>(!ChangedByAnotherRequest && Items.RemoveAll(c => c.Id == id && c.Version == expectedVersion) > 0 ? [] : null);
     }
 }

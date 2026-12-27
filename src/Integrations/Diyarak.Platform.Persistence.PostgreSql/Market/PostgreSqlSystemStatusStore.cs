@@ -21,7 +21,8 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
         context.MarketPhotoFileDeletions.CountAsync(
             record => record.QueuedAt < queuedBefore &&
                 !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey) &&
-                !context.MarketProjectPhotos.Any(photo => photo.StorageKey == record.StorageKey),
+                !context.MarketProjectPhotos.Any(photo => photo.StorageKey == record.StorageKey) &&
+                !context.MarketContractorPhotos.Any(photo => photo.StorageKey == record.StorageKey),
             cancellationToken);
 
     public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)

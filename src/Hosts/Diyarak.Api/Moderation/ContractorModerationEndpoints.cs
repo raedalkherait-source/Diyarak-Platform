@@ -1,3 +1,4 @@
+using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Contractors;
 
@@ -16,6 +17,7 @@ internal static class ContractorModerationEndpoints
 
     internal static void MapContractorModerationEndpoints(this RouteGroupBuilder group)
     {
+        group.MapGet("/contractors/{contractorId}/photos/{photoId}/content", MarketContractorPhotoEndpoints.GetModeratorContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a contractor in any status").WithName("GetContractorPhotoContentForModeration");
         group.MapGet("/contractors", ListAsync).WithTags("Moderation").WithSummary("List waiting, reported, suspended or published contractors").WithName("ListContractorsForModeration");
         group.MapPost("/contractors/{contractorId}/approve", (Guid contractorId, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(contractorId, ContractorModerationAction.Approve, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a contractor that waited for review").WithName("ApproveContractor");
@@ -89,6 +91,7 @@ internal static class ContractorModerationEndpoints
                 item.Contractor.ReviewRequestedAt,
                 item.Contractor.CreatedAt,
                 ProfileChangeEndpoints.ToResponse(item.Contractor.Changes),
+                item.PhotoIds,
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
@@ -123,6 +126,7 @@ internal static class ContractorModerationEndpoints
         DateTimeOffset? ReviewRequestedAt,
         DateTimeOffset CreatedAt,
         ProfileChangeEndpoints.ProfileChangesResponse? Changes,
+        IReadOnlyList<Guid> PhotoIds,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
 

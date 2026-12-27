@@ -8,6 +8,7 @@ import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/label
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage, contractorReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
+import { photoGridSizes, previewSources } from "@/lib/photoPreview";
 import type { ProfileChanges } from "@/lib/profileChanges";
 import { reportCountText } from "@/lib/reviewReports";
 
@@ -29,6 +30,7 @@ interface ModerationContractor {
   createdAt: string;
   /** What its owner changed after publication (ADR-0208). */
   changes: ProfileChanges | null;
+  photoIds: string[];
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -56,6 +58,19 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
           <p><strong>{contractor.isAwaitingApproval ? "أُرسل للموافقة على نشره" : "طلب المقاول المراجعة"}</strong> · <time dateTime={contractor.reviewRequestedAt}>{dateFormat.format(new Date(contractor.reviewRequestedAt))}</time></p>
         ) : null}
         {contractor.description ? <p className="project-description">{contractor.description}</p> : null}
+        {contractor.photoIds.length > 0 ? (
+          <ul className="photo-grid" role="list">
+            {contractor.photoIds.map((photoId, index) => (
+              <li key={photoId} className="photo-frame">
+                {/* Opens the full photo in a new tab, to check details the thumbnail crops. */}
+                <a href={`/admin/contractor-photo/${contractor.contractorId}/${photoId}`} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img {...previewSources(`/admin/contractor-photo/${contractor.contractorId}/${photoId}`)} sizes={photoGridSizes} alt={`الصورة ${index + 1}`} width={280} height={187} loading="lazy" decoding="async" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {contractor.changes ? <ProfileChangesPanel kind="contractors" id={contractor.contractorId} changes={contractor.changes} /> : null}
         {contractor.reportCount > 0 ? (
           <>

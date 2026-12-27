@@ -1,0 +1,63 @@
+const { test, expect, signIn, ready } = require("./helpers.cjs");
+
+test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ page }) => {
+  test.setTimeout(80_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const phone = await signIn(page);
+  const name = `دهان ${phone.slice(-7)}`;
+  await page.goto("/my/contractor");
+  const form = page.locator("form", { has: page.locator("[name=specialty]") });
+  await ready(form);
+  await form.locator("[name=name]").fill(name);
+  await form.locator("[name=specialty]").selectOption("Painting");
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=phone]").fill(phone);
+  await form.locator("button[type=submit]").click();
+  await expect(page.getByRole("button", { name: "انشر ملفك" })).toBeVisible();
+
+  const buffer = await page.screenshot({ type: "jpeg" });
+  await page.setInputFiles("input[type=file]", [1, 2].map((n) => ({ name: `${n}.jpg`, mimeType: "image/jpeg", buffer })));
+  const photos = page.locator("#photos img");
+  await expect(photos).toHaveCount(2, { timeout: 20_000 });
+  expect(new URL(page.url()).pathname).toBe("/my/contractor");
+  await photos.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => photos.evaluateAll((images) => images.every((image) => image.naturalWidth > 0))).toBe(true);
+  const idsOf = async (photo) => /contractor-photo\/([^/]+)\/([^?/]+)/.exec(await photo.getAttribute("src"));
+  const [, id, first] = await idsOf(photos.first());
+
+  // The second becomes the cover, and the page stays with its photos.
+  await page.locator("#photos").getByRole("button", { name: "اجعل الصورة 2 الغلاف" }).click();
+  await expect(photos.last()).toHaveAttribute("src", new RegExp(first));
+  const [, , cover] = await idsOf(photos.first());
+  const media = `/media/contractors/${id}/photos/${cover}`;
+  expect((await page.request.get(media)).status()).toBe(404);
+
+  const publish = page.locator("form", { hasText: "انشر ملفك" });
+  await ready(publish);
+  await publish.getByRole("button").click();
+  await page.getByRole("link", { name: "عرض صفحتك العامة" }).click();
+  await page.waitForURL(`**/contractors/${id}`);
+  await expect(page.getByRole("heading", { name: "صور من أعماله" })).toBeVisible();
+  await expect(page.locator(`img[src*="${cover}"], img[srcset*="${cover}"]`).first()).toBeVisible();
+  await expect(page.locator("meta[property='og:image']")).toHaveAttribute("content", new RegExp(media));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goto("/contractors?specialty=Painting&governorate=Aleppo");
+  const card = page.locator(".contractor-card", { hasText: name });
+  await expect(card.locator("img")).toBeVisible();
+  await expect(card.getByText("2 صور")).toBeVisible();
+  await card.locator(".contractor-cover").click();
+  await page.waitForURL(`**/contractors/${id}`);
+
+  await page.goto("/my/contractor");
+  const hide = page.locator("form", { hasText: "إلغاء النشر" });
+  await ready(hide);
+  await hide.getByRole("button").click();
+  const remove = page.locator("form", { hasText: "احذف الملف نهائياً" });
+  await expect(remove).toBeVisible();
+  expect((await page.request.get(media)).status()).toBe(404);
+  await ready(remove);
+  await remove.locator("[name=confirm]").check();
+  await remove.getByRole("button").click();
+  await expect(page.getByText("حُذف ملفك.")).toBeVisible();
+  await expect(page.locator("#photos")).toHaveCount(0);
+});

@@ -77,20 +77,26 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         }
     }
 
-    public async Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
     {
-        // One SaveChanges, so the profile, its reviews and its reports go together or not at all. The version is
+        // One SaveChanges, so the profile, its photos, reviews and reports go together or not at all. The version is
         // the concurrency token, so a profile changed since it was read is left alone.
         var record = await context.MarketContractors
             .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (record is null || record.Version != expectedVersion)
-            return false;
+            return null;
 
         context.MarketContractors.Remove(record);
         context.MarketContractorReports.RemoveRange(
             await context.MarketContractorReports
                 .Where(report => report.ContractorId == id)
                 .ToListAsync(cancellationToken));
+        List<MarketContractorPhotoRecord> photos = await context.MarketContractorPhotos
+            .Where(photo => photo.ListingId == id)
+            .ToListAsync(cancellationToken);
+        List<string> photoFiles = [.. photos.Select(photo => photo.StorageKey)];
+        context.MarketContractorPhotos.RemoveRange(photos);
+        context.QueuePhotoFileDeletions(photoFiles);
         await context.RemoveReviewsAsync(
             context.MarketReviews
                 .Where(review => review.SubjectType == (int)ReviewSubjectType.Contractor && review.SubjectId == id),
@@ -99,12 +105,12 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         try
         {
             await context.SaveChangesAsync(cancellationToken);
-            return true;
+            return photoFiles;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException exception) when (exception.LostRace())
         {
             context.ChangeTracker.Clear();
-            return false;
+            return null;
         }
     }
 

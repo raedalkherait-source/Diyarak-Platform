@@ -21,7 +21,8 @@ internal sealed class PostgreSqlPhotoFileDeletionStore(PlatformDbContext context
         IQueryable<MarketPhotoFileDeletionRecord> queued = context.MarketPhotoFileDeletions.AsNoTracking()
             .Where(record => record.QueuedAt < queuedBefore)
             .Where(record => !context.MarketListingPhotos.Any(photo => photo.StorageKey == record.StorageKey))
-            .Where(record => !context.MarketProjectPhotos.Any(photo => photo.StorageKey == record.StorageKey));
+            .Where(record => !context.MarketProjectPhotos.Any(photo => photo.StorageKey == record.StorageKey))
+            .Where(record => !context.MarketContractorPhotos.Any(photo => photo.StorageKey == record.StorageKey));
 
         if (afterKey is not null)
             queued = queued.Where(record => record.StorageKey.CompareTo(afterKey) > 0);

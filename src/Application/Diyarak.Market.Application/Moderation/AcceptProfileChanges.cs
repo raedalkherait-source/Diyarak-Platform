@@ -17,6 +17,9 @@ public interface IProfileChangeStore
     /// </summary>
     public Task NoteProjectPhotosAsync(Guid projectId, DateTimeOffset at, CancellationToken cancellationToken = default);
 
+    /// <summary>The same for new photos on a contractor's profile (ADR-0215).</summary>
+    public Task NoteContractorPhotosAsync(Guid contractorId, DateTimeOffset at, CancellationToken cancellationToken = default);
+
     public Task<bool> HasAnyAsync(ModerationLogSubject subject, Guid id, CancellationToken cancellationToken = default);
 }
 

@@ -190,7 +190,7 @@ describe("photo grid sources", () => {
   });
 
   it("are used by the owner's and the moderator's photo grids", () => {
-    for (const page of [["components", "OwnerPhotos.tsx"], ["app", "admin", "listings", "[id]", "page.tsx"], ["app", "admin", "projects", "page.tsx"]]) {
+    for (const page of [["components", "OwnerPhotos.tsx"], ["app", "admin", "listings", "[id]", "page.tsx"], ["app", "admin", "projects", "page.tsx"], ["app", "admin", "contractors", "page.tsx"]]) {
       const source = readFileSync(join(portal, ...page), "utf8");
       expect(source).toMatch(/<img \{\.\.\.previewSources\(/);
       expect(source).toContain("sizes={photoGridSizes}");

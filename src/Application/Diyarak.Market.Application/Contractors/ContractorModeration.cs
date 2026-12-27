@@ -29,7 +29,8 @@ public enum ContractorModerationFilter
 /// <param name="Contractor">The contractor.</param>
 /// <param name="ReportCount">How many open reports it has.</param>
 /// <param name="LatestReports">The newest of them, at most <see cref="MaximumReportsShown"/>.</param>
-public sealed record ContractorForModeration(Contractor Contractor, int ReportCount, IReadOnlyList<ContractorReport> LatestReports)
+/// <param name="PhotoIds">Its photos in their order (ADR-0215).</param>
+public sealed record ContractorForModeration(Contractor Contractor, int ReportCount, IReadOnlyList<ContractorReport> LatestReports, IReadOnlyList<Guid> PhotoIds)
 {
     public const int MaximumReportsShown = 10;
 }

@@ -138,6 +138,8 @@ public sealed class ProfileChangeTests
 
         public Task NoteProjectPhotosAsync(Guid projectId, DateTimeOffset at, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        public Task NoteContractorPhotosAsync(Guid contractorId, DateTimeOffset at, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
         public Task<bool> HasAnyAsync(ModerationLogSubject subject, Guid id, CancellationToken cancellationToken = default) => Task.FromResult(LastAt is not null);
     }
 }

@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getContractor, getSubjectRating, listReviews, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { contractorTelHref, contractorWhatsAppHref } from "@/lib/contact";
+import { photoSrc } from "@/lib/format";
 import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/labels";
 import { contractorReportReasonLabels } from "@/lib/moderation";
 import { getSessionToken } from "@/lib/session";
-import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
+import { breadcrumbStructuredData, coverPreview, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -27,6 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: contractor.description?.slice(0, 160) ?? `${contractor.name}: ${specialty} في ${place}. التقييمات ورقم التواصل على دليل المقاولين في ديارك.`,
     path: `/contractors/${contractor.id}`,
     type: "profile",
+    image: coverPreview(contractor.id, contractor.photos, "contractors"),
   });
 }
 
@@ -57,6 +60,7 @@ export default async function ContractorPage({ params }: Props) {
     telephone: contractor.phone,
     address: { "@type": "PostalAddress", addressLocality: contractor.district ?? undefined, addressRegion: governorate || undefined, addressCountry: "SY" },
     description: contractor.description ?? undefined,
+    ...(contractor.photos.length > 0 ? { image: contractor.photos.map((photo) => `${siteUrl()}${photoSrc(contractor.id, photo.photoId, "contractors")}`) } : {}),
   };
 
   return (
@@ -101,6 +105,13 @@ export default async function ContractorPage({ params }: Props) {
           </div>
         </div>
       </header>
+
+      {contractor.photos.length > 0 ? (
+        <section className="contractor-work" aria-labelledby="work-title">
+          <h2 id="work-title">صور من أعماله</h2>
+          <Gallery id={contractor.id} owner="contractors" photos={contractor.photos} title={`أعمال ${contractor.name}`} />
+        </section>
+      ) : null}
 
       <ReviewSection
         subjectId={contractor.id}

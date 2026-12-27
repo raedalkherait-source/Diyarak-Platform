@@ -11,7 +11,7 @@ import { useBackCloses } from "@/lib/useBackCloses";
 import { useSwipe } from "@/lib/useSwipe";
 
 interface Props {
-  /** The listing, or the project. */
+  /** The listing, project or contractor. */
   id: string;
   owner?: PhotoOwner;
   photos: PublicListingPhoto[];

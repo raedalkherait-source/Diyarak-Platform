@@ -51,6 +51,8 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await ready(page.locator("form", { has: publish }));
   await publish.click();
   await expect(page.getByRole("button", { name: /إلغاء النشر|إخفاء/ })).toBeVisible();
+  await page.setInputFiles("input[type=file]", { name: "work.jpg", mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg" }) });
+  await expect(page.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
 
   const visitor = await (await browser.newContext()).newPage();
   await signIn(visitor);
@@ -130,6 +132,10 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await reportedProfile.locator("[name=note]").fill("الرقم لشخص آخر");
   await reportedProfile.getByRole("button", { name: "إيقاف الملف" }).click();
   await expect(reportedProfile).toContainText("السبب: الرقم لشخص آخر");
+  // Moderators still see the photo of the work after that (ADR-0215).
+  const work = reportedProfile.locator(".photo-grid img");
+  await work.scrollIntoViewIfNeeded();
+  await expect.poll(() => work.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   expect((await visitor.goto(contractor)).status()).toBe(404);
   await page.goto("/my/contractor");
   await expect(page.getByText("السبب: الرقم لشخص آخر")).toBeVisible();
