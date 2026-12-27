@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the page of an owner's listings, which on phones began with a screen full of buttons (ADR-0180)
 - Fix a new listing that replaced the one before it when the answer about that one was lost (ADR-0179)
 - Fix the tables of prices and comparisons, which hid the currency and other columns on phones (ADR-0178)
 - Add the publisher's number at the lower edge of phones, and fix the comparison bar, which hid the last links of every page there (ADR-0177)
