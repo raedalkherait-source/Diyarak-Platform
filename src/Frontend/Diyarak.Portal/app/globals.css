@@ -774,6 +774,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Contractor cards */
 .contractor-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .contractor-card { padding: 16px; }
+.contractor-cover { display: block; border-radius: 10px; margin-bottom: 12px; }
+.contractor-work { margin-bottom: 16px; }
+.contractor-work h2 { font-size: 1.05rem; }
 .contractor-name { font-size: 1.05rem; margin: 0 0 4px; }
 .contractor-meta { font-size: 0.85rem; color: var(--muted); margin: 4px 0 8px; }
 .contractor-desc { font-size: 0.85rem; white-space: pre-line; margin: 0 0 8px; }

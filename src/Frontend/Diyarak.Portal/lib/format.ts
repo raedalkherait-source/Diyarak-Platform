@@ -1,3 +1,4 @@
+import type { PhotoOwner } from "@/lib/photoOrder";
 import { areaUnitLabels, label } from "./labels";
 import type { PublicListing, PublicListingArea } from "./types";
 
@@ -50,6 +51,6 @@ export function formatLocation(location: PublicListing["property"]["location"]):
 }
 
 /** Maps an API photo URL to the portal's same-origin media path. */
-export function photoSrc(id: string, photoId: string, owner: "listings" | "projects" = "listings"): string {
+export function photoSrc(id: string, photoId: string, owner: PhotoOwner = "listings"): string {
   return `/media/${owner}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`;
 }

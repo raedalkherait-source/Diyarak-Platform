@@ -3,20 +3,21 @@ import type { NextRequest } from "next/server";
 import { isListingId } from "@/lib/contact";
 import { isSameSiteFormPost, noStore, redirectTarget, seeOther } from "@/lib/formPost";
 import { managementFetch, type ManagementPhoto } from "@/lib/managementApi";
-import { isPhotoMove, movedOrder, photosPage, type PhotoMove, type PhotoOwner } from "@/lib/photoOrder";
+import { isPhotoMove, movedOrder, ownerPage, photosPage, type PhotoMove, type PhotoOwner } from "@/lib/photoOrder";
 import { refreshPublicPages } from "@/lib/publicCache";
 import { getSessionToken } from "@/lib/session";
 
 const api = {
   listings: (id: string) => `/api/market/listings/${id}/photos`,
   projects: (id: string) => `/api/market/offplan/${id}/photos`,
+  contractors: (id: string) => `/api/market/contractor/${id}/photos`,
 };
 
 /** Where to go when the address has no usable id. */
-const home = { listings: "/my", projects: "/my/projects" };
+const home = { listings: "/my", projects: "/my/projects", contractors: "/my/contractor" };
 
 /**
- * The photo buttons on the owner's page of a listing or project: move a photo to the cover, one place earlier or
+ * The photo buttons on the owner's page of a listing, project or contractor: move a photo to the cover, one place earlier or
  * one place later, or delete it (ADR-0099). Like the status buttons (ADR-0093) they are plain form
  * posts answered with 303 to the photos section, so the browser loads the result as a new page. As
  * server actions the change was saved, but on published listings the browser often kept showing the
@@ -92,7 +93,7 @@ async function deletePhoto(owner: PhotoOwner, id: string, photoId: string): Prom
 
 /** The cover shows on the public page and in search results. */
 export function photosChanged(owner: PhotoOwner, id: string): void {
-  revalidatePath(`/my/${owner}/${id}`);
+  revalidatePath(ownerPage(id, owner));
   if (owner === "projects") revalidatePath("/my/projects");
   refreshPublicPages();
 }

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listContractors, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
+import { photoSrc } from "@/lib/format";
+import { cardPhotoSizes } from "@/lib/photoPreview";
 import { contractorTelHref } from "@/lib/contact";
 import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData } from "@/lib/seo";
@@ -80,8 +83,14 @@ export default async function ContractorsPage({
         </div>
       ) : (
         <div className="contractor-grid">
-          {items.map((c) => (
+          {items.map((c, index) => (
             <div key={c.id} className="panel contractor-card">
+              {c.photos[0] ? (
+                <Link href={`/contractors/${c.id}`} className="card-media contractor-cover" tabIndex={-1} aria-hidden="true">
+                  <Image src={photoSrc(c.id, c.photos[0].photoId, "contractors")} alt="" fill loading={index < 2 ? "eager" : "lazy"} sizes={cardPhotoSizes} />
+                  {c.photos.length > 1 ? <span className="photo-count">{c.photos.length} صور</span> : null}
+                </Link>
+              ) : null}
               <h2 className="contractor-name"><Link href={`/contractors/${c.id}`}>{c.name}</Link></h2>
               {ratingMap[c.id] != null && ratingMap[c.id]!.count > 0 && (
                 <p className="agency-rating">

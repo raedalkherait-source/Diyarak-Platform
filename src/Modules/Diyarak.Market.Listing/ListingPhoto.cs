@@ -83,4 +83,7 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
 
     public static string CreateProjectStorageKey(Guid projectId, Guid photoId, ListingPhotoFormat format) =>
         $"projects/{projectId:N}/{photoId:N}.{format.ToFileExtension()}";
+
+    public static string CreateContractorStorageKey(Guid contractorId, Guid photoId, ListingPhotoFormat format) =>
+        $"contractors/{contractorId:N}/{photoId:N}.{format.ToFileExtension()}";
 }

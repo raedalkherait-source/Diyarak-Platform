@@ -3,8 +3,9 @@ import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContractorForm, type OwnerContractor } from "@/components/ContractorForm";
+import { OwnerPhotos } from "@/components/OwnerPhotos";
 import { errorMessage } from "@/lib/errors";
-import { managementFetch } from "@/lib/managementApi";
+import { managementFetch, type ManagementPhoto } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
 import { confirmContractorPhone, deleteContractor, requestContractorReview, sendContractorPhoneCode, toggleContractorPublish } from "../actions";
 
@@ -38,6 +39,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
   const { notice, error } = await firstParams(searchParams);
   const result = await managementFetch<OwnerContractor>("/api/market/contractor");
   const contractor = result.ok ? result.value : null;
+  const photos = contractor ? await managementFetch<{ items: ManagementPhoto[] }>(`/api/market/contractor/${contractor.id}/photos`) : null;
   const unavailable = !result.ok && result.status !== 404;
 
   return (
@@ -118,10 +120,13 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
             <h2>بيانات الملف</h2>
             <ContractorForm existing={contractor} />
           </section>
+          <OwnerPhotos owner="contractors" id={contractor.id} items={photos?.ok ? photos.value.items : null} editable notice={notice}>
+            <p className="notice">أضف صوراً من أعمال نفّذتها ليرى الزوار جودة عملك.{contractor.isPublished ? " تظهر في صفحتك العامة فور رفعها." : null}</p>
+          </OwnerPhotos>
           {contractor.isPublished || contractor.suspensionReason ? null : (
             <section className="panel" aria-labelledby="delete-contractor-title">
               <h2 id="delete-contractor-title">حذف الملف</h2>
-              <p className="notice">يُزال ملفك والتقييمات المكتوبة عنه من ديارك نهائياً، ولا يمكن استرجاعها. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
+              <p className="notice">يُزال ملفك وصوره والتقييمات المكتوبة عنه من ديارك نهائياً، ولا يمكن استرجاعها. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>
               <ActionForm action={deleteContractor.bind(null, contractor.id)} className="danger-confirm-form">
                 <label className="checkbox-field">
                   <input type="checkbox" name="confirm" value="yes" required />

@@ -45,6 +45,9 @@ public interface IListingPhotoRepository
 /// <summary>The photos of off-plan projects, apart from those of listings (ADR-0209).</summary>
 public interface IProjectPhotoRepository : IListingPhotoRepository;
 
+/// <summary>The photos of contractors' work, apart from the others (ADR-0215).</summary>
+public interface IContractorPhotoRepository : IListingPhotoRepository;
+
 /// <summary>Stores photo binaries by opaque key (local disk, S3-compatible object storage, ...).</summary>
 public interface IListingPhotoStorage
 {

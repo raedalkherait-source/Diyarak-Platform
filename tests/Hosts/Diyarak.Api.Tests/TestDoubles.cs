@@ -111,7 +111,7 @@ internal sealed class AnyProperty : IMarketPropertyRepository
         Task.FromResult(true);
 }
 
-internal sealed class EmptyListingPhotoRepository : IProjectPhotoRepository
+internal sealed class EmptyListingPhotoRepository : IProjectPhotoRepository, IContractorPhotoRepository
 {
     public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ListingPhoto>>([]);
@@ -230,8 +230,8 @@ internal sealed class EmptyContractorRepository : IContractorRepository
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
-    public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
-        Task.FromResult(true);
+    public Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>?>(true ? [] : null);
 }
 
 internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerationQuery

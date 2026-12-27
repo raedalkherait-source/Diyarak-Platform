@@ -1,4 +1,6 @@
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
+using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 
 namespace Diyarak.Market.Application.Contractors;
@@ -16,10 +18,10 @@ public interface IContractorRepository
     public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes the profile and the reviews about it, together. Returns <see langword="false"/>, and
-    /// deletes nothing, when the profile changed since <paramref name="expectedVersion"/>.
+    /// Deletes the profile, its photos and the reviews about it, together, and returns the files of the photos. Returns
+    /// <see langword="null"/>, and deletes nothing, when the profile changed since <paramref name="expectedVersion"/>.
     /// </summary>
-    public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default);
 }
 
 public static class ContractorErrors
@@ -175,7 +177,7 @@ public sealed class ToggleContractorPublishUseCase(
     }
 }
 
-public sealed class DeleteContractorUseCase(IContractorRepository repository)
+public sealed class DeleteContractorUseCase(IContractorRepository repository, PhotoFileRemover fileRemover)
 {
     public async Task<Result> ExecuteAsync(
         Guid userId,
@@ -194,9 +196,11 @@ public sealed class DeleteContractorUseCase(IContractorRepository repository)
             return Result.Failure(ContractorErrors.Suspended);
 
         // The version guards the check above: a profile published in the meantime is not deleted.
-        if (!await repository.TryDeleteAsync(contractorId, contractor.Version, cancellationToken))
+        IReadOnlyList<string>? files = await repository.TryDeleteAsync(contractorId, contractor.Version, cancellationToken);
+        if (files is null)
             return Result.Failure(ContractorErrors.ConcurrentModification);
 
+        await fileRemover.RemoveAsync(files);
         return Result.Success();
     }
 }
@@ -242,12 +246,16 @@ public sealed class GetMyContractorUseCase(IContractorRepository repository)
     }
 }
 
-public sealed class ListPublicContractorsUseCase(IContractorRepository repository)
+/// <param name="Contractor">The published profile.</param>
+/// <param name="Photos">Photos of its work, the cover first (ADR-0215).</param>
+public sealed record PublicContractorItem(Contractor Contractor, IReadOnlyList<ListingPhoto> Photos);
+
+public sealed class ListPublicContractorsUseCase(IContractorRepository repository, IContractorPhotoRepository photos)
 {
     private const int PageSize = 20;
     private const int LastPage = 1000;
 
-    public async Task<Result<IReadOnlyList<Contractor>>> ExecuteAsync(
+    public async Task<Result<IReadOnlyList<PublicContractorItem>>> ExecuteAsync(
         int page,
         string? governorate,
         ContractorSpecialty? specialty,
@@ -256,20 +264,22 @@ public sealed class ListPublicContractorsUseCase(IContractorRepository repositor
         page = Math.Clamp(page, 1, LastPage);
         int offset = (page - 1) * PageSize;
         var items = await repository.ListPublishedAsync(offset, PageSize + 1, governorate, specialty, cancellationToken);
-        return Result<IReadOnlyList<Contractor>>.Success(items);
+        IReadOnlyDictionary<Guid, IReadOnlyList<ListingPhoto>> photoMap = await photos.ListByListingsAsync([.. items.Select(contractor => contractor.Id)], cancellationToken);
+        return Result.Success<IReadOnlyList<PublicContractorItem>>(
+            [.. items.Select(contractor => new PublicContractorItem(contractor, photoMap.GetValueOrDefault(contractor.Id, [])))]);
     }
 }
 
 /// <summary>Anyone can open a published contractor profile; unpublished ones are not found.</summary>
-public sealed class GetPublicContractorUseCase(IContractorRepository repository)
+public sealed class GetPublicContractorUseCase(IContractorRepository repository, IContractorPhotoRepository photos)
 {
-    public async Task<Result<Contractor>> ExecuteAsync(
+    public async Task<Result<PublicContractorItem>> ExecuteAsync(
         Guid contractorId,
         CancellationToken cancellationToken = default)
     {
         Contractor? contractor = contractorId == Guid.Empty ? null : await repository.FindByIdAsync(contractorId, cancellationToken);
         return contractor is { IsPublished: true }
-            ? Result.Success(contractor)
-            : Result.Failure<Contractor>(ContractorErrors.NotFound);
+            ? Result.Success(new PublicContractorItem(contractor, await photos.ListByListingAsync(contractorId, cancellationToken)))
+            : Result.Failure<PublicContractorItem>(ContractorErrors.NotFound);
     }
 }

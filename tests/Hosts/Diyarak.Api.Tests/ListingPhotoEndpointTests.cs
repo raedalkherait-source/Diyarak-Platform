@@ -394,7 +394,7 @@ public sealed class ListingPhotoEndpointTests : IDisposable
             Task.FromResult(true);
     }
 
-    internal sealed class InMemoryListingPhotoRepository : IProjectPhotoRepository
+    internal sealed class InMemoryListingPhotoRepository : IProjectPhotoRepository, IContractorPhotoRepository
     {
         public List<ListingPhoto> Photos { get; } = [];
 

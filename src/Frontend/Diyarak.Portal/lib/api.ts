@@ -158,6 +158,8 @@ export interface PublicContractor {
   district: string | null;
   specialty: string;
   phone: string;
+  /** Photos of the contractor's work, the cover first (ADR-0215). */
+  photos: PublicListingPhoto[];
 }
 
 export interface PublicContractorsPage {

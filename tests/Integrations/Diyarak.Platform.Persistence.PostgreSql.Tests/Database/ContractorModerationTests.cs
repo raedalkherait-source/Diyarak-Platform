@@ -2,6 +2,7 @@ using Diyarak.Market.Application;
 using Diyarak.Market.Application.Accounts;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +52,7 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
         long version = (await contractors.FindByIdAsync(id))!.Version;
         Assert.True((await new UpdateContractorUseCase(contractors, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System).ExecuteAsync(owner, id, version, new("اسم", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111"))).IsSuccess);
         Assert.Equal(ContractorErrors.Suspended, (await new ToggleContractorPublishUseCase(contractors, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System).ExecuteAsync(owner, id, version + 1, true)).Error);
-        Assert.Equal(ContractorErrors.Suspended, (await new DeleteContractorUseCase(contractors).ExecuteAsync(owner, id)).Error);
+        Assert.Equal(ContractorErrors.Suspended, (await new DeleteContractorUseCase(contractors, new PhotoFileRemover(services.GetRequiredService<IPhotoFileDeletionStore>(), new ContractorPhotoTests.PhotoFiles())).ExecuteAsync(owner, id)).Error);
         Assert.Equal("الرقم لغيرك", (await contractors.FindByIdAsync(id))!.SuspensionReason);
 
         Assert.Equal(ContractorErrors.NotFound, (await request.ExecuteAsync(Guid.NewGuid(), id)).Error);
@@ -166,7 +167,7 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
         await notices.RecordAsync(erased.Id, OwnerNoticeKind.ContractorReinstated, now);
         Assert.Equal(1, await reports.CountRecentAsync(erased.Id, now.AddHours(-1)));
 
-        Assert.True(await contractors.TryDeleteAsync(deleted.Id, deleted.Version));
+        Assert.NotNull(await contractors.TryDeleteAsync(deleted.Id, deleted.Version));
         Assert.Equal(AccountErasureStatus.Erased, (await services.GetRequiredService<IAccountErasureStore>().EraseAsync(erased.OwnerUserId)).Status);
 
         Assert.Equal(0, await reports.CountRecentAsync(deleted.Id, now.AddHours(-1)));

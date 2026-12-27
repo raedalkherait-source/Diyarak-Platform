@@ -3,7 +3,7 @@ using Diyarak.Market.Listing;
 
 namespace Diyarak.Market.Application.Tests;
 
-internal sealed class NoProjectPhotos : IProjectPhotoRepository
+internal sealed class NoProjectPhotos : IProjectPhotoRepository, IContractorPhotoRepository
 {
     public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ListingPhoto>>([]);

@@ -62,6 +62,12 @@ internal sealed class PostgreSqlAccountErasureStore
         _context.MarketListingPhotos.RemoveRange(photos);
         _context.QueuePhotoFileDeletions(photos.Select(photo => photo.StorageKey));
         _context.MarketContractors.RemoveRange(contractors);
+        List<MarketContractorPhotoRecord> contractorPhotos = await _context.MarketContractorPhotos
+            .Where(photo => contractorIds.Contains(photo.ListingId))
+            .ToListAsync(cancellationToken);
+        List<string> contractorPhotoFiles = [.. contractorPhotos.Select(photo => photo.StorageKey)];
+        _context.MarketContractorPhotos.RemoveRange(contractorPhotos);
+        _context.QueuePhotoFileDeletions(contractorPhotoFiles);
         _context.MarketContractorReports.RemoveRange(
             await _context.MarketContractorReports
                 .Where(report => contractorIds.Contains(report.ContractorId))
@@ -152,6 +158,6 @@ internal sealed class PostgreSqlAccountErasureStore
 
         return new AccountErasure(
             AccountErasureStatus.Erased,
-            [.. photos.Select(photo => photo.StorageKey), .. projectPhotoFiles]);
+            [.. photos.Select(photo => photo.StorageKey), .. projectPhotoFiles, .. contractorPhotoFiles]);
     }
 }

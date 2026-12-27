@@ -10,7 +10,7 @@ rendered on the server for search-engine visibility. See ADR-0054.
   title, finishing, bedrooms) and paginated results.
 - `/listings/{id}`: photo gallery, property facts, features and price.
 
-Photos are served from the portal's own origin: `/media/listings/{id}/photos/{photoId}`, and those of projects from `/media/projects/{id}/photos/{photoId}`
+Photos are served from the portal's own origin: `/media/listings/{id}/photos/{photoId}`, those of projects from `/media/projects/{id}/photos/{photoId}`, and those of contractors from `/media/contractors/{id}/photos/{photoId}`
 proxies to the API's public photo route.
 
 ## Development

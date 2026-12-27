@@ -1,17 +1,22 @@
 /** How an owner moves one photo among a listing's photos (ADR-0099). The first photo is the cover. */
 export type PhotoMove = "cover" | "earlier" | "later";
 
-/** What photos belong to, as in the addresses of the owner's pages and of the photos (ADR-0209). */
-export type PhotoOwner = "listings" | "projects";
+/** What photos belong to, as in the addresses of the photos and of the forms that change them (ADR-0209, ADR-0215). */
+export type PhotoOwner = "listings" | "projects" | "contractors";
 
-/** Where the photo buttons on the owner's page of a listing or project post: moves and deletes (ADR-0099). */
+/** The owner's page with the photos. An account has one contractor profile, so its page has no id. */
+export function ownerPage(id: string, owner: PhotoOwner): string {
+  return owner === "contractors" ? "/my/contractor" : `/my/${owner}/${id}`;
+}
+
+/** Where the photo buttons on the owner's page of a listing, project or contractor post: moves and deletes (ADR-0099). */
 export function photoFormAction(id: string, owner: PhotoOwner = "listings"): string {
   return `/my/${owner}/${encodeURIComponent(id)}/photos`;
 }
 
 /** The photos section of the owner's page, with a notice when there is one. */
 export function photosPage(id: string, notice: string | null = null, owner: PhotoOwner = "listings"): string {
-  return `/my/${owner}/${id}${notice ? `?notice=${notice}` : ""}#photos`;
+  return `${ownerPage(id, owner)}${notice ? `?notice=${notice}` : ""}#photos`;
 }
 
 export function isPhotoMove(value: unknown): value is PhotoMove {

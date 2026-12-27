@@ -195,8 +195,8 @@ public sealed class ReviewTests
         public Task<bool> TryAddAsync(Contractor contractor, CancellationToken ct = default) { Items.Add(contractor); return Task.FromResult(true); }
         public Task<bool> TrySaveAsync(Contractor contractor, long expectedVersion, CancellationToken ct = default) =>
             Task.FromResult(true);
-        public Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<IReadOnlyList<string>?> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<string>?>(true ? [] : null);
     }
 
     private sealed class InMemoryAgencyRepo : IAgencyRepository

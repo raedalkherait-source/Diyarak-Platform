@@ -44,6 +44,7 @@ export function PhotoUploader({ listingId, remaining, owner = "listings" }: { li
   const waiting = useRef<ChosenPhoto[]>([]);
   const done = useRef({ uploaded: 0, failures: [] as string[] });
   const [stopped, setStopped] = useState(0);
+  const offline = useRef(false);
   const leaving = useRef(false);
 
   // On another page of the site the upload goes on, but must not bring people back here at its end.
@@ -88,6 +89,7 @@ export function PhotoUploader({ listingId, remaining, owner = "listings" }: { li
         return;
       }
       if (!reply.ok && reply.retry) {
+        offline.current = !navigator.onLine;
         setProgress(null);
         setStopped(waiting.current.length);
         return;
@@ -132,6 +134,11 @@ export function PhotoUploader({ listingId, remaining, owner = "listings" }: { li
   useEffect(() => {
     if (stopped === 0) return;
     const online = () => void goOn.current();
+    // It came back before this could listen for it.
+    if (offline.current && navigator.onLine) {
+      online();
+      return;
+    }
     window.addEventListener("online", online, { once: true });
     return () => window.removeEventListener("online", online);
   }, [stopped]);

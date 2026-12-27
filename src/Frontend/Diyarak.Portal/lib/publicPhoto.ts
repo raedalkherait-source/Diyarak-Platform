@@ -21,14 +21,14 @@ const foundHeaders = {
 const missingHeaders = { "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin" };
 
 /**
- * Serves photos of listings and projects from the portal origin (ADR-0087). With `?w=` it answers a resized copy,
+ * Serves photos of listings, projects and contractors from the portal origin (ADR-0087). With `?w=` it answers a resized copy,
  * which is what pages show; without, the original. Either only while the API says the photo is
  * public, and for copies that answer is at most 30 seconds old (ADR-0112).
  *
  * It is called by route handlers, not a next.config rewrite: rewrites are fixed at build time, and the
  * container image is built without DIYARAK_API_URL. They read the API address when they run.
  */
-export async function publicPhotoResponse(request: Request, api: "listings" | "offplan", id: string, photoId: string): Promise<Response> {
+export async function publicPhotoResponse(request: Request, api: "listings" | "offplan" | "contractors", id: string, photoId: string): Promise<Response> {
   if (!isListingId(id) || !isListingId(photoId)) return withoutPhoto(404);
 
   const width = requestedWidth(new URL(request.url).searchParams, publicPhotoWidths);

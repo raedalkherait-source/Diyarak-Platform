@@ -30,7 +30,7 @@ public sealed class PostgreSqlContractorRepositoryTests
         }
 
         await using (PlatformDbContext context = Create(database))
-            Assert.True(await new PostgreSqlContractorRepository(context).TryDeleteAsync(deleted, expectedVersion: 2));
+            Assert.NotNull(await new PostgreSqlContractorRepository(context).TryDeleteAsync(deleted, expectedVersion: 2));
 
         await using (PlatformDbContext context = Create(database))
         {
@@ -61,7 +61,7 @@ public sealed class PostgreSqlContractorRepositoryTests
         }
 
         await using (PlatformDbContext context = Create(database))
-            Assert.False(await new PostgreSqlContractorRepository(context).TryDeleteAsync(contractor, expectedVersion));
+            Assert.Null(await new PostgreSqlContractorRepository(context).TryDeleteAsync(contractor, expectedVersion));
 
         await using (PlatformDbContext context = Create(database))
         {
@@ -75,7 +75,7 @@ public sealed class PostgreSqlContractorRepositoryTests
     {
         await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
 
-        Assert.False(await new PostgreSqlContractorRepository(context).TryDeleteAsync(Guid.NewGuid(), 1));
+        Assert.Null(await new PostgreSqlContractorRepository(context).TryDeleteAsync(Guid.NewGuid(), 1));
     }
 
     private static MarketContractorRecord Contractor(Guid id) =>
