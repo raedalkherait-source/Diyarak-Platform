@@ -225,3 +225,44 @@ test("the form works without the map when its files do not arrive, and the map c
   await save(page);
   await page.waitForURL("**/my/listings/*");
 });
+
+test("what is typed as soon as the form answers is not replaced by an older state of it", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  // On a slow phone somebody types between two steps of React, which does them one message at a time.
+  await page.addInitScript(() => {
+    const steps = Number(sessionStorage.getItem("test_steps"));
+    const post = MessagePort.prototype.postMessage;
+    const field = () => document.querySelector("form.listing-form [name=headline]");
+    const answers = () => Object.keys(field() ?? {}).some((key) => key.startsWith("__reactProps"));
+    let done = -1;
+    const type = (round) => {
+      const kept = sessionStorage.getItem("diyarak_new_listing") !== null;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field(), `عنوان ${round}`);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      if (!kept && round < 50) return type(round + 1);
+      document.querySelector("form.listing-form [name=city]").value = "حلب";
+      window.typedLast = field().value;
+    };
+    MessagePort.prototype.postMessage = function (...given) {
+      setTimeout(() => {
+        if (answers() && (done += 1) === steps) type(1);
+        post.apply(this, given);
+      }, 20);
+    };
+    // React may be finished before that many steps.
+    setTimeout(() => { if (done < steps) { done = steps; type(1); } }, 1_500);
+  });
+  for (let steps = 0; steps < 6; steps += 1) {
+    await page.evaluate((value) => {
+      sessionStorage.removeItem("diyarak_new_listing");
+      sessionStorage.setItem("test_steps", value);
+    }, steps);
+    await page.goto("/my/new");
+    await page.waitForFunction(() => window.typedLast);
+    await page.waitForTimeout(500);
+    await expect(page.locator("[name=headline]"), `after ${steps} steps`).toHaveValue(await page.evaluate(() => window.typedLast));
+    await expect(page.locator("[name=city]"), `after ${steps} steps`).toHaveValue("حلب");
+    await expect(page.getByText(restored)).toHaveCount(0);
+  }
+});

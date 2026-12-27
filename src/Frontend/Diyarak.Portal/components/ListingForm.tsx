@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { createListing, savedHeadline, type CreateListingState } from "@/app/my/actions";
 import { Options } from "@/components/Options";
@@ -22,7 +22,8 @@ export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner:
   const [start, setStart] = useState<{ round: number; unsent: UnsentListing | null }>({ round: 0, unsent: null });
   const [saved, setSaved] = useState<{ id: string; headline: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  useEffect(() => {
+  // Before anything is typed: a later step could put back what was there a moment ago.
+  useLayoutEffect(() => {
     const unsent = readUnsent(owner);
     if (!unsent) return;
     setStart({ round: 1, unsent });

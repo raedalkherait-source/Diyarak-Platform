@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readValues, type FormValues } from "@/lib/listingForm";
 import { differs, forgetEdits, keepEdits, readEdits, type EditForm } from "@/lib/unsavedEdits";
 
@@ -22,7 +22,8 @@ export function KeepEdits({ listingId, form, saved, children }: {
   const box = useRef<HTMLDivElement>(null);
   const stored = useRef(saved);
   const [start, setStart] = useState<{ round: number; edits: FormValues | null }>({ round: 0, edits: null });
-  useEffect(() => {
+  // Before anything is typed: a later step could put back what was there a moment ago.
+  useLayoutEffect(() => {
     const edits = readEdits(listingId, form, stored.current);
     if (edits) setStart({ round: 1, edits });
   }, [listingId, form]);
