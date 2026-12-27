@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the floor field, in which iPhones could not enter a basement, and read Arabic digits in agency packages (ADR-0174)
 - Fix fields that made iPhones enlarge the page, and links too small for a finger (ADR-0173)
 - Fix pages on iPhones that stayed incomplete after a lost file, and try every change in the iPhone's browser engine (ADR-0172)
 - Fix updates that left the server without the security fixes of PostgreSQL, Caddy, Node.js and .NET (ADR-0171)
