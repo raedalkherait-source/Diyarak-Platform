@@ -46,11 +46,11 @@ test("an upload goes on when its page is left, and does not bring people back", 
   const buffer = await page.screenshot({ type: "jpeg" });
   let answered = 0;
   await page.route("**/photos/upload", async (route) => {
-    const response = await route.fetch();
     await new Promise((resolve) => setTimeout(resolve, 700));
-    answered += 1;
-    await route.fulfill({ response });
+    // Not with fetch(), which sends no files in WebKit.
+    await route.continue();
   });
+  page.on("response", (response) => response.url().endsWith("/photos/upload") && (answered += 1));
   await page.setInputFiles("input[type=file]", [1, 2].map((n) => ({ name: `${n}.jpg`, mimeType: "image/jpeg", buffer })));
   await page.locator(".logo").first().click();
   await page.waitForURL((url) => url.pathname === "/");

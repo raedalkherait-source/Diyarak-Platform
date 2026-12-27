@@ -12,11 +12,14 @@ const mismatch = /React error #418/;
 /** Then the rest of the page arrives for a place that React has drawn already, and React's own script $RS misses it. */
 const lateRest = (error) => /reading 'parentNode'/.test(String(error)) && /\$RS\b/.test(error.stack ?? "");
 
+/** WebKit says this of every request, and React there of every stylesheet, that ends because its page was left. */
+const leftBehind = /^(Fetch API cannot load .* due to access control checks\.|Unhandled Promise Rejection: \[object Event\])$/;
+
 /** Fails a test when the page reports an error of its own, and keeps the map from calling its server. */
 const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
-    page.on("pageerror", (error) => mismatch.test(String(error)) || lateRest(error) || errors.push(`${page.url()}: ${error}`));
+    page.on("pageerror", (error) => mismatch.test(String(error)) || lateRest(error) || leftBehind.test(String(error)) || errors.push(`${page.url()}: ${error}`));
     await page.route("**/*.tile.openstreetmap.org/**", (route) => route.abort());
     await page.route("**/tile.openstreetmap.org/**", (route) => route.abort());
     await use(page);

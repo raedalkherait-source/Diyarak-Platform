@@ -832,6 +832,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .card-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
 
 /* Import page */
+.import-form input { max-width: 100%; }
 .import-form { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
 .import-result { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
 

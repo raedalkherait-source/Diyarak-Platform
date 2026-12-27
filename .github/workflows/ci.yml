@@ -67,7 +67,12 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    # The portal in a browser, with the API and the database behind it (ADR-0143).
+    # The portal in a browser, with the API and the database behind it (ADR-0143). WebKit is what every
+    # browser of an iPhone uses (ADR-0172).
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     services:
       postgres:
         image: postgres:17-alpine
@@ -79,6 +84,7 @@ jobs:
       ConnectionStrings__Postgres: Host=localhost;Database=diyarak;Username=postgres;Password=ci-only
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_OUTPUT: standalone
+      BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -108,12 +114,12 @@ jobs:
         working-directory: tests/Browser
         run: |
           npm ci
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --with-deps --only-shell ${{ matrix.browser }}
           npm test
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-test-failures
+          name: browser-test-failures-${{ matrix.browser }}
           path: tests/Browser/test-results
           retention-days: 7
 

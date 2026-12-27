@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportFailedPage } from "@/lib/pageErrors";
+import { loadAgain } from "@/lib/lostFiles";
+import { isConnectionLost, reportFailedPage } from "@/lib/pageErrors";
 
 /**
  * The button loads the page again. The reset() of Next only draws it again: with the same missing file
  * or the same failed answer of the server, so that it never helped (ADR-0144).
  */
 export default function ErrorPage({ error }: { error: Error }) {
-  const incomplete = error.name === "ChunkLoadError";
+  const incomplete = isConnectionLost(error);
   useEffect(() => reportFailedPage(error), [error]);
 
   return (
@@ -22,7 +23,7 @@ export default function ErrorPage({ error }: { error: Error }) {
             : "نعتذر عن هذا الخلل. يمكنك إعادة المحاولة أو العودة إلى الصفحة الرئيسية."}
         </p>
         <div className="error-actions">
-          <button type="button" className="button" onClick={() => window.location.reload()}>إعادة المحاولة</button>
+          <button type="button" className="button" onClick={() => void loadAgain()}>إعادة المحاولة</button>
           <a className="button secondary" href="/">الصفحة الرئيسية</a>
         </div>
       </div>

@@ -120,10 +120,17 @@ declare global {
   }
 }
 
+/** What Safari, Chrome and Firefox say, in this order, when an answer did not arrive or broke off. */
+const connectionLost = /^(Load failed|The network connection was lost|Failed to fetch|network error|NetworkError when attempting|Error in input stream)/i;
+
+/** The page ended because something of it did not arrive, and not because of a fault. */
+export const isConnectionLost = (error: Error): boolean =>
+  error.name === "ChunkLoadError" || (error.name === "TypeError" && connectionLost.test(error.message));
+
 /**
  * Tells about an error that ended the page. Not about files that did not arrive, which is the connection
  * (ADR-0144), and not about errors of the server, which has logged them.
  */
 export function reportFailedPage(error: Error & { digest?: string }): void {
-  if (error.name !== "ChunkLoadError" && !error.digest) window.diyarakPageError?.(`${error.name}: ${error.message}`);
+  if (!isConnectionLost(error) && !error.digest) window.diyarakPageError?.(`${error.name}: ${error.message}`);
 }

@@ -9,7 +9,14 @@ for file in deploy/.env deploy/api.env; do
   [ ! -e "$file" ] || { echo "$file exists already."; exit 1; }
 done
 
-compose() { docker compose -f deploy/compose.production.yaml --env-file deploy/.env "$@"; }
+# Some of GitHub's machines have a program of their own on port 443 of 127.0.0.2.
+ports=$(mktemp)
+cat > "$ports" <<YAML
+services:
+  caddy:
+    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+YAML
+compose() { docker compose -f deploy/compose.production.yaml -f "$ports" --env-file deploy/.env "$@"; }
 
 finish() {
   local status=$?
@@ -36,12 +43,7 @@ sed -e "s|SigningKey=\$|SigningKey=$(openssl rand -base64 32)|" \
 
 compose pull --ignore-buildable
 compose build --pull
-# Port 443 of GitHub's machine was taken once in the first two runs, by something unknown.
-compose up -d || {
-  sudo ss -tunap 'sport = :80 or sport = :443' || true
-  sleep 10
-  compose up -d
-}
+compose up -d
 
 # visit <address> <expected status> <expected text>
 visit() {
