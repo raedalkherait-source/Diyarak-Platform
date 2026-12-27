@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a public directory of agencies with search by name, city and governorate, verified agencies first (ADR-0200)
 - Fix pages that now and then showed only their head and foot on iPhones until all scripts had arrived (ADR-0199)
 - Fix a link pressed while photos are sent, which could lead back to the listing instead of the page it names (ADR-0198)
 - Add a check that refuses the name of a verified agency to others, and show moderators agencies with the same name (ADR-0197)
