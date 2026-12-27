@@ -74,6 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/search?propertyCategory=CommercialProperty">تجاري</Link>
               <NavLink href="/projects">مشاريع</NavLink>
               <NavLink href="/prices">أسعار</NavLink>
+              <NavLink href="/agencies">مكاتب</NavLink>
               <NavLink href="/contractors">مقاولون</NavLink>
             </nav>
             <ThemeToggle />
@@ -105,6 +106,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="footer-col" aria-label="خدمات">
               <h2 className="footer-heading">خدمات</h2>
               <NavLink href="/prices">أسعار العقارات</NavLink>
+              <NavLink href="/agencies">دليل المكاتب</NavLink>
               <NavLink href="/contractors">دليل المقاولين</NavLink>
               <NavLink href="/tools">أدوات عقارية</NavLink>
               <NavLink href="/compare">مقارنة الإعلانات</NavLink>

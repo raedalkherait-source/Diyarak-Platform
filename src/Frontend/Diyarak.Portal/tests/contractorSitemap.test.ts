@@ -8,6 +8,7 @@ const contractorPages = vi.hoisted(() => [
 vi.mock("@/lib/api", () => ({
   searchListings: vi.fn(async () => null),
   listOffPlanProjects: vi.fn(async () => null),
+  listAgencies: vi.fn(async () => null),
   listContractors: vi.fn(async (page: number) => contractorPages[page - 1] ?? null),
 }));
 

@@ -8,10 +8,11 @@ namespace Diyarak.Api.Market;
 /// <summary>Agency profiles, their public pages and moderator verification (ADR-0068).</summary>
 public static class MarketAgencyEndpointRouteBuilderExtensions
 {
-    /// <summary>The public agency page, mapped regardless of authentication.</summary>
+    /// <summary>The directory of agencies and their public pages, mapped regardless of authentication.</summary>
     public static IEndpointRouteBuilder MapPublicAgencyEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapGet("/api/market/public/agencies", ListPublicAsync).AllowAnonymous().WithTags("Agencies").WithSummary("List agencies that visitors can find").WithName("ListPublicAgencies");
         endpoints.MapGet("/api/market/public/agencies/{agencyId}", GetPublicAsync).AllowAnonymous().WithTags("Agencies").WithSummary("Get a public agency profile").WithName("GetPublicAgency");
         return endpoints;
     }
@@ -91,6 +92,32 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     {
         Result result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, http);
+    }
+
+    internal static async Task<IResult> ListPublicAsync(string? governorate, string? q, string? page, ListPublicAgenciesUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        int number = 1;
+        if (!string.IsNullOrEmpty(page) && !int.TryParse(page, NumberStyles.None, CultureInfo.InvariantCulture, out number))
+            return ErrorResultMapper.ToProblemResult(AgencyErrors.InvalidRequest, http);
+
+        Result<AgencyDirectoryPage> result = await useCase.ExecuteAsync(governorate, q, number, token);
+        if (!result.IsSuccess)
+            return ErrorResultMapper.ToProblemResult(result.Error, http);
+
+        http.Response.Headers.CacheControl = "public, max-age=0, must-revalidate";
+        return Results.Ok(new AgencyDirectoryResponse(
+            [.. result.Value.Items.Select(item => new AgencyInDirectoryResponse(
+                item.Agency.Id,
+                item.Agency.Name,
+                item.Agency.Description,
+                item.Agency.Governorate,
+                item.Agency.City,
+                item.Agency.IsVerified,
+                item.PublishedListings,
+                item.AverageRating,
+                item.ReviewCount))],
+            number,
+            result.Value.HasMore));
     }
 
     internal static async Task<IResult> GetPublicAsync(string agencyId, GetPublicAgencyUseCase useCase, HttpContext http, CancellationToken token)
@@ -313,6 +340,20 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string City,
         bool Verified,
         DateTimeOffset? VerifiedAt);
+
+    /// <summary>An agency in the directory; like its profile, without the owner and the registration number.</summary>
+    internal sealed record AgencyInDirectoryResponse(
+        Guid AgencyId,
+        string Name,
+        string? Description,
+        string? Governorate,
+        string City,
+        bool Verified,
+        int PublishedListings,
+        double? AverageRating,
+        int ReviewCount);
+
+    internal sealed record AgencyDirectoryResponse(IReadOnlyList<AgencyInDirectoryResponse> Items, int Page, bool HasMore);
 
     internal sealed record PublicAgencyResponse(
         PublicAgencyProfileResponse Agency,

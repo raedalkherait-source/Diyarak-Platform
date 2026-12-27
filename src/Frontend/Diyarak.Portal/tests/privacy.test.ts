@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({
   searchListings: vi.fn(async () => null),
   listOffPlanProjects: vi.fn(async () => null),
+  listAgencies: vi.fn(async () => null),
   listContractors: vi.fn(async () => null),
 }));
 

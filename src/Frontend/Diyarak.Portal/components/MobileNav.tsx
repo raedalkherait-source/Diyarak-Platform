@@ -13,6 +13,7 @@ const links = [
   { href: "/search?propertyCategory=CommercialProperty", label: "تجاري" },
   { href: "/projects", label: "مشاريع" },
   { href: "/prices", label: "أسعار" },
+  { href: "/agencies", label: "مكاتب" },
   { href: "/contractors", label: "مقاولون" },
 ];
 

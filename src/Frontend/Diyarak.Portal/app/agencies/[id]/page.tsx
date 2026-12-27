@@ -71,10 +71,13 @@ export default async function AgencyPage({ params, searchParams }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(structured) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(breadcrumbStructuredData([
         { name: "الرئيسية", href: "/" },
+        { name: "دليل المكاتب", href: "/agencies" },
         { name: agency.name },
       ])) }} />
       <nav className="breadcrumbs" aria-label="مسار التنقل">
         <Link href="/">الرئيسية</Link>
+        <span>›</span>
+        <Link href="/agencies">دليل المكاتب</Link>
         <span>›</span>
         <span>{agency.name}</span>
       </nav>

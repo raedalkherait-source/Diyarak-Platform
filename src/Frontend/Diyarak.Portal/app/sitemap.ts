@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { searchListings, listOffPlanProjects, listContractors } from "@/lib/api";
+import { searchListings, listAgencies, listOffPlanProjects, listContractors } from "@/lib/api";
 import { governorateLabels, contractorSpecialtyLabels } from "@/lib/labels";
 import { siteUrl } from "@/lib/site";
 
@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/search`, changeFrequency: "hourly", priority: 0.8 },
+    { url: `${base}/agencies`, changeFrequency: "daily", priority: 0.7 },
     { url: `${base}/contractors`, changeFrequency: "daily", priority: 0.7 },
     { url: `${base}/projects`, changeFrequency: "daily", priority: 0.7 },
     { url: `${base}/prices`, changeFrequency: "weekly", priority: 0.6 },
@@ -49,24 +50,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // Agency pages are reached through their listings, so they are collected from the same pages.
-  // Only verified agencies: the others are not indexed.
-  const agencies = new Set<string>();
   try {
     for (let page = 1; (page - 1) * 100 < maximumListings; page++) {
       const result = await searchListings(new URLSearchParams({ page: String(page), pageSize: "100" }));
       if (!result) break;
       for (const listing of result.items) {
         entries.push({ url: `${base}/listings/${listing.listingId}`, changeFrequency: "weekly", priority: 0.7 });
-        if (listing.agency?.verified) agencies.add(listing.agency.agencyId);
       }
       if (!result.hasMore) break;
     }
   } catch {
     // A sitemap without listings is better than a failing one; the next revalidation retries.
   }
-  for (const agencyId of agencies)
-    entries.push({ url: `${base}/agencies/${agencyId}`, changeFrequency: "weekly", priority: 0.6 });
+
+  try {
+    for (let page = 1; page <= 500; page++) {
+      const result = await listAgencies(page);
+      if (!result) break;
+      // Only verified agencies are indexed, and they come first.
+      const verified = result.items.filter((agency) => agency.verified);
+      for (const agency of verified)
+        entries.push({ url: `${base}/agencies/${agency.agencyId}`, changeFrequency: "weekly", priority: 0.6 });
+      if (!result.hasMore || verified.length < result.items.length) break;
+    }
+  } catch {
+    // Best-effort; the next revalidation retries.
+  }
 
   try {
     for (let page = 1; page <= 50; page++) {
