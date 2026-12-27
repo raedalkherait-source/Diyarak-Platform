@@ -59,6 +59,11 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await expect(page.getByText(restored)).toBeVisible();
   await expect(page.locator("[name=governorate]")).toHaveValue("Aleppo");
   await expect(page.locator("[name=headline]")).toHaveValue("إرسال ثان مصحح");
+  // On a slow phone React's next step comes a moment later, and somebody leaves the page before it.
+  await page.evaluate(() => {
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (...given) { setTimeout(() => post.apply(this, given), 200); };
+  });
   await save(page);
   await page.waitForURL("**/my/listings/*");
 
