@@ -76,11 +76,11 @@ export default async function AgencyPackagesPage({ params }: Props) {
             <ActionForm action={assignPackage.bind(null, agency.value.agencyId, crypto.randomUUID())} className="panel package-form">
               <label className="field">
                 عدد الإعلانات النشطة
-                <input name="listingQuota" type="number" inputMode="numeric" min={1} step={1} required />
+                <input name="listingQuota" inputMode="numeric" maxLength={9} required />
               </label>
               <label className="field">
                 المدة بالأيام (حتى 365)
-                <input name="durationDays" type="number" inputMode="numeric" min={1} max={365} step={1} required defaultValue={30} />
+                <input name="durationDays" inputMode="numeric" maxLength={3} required defaultValue={30} />
               </label>
               <label className="field">
                 ملاحظة (مثلاً رقم الإيصال؛ لا تظهر للمكتب)

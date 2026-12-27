@@ -45,6 +45,10 @@ export function readValues(form: FormData): FormValues {
   return values;
 }
 
+/** As in the property domain. */
+export const lowestFloor = -5;
+export const highestFloor = 200;
+
 function oneOf(value: string, allowed: Record<string, string>): boolean {
   return Object.prototype.hasOwnProperty.call(allowed, value);
 }
@@ -94,7 +98,7 @@ function parsePropertyFields(values: FormValues, category: string, errors: Recor
   if (bedroomCount === "invalid") errors.bedroomCount = "عدد غير صالح.";
   const bathroomCount = integer(v("bathroomCount"), 0, 100);
   if (bathroomCount === "invalid") errors.bathroomCount = "عدد غير صالح.";
-  const floorNumber = integer(v("floorNumber"), -5, 200);
+  const floorNumber = integer(v("floorNumber"), lowestFloor, highestFloor);
   if (floorNumber === "invalid") errors.floorNumber = "الطابق بين -5 و 200 (0 للأرضي).";
   const buildingFloorCount = integer(v("buildingFloorCount"), 1, 200);
   if (buildingFloorCount === "invalid") errors.buildingFloorCount = "عدد غير صالح.";
