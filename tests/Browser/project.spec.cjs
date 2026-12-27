@@ -1,0 +1,48 @@
+const { test, expect, signIn, ready } = require("./helpers.cjs");
+
+/** The smallest space between two fields that follow each other in a form. */
+const space = (form) => form.evaluate((element) => {
+  const boxes = [...element.querySelectorAll(":scope > .field")].map((field) => field.getBoundingClientRect());
+  return Math.min(...boxes.slice(1).map((box, index) => box.top - boxes[index].bottom));
+});
+
+test("an agency adds a project, and visitors see its facts in order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1300 });
+  const digits = (await signIn(page)).slice(-7);
+  await page.goto("/my/contractor");
+  expect(await space(page.locator("form", { has: page.locator("[name=specialty]") }))).toBeGreaterThanOrEqual(12);
+
+  await page.goto("/my/agency");
+  const agency = page.locator("form", { has: page.locator("[name=city]") });
+  await ready(agency);
+  await agency.locator("[name=name]").fill(`مطوّر ${digits}`);
+  await agency.locator("[name=governorate]").selectOption("Aleppo");
+  await agency.locator("[name=city]").fill("حلب");
+  await agency.locator("button[type=submit]").click();
+  await expect(page.locator("[name=registrationNumber]")).toBeVisible();
+
+  await page.goto("/my/projects");
+  const form = page.locator(".new-project form");
+  await ready(form);
+  expect(await space(form)).toBeGreaterThanOrEqual(12);
+  await form.locator("[name=name]").fill(`أبراج ${digits}`);
+  await form.locator("[name=description]").fill("برجان سكنيان قرب الحديقة العامة.\nموقف لكل شقة.");
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=district]").fill("الفرقان");
+  await form.locator("[name=totalUnits]").fill("١٢٠٠");
+  await form.locator("[name=minPriceUsd]").fill("50000");
+  await form.locator("[name=maxPriceUsd]").fill("90000");
+  await form.locator("button[type=submit]").click();
+  await page.getByRole("button", { name: "نشر", exact: true }).click();
+  await page.getByRole("link", { name: `أبراج ${digits}` }).click();
+  await page.waitForURL("**/projects/*");
+
+  const facts = page.locator(".facts-table > div");
+  await expect(facts.filter({ hasText: "عدد الوحدات" })).toContainText("1,200");
+  await expect(facts.filter({ hasText: "المطور" }).getByRole("link")).toHaveText(`مطوّر ${digits}`);
+  // Each fact is a box of its own, with its name above it.
+  expect(await facts.evaluateAll((boxes) => boxes.every((box) => box.querySelector("dt").getBoundingClientRect().bottom <= box.querySelector("dd").getBoundingClientRect().top + 1))).toBe(true);
+  await expect(page.getByText("موقف لكل شقة")).toBeVisible();
+  await page.goto("/projects");
+  await expect(page.locator(".project-card", { hasText: digits }).first()).toContainText("1,200 وحدة");
+});

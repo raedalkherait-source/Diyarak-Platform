@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { formatNumber } from "@/lib/format";
 import { projectCompletion } from "@/lib/projectCompletion";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
@@ -82,7 +83,7 @@ export default async function ProjectsPage({
                 <p className="project-location">
                   {label(governorateLabels, project.governorate)} — {project.district}
                 </p>
-                <p className="project-units">{project.totalUnits} وحدة</p>
+                <p className="project-units">{formatNumber(project.totalUnits)} وحدة</p>
                 <p className="project-price">{formatPrice(project.minPriceUsd, project.maxPriceUsd)}</p>
                 <p className="project-agency">
                   {project.agency.name}

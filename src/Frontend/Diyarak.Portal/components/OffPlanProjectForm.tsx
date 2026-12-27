@@ -33,10 +33,10 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
   const idPrefix = project ? `project-${project.id}` : "project-new";
 
   return (
-    <form action={formAction} onSubmit={keepInput(formAction)} className="form-stack" aria-describedby={`${idPrefix}-status`}>
+    <form action={formAction} onSubmit={keepInput(formAction)} className="listing-form" aria-describedby={`${idPrefix}-status`}>
       {project ? <input type="hidden" name="version" value={project.version} /> : null}
       <label className="field">
-        اسم المشروع
+        اسم المشروع *
         <input type="text" name="name" required minLength={3} maxLength={120} defaultValue={project?.name ?? ""} />
       </label>
       <label className="field">
@@ -44,7 +44,7 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
         <textarea name="description" rows={4} maxLength={4000} defaultValue={project?.description ?? ""} />
       </label>
       <label className="field">
-        المحافظة
+        المحافظة *
         <select name="governorate" required defaultValue={project?.governorate ?? ""}>
           <option value="">اختر المحافظة</option>
           {Object.entries(governorateLabels).map(([key, label]) => (
@@ -53,11 +53,11 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
         </select>
       </label>
       <label className="field">
-        المنطقة / الحي
+        المنطقة / الحي *
         <input type="text" name="district" required maxLength={100} defaultValue={project?.district ?? ""} />
       </label>
       <label className="field">
-        حالة البناء
+        حالة البناء *
         <select name="constructionStatus" required defaultValue={project?.constructionStatus ?? "Planned"}>
           {Object.entries(constructionStatusLabels).map(([key, label]) => (
             <option key={key} value={key}>{label}</option>
@@ -65,7 +65,7 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
         </select>
       </label>
       <label className="field">
-        عدد الوحدات
+        عدد الوحدات *
         <input name="totalUnits" inputMode="numeric" maxLength={6} required dir="ltr" defaultValue={project?.totalUnits ?? ""} />
       </label>
       <label className="field">

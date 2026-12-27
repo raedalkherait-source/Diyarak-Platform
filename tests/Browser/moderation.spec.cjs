@@ -30,7 +30,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
 
   // A contractor, who somebody else rates.
   await page.goto("/my/contractor");
-  const profile = page.locator("form.form-stack");
+  const profile = page.locator("form", { has: page.locator("[name=specialty]") });
   await ready(profile);
   await profile.locator("[name=name]").fill(`مقاول ${digits}`);
   await profile.locator("[name=governorate]").selectOption("Aleppo");

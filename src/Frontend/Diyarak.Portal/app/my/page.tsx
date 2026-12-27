@@ -224,7 +224,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
                   <p className="warning">أوقفنا عرضه لأنه لم يُؤكَّد منذ مدة. أعد تفعيله إن كان ما زال متاحاً.</p>
                 ) : null}
                 {listing.status !== "Draft" ? (
-                  <p className="notice listing-totals">
+                  <p className="notice">
                     آخر 30 يوماً: {totalsById.get(listing.listingId)?.views ?? 0} مشاهدة · {totalsById.get(listing.listingId)?.contactReveals ?? 0} إظهار رقم
                   </p>
                 ) : null}

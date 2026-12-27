@@ -59,7 +59,7 @@ export default async function ModerationLogPage({ searchParams }: Props) {
       {log.ok && log.value.items.length === 0 ? <div className="empty">لا توجد قرارات مسجلة بعد.</div> : null}
 
       {log.ok && log.value.items.length > 0 ? (
-        <ol className="my-list moderation-log" role="list">
+        <ol className="my-list" role="list">
           {log.value.items.map((item) => {
             const href = moderationLogSubjectHref(item.subjectType, item.subjectId);
             const subject = label(moderationLogSubjectLabels, item.subjectType);

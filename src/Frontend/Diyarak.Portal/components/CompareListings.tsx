@@ -112,11 +112,11 @@ export function CompareBar() {
         </div>
         <div className="compare-bar-actions">
           {items.length >= 2 ? (
-            <Link href="/compare" className="button small">عرض المقارنة</Link>
+            <Link href="/compare" className="button">عرض المقارنة</Link>
           ) : (
             <span className="notice">أضف إعلاناً آخر</span>
           )}
-          <button type="button" onClick={clearAll} className="button secondary small">مسح</button>
+          <button type="button" onClick={clearAll} className="button secondary">مسح</button>
         </div>
       </div>
     </div>
