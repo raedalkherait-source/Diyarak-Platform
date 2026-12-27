@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the contact form, which did nothing when pressed: messages now reach the moderators at `/admin/messages` (ADR-0206)
 - Add terms of use, linked from the footer, the sign-in page and wherever something was taken down (ADR-0205)
 - Add a list for moderators of what changes on listings after their publication (ADR-0204)
 - Add the review of names of agencies before visitors see them (ADR-0203)
