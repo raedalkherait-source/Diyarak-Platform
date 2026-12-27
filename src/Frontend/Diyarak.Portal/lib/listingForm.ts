@@ -8,6 +8,7 @@ import {
   publishingRoleLabels,
   transactionIntentLabels,
 } from "./labels";
+import { isAvailabilityDate } from "./availability";
 import { parseCoordinates } from "./geo";
 import type { ManagementListing } from "./managementApi";
 import { typedNumber } from "./typedNumber";
@@ -21,6 +22,7 @@ export interface ListingDraft {
     headline: string;
     /** In the publisher's own words (ADR-0218). */
     description: string | null;
+    availableFromDate: string | null;
     price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string };
     contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   };
@@ -33,7 +35,7 @@ export type ParseResult =
 const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
-  "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "priceMode", "priceAmount",
+  "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "availableFromDate", "priceMode", "priceAmount",
   "priceCurrency", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
 
@@ -162,6 +164,7 @@ export function parseListingForm(form: FormData): ParseResult {
   if (!oneOf(v("publishingRole"), publishingRoleLabels)) errors.publishingRole = "اختر صفة المعلن.";
   if (v("headline").length < 5 || v("headline").length > 120) errors.headline = "العنوان بين 5 و 120 حرفاً.";
   if (v("description").length > maximumDescription) errors.description = "الوصف طويل جداً: اختصره إلى 3000 حرف.";
+  if (v("availableFromDate") && !isAvailabilityDate(v("availableFromDate"), new Date())) errors.availableFromDate = "اختر تاريخاً صحيحاً خلال خمس سنوات.";
 
   let price: ListingDraft["listing"]["price"] = { isOnRequest: true };
   if (v("priceMode") !== "onRequest") {
@@ -185,6 +188,7 @@ export function parseListingForm(form: FormData): ParseResult {
         context: { publishingRole: v("publishingRole"), transactionIntent: v("transactionIntent") },
         headline: v("headline"),
         description: v("description") || null,
+        availableFromDate: v("availableFromDate") || null,
         price,
         contact: allowCalls || allowWhatsApp ? { allowCalls, allowWhatsApp } : null,
       },
@@ -289,13 +293,14 @@ export function parsePropertyEditForm(form: FormData, existing: ManagementProper
 }
 
 /** What the edit form shows for a listing, as the form itself sends it. */
-export function listingEditValues(listing: Pick<ManagementListing, "context" | "headline" | "description" | "price" | "contact">): FormValues {
+export function listingEditValues(listing: Pick<ManagementListing, "context" | "headline" | "description" | "availableFromDate" | "price" | "contact">): FormValues {
   const known = listing.price?.isOnRequest === false;
   return {
     transactionIntent: listing.context?.transactionIntent ?? "",
     publishingRole: listing.context?.publishingRole ?? "Owner",
     headline: listing.headline ?? "",
     description: listing.description ?? "",
+    availableFromDate: listing.availableFromDate ?? "",
     priceMode: known ? "known" : "onRequest",
     // Not in the form while the price is on request.
     priceAmount: known ? String(listing.price?.amount ?? "") : "",
@@ -309,6 +314,7 @@ export interface ListingEdit {
   context: { publishingRole: string; transactionIntent: string };
   headline: string;
   description: string | null;
+  availableFromDate: string | null;
   price: ListingDraft["listing"]["price"];
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
 }
@@ -327,6 +333,7 @@ export function parseListingEditForm(form: FormData): EditParseResult {
   if (!oneOf(v("publishingRole"), publishingRoleLabels)) errors.publishingRole = "اختر صفة المعلن.";
   if (v("headline").length < 5 || v("headline").length > 120) errors.headline = "العنوان بين 5 و 120 حرفاً.";
   if (v("description").length > maximumDescription) errors.description = "الوصف طويل جداً: اختصره إلى 3000 حرف.";
+  if (v("availableFromDate") && !isAvailabilityDate(v("availableFromDate"), new Date())) errors.availableFromDate = "اختر تاريخاً صحيحاً خلال خمس سنوات.";
 
   let price: ListingEdit["price"] = { isOnRequest: true };
   if (v("priceMode") !== "onRequest") {
@@ -348,6 +355,7 @@ export function parseListingEditForm(form: FormData): EditParseResult {
       context: { publishingRole: v("publishingRole"), transactionIntent: v("transactionIntent") },
       headline: v("headline"),
       description: v("description") || null,
+      availableFromDate: v("availableFromDate") || null,
       price,
       contact: allowCalls || allowWhatsApp ? { allowCalls, allowWhatsApp } : null,
     },

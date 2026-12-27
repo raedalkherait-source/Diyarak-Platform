@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AvailableFromField } from "@/components/AvailableFromField";
 import { DescriptionField } from "@/components/DescriptionField";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
@@ -60,6 +61,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
           <input name="headline" maxLength={120} defaultValue={value("headline")} />
           {error("headline")}
         </label>
+        <AvailableFromField value={value("availableFromDate")} error={error("availableFromDate")} />
         <DescriptionField value={value("description")} error={error("description")} />
       </div>
 

@@ -52,7 +52,7 @@ export async function createListing(_state: CreateListingState, form: FormData):
   if (!draft.ok) return failed(draft);
 
   const { version } = draft.value;
-  const patch = { version, context: listing.context, headline: listing.headline, description: listing.description, price: listing.price };
+  const patch = { version, context: listing.context, headline: listing.headline, description: listing.description, availableFromDate: listing.availableFromDate, price: listing.price };
 
   let notice = "created";
   let updated = await managementFetch(`/api/market/listings/${listingId}`, {
