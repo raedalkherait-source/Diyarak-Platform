@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the year of construction, the parking spaces and the features to the import of listings from a file (ADR-0221)
 - Add features to the search form, and the year of construction and parking spaces to the property forms (ADR-0220)
 - Add search by word to listings, in the headline and the description (ADR-0219)
 - Add a description to listings, and fix that the headline and price of a draft could not be changed (ADR-0218)
