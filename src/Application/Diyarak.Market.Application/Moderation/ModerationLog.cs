@@ -44,6 +44,8 @@ public enum ModerationLogAction
 
     ContractorApproved = 31,
     ContractorRejected = 32,
+
+    AgencyApproved = 33,
 }
 
 public enum ModerationLogSubject

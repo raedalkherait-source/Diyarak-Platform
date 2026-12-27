@@ -61,7 +61,7 @@ public sealed class CreateReviewUseCase(
         else if (command.SubjectType == ReviewSubjectType.Agency)
         {
             var agency = await agencies.FindByIdAsync(command.SubjectId, cancellationToken);
-            if (agency is not { IsSuspended: false })
+            if (agency is not { IsPublic: true })
                 return Result.Failure<Review>(ReviewErrors.SubjectNotFound);
             subjectOwnerUserId = agency.OwnerUserId;
         }

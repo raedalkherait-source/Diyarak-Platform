@@ -184,4 +184,36 @@ public sealed class AgencyTests
         Assert.True(a.IsVerified);
         Assert.Equal(Now, a.VerifiedAt);
     }
+
+    [Fact]
+    public void A_name_waits_until_moderators_approve_it_verify_the_agency_or_take_it_down()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Agency Waiting()
+        {
+            Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب الأمل", null, null, "حلب");
+            Assert.True(agency.IsPublic);
+            Assert.Throws<InvalidOperationException>(agency.Approve);
+            agency.HoldForApproval(now);
+            Assert.Equal((true, false), (agency.IsAwaitingApproval, agency.IsPublic));
+            return agency;
+        }
+
+        Agency approved = Waiting();
+        approved.Approve();
+        Assert.True(approved.IsPublic);
+
+        Agency verified = Waiting();
+        verified.RequestVerification("123");
+        verified.Verify(now);
+        Assert.True(verified.IsPublic);
+
+        // Taken down, it does not wait before its owner asks, and a new name changes nothing about that.
+        Agency suspended = Waiting();
+        suspended.Suspend("الاسم لغيرك");
+        suspended.HoldForApproval(now);
+        Assert.Equal((null, false, false), (suspended.ReviewRequestedAt, suspended.IsAwaitingApproval, suspended.IsPublic));
+        suspended.Reinstate();
+        Assert.True(suspended.IsPublic);
+    }
 }

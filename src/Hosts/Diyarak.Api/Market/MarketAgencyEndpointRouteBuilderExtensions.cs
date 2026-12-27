@@ -47,11 +47,13 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         return endpoints;
     }
 
-    internal static async Task<IResult> GetMineAsync(IAuthenticatedActorAccessor actor, GetMyAgencyUseCase useCase, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> GetMineAsync(IAuthenticatedActorAccessor actor, GetMyAgencyUseCase useCase, AgencyReviewPolicy review, HttpContext http, CancellationToken token)
     {
         Result<Agency> result = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
         http.Response.Headers.CacheControl = "no-store";
-        return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
+        return result.IsSuccess
+            ? Results.Ok(ToOwnerResponse(result.Value) with { NewNamesWait = review.HoldsNewNames })
+            : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
     /// <summary>Closes the actor's agency. The expected version is passed as <c>?version=</c>.</summary>
@@ -264,6 +266,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             item.Agency.RegistrationNumber,
             item.Agency.VerifiedAt,
             item.Agency.SuspensionReason,
+            item.Agency.ReviewRequestedAt,
             item.OwnerPhoneNumber,
             item.ActivePackage is { } package
                 ? new PackageResponse(package.Id, package.ListingQuota, package.ExpiresAt, package.Note, package.CreatedAt)
@@ -303,7 +306,11 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string? VerificationNote,
         DateTimeOffset? VerifiedAt,
         string? SuspensionReason,
-        DateTimeOffset? ReviewRequestedAt);
+        DateTimeOffset? ReviewRequestedAt)
+    {
+        /// <summary>Whether a new name waits for moderators (ADR-0203); only when the owner loads the agency.</summary>
+        public bool? NewNamesWait { get; init; }
+    }
 
     internal sealed record PendingAgenciesResponse(
         IReadOnlyList<OwnerAgencyResponse> Items,
@@ -322,6 +329,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         string? RegistrationNumber,
         DateTimeOffset? VerifiedAt,
         string? SuspensionReason,
+        DateTimeOffset? ReviewRequestedAt,
         string? OwnerPhoneNumber,
         PackageResponse? ActivePackage)
     {

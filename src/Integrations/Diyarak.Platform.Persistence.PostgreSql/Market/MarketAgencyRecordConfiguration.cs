@@ -25,7 +25,7 @@ internal sealed class MarketAgencyRecordConfiguration
                     "suspension_reason IS NULL OR (verification_status = 0 AND char_length(suspension_reason) BETWEEN 1 AND 500)");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_agencies_review_request",
-                    "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+                    "review_requested_at IS NULL OR verification_status <> 2");
             });
 
         builder.HasKey(record => record.Id).HasName("pk_market_agencies");

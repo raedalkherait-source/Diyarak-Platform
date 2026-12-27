@@ -7,14 +7,17 @@ namespace Diyarak.Market.Application.Agencies;
 
 public enum AgencyModerationFilter
 {
-    /// <summary>Agencies with open reports, the one reported longest ago first.</summary>
+    /// <summary>Agencies that visitors see, with open reports, the one reported longest ago first.</summary>
     Reported = 1,
 
     /// <summary>Agencies that moderators took down: first those whose owner asks for another look, the longest waiting first.</summary>
     Suspended = 2,
 
-    /// <summary>What waits for a decision: reported ones, and those whose owner asks for another look.</summary>
+    /// <summary>What waits for a decision: reported ones, those whose owner asks for another look, and those with a new name.</summary>
     Waiting = 3,
+
+    /// <summary>Agencies whose name visitors do not see yet, the longest waiting first (ADR-0203).</summary>
+    Pending = 4,
 }
 
 /// <param name="Agency">The agency.</param>
@@ -69,7 +72,7 @@ public sealed class ReportAgencyUseCase(IAgencyRepository agencies, IAgencyRepor
         if (agencyId == Guid.Empty || !Enum.IsDefined(reason) || comment?.Trim() is { Length: > AgencyReport.MaximumCommentLength })
             return Result.Failure<Guid>(AgencyReportErrors.InvalidRequest);
 
-        if (await agencies.FindByIdAsync(agencyId, cancellationToken) is not { IsSuspended: false })
+        if (await agencies.FindByIdAsync(agencyId, cancellationToken) is not { IsPublic: true })
             return Result.Failure<Guid>(AgencyErrors.NotFound);
 
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -106,10 +109,11 @@ public enum AgencyModerationAction
     Reinstate = 2,
     DismissReports = 3,
     KeepSuspended = 4,
+    Approve = 5,
 }
 
 /// <summary>
-/// Moderators take an agency down, keep it down, show it again, or dismiss its reports. The log records
+/// Moderators agree with the name of an agency, take it down, keep it down, show it again, or dismiss its reports. The log records
 /// each, and the owner hears of all but the last (ADR-0196).
 /// </summary>
 public sealed class ModerateAgencyUseCase(
@@ -155,6 +159,9 @@ public sealed class ModerateAgencyUseCase(
                             case AgencyModerationAction.KeepSuspended:
                                 agency.KeepSuspended(reason!);
                                 break;
+                            case AgencyModerationAction.Approve:
+                                agency.Approve();
+                                break;
                             default:
                                 agency.Reinstate();
                                 break;
@@ -189,6 +196,7 @@ public sealed class ModerateAgencyUseCase(
                             AgencyModerationAction.Suspend => ModerationLogAction.AgencySuspended,
                             AgencyModerationAction.KeepSuspended => ModerationLogAction.AgencyKeptSuspended,
                             AgencyModerationAction.Reinstate => ModerationLogAction.AgencyReinstated,
+                            AgencyModerationAction.Approve => ModerationLogAction.AgencyApproved,
                             _ => ModerationLogAction.AgencyReportsDismissed,
                         },
                         ModerationLogSubject.Agency,
@@ -205,6 +213,7 @@ public sealed class ModerateAgencyUseCase(
                         {
                             AgencyModerationAction.Suspend => OwnerNoticeKind.AgencySuspended,
                             AgencyModerationAction.KeepSuspended => OwnerNoticeKind.AgencyKeptSuspended,
+                            AgencyModerationAction.Approve => OwnerNoticeKind.AgencyApproved,
                             _ => OwnerNoticeKind.AgencyReinstated,
                         },
                         now,

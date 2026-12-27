@@ -84,6 +84,7 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.AgencySuspended => ("ديارك: أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك:", "/my/agency"),
             OwnerNoticeKind.AgencyKeptSuspended => ("ديارك: راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك:", "/my/agency"),
             OwnerNoticeKind.AgencyReinstated => ("ديارك: راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.", "/my/agency"),
+            OwnerNoticeKind.AgencyApproved => ("ديارك: وافقت الإدارة على اسم مكتبك، ويظهر الآن للزوار.", "/my/agency"),
             OwnerNoticeKind.PaymentConfirmed => ("ديارك: أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك. تاريخ الانتهاء في صفحة الإعلان:", ListingPath(pageId)),
             OwnerNoticeKind.PaymentRejected => ("ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان:", ListingPath(pageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

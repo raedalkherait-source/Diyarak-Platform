@@ -102,6 +102,65 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Visitors_see_an_agency_after_moderators_have_seen_its_name()
+    {
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        IServiceProvider services = scope.ServiceProvider;
+        IAgencyRepository agencies = services.GetRequiredService<IAgencyRepository>();
+        IAgencyReportRepository reports = services.GetRequiredService<IAgencyReportRepository>();
+        IOffPlanProjectRepository projects = services.GetRequiredService<IOffPlanProjectRepository>();
+        IOwnerNoticeOutbox notices = services.GetRequiredService<IOwnerNoticeOutbox>();
+        ModerateAgencyUseCase moderate = Moderation(services);
+        Guid owner = Guid.NewGuid();
+        var save = new SaveMyAgencyUseCase(
+            agencies,
+            services.GetRequiredService<IAgencyNameQuery>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            new AgencyReviewPolicy(ReviewBeforePublicationMode.NewPublishers),
+            TimeProvider.System);
+
+        Agency agency = (await save.ExecuteAsync(owner, new SaveAgencyCommand("مكتب ينتظر", null, null, "حلب", null))).Value;
+        OffPlanProject project = await AddPublishedProjectAsync(projects, agency.Id);
+        await AssertPublicAsync(false);
+        Assert.True(await IsWaitingAsync());
+        Assert.Equal(AgencyErrors.NotSuspended, (await new RequestAgencyReviewUseCase(agencies, TimeProvider.System).ExecuteAsync(owner)).Error);
+
+        Assert.True((await moderate.ExecuteAsync(agency.Id, Moderator, AgencyModerationAction.Approve)).IsSuccess);
+        await AssertPublicAsync(true);
+        Assert.False(await IsWaitingAsync());
+        Assert.Equal(OwnerNoticeKind.AgencyApproved, await WaitingNoticeAsync());
+        Assert.Equal(AgencyReportErrors.InvalidTransition, (await moderate.ExecuteAsync(agency.Id, Moderator, AgencyModerationAction.Approve)).Error);
+
+        // A new name waits again. Refusing it is taking the agency down, with a reason.
+        Agency stored = (await agencies.FindByIdAsync(agency.Id))!;
+        Assert.True((await save.ExecuteAsync(owner, new SaveAgencyCommand("اسم مكتب آخر", null, null, "حلب", stored.Version))).IsSuccess);
+        await AssertPublicAsync(false);
+        Assert.True((await moderate.ExecuteAsync(agency.Id, Moderator, AgencyModerationAction.Suspend, "الاسم لغيرك")).IsSuccess);
+        Assert.False(await IsWaitingAsync());
+        Assert.Equal(OwnerNoticeKind.AgencySuspended, await WaitingNoticeAsync());
+        Assert.Equal(
+            [ModerationLogAction.AgencySuspended, ModerationLogAction.AgencyApproved],
+            (await services.GetRequiredService<IModerationLog>().ListForSubjectAsync(ModerationLogSubject.Agency, agency.Id, 10)).Select(item => item.Entry.Action));
+
+        async Task AssertPublicAsync(bool expected)
+        {
+            Assert.Equal(expected, (await agencies.FindByOwnersAsync([owner])).Count == 1);
+            Assert.Equal(expected, (await projects.ListPublishedAsync(0, 1000, null)).Any(item => item.Id == project.Id));
+            Assert.Equal(expected, (await new GetPublicOffPlanProjectUseCase(projects, agencies).ExecuteAsync(project.Id)).IsSuccess);
+        }
+
+        async Task<bool> IsWaitingAsync()
+        {
+            bool pending = (await reports.ListAsync(AgencyModerationFilter.Pending, 0, 200)).Items.Any(item => item.Agency.Id == agency.Id);
+            Assert.Equal(pending, (await reports.ListAsync(AgencyModerationFilter.Waiting, 0, 200)).Items.Any(item => item.Agency.Id == agency.Id));
+            return pending;
+        }
+
+        async Task<OwnerNoticeKind?> WaitingNoticeAsync() =>
+            (await notices.ListWaitingAsync(1000)).SingleOrDefault(notice => notice.SubjectId == agency.Id)?.Kind;
+    }
+
+    [PostgreSqlFact]
     public async Task A_suspended_agency_goes_with_its_owners_account_and_another_one_holds_it()
     {
         await using AsyncServiceScope scope = database.Services.CreateAsyncScope();

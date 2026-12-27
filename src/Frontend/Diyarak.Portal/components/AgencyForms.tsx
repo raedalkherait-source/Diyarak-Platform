@@ -43,6 +43,9 @@ export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
       {agency?.verificationStatus === "Verified" ? (
         <p className="notice">تغيير اسم المكتب يلغي التوثيق ويتطلب طلباً جديداً.</p>
       ) : null}
+      {agency?.newNamesWait && !agency.suspensionReason ? (
+        <p className="notice">يراجع فريق ديارك كل اسم جديد: إذا غيّرت الاسم لا يظهر المكتب ومشاريعه للزوار حتى الموافقة.</p>
+      ) : null}
       <button className="button" type="submit" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : agency ? "حفظ التعديلات" : "إنشاء صفحة المكتب"}
       </button>

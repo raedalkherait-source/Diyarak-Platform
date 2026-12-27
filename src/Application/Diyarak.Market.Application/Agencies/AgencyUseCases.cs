@@ -10,7 +10,7 @@ public interface IAgencyRepository
 
     public Task<Agency?> FindByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
 
-    /// <summary>Agencies of the given publishers, keyed by owner (for listing pages), without suspended ones.</summary>
+    /// <summary>Agencies of the given publishers, keyed by owner (for listing pages), only those that visitors see.</summary>
     public Task<IReadOnlyDictionary<Guid, Agency>> FindByOwnersAsync(IReadOnlyCollection<Guid> ownerUserIds, CancellationToken cancellationToken = default);
 
     public Task<IReadOnlyDictionary<Guid, Agency>> FindByIdsAsync(IReadOnlyCollection<Guid> agencyIds, CancellationToken cancellationToken = default);
@@ -50,7 +50,12 @@ public static class AgencyErrors
 public sealed record SaveAgencyCommand(string Name, string? Description, string? Governorate, string City, long? ExpectedVersion);
 
 /// <summary>Creates the actor's agency, or updates it when <see cref="SaveAgencyCommand.ExpectedVersion"/> is given.</summary>
-public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IAgencyNameQuery names, IMarketTransactionRunner transactionRunner)
+public sealed class SaveMyAgencyUseCase(
+    IAgencyRepository agencies,
+    IAgencyNameQuery names,
+    IMarketTransactionRunner transactionRunner,
+    AgencyReviewPolicy review,
+    TimeProvider timeProvider)
 {
     public async Task<Result<Agency>> ExecuteAsync(Guid actorUserId, SaveAgencyCommand command, CancellationToken cancellationToken = default)
     {
@@ -78,6 +83,9 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IAgencyNameQ
                         if (await IsTakenAsync(created, token))
                             return Result.Failure<Agency>(AgencyErrors.NameTaken);
 
+                        if (review.HoldsNewNames)
+                            created.HoldForApproval(timeProvider.GetUtcNow());
+
                         return await agencies.TryAddAsync(created, token)
                             ? Result.Success(created)
                             : Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
@@ -86,12 +94,16 @@ public sealed class SaveMyAgencyUseCase(IAgencyRepository agencies, IAgencyNameQ
                     if (command.ExpectedVersion != existing.Version)
                         return Result.Failure<Agency>(AgencyErrors.ConcurrentModification);
 
-                    string previousKey = AgencyName.Key(existing.Name);
+                    string previousName = existing.Name;
+                    string previousKey = AgencyName.Key(previousName);
                     existing.UpdateProfile(command.Name, command.Description, command.Governorate, command.City);
 
                     // An agency that has the name already can still correct its other details.
                     if (AgencyName.Key(existing.Name) != previousKey && await IsTakenAsync(existing, token))
                         return Result.Failure<Agency>(AgencyErrors.NameTaken);
+
+                    if (review.HoldsNewNames && existing.Name != previousName)
+                        existing.HoldForApproval(timeProvider.GetUtcNow());
                 }
                 catch (ArgumentException)
                 {
@@ -265,7 +277,7 @@ public sealed class GetPublicAgencyUseCase(IAgencyRepository agencies, IPublishe
             return Result.Failure<PublicAgencyPage>(AgencyErrors.InvalidRequest);
 
         Agency? agency = await agencies.FindByIdAsync(agencyId, cancellationToken);
-        if (agency is not { IsSuspended: false })
+        if (agency is not { IsPublic: true })
             return Result.Failure<PublicAgencyPage>(AgencyErrors.NotFound);
 
         IReadOnlyList<PublishedListingProjection> found = await listings.ListPageAsync(

@@ -50,8 +50,12 @@ internal sealed class PostgreSqlAgencyReportRepository(PlatformDbContext db) : I
         agencies = filter switch
         {
             AgencyModerationFilter.Reported => agencies
-                .Where(agency => agency.SuspensionReason == null && reports.Any(report => report.AgencyId == agency.Id))
+                .Where(agency => agency.SuspensionReason == null && agency.ReviewRequestedAt == null && reports.Any(report => report.AgencyId == agency.Id))
                 .OrderBy(agency => reports.Where(report => report.AgencyId == agency.Id).Min(report => report.CreatedAt))
+                .ThenBy(agency => agency.Id),
+            AgencyModerationFilter.Pending => agencies
+                .Where(agency => agency.ReviewRequestedAt != null && agency.SuspensionReason == null)
+                .OrderBy(agency => agency.ReviewRequestedAt)
                 .ThenBy(agency => agency.Id),
             AgencyModerationFilter.Suspended => agencies
                 .Where(agency => agency.SuspensionReason != null)

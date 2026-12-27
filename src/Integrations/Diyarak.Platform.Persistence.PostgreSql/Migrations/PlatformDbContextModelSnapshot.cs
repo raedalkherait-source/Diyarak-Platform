@@ -324,7 +324,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                             t.HasCheckConstraint("ck_market_agencies_registration", "verification_status = 0 OR registration_number IS NOT NULL");
 
-                            t.HasCheckConstraint("ck_market_agencies_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+                            t.HasCheckConstraint("ck_market_agencies_review_request", "review_requested_at IS NULL OR verification_status <> 2");
 
                             t.HasCheckConstraint("ck_market_agencies_suspension", "suspension_reason IS NULL OR (verification_status = 0 AND char_length(suspension_reason) BETWEEN 1 AND 500)");
 
@@ -905,7 +905,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 33");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 7");
                         });
@@ -1078,7 +1078,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 27");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 28");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

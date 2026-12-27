@@ -19,7 +19,7 @@ internal sealed class PostgreSqlAgencyDirectoryQuery(PlatformDbContext db) : IAg
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
         IQueryable<MarketAgencyRecord> agencies = db.MarketAgencies.AsNoTracking()
-            .Where(agency => agency.SuspensionReason == null);
+            .Where(agency => agency.SuspensionReason == null && agency.ReviewRequestedAt == null);
 
         if (governorate is not null)
             agencies = agencies.Where(agency => agency.Governorate == governorate);

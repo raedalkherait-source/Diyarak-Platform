@@ -13,8 +13,15 @@ export interface OwnerAgency {
   verifiedAt: string | null;
   /** Why moderators took it down, or null (ADR-0196). */
   suspensionReason: string | null;
-  /** When the owner asked for another look, or null. */
+  /** When it asked for a decision, or null. */
   reviewRequestedAt: string | null;
+  /** Whether a new name waits for moderators (ADR-0203). Only in the answer to its owner. */
+  newNamesWait?: boolean;
+}
+
+/** Whether visitors do not see the agency yet, because moderators have not seen its name (ADR-0203). */
+export function awaitsApproval(agency: Pick<OwnerAgency, "suspensionReason" | "reviewRequestedAt">): boolean {
+  return agency.suspensionReason === null && agency.reviewRequestedAt !== null;
 }
 
 /** Another agency with the same name, as moderators see it (ADR-0197). */

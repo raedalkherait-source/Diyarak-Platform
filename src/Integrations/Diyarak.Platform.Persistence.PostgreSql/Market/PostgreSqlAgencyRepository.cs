@@ -40,7 +40,7 @@ internal sealed class PostgreSqlAgencyRepository
 
         Guid[] owners = [.. ownerUserIds.Distinct()];
         List<MarketAgencyRecord> records = await _context.MarketAgencies.AsNoTracking()
-            .Where(agency => owners.Contains(agency.OwnerUserId) && agency.SuspensionReason == null)
+            .Where(agency => owners.Contains(agency.OwnerUserId) && agency.SuspensionReason == null && agency.ReviewRequestedAt == null)
             .ToListAsync(cancellationToken);
 
         return records.ToDictionary(record => record.OwnerUserId, ToDomain);
