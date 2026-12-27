@@ -382,9 +382,17 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
+                    b.Property<DateTimeOffset?>("ReviewRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_requested_at");
+
                     b.Property<int>("Specialty")
                         .HasColumnType("integer")
                         .HasColumnName("specialty");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("suspension_reason");
 
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
@@ -404,6 +412,46 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("contractors", "market", t =>
                         {
                             t.HasCheckConstraint("ck_market_contractors_name_length", "char_length(name) BETWEEN 2 AND 100");
+
+                            t.HasCheckConstraint("ck_market_contractors_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_market_contractors_suspension", "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketContractorReportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<Guid>("ContractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contractor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_contractor_reports");
+
+                    b.HasIndex("ContractorId", "CreatedAt")
+                        .HasDatabaseName("ix_market_contractor_reports_contractor_id_created_at");
+
+                    b.ToTable("contractor_reports", "market", t =>
+                        {
+                            t.HasCheckConstraint("ck_market_contractor_reports_comment_length", "comment IS NULL OR char_length(comment) <= 500");
+
+                            t.HasCheckConstraint("ck_market_contractor_reports_reason", "reason BETWEEN 1 AND 5");
                         });
                 });
 
@@ -789,9 +837,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 22");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 26");
 
-                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 6");
+                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 7");
                         });
                 });
 
@@ -962,7 +1010,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 19");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 22");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

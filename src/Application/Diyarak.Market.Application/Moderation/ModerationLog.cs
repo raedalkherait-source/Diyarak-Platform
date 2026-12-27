@@ -31,6 +31,11 @@ public enum ModerationLogAction
     ProjectKeptSuspended = 20,
     ProjectApproved = 21,
     ProjectRejected = 22,
+
+    ContractorSuspended = 23,
+    ContractorKeptSuspended = 24,
+    ContractorReinstated = 25,
+    ContractorReportsDismissed = 26,
 }
 
 public enum ModerationLogSubject
@@ -45,6 +50,7 @@ public enum ModerationLogSubject
 
     /// <summary>An off-plan project (ADR-0191).</summary>
     Project = 6,
+    Contractor = 7,
 }
 
 /// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>

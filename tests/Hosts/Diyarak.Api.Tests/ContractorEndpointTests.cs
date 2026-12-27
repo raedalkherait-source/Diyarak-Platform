@@ -14,6 +14,24 @@ public sealed class ContractorEndpointTests
     private static readonly Guid UserId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
 
     [Fact]
+    public async Task Anyone_reports_a_published_profile_but_only_moderators_decide()
+    {
+        using var factory = new TestApiFactory();
+        Contractor draft = factory.SeedContractor(Guid.NewGuid());
+        Contractor published = factory.SeedPublishedContractor(UserId);
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient owner = factory.ClientFor(UserId);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync($"/api/market/public/contractors/{published.Id}/reports", new { reason = "WrongPhone" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync($"/api/market/public/contractors/{published.Id}/reports", new { reason = "Abandoned" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.PostAsJsonAsync($"/api/market/public/contractors/{draft.Id}/reports", new { reason = "Other" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/moderation/contractors")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync($"/api/moderation/contractors/{published.Id}/suspend", new { note = "سبب" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsync($"/api/market/contractor/{published.Id}/review-request", null)).StatusCode);
+        Assert.True(published.IsPublished);
+    }
+
+    [Fact]
     public async Task List_public_returns_empty()
     {
         using var factory = new TestApiFactory();

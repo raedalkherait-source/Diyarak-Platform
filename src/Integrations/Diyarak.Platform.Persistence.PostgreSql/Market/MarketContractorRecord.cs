@@ -22,5 +22,9 @@ internal sealed class MarketContractorRecord
 
     public bool IsPublished { get; set; }
 
+    public string? SuspensionReason { get; set; }
+
+    public DateTimeOffset? ReviewRequestedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

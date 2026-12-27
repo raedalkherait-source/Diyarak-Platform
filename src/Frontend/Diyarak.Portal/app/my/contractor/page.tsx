@@ -5,7 +5,7 @@ import { ContractorForm, type OwnerContractor } from "@/components/ContractorFor
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
-import { deleteContractor, toggleContractorPublish } from "../actions";
+import { deleteContractor, requestContractorReview, toggleContractorPublish } from "../actions";
 
 export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
 
@@ -15,8 +15,11 @@ const notices: Record<string, string> = {
   created: "أُنشئ ملفك كمسودة. انشره ليظهر في دليل المقاولين.",
   published: "نُشر ملفك، ويظهر الآن في دليل المقاولين.",
   unpublished: "أُلغي نشر ملفك.",
+  "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
   deleted: "حُذف ملفك.",
 };
+
+const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
 /** The signed-in user's contractor profile, loaded on the server with the session token (ADR-0087). */
 export default async function ContractorManagementPage({ searchParams }: Props) {
@@ -37,21 +40,42 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
       ) : contractor ? (
         <>
           <div className="toolbar profile-status">
-            <span className={`status status-${contractor.isPublished ? "published" : "draft"}`}>
-              {contractor.isPublished ? "منشور في دليل المقاولين" : "مسودة — لا يظهر في الدليل"}
+            <span className={`status status-${contractor.isPublished ? "published" : contractor.suspensionReason ? "suspended" : "draft"}`}>
+              {contractor.isPublished ? "منشور في دليل المقاولين" : contractor.suspensionReason ? (contractor.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف") : "مسودة — لا يظهر في الدليل"}
             </span>
             {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
-            <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
-              <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
-                {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
-              </button>
-            </ActionForm>
+            {contractor.suspensionReason ? null : (
+              <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
+                <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
+                  {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
+                </button>
+              </ActionForm>
+            )}
           </div>
+          {contractor.suspensionReason ? (
+            <section className="panel" aria-labelledby="suspended-title">
+              <h2 id="suspended-title">أوقفت الإدارة ملفك</h2>
+              <p className="warning">السبب: {contractor.suspensionReason}</p>
+              {contractor.reviewRequestedAt ? (
+                <p className="notice">
+                  أرسلت طلب المراجعة في <time dateTime={contractor.reviewRequestedAt}>{dateFormat.format(new Date(contractor.reviewRequestedAt))}</time>.
+                  {" "}سيراجع فريق ديارك ملفك، وستجد القرار هنا.
+                </p>
+              ) : (
+                <>
+                  <p className="notice">صحّح بيانات الملف واحفظها، ثم اطلب المراجعة ليعيد فريق ديارك النظر فيه.</p>
+                  <ActionForm action={requestContractorReview.bind(null, contractor.id)}>
+                    <button type="submit" className="button">اطلب المراجعة</button>
+                  </ActionForm>
+                </>
+              )}
+            </section>
+          ) : null}
           <section className="panel">
             <h2>بيانات الملف</h2>
             <ContractorForm existing={contractor} />
           </section>
-          {contractor.isPublished ? null : (
+          {contractor.isPublished || contractor.suspensionReason ? null : (
             <section className="panel" aria-labelledby="delete-contractor-title">
               <h2 id="delete-contractor-title">حذف الملف</h2>
               <p className="notice">يُزال ملفك والتقييمات المكتوبة عنه من ديارك نهائياً، ولا يمكن استرجاعها. لإخفائه مؤقتاً يكفي إلغاء نشره.</p>

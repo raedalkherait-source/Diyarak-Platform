@@ -68,6 +68,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketReviewRecord> MarketReviews =>
         Set<MarketReviewRecord>();
 
+    internal DbSet<MarketContractorReportRecord> MarketContractorReports =>
+        Set<MarketContractorReportRecord>();
+
     internal DbSet<MarketProjectReportRecord> MarketProjectReports =>
         Set<MarketProjectReportRecord>();
 
@@ -155,6 +158,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketReviewReportRecordConfiguration());
+        modelBuilder.ApplyConfiguration(
+            new MarketContractorReportRecordConfiguration());
+
         modelBuilder.ApplyConfiguration(
             new MarketProjectReportRecordConfiguration());
 

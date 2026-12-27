@@ -166,3 +166,25 @@ export async function moderateProject(projectId: string, form: FormData): Promis
   refreshPublicPages();
   return {};
 }
+
+const contractorDecisions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
+
+/** Takes a contractor's profile down or keeps it down with a reason, publishes it again, or dismisses its reports (ADR-0194). */
+export async function moderateContractor(contractorId: string, form: FormData): Promise<ActionAnswer> {
+  const action = String(form.get("action") ?? "");
+  const note = String(form.get("note") ?? "").trim();
+  if (!isListingId(contractorId) || !contractorDecisions.has(action)) return outdated;
+  const needsNote = action === "suspend" || action === "keep-suspended";
+  if (needsNote && (note.length === 0 || note.length > 500)) return noteMissing;
+
+  const result = await managementFetch(`/api/moderation/contractors/${contractorId}/${action}`, {
+    method: "POST",
+    json: needsNote ? { note } : {},
+    allowForbidden: true,
+  });
+  if (!result.ok) return failure(result);
+  revalidatePath("/admin/contractors");
+  revalidatePath("/admin");
+  refreshPublicPages();
+  return {};
+}

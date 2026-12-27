@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReportForm } from "@/components/ReportForm";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getContractor, getSubjectRating, listReviews, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { contractorTelHref, contractorWhatsAppHref } from "@/lib/contact";
 import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/labels";
+import { contractorReportReasonLabels } from "@/lib/moderation";
 import { getSessionToken } from "@/lib/session";
 import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
@@ -109,6 +111,8 @@ export default async function ContractorPage({ params }: Props) {
         hasMore={reviews?.hasMore ?? false}
         signedIn={token !== null}
       />
+
+      <ReportForm url={`/api/contractor-report/${contractor.id}`} reasons={contractorReportReasonLabels} summary="الإبلاغ عن هذا المقاول" />
     </div>
   );
 }

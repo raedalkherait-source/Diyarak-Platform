@@ -16,6 +16,10 @@ export interface OwnerContractor {
   specialty: string;
   phone: string;
   isPublished: boolean;
+  /** Why moderators took it down, or null (ADR-0194). */
+  suspensionReason: string | null;
+  /** When the owner asked for another look, or null. */
+  reviewRequestedAt: string | null;
   version: number;
 }
 

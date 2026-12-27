@@ -60,6 +60,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             .WithTags("Moderation").WithSummary("Report a review").WithName("ReportReview");
 
         endpoints.MapProjectReportEndpoint();
+        endpoints.MapContractorReportEndpoint();
 
         return endpoints;
     }
@@ -96,6 +97,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
 
         group.MapProjectModerationEndpoints();
+        group.MapContractorModerationEndpoints();
         endpoints.MapModeratorManagementEndpoints();
         return endpoints;
     }

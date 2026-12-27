@@ -88,6 +88,9 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.ProjectReinstated, "ديارك: راجعت الإدارة مشروعك وأعادت نشره.", "https://diyarak.app/my/projects")]
     [InlineData(OwnerNoticeKind.ProjectApproved, "ديارك: وافقت الإدارة على مشروعك ونشرته، ويظهر الآن للزوار.", "https://diyarak.app/my/projects")]
     [InlineData(OwnerNoticeKind.ProjectRejected, "ديارك: لم توافق الإدارة على نشر مشروعك. السبب في صفحة مشاريعك، وبعد التصحيح أرسله مجدداً:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ContractorSuspended, "ديارك: أوقفت الإدارة ملفك في دليل المقاولين. السبب وطلب المراجعة في صفحة ملفك:", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "ديارك: راجعت الإدارة ملفك في دليل المقاولين وأبقته موقوفاً. السبب الجديد في صفحة ملفك:", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorReinstated, "ديارك: راجعت الإدارة ملفك وأعادت نشره في دليل المقاولين.", "https://diyarak.app/my/contractor")]
     [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
     public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
     {

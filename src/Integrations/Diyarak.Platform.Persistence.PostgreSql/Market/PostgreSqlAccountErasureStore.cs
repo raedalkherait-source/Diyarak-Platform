@@ -52,6 +52,10 @@ internal sealed class PostgreSqlAccountErasureStore
         _context.MarketListingPhotos.RemoveRange(photos);
         _context.QueuePhotoFileDeletions(photos.Select(photo => photo.StorageKey));
         _context.MarketContractors.RemoveRange(contractors);
+        _context.MarketContractorReports.RemoveRange(
+            await _context.MarketContractorReports
+                .Where(report => contractorIds.Contains(report.ContractorId))
+                .ToListAsync(cancellationToken));
 
         // Other users' favorites of the deleted listings go too, as do the listings' statistics,
         // promotion periods, reports and notices to the publisher: nothing is left for them to point at.
@@ -76,7 +80,7 @@ internal sealed class PostgreSqlAccountErasureStore
         List<MarketPaymentOrderRecord> orders = await _context.MarketPaymentOrders
             .Where(order => order.UserId == userId)
             .ToListAsync(cancellationToken);
-        List<Guid> noticeSubjectIds = [.. listingIds, .. orders.Select(order => order.Id)];
+        List<Guid> noticeSubjectIds = [.. listingIds, .. contractorIds, .. orders.Select(order => order.Id)];
         _context.MarketOwnerNotices.RemoveRange(
             await _context.MarketOwnerNotices
                 .Where(notice => noticeSubjectIds.Contains(notice.SubjectId))

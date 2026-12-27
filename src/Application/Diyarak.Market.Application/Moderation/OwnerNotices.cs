@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Company;
@@ -58,9 +59,18 @@ public enum OwnerNoticeKind
 
     /// <summary>The project the agency sent for review is a draft again, with a reason (ADR-0193).</summary>
     ProjectRejected = 19,
+
+    /// <summary>Moderators took the owner's contractor profile down (ADR-0194).</summary>
+    ContractorSuspended = 20,
+
+    /// <summary>Moderators looked at the profile again and keep it down (ADR-0194).</summary>
+    ContractorKeptSuspended = 21,
+
+    /// <summary>Moderators published the profile again (ADR-0194).</summary>
+    ContractorReinstated = 22,
 }
 
-/// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order or project.</summary>
+/// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
 public enum OwnerNoticeSubject
 {
     Listing = 1,
@@ -68,6 +78,7 @@ public enum OwnerNoticeSubject
     AgencyPackage = 3,
     PaymentOrder = 4,
     Project = 5,
+    Contractor = 6,
 }
 
 /// <summary>How a notice was handled.</summary>
@@ -86,7 +97,7 @@ public enum OwnerNoticeOutcome
     Expired = 4,
 }
 
-/// <summary>A notice waiting to be sent, about the listing, agency, package, payment order or project <see cref="SubjectId"/>.</summary>
+/// <summary>A notice waiting to be sent, about the listing, agency, package, payment order, project or contractor <see cref="SubjectId"/>.</summary>
 public sealed record OwnerNotice(Guid Id, Guid SubjectId, OwnerNoticeKind Kind, DateTimeOffset RecordedAt);
 
 public static class OwnerNoticeRules
@@ -102,6 +113,8 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.PaymentConfirmed or OwnerNoticeKind.PaymentRejected => OwnerNoticeSubject.PaymentOrder,
         OwnerNoticeKind.ProjectSuspended or OwnerNoticeKind.ProjectKeptSuspended
             or OwnerNoticeKind.ProjectReinstated or OwnerNoticeKind.ProjectApproved or OwnerNoticeKind.ProjectRejected => OwnerNoticeSubject.Project,
+        OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended
+            or OwnerNoticeKind.ContractorReinstated => OwnerNoticeSubject.Contractor,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -116,7 +129,7 @@ public static class OwnerNoticeRules
     /// The notice to keep waiting for a subject after a new decision, given the notice already waiting
     /// (if any); <c>null</c> means nothing is left to tell. The latest decision wins, except:
     /// <list type="bullet">
-    /// <item>A waiting suspension absorbs keeping the listing or project suspended: the owner has not heard
+    /// <item>A waiting suspension absorbs keeping the listing, project or profile suspended: the owner has not heard
     /// of the suspension yet, and their page shows the latest note.</item>
     /// <item>Reinstating cancels a waiting suspension: the listing is back as the publisher left it.</item>
     /// <item>Revoking a package cancels its waiting assignment: the owner never had it (ADR-0096).</item>
@@ -133,6 +146,8 @@ public static class OwnerNoticeRules
             (OwnerNoticeKind.ListingSuspended, OwnerNoticeKind.ListingReinstated) => null,
             (OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectKeptSuspended) => OwnerNoticeKind.ProjectSuspended,
             (OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated) => null,
+            (OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorKeptSuspended) => OwnerNoticeKind.ContractorSuspended,
+            (OwnerNoticeKind.ContractorSuspended, OwnerNoticeKind.ContractorReinstated) => null,
             (OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked) => null,
             _ => decision,
         };
@@ -197,6 +212,18 @@ public static class OwnerNoticeRules
         };
     }
 
+    /// <summary>Whether the contractor profile is still in the state the notice describes.</summary>
+    public static bool StillApplies(OwnerNoticeKind kind, Contractor contractor)
+    {
+        ArgumentNullException.ThrowIfNull(contractor);
+        return kind switch
+        {
+            OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended => contractor.SuspensionReason is not null,
+            OwnerNoticeKind.ContractorReinstated => contractor.IsPublished,
+            _ => false,
+        };
+    }
+
     /// <summary>Whether the notice says how the payment order was decided.</summary>
     public static bool StillApplies(OwnerNoticeKind kind, PaymentOrderStatus status) => kind switch
     {
@@ -210,7 +237,7 @@ public static class OwnerNoticeRules
 public interface IOwnerNoticeOutbox
 {
     /// <summary>
-    /// Records a decision on a listing, agency, package, payment order or project for its owner, merged with the notice already
+    /// Records a decision on a listing, agency, package, payment order, project or contractor for its owner, merged with the notice already
     /// waiting for that subject (<see cref="OwnerNoticeRules.Merge"/>). Callers run it inside the
     /// decision's transaction.
     /// </summary>
@@ -254,6 +281,7 @@ public sealed class SendOwnerNoticesUseCase(
     IAgencyPackageRepository packages,
     IPaymentOrderStore orders,
     IOffPlanProjectRepository projects,
+    IContractorRepository contractors,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -353,6 +381,10 @@ public sealed class SendOwnerNoticesUseCase(
                     await agencies.FindByIdAsync(project.AgencyId, cancellationToken) is { } developer
                         ? (developer.OwnerUserId, project.Id)
                         : null;
+
+            case OwnerNoticeSubject.Contractor:
+                Contractor? contractor = await contractors.FindByIdAsync(notice.SubjectId, cancellationToken);
+                return contractor is not null && OwnerNoticeRules.StillApplies(notice.Kind, contractor) ? (contractor.OwnerUserId, contractor.Id) : null;
 
             default:
                 AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);

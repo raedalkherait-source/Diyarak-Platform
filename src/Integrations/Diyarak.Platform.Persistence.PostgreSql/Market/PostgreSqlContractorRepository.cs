@@ -71,11 +71,15 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         {
             return false;
         }
+        finally
+        {
+            context.Entry(record).State = EntityState.Detached;
+        }
     }
 
     public async Task<bool> TryDeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
     {
-        // One SaveChanges, so the profile and its reviews go together or not at all. The version is
+        // One SaveChanges, so the profile, its reviews and its reports go together or not at all. The version is
         // the concurrency token, so a profile changed since it was read is left alone.
         var record = await context.MarketContractors
             .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
@@ -83,6 +87,10 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
             return false;
 
         context.MarketContractors.Remove(record);
+        context.MarketContractorReports.RemoveRange(
+            await context.MarketContractorReports
+                .Where(report => report.ContractorId == id)
+                .ToListAsync(cancellationToken));
         await context.RemoveReviewsAsync(
             context.MarketReviews
                 .Where(review => review.SubjectType == (int)ReviewSubjectType.Contractor && review.SubjectId == id),
@@ -112,14 +120,17 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         Specialty = (int)c.Specialty,
         Phone = c.Phone,
         IsPublished = c.IsPublished,
+        SuspensionReason = c.SuspensionReason,
+        ReviewRequestedAt = c.ReviewRequestedAt,
         CreatedAt = c.CreatedAt,
     };
 
-    private static Contractor ToDomain(MarketContractorRecord r) =>
+    internal static Contractor ToDomain(MarketContractorRecord r) =>
         Contractor.Restore(
             r.Id, r.OwnerUserId, r.Version,
             r.Name, r.Description,
             r.Governorate, r.District,
             (ContractorSpecialty)r.Specialty,
-            r.Phone, r.IsPublished, r.CreatedAt);
+            r.Phone, r.IsPublished, r.CreatedAt,
+            r.SuspensionReason, r.ReviewRequestedAt);
 }
