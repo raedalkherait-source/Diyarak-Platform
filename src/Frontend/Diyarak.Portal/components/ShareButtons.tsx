@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EarlyButton } from "@/components/EarlyButton";
+import { copyText } from "@/lib/copyText";
 
 interface ShareButtonsProps {
   url: string;
@@ -12,6 +13,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   const encoded = encodeURIComponent(url);
   const encodedTitle = encodeURIComponent(title);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -29,14 +31,12 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   }
 
   const handleCopyLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      clearTimeout(timerRef.current);
-      setCopied(true);
-      timerRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback: ignored
-    }
+    // Browsers inside other apps, such as Facebook's, may refuse or lack it.
+    const done = await copyText(url);
+    clearTimeout(timerRef.current);
+    setCopied(done);
+    setFailed(!done);
+    if (done) timerRef.current = setTimeout(() => setCopied(false), 2000);
   }, [url]);
 
   return (
@@ -71,6 +71,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
           مشاركة
         </button>
       )}
+      {failed ? <p className="notice" role="alert">لم يسمح المتصفح بالنسخ. انسخ الرابط بيدك: <span dir="ltr" translate="no" className="share-url">{url}</span></p> : null}
     </div>
   );
 }

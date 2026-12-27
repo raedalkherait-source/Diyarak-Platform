@@ -487,7 +487,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
   .site-header, .site-footer, .share-buttons, .search-history, .quick-links,
   .favorite-button, .report-listing, .report, .contact-button, .pagination,
   .breadcrumbs, .mobile-only, .desktop-only aside, .skip-link,
-  .noscript-banner, .compare-bar, .compare-toggle, .currency-toggle, .theme-toggle,
+  .noscript-banner, .dock, .compare-bar, .compare-toggle, .currency-toggle, .theme-toggle,
   .filters, .save-search-form, .notification-center,
   .back-to-top, .lightbox, .listing-notes { display: none !important; }
   body { background: #fff; color: #000; }
@@ -504,11 +504,20 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .compare-full { margin: 6px 0 0; }
 .compare-failed { margin-bottom: 16px; }
 .compare-failed p { margin: 0 0 8px; }
-.compare-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
+.dock { position: sticky; bottom: 0; z-index: 100; }
+.contact-bar { background: var(--surface); border-top: 1px solid var(--line); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.contact-bar p { margin: 0 0 8px; }
+.contact-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.contact-bar-row .price { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.contact-bar-row .button { white-space: nowrap; }
+.contact-bar-row a.button { flex: 1; padding-left: 8px; padding-right: 8px; text-align: center; }
+.compare-bar { background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
 .compare-bar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .compare-bar-items { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
 .compare-bar-chip { background: var(--bg); border-radius: 16px; padding: 4px 10px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px; }
 .compare-bar-chip button { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0; }
+.compare-bar-toggle { background: none; border: 0; padding: 8px 0; min-height: 40px; font: inherit; color: var(--text); cursor: pointer; }
+.share-url { overflow-wrap: anywhere; user-select: all; }
 .compare-bar-actions { display: flex; gap: 6px; align-items: center; }
 
 /* Compare page table */
@@ -690,7 +699,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .dash-stat-label { font-size: 0.8rem; color: var(--muted); }
 
 /* Back to top */
-.back-to-top { position: fixed; bottom: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); left: 24px; z-index: 100; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.3rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; }
+.back-to-top { position: absolute; bottom: 100%; margin-bottom: 24px; margin-bottom: calc(24px + env(safe-area-inset-bottom)); left: 24px; z-index: 100; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 1.3rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; }
 .back-to-top:hover { background: var(--accent); color: var(--on-accent); }
 
 /* Agency rating */
@@ -899,6 +908,14 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
 @keyframes early-press { to { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { button[data-early][aria-busy="true"] { animation: none; } }
 
+/* On a phone the comparison takes one line, and its listings show when asked for (ADR-0177). */
+@media (max-width: 900px) {
+  .compare-bar-inner { justify-content: space-between; }
+  .compare-bar-items { display: none; order: 1; flex: 1 0 100%; }
+  .compare-bar-items.expanded { display: flex; }
+  .compare-bar-actions .notice { font-size: 0.85rem; }
+}
+
 /*
  * Fingers (ADR-0173). An iPhone enlarges the page when a field with letters below 16px is pressed, and leaves it so.
  * What is pressed is about 40px high; tests/Browser/touch.spec.cjs opens the pages and measures.
@@ -930,7 +947,7 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
   .moderation-log-details div > :not(:last-child), .favorite-button > :not(:last-child), .compare-bar-actions > :not(:last-child), .currency-rate-editor > :not(:last-child), .currency-rate-editor label > :not(:last-child), .notes-toggle > :not(:last-child), .agency-rating > :not(:last-child), .breadcrumbs > :not(:last-child), .compare-bar-items > :not(:last-child), .currency-toggle > :not(:last-child), .filter-chips > :not(:last-child) { margin-left: 6px; }
   .gallery-thumbs > :not(:last-child), .checkbox > :not(:last-child), .checkbox-field > :not(:last-child), .gallery-nav > :not(:last-child), .calculator-summary > div > :not(:last-child), .notes-actions > :not(:last-child), .my-search > :not(:last-child), .intent-tabs > :not(:last-child), .wider-searches > :not(:last-child), .chips > :not(:last-child), .toolbar > :not(:last-child), .neighborhood-links > :not(:last-child) { margin-left: 8px; }
   .project-header > :not(:last-child), .share-buttons > :not(:last-child), .card-actions > :not(:last-child) { margin-left: 0.5rem; }
-  .section-title > :not(:last-child), .pagination > :not(:last-child), .settings-actions > :not(:last-child), .results-header > :not(:last-child), .compare-bar-inner > :not(:last-child), .device-item > :not(:last-child), .moderation-log-head > :not(:last-child) { margin-left: 12px; }
+  .section-title > :not(:last-child), .contact-bar-row > :not(:last-child), .pagination > :not(:last-child), .settings-actions > :not(:last-child), .results-header > :not(:last-child), .compare-bar-inner > :not(:last-child), .device-item > :not(:last-child), .moderation-log-head > :not(:last-child) { margin-left: 12px; }
   .site-header .container > :not(:last-child), .agency-header > :not(:last-child), .my-item > :not(:last-child), .invitation > :not(:last-child), .moderation-log-details > :not(:last-child), .quota-bar > :not(:last-child), .my-search-result > :not(:last-child) { margin-left: 16px; }
   .nav > :not(:last-child) { margin-left: 20px; }
   .search-history > :not(:last-child) { margin-left: 0.4rem; }

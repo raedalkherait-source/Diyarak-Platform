@@ -32,6 +32,9 @@ test("a visitor's buttons say what happened when the server does not answer", as
   const compare = page.locator(".compare-toggle").first();
   await compare.click();
   await expect(page.getByText("تتسع المقارنة لأربعة إعلانات")).toBeVisible();
+  // On a phone, the bar shows its listings when asked for.
+  const more = page.locator(".compare-bar-toggle");
+  if (await more.isVisible()) await more.click();
   for (const n of [2, 3, 4]) await page.getByRole("button", { name: `إزالة إعلان ${n}` }).click();
   await compare.click();
   await expect(compare).toHaveAttribute("aria-pressed", "true");

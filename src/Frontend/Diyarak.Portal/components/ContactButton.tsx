@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EarlyButton } from "@/components/EarlyButton";
 import { displayPhone, whatsAppLink } from "@/lib/contact";
+import { dockId } from "@/lib/dock";
 import type { PublicListingContact } from "@/lib/types";
 
 type State =
@@ -11,8 +13,23 @@ type State =
   | { kind: "shown"; contact: PublicListingContact }
   | { kind: "error"; message: string };
 
-export function ContactButton({ listingId, headline }: { listingId: string; headline: string }) {
+/**
+ * The number of a listing, on request. With a price it also stays at the lower edge of a phone while
+ * its own place is out of view (ADR-0177); both show the same, so the number is asked for once.
+ */
+export function ContactButton({ listingId, headline, dockedPrice }: { listingId: string; headline: string; dockedPrice?: string }) {
   const [state, setState] = useState<State>({ kind: "idle" });
+  const placeRef = useRef<HTMLDivElement>(null);
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!dockedPrice || !placeRef.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      setDock(entries[entries.length - 1]!.isIntersecting ? null : document.getElementById(dockId));
+    });
+    observer.observe(placeRef.current);
+    return () => observer.disconnect();
+  }, [dockedPrice]);
 
   async function reveal() {
     setState({ kind: "loading" });
@@ -36,10 +53,17 @@ export function ContactButton({ listingId, headline }: { listingId: string; head
     }
   }
 
-  if (state.kind === "shown") {
+  const actions = (docked: boolean) => {
+    if (state.kind !== "shown") {
+      return (
+        <EarlyButton className="button" onClick={reveal} disabled={state.kind === "loading"}>
+          {state.kind === "loading" ? "جارٍ التحميل…" : "إظهار رقم التواصل"}
+        </EarlyButton>
+      );
+    }
     const { contact } = state;
     return (
-      <div className="contact-actions">
+      <>
         {contact.callUrl ? (
           <a className="button" href={contact.callUrl} dir="ltr" translate="no">
             📞 {displayPhone(contact.phoneNumber)}
@@ -53,19 +77,30 @@ export function ContactButton({ listingId, headline }: { listingId: string; head
             rel="noopener noreferrer nofollow"
             referrerPolicy="no-referrer"
           >
-            مراسلة عبر واتساب
+            {docked ? "واتساب" : "مراسلة عبر واتساب"}
           </a>
         ) : null}
-      </div>
+      </>
     );
-  }
+  };
+  const failure = state.kind === "error" ? <p className="notice" role="alert">{state.message}</p> : null;
 
   return (
-    <div className="contact-actions">
-      <EarlyButton className="button" onClick={reveal} disabled={state.kind === "loading"}>
-        {state.kind === "loading" ? "جارٍ التحميل…" : "إظهار رقم التواصل"}
-      </EarlyButton>
-      {state.kind === "error" ? <p className="notice" role="alert">{state.message}</p> : null}
+    <div ref={placeRef} className="contact-actions">
+      {actions(false)}
+      {dock ? null : failure}
+      {dock ? createPortal(
+        <div className="contact-bar mobile-only" role="region" aria-label="التواصل مع المعلن">
+          <div className="container">
+            {failure}
+            <div className="contact-bar-row">
+              {state.kind === "shown" ? null : <strong className="price">{dockedPrice}</strong>}
+              {actions(true)}
+            </div>
+          </div>
+        </div>,
+        dock,
+      ) : null}
     </div>
   );
 }

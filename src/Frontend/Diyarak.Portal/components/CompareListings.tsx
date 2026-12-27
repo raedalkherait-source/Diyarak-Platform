@@ -70,6 +70,7 @@ export function CompareToggle({ id, headline, price }: CompareItem) {
 
 export function CompareBar() {
   const [items, setItems] = useState<CompareItem[]>([]);
+  const [expanded, setExpanded] = useState(false);
 
   const refresh = useCallback(() => setItems(storedForComparison()), []);
 
@@ -97,8 +98,11 @@ export function CompareBar() {
   return (
     <div className="compare-bar">
       <div className="container compare-bar-inner">
-        <span>المقارنة ({items.length}/{MAX_COMPARE})</span>
-        <div className="compare-bar-items">
+        <span className="desktop-only">المقارنة ({items.length} من {MAX_COMPARE})</span>
+        <button type="button" className="compare-bar-toggle mobile-only" aria-expanded={expanded} aria-controls="compare-bar-items" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "▾" : "▴"} المقارنة ({items.length} من {MAX_COMPARE})
+        </button>
+        <div id="compare-bar-items" className={`compare-bar-items${expanded ? " expanded" : ""}`}>
           {items.map((item) => (
             <span key={item.id} className="compare-bar-chip">
               {item.headline.slice(0, 25)}{item.headline.length > 25 ? "…" : ""}
@@ -110,7 +114,7 @@ export function CompareBar() {
           {items.length >= 2 ? (
             <Link href="/compare" className="button small">عرض المقارنة</Link>
           ) : (
-            <span className="notice">أضف إعلاناً آخر للمقارنة</span>
+            <span className="notice">أضف إعلاناً آخر</span>
           )}
           <button type="button" onClick={clearAll} className="button secondary small">مسح</button>
         </div>
