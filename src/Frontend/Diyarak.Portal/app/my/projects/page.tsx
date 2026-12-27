@@ -1,3 +1,4 @@
+import { RulesLink } from "@/components/RulesLink";
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -107,6 +108,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                     {project.suspensionReason ? (
                       <>
                         <p className="warning">أوقفت الإدارة هذا المشروع. السبب: {project.suspensionReason}</p>
+                        <RulesLink />
                         {project.reviewRequestedAt ? (
                           <p className="notice">
                             أرسلت طلب المراجعة في <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time>.
@@ -125,7 +127,10 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                       </>
                     ) : null}
                     {project.rejectionReason ? (
-                      <p className="warning">لم توافق الإدارة على نشر هذا المشروع. السبب: {project.rejectionReason}</p>
+                      <>
+                        <p className="warning">لم توافق الإدارة على نشر هذا المشروع. السبب: {project.rejectionReason}</p>
+                        <RulesLink />
+                      </>
                     ) : null}
                     {project.isAwaitingApproval ? (
                       <p className="notice">يراجع فريق ديارك هذا المشروع قبل نشره، وستجد القرار هنا. يمكنك تعديله أو سحبه حتى ذلك الحين.</p>

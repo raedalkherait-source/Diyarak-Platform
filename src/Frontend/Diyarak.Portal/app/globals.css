@@ -613,6 +613,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .privacy-page ul { padding-right: 20px; margin: 0; }
 .privacy-page li, .privacy-page p { line-height: 1.8; }
 .privacy-page li + li { margin-top: 6px; }
+.privacy-page li a, .privacy-page p a, .text-link { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Accessibility */
 .skip-link { position: absolute; top: -100%; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); padding: 8px 16px; border-radius: 0 0 8px 8px; z-index: 1000; font-weight: 600; text-decoration: none; }
