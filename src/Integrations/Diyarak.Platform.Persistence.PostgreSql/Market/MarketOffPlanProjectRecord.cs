@@ -36,5 +36,13 @@ internal sealed class MarketOffPlanProjectRecord
 
     public bool WasPublished { get; set; }
 
+    public int? ChangedWhat { get; set; }
+
+    public string? PreviousName { get; set; }
+
+    public DateTimeOffset? ChangedFirstAt { get; set; }
+
+    public DateTimeOffset? ChangedLastAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

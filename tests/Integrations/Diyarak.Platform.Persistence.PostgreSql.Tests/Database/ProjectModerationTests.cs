@@ -49,7 +49,7 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
         Assert.Equal(OffPlanProjectErrors.NotFound, (await report.ExecuteAsync(project.Id, ProjectReportReason.Other, null)).Error);
 
         // Its agency can change it, but not publish it.
-        var update = new UpdateOffPlanProjectUseCase(services.GetRequiredService<IAgencyRepository>(), projects);
+        var update = new UpdateOffPlanProjectUseCase(services.GetRequiredService<IAgencyRepository>(), projects, new ProjectReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
         Assert.True((await update.ExecuteAsync(agency.OwnerUserId, project.Id, suspended.Version, new("اسم جديد", null, "Aleppo", "العزيزية", ConstructionStatus.Planned, 5, null, null, null))).IsSuccess);
         suspended = (await projects.FindByIdAsync(project.Id))!;
         Assert.Equal("إعلان وهمي", suspended.SuspensionReason);

@@ -122,6 +122,10 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         ReviewRequestedAt = project.ReviewRequestedAt,
         RejectionReason = project.RejectionReason,
         WasPublished = project.WasPublished,
+        ChangedWhat = (int?)project.Changes?.What,
+        PreviousName = project.Changes?.PreviousName,
+        ChangedFirstAt = project.Changes?.FirstAt,
+        ChangedLastAt = project.Changes?.LastAt,
         CreatedAt = project.CreatedAt,
     };
 
@@ -144,5 +148,6 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
             record.SuspensionReason,
             record.ReviewRequestedAt,
             record.RejectionReason,
-            record.WasPublished);
+            record.WasPublished,
+            record.ChangedWhat is { } what ? new ProfileChanges((ProfileChange)what, record.PreviousName, record.ChangedFirstAt!.Value, record.ChangedLastAt!.Value) : null);
 }

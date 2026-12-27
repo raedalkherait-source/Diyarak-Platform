@@ -51,7 +51,7 @@ public sealed class ContractorTests
         Contractor created = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
         Assert.Equal(
             ContractorErrors.InvalidRequest,
-            (await new UpdateContractorUseCase(repo, new AccountPhones()).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
+            (await new UpdateContractorUseCase(repo, new AccountPhones(), new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var updateUseCase = new UpdateContractorUseCase(repo, new AccountPhones());
+        var updateUseCase = new UpdateContractorUseCase(repo, new AccountPhones(), new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         var updatedCmd = ValidCommand() with { Name = "خالد للمقاولات" };
@@ -110,7 +110,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var phones = new AccountPhones();
         var codes = new PhoneCodes();
-        var update = new UpdateContractorUseCase(repo, phones);
+        var update = new UpdateContractorUseCase(repo, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
         var toggle = Toggle(repo, phones);
         var send = new SendContractorPhoneCodeUseCase(repo, phones, codes);
         var confirm = new ConfirmContractorPhoneUseCase(repo, phones, codes);
@@ -148,7 +148,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var phones = new AccountPhones();
         var toggle = Toggle(repo, phones, mode);
-        var update = new UpdateContractorUseCase(repo, phones);
+        var update = new UpdateContractorUseCase(repo, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
         Guid id = (await new CreateContractorUseCase(repo, TimeProvider.System).ExecuteAsync(OwnerUserId, ValidCommand())).Value.Id;
         Contractor Stored() => repo.Items.Single();
         Task<Result<Contractor>> PublishAsync(bool publish) => toggle.ExecuteAsync(OwnerUserId, id, Stored().Version, publish);

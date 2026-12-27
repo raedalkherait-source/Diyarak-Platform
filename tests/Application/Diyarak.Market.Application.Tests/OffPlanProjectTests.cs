@@ -62,7 +62,7 @@ public sealed class OffPlanProjectTests
         OffPlanProject created = (await create.ExecuteAsync(OwnerUserId, ValidCommand())).Value;
         Assert.Equal(
             OffPlanProjectErrors.InvalidRequest,
-            (await new UpdateOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
+            (await new UpdateOffPlanProjectUseCase(agencies, projects, new ProjectReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System).ExecuteAsync(OwnerUserId, created.Id, created.Version, ValidCommand() with { Governorate = governorate })).Error);
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var updateUseCase = new UpdateOffPlanProjectUseCase(agencies, projects);
+        var updateUseCase = new UpdateOffPlanProjectUseCase(agencies, projects, new ProjectReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
 
         Result<OffPlanProject> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         var updateCmd = new SaveOffPlanProjectCommand(

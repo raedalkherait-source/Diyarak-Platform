@@ -49,7 +49,7 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
 
         // Its owner can change it, but neither publish nor delete it.
         long version = (await contractors.FindByIdAsync(id))!.Version;
-        Assert.True((await new UpdateContractorUseCase(contractors, phones).ExecuteAsync(owner, id, version, new("اسم", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111"))).IsSuccess);
+        Assert.True((await new UpdateContractorUseCase(contractors, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System).ExecuteAsync(owner, id, version, new("اسم", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111"))).IsSuccess);
         Assert.Equal(ContractorErrors.Suspended, (await new ToggleContractorPublishUseCase(contractors, phones, new ContractorReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System).ExecuteAsync(owner, id, version + 1, true)).Error);
         Assert.Equal(ContractorErrors.Suspended, (await new DeleteContractorUseCase(contractors).ExecuteAsync(owner, id)).Error);
         Assert.Equal("الرقم لغيرك", (await contractors.FindByIdAsync(id))!.SuspensionReason);

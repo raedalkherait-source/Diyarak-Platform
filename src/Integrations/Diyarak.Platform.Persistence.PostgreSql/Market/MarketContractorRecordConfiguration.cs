@@ -28,6 +28,7 @@ internal sealed class MarketContractorRecordConfiguration
                 tableBuilder.HasCheckConstraint(
                     "ck_market_contractors_was_published",
                     "was_published OR (NOT is_published AND suspension_reason IS NULL)");
+                tableBuilder.HasCheckConstraint("ck_market_contractors_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
             });
 
         builder.HasKey(record => record.Id)
@@ -49,6 +50,10 @@ internal sealed class MarketContractorRecordConfiguration
         builder.Property(record => record.RejectionReason).HasColumnName("rejection_reason").HasColumnType("text");
         builder.Property(record => record.WasPublished).HasColumnName("was_published").HasColumnType("boolean").HasDefaultValue(false);
         builder.Property(record => record.ReviewRequestedAt).HasColumnName("review_requested_at");
+        builder.Property(record => record.ChangedWhat).HasColumnName("changed_what").HasColumnType("integer");
+        builder.Property(record => record.PreviousName).HasColumnName("previous_name").HasColumnType("text");
+        builder.Property(record => record.ChangedFirstAt).HasColumnName("changed_first_at").HasColumnType("timestamp with time zone");
+        builder.Property(record => record.ChangedLastAt).HasColumnName("changed_last_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at");
 
         builder.HasIndex(record => record.OwnerUserId)

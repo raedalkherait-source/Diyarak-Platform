@@ -79,6 +79,8 @@ export const moderationLogActionLabels: Record<string, string> = {
   contractorReportsDismissed: "رفض بلاغات ملف مقاول",
   supportMessageClosed: "إغلاق رسالة",
   listingChangesAccepted: "قبول تعديلات إعلان",
+  projectChangesAccepted: "قبول تعديلات مشروع",
+  contractorChangesAccepted: "قبول تعديلات ملف مقاول",
   agencyApproved: "الموافقة على اسم مكتب",
   agencySuspended: "إيقاف مكتب",
   agencyKeptSuspended: "إبقاء مكتب موقوفاً",

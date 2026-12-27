@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { moderateProject } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ProfileChangesPanel } from "@/components/ProfileChangesPanel";
 import { governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage, projectReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
+import type { ProfileChanges } from "@/lib/profileChanges";
 import { reportCountText } from "@/lib/reviewReports";
 
 export const metadata: Metadata = { title: "مراجعة المشاريع", robots: { index: false } };
@@ -24,6 +26,8 @@ interface ModerationProject {
   /** A draft that waits for its first publication (ADR-0193). */
   isAwaitingApproval: boolean;
   createdAt: string;
+  /** What its owner changed after publication (ADR-0208). */
+  changes: ProfileChanges | null;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -50,6 +54,7 @@ function ProjectItem({ project }: { project: ModerationProject }) {
           <p><strong>{project.isAwaitingApproval ? "أُرسل للموافقة على نشره" : "طلب المكتب المراجعة"}</strong> · <time dateTime={project.reviewRequestedAt}>{dateFormat.format(new Date(project.reviewRequestedAt))}</time></p>
         ) : null}
         {project.description ? <p className="project-description">{project.description}</p> : null}
+        {project.changes ? <ProfileChangesPanel kind="projects" id={project.projectId} changes={project.changes} /> : null}
         {project.reportCount > 0 ? (
           <>
             <p className="review-report-count"><strong>{reportCountText(project.reportCount)}</strong></p>
@@ -119,7 +124,7 @@ export default async function ProjectModerationPage({ searchParams }: Props) {
   const current = moderationLogPage((await firstParams(searchParams)).page);
   const load = (show: string, page = 1) =>
     managementFetch<Projects>(`/api/moderation/projects?show=${show}&page=${page}`, { allowForbidden: true });
-  const [published, pending, reported, suspended] = await Promise.all([load("published", current), load("pending"), load("reported"), load("suspended")]);
+  const [published, pending, reported, changed, suspended] = await Promise.all([load("published", current), load("pending"), load("reported"), load("changed"), load("suspended")]);
 
   if (!published.ok && published.status === 403) {
     return (
@@ -129,8 +134,10 @@ export default async function ProjectModerationPage({ searchParams }: Props) {
     );
   }
 
-  // Each project once: a reported one is decided above.
-  const shownAbove = new Set(reported.ok && current === 1 ? reported.value.items.map((project) => project.projectId) : []);
+  // Each project once: a reported or changed one is decided above.
+  const shownAbove = new Set(
+    current === 1 ? [reported, changed].flatMap((answer) => (answer.ok ? answer.value.items.map((project) => project.projectId) : [])) : [],
+  );
 
   return (
     <div className="container section narrow">
@@ -139,11 +146,12 @@ export default async function ProjectModerationPage({ searchParams }: Props) {
       <p className="notice">
         المشروع الموقوف يختفي من الموقع فوراً، ولا يستطيع المكتب نشره من جديد. تُسجَّل قراراتك في <Link href="/admin/log">سجل المراجعة</Link>.
       </p>
-      {!published.ok || !pending.ok || !reported.ok || !suspended.ok ? (
+      {!published.ok || !pending.ok || !reported.ok || !changed.ok || !suspended.ok ? (
         <div className="form-error" role="alert">تعذّر تحميل بعض المشاريع. حاول مرة أخرى بعد قليل.</div>
       ) : null}
       {current === 1 && pending.ok ? <ProjectSection id="pending" title="بانتظار الموافقة على النشر" projects={pending.value} /> : null}
       {current === 1 && reported.ok ? <ProjectSection id="reported" title="مشاريع مبلّغ عنها" projects={reported.value} /> : null}
+      {current === 1 && changed.ok ? <ProjectSection id="changed" title="مشاريع غيّرتها مكاتبها بعد النشر" projects={changed.value} /> : null}
       {current === 1 && suspended.ok ? <ProjectSection id="suspended" title="مشاريع موقوفة" projects={suspended.value} /> : null}
       {published.ok ? (
         <>

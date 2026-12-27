@@ -42,11 +42,11 @@ internal sealed class PostgreSqlWaitingWorkQuery(PlatformDbContext context) : IW
             cancellationToken);
         int projects = await context.MarketOffPlanProjects.CountAsync(
             project => project.ReviewRequestedAt != null ||
-                (project.IsPublished && context.MarketProjectReports.Any(report => report.ProjectId == project.Id)),
+                (project.IsPublished && (project.ChangedWhat != null || context.MarketProjectReports.Any(report => report.ProjectId == project.Id))),
             cancellationToken);
         int contractors = await context.MarketContractors.CountAsync(
             contractor => contractor.ReviewRequestedAt != null ||
-                (contractor.IsPublished && context.MarketContractorReports.Any(report => report.ContractorId == contractor.Id)),
+                (contractor.IsPublished && (contractor.ChangedWhat != null || context.MarketContractorReports.Any(report => report.ContractorId == contractor.Id))),
             cancellationToken);
         int payments = await context.MarketPaymentOrders.CountAsync(order => order.Status == (int)PaymentOrderStatus.Pending, cancellationToken);
         int reviews = await context.MarketReviews.CountAsync(

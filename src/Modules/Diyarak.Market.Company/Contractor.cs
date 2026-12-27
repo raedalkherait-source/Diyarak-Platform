@@ -76,6 +76,9 @@ public sealed class Contractor : AggregateRoot<Guid>
     /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
+    /// <summary>What its owner changed after publication and no moderator has seen yet (ADR-0208).</summary>
+    public ProfileChanges? Changes { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static Contractor Create(
@@ -110,7 +113,8 @@ public sealed class Contractor : AggregateRoot<Guid>
         DateTimeOffset? reviewRequestedAt = null,
         bool phoneConfirmedByCode = false,
         string? rejectionReason = null,
-        bool wasPublished = false)
+        bool wasPublished = false,
+        ProfileChanges? changes = null)
     {
         var contractor = new Contractor(id, ownerUserId, version)
         {
@@ -121,22 +125,44 @@ public sealed class Contractor : AggregateRoot<Guid>
             WasPublished = wasPublished || isPublished || suspensionReason is not null,
             CreatedAt = createdAt,
             IsPublished = isPublished,
+            Changes = changes,
         };
         contractor.SetDetailsUnchecked(name, description, governorate, district, specialty, phone);
         return contractor;
     }
 
+    /// <param name="name">The name.</param>
+    /// <param name="description">The description.</param>
+    /// <param name="governorate">The governorate.</param>
+    /// <param name="district">The district.</param>
+    /// <param name="specialty">The specialty.</param>
+    /// <param name="phone">The number that visitors call.</param>
+    /// <param name="notedAt">The time, when moderators are to see what changed; <see langword="null"/> notes nothing.</param>
     public void Update(
         string name,
         string? description,
         string governorate,
         string? district,
         ContractorSpecialty specialty,
-        string phone)
+        string phone,
+        DateTimeOffset? notedAt = null)
     {
-        string before = Phone;
+        (string nameBefore, string? descriptionBefore, string phoneBefore) = (Name, Description, Phone);
+        (string, string?) placeBefore = (Governorate, District);
+        ContractorSpecialty specialtyBefore = Specialty;
         SetDetails(name, description, governorate, district, specialty, phone);
-        PhoneConfirmedByCode &= Phone == before;
+        PhoneConfirmedByCode &= Phone == phoneBefore;
+
+        // Moderators see a draft and a suspended profile before visitors do.
+        if (notedAt is not { } at || !WasPublished || SuspensionReason is not null)
+            return;
+
+        ProfileChange what =
+            (Name == nameBefore ? ProfileChange.None : ProfileChange.Name) |
+            (Description == descriptionBefore ? ProfileChange.None : ProfileChange.Description) |
+            ((Governorate, District) == placeBefore ? ProfileChange.None : ProfileChange.Place) |
+            (Specialty == specialtyBefore ? ProfileChange.None : ProfileChange.Specialty);
+        Changes = ProfileChanges.Add(Changes, what, nameBefore, at);
     }
 
     /// <summary>The code sent to the profile's number was entered. It holds until the number changes.</summary>
@@ -212,6 +238,7 @@ public sealed class Contractor : AggregateRoot<Guid>
 
         IsPublished = false;
         SuspensionReason = kept;
+        Changes = null;
     }
 
     /// <summary>The owner says that the profile is corrected. Asking again keeps the first request's time.</summary>

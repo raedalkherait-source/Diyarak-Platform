@@ -103,7 +103,11 @@ public sealed class CreateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
     }
 }
 
-public sealed class UpdateOffPlanProjectUseCase(IAgencyRepository agencies, IOffPlanProjectRepository projects)
+public sealed class UpdateOffPlanProjectUseCase(
+    IAgencyRepository agencies,
+    IOffPlanProjectRepository projects,
+    ProjectReviewPolicy review,
+    TimeProvider timeProvider)
 {
     public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, Guid projectId, long expectedVersion, SaveOffPlanProjectCommand command, CancellationToken cancellationToken = default)
     {
@@ -137,7 +141,8 @@ public sealed class UpdateOffPlanProjectUseCase(IAgencyRepository agencies, IOff
                 command.TotalUnits,
                 command.MinPriceUsd,
                 command.MaxPriceUsd,
-                command.ExpectedCompletion);
+                command.ExpectedCompletion,
+                review.NotesChanges ? timeProvider.GetUtcNow() : null);
         }
         catch (ArgumentException)
         {

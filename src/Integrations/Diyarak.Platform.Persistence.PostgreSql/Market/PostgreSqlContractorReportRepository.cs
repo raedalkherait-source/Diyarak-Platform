@@ -64,9 +64,13 @@ internal sealed class PostgreSqlContractorReportRepository(PlatformDbContext db)
                 .Where(contractor => contractor.ReviewRequestedAt != null && contractor.SuspensionReason == null)
                 .OrderBy(contractor => contractor.ReviewRequestedAt)
                 .ThenBy(contractor => contractor.Id),
+            ContractorModerationFilter.Changed => contractors
+                .Where(contractor => contractor.IsPublished && contractor.ChangedWhat != null && !reports.Any(report => report.ContractorId == contractor.Id))
+                .OrderBy(contractor => contractor.ChangedFirstAt)
+                .ThenBy(contractor => contractor.Id),
             ContractorModerationFilter.Waiting => contractors
                 .Where(contractor => contractor.ReviewRequestedAt != null ||
-                    (contractor.IsPublished && reports.Any(report => report.ContractorId == contractor.Id)))
+                    (contractor.IsPublished && (contractor.ChangedWhat != null || reports.Any(report => report.ContractorId == contractor.Id))))
                 .OrderBy(contractor => contractor.CreatedAt)
                 .ThenBy(contractor => contractor.Id),
             _ => contractors

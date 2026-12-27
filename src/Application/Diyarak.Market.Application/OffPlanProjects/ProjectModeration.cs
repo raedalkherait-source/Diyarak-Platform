@@ -16,11 +16,14 @@ public enum ProjectModerationFilter
     /// <summary>Every published project, newest first.</summary>
     Published = 3,
 
-    /// <summary>What waits for a decision: reported ones, those whose agency asks for another look, and drafts to publish.</summary>
+    /// <summary>What waits for a decision: reported ones, those whose agency asks for another look, drafts to publish, and changed ones.</summary>
     Waiting = 4,
 
     /// <summary>Drafts that wait for their first publication, the longest waiting first (ADR-0193).</summary>
     Pending = 5,
+
+    /// <summary>Published ones that their agencies changed, without open reports, the longest waiting first (ADR-0208).</summary>
+    Changed = 6,
 }
 
 /// <param name="Project">The project.</param>

@@ -242,6 +242,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlWaitingWorkQuery>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IProfileChangeStore,
+            PostgreSqlProfileChangeStore>();
+
+        services.AddScoped<
             Diyarak.Market.Application.IStaleListingQuery,
             PostgreSqlStaleListingQuery>();
         services.AddScoped<
