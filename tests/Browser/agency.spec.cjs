@@ -108,6 +108,19 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await item.getByRole("button", { name: "توثيق" }).click();
   await expect(item).toHaveCount(0);
 
+  // Visitors find it in the directory, and not the one that published nothing (ADR-0200).
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/agencies");
+  await visitor.locator("[name=q]").fill(`التجربه ${phone.slice(-7)}`);
+  await visitor.locator("select[name=governorate]").selectOption("Aleppo");
+  await visitor.locator(".agency-search button").click();
+  await visitor.waitForURL(/\?q=/);
+  await expect(visitor.locator(".contractor-card")).toHaveCount(1);
+  await expect(visitor.locator(".contractor-card")).toContainText("✓ موثّق");
+  await visitor.getByRole("link", { name, exact: true }).click();
+  await expect(visitor.getByRole("heading", { level: 1 })).toContainText(name);
+  await visitor.context().close();
+
   // From now on nobody else can take the name; what was typed stays in the form.
   await ready(copy);
   await copy.locator("[name=name]").fill(`مكتب ${phone.slice(-7)}`);

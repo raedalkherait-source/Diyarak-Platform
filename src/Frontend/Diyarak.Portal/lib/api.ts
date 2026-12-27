@@ -70,6 +70,31 @@ export const getAgency = cache((agencyId: string, page = 1): Promise<PublicAgenc
   return getJson<PublicAgencyPage>(`/api/market/public/agencies/${agencyId}?page=${page}`);
 });
 
+export interface AgencyInDirectory {
+  agencyId: string;
+  name: string;
+  description: string | null;
+  governorate: string | null;
+  city: string;
+  verified: boolean;
+  publishedListings: number;
+  averageRating: number | null;
+  reviewCount: number;
+}
+
+export interface AgencyDirectoryPage {
+  items: AgencyInDirectory[];
+  hasMore: boolean;
+}
+
+/** Verified agencies, and others with a published listing (ADR-0200). */
+export function listAgencies(page = 1, governorate?: string, search?: string): Promise<AgencyDirectoryPage | null> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (governorate) params.set("governorate", governorate);
+  if (search) params.set("q", search);
+  return getJson<AgencyDirectoryPage>(`/api/market/public/agencies?${params.toString()}`);
+}
+
 export interface PublicOffPlanProject {
   id: string;
   name: string;

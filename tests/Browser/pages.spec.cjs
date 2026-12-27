@@ -1,6 +1,6 @@
 const { test, expect, signIn, mismatch } = require("./helpers.cjs");
 
-const open = ["/", "/search", "/prices", "/projects", "/contractors", "/tools", "/tools/estimator", "/tools/mortgage", "/compare", "/faq", "/privacy", "/contact", "/login"];
+const open = ["/", "/search", "/prices", "/projects", "/agencies", "/contractors", "/tools", "/tools/estimator", "/tools/mortgage", "/compare", "/faq", "/privacy", "/contact", "/login"];
 const own = ["/my", "/my/new", "/my/agency", "/my/contractor", "/my/favorites", "/my/import", "/my/projects", "/my/searches", "/my/settings"];
 
 /** Each page opens without an error, has one title, and is no wider than the screen. */

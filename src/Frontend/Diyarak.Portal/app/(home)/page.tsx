@@ -83,6 +83,10 @@ export default async function HomePage() {
         <div className="container">
           <h2 className="sr-only">خدمات ديارك</h2>
           <div className="quick-links">
+            <Link href="/agencies" className="quick-link-card">
+              <strong>دليل المكاتب</strong>
+              <span>مكاتب عقارية وإعلاناتها وتقييماتها</span>
+            </Link>
             <Link href="/contractors" className="quick-link-card">
               <strong>دليل المقاولين</strong>
               <span>ابحث عن مقاولين ومتعهدين في سوريا</span>

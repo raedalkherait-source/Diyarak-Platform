@@ -142,6 +142,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlOffPlanProjectRepository>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Agencies.IAgencyDirectoryQuery,
+            PostgreSqlAgencyDirectoryQuery>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Agencies.IAgencyNameQuery,
             PostgreSqlAgencyNameQuery>();
 
