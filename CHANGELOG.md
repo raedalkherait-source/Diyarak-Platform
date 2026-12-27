@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the review of names of agencies before visitors see them (ADR-0203)
+- Fix a saved listing that stayed in the form for a new one when its page was left at once on a slow phone (ADR-0142)
 - Add the review of contractor profiles before their first publication (ADR-0202)
 - Fix typing that was lost when a form was used the moment it answered on a slow phone (ADR-0142)
 - Fix pages of owners and moderators that showed a failure of the server as an empty answer, such as no agency, no photos or no payment (ADR-0201)
