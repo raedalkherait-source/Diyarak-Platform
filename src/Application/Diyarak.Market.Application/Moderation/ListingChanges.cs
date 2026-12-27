@@ -18,6 +18,7 @@ public enum ListingChange
 
     /// <summary>The kind of property, its address, or its legal title.</summary>
     Property = 8,
+    Description = 16,
 }
 
 /// <summary>What changed on a listing since moderators last looked at its changes.</summary>

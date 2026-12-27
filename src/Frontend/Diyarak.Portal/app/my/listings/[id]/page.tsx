@@ -271,7 +271,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
         <section className="panel">
           <h2>النشر</h2>
           <PublishButton listingId={id} version={value.version} photoCount={photos.ok ? items.length : null} reviewBeforePublication={reviewBeforePublication} />
-          <p className="notice">يمكنك إكمال تفاصيل العقار أدناه قبل النشر أو بعده. ما كتبته فيها ولم تحفظه نحفظه عند النشر.</p>
+          <p className="notice">يمكنك تعديل الإعلان وتفاصيل العقار أدناه قبل النشر أو بعده. ما كتبته هناك ولم تحفظه نحفظه عند النشر.</p>
           <details className="close-listing">
             <summary>حذف المسودة…</summary>
             <p className="notice">ستُحذف المسودة وصورها وتفاصيل العقار نهائياً، ولا يمكن التراجع عن ذلك.</p>
@@ -300,7 +300,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       ) : null}
       {isPublished || paymentUnknown ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}
 
-      {editable && value.status !== "Draft" ? (
+      {editable ? (
         <section className="panel">
           <h2>تعديل الإعلان</h2>
           <EditListingForm listing={value} />

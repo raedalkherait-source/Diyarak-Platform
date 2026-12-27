@@ -16,6 +16,10 @@ internal sealed class MarketListingRecordConfiguration
             tableBuilder =>
             {
                 tableBuilder.HasCheckConstraint(
+                    "ck_market_listings_description",
+                    "char_length(description) BETWEEN 1 AND 3000");
+
+                tableBuilder.HasCheckConstraint(
                     "ck_market_listings_contact_options",
                     "(contact_allow_calls IS NULL) = (contact_allow_whatsapp IS NULL) AND " +
                     "(contact_allow_calls IS NULL OR contact_allow_calls OR contact_allow_whatsapp)");
@@ -133,6 +137,10 @@ internal sealed class MarketListingRecordConfiguration
 
         builder.Property(record => record.Headline)
             .HasColumnName("headline")
+            .HasColumnType("text");
+
+        builder.Property(record => record.Description)
+            .HasColumnName("description")
             .HasColumnType("text");
 
         builder.Property(record => record.PriceIsOnRequest)

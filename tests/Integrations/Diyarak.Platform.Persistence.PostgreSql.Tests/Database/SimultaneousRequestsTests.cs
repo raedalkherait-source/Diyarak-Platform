@@ -256,6 +256,15 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         await ChangePropertyAsync("حلب", rooms: 4);
         Assert.Null(await FindAsync());
 
+        // What the owner says about the property is (ADR-0218).
+        await DescribeAsync("مع مصعد\n\nوشرفة");
+        ListingChanges described = (await FindAsync())!;
+        Assert.Equal((ListingChange.Description, null), (described.What, described.PreviousHeadline));
+        Assert.Equal("مع مصعد\n\nوشرفة", Assert.Single(await ListingsAsync(agent)).Description!.Value);
+        Assert.True((await AcceptAsync(described.LastAt)).IsSuccess);
+        await DescribeAsync("مع مصعد\n\nوشرفة");
+        Assert.Null(await FindAsync());
+
         await RenameAsync("شقة في دمشق");
         await RenameAsync("شقة فاخرة في دمشق");
         ListingChanges first = (await FindAsync())!;
@@ -271,7 +280,7 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         Assert.True((await AcceptAsync(both.LastAt)).IsSuccess);
         Assert.True((await AcceptAsync(both.LastAt)).IsSuccess);
         Assert.False(await IsListedAsync());
-        Assert.Equal([ModerationLogAction.ListingChangesAccepted], await LoggedAsync());
+        Assert.Equal([ModerationLogAction.ListingChangesAccepted, ModerationLogAction.ListingChangesAccepted], await LoggedAsync());
 
         // Taking the listing down is an answer too, and what is corrected then is seen before it is back.
         await RenameAsync("شقة");
@@ -304,6 +313,9 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
 
         Task RenameAsync(string headline) =>
             UpdateAsync(listing => new(listing.Version, false, null, true, new ListingHeadline(headline), false, null, false, null));
+
+        Task DescribeAsync(string text) => UpdateAsync(listing =>
+            new(listing.Version, false, null, false, null, false, null, false, null, UpdateDescription: true, Description: new ListingDescription(text)));
 
         async Task UpdateAsync(Func<MarketListing, UpdateListingPatch> patch)
         {

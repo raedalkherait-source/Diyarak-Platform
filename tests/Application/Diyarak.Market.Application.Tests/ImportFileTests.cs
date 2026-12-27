@@ -89,6 +89,13 @@ public sealed class ImportFileTests
     }
 
     [Fact]
+    public void A_description_is_read_with_its_lines()
+    {
+        string csv = Header + ",الوصف\nPlot,حلب,أرض للبيع,Owner,Sell,5000,USD,,,\"على شارعين\nمع بئر\"\nPlot,حلب,أرض للبيع,Owner,Sell,5000,USD";
+        Assert.Equal(["على شارعين\nمع بئر", null], CsvParser.Parse(csv).Value.Select(row => row.Description));
+    }
+
+    [Fact]
     public void Rows_keep_the_number_that_the_spreadsheet_shows()
     {
         // An empty row, a row whose last cells are missing, and a price that is no number.

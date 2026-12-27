@@ -36,6 +36,7 @@ public sealed class MarketListingModelTests
             "ModerationNote",
             "ContactAllowCalls",
             "ContactAllowWhatsApp",
+            "Description",
             "ExpiredAt",
             "FirstPublishedAt",
             "Headline",

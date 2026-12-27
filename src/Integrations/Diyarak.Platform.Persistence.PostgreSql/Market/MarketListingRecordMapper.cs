@@ -31,6 +31,7 @@ internal static class MarketListingRecordMapper
                     ? null
                     : (int)listing.Context.TransactionIntent,
             Headline = listing.Headline?.Value,
+            Description = listing.Description?.Value,
             PriceIsOnRequest = listing.Price?.IsOnRequest,
             PriceAmount = knownPrice?.Amount,
             PriceCurrency = knownPrice?.Currency.Code,
@@ -69,6 +70,9 @@ internal static class MarketListingRecordMapper
         if (record.Headline is not null)
             listing.SetHeadline(
                 new ListingHeadline(record.Headline));
+
+        if (record.Description is not null)
+            listing.SetDescription(new ListingDescription(record.Description));
 
         RestorePrice(record, listing);
 

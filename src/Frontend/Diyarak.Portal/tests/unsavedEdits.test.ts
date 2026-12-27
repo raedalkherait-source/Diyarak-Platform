@@ -50,8 +50,8 @@ describe("a listing's form that nobody touched", () => {
   const context = { publishingRole: "Owner", transactionIntent: "Sell" };
 
   it("counts as unchanged with a price and without one", () => {
-    const sent = { ...context, headline: "شقة", allowCalls: "on" };
-    const listing = { context, headline: "شقة", contact: { allowCalls: true, allowWhatsApp: false } };
+    const sent = { ...context, headline: "شقة", description: "مع مصعد\r\nوشرفة", allowCalls: "on" };
+    const listing = { context, headline: "شقة", description: "مع مصعد\nوشرفة", contact: { allowCalls: true, allowWhatsApp: false } };
     const priced = listingEditValues({ ...listing, price: { isOnRequest: false, amount: 45000, currency: "USD" } });
     expect(differs(priced, form({ ...sent, priceMode: "known", priceAmount: "45000", priceCurrency: "USD" }))).toBe(false);
     expect(differs(priced, form({ ...sent, priceMode: "onRequest" }))).toBe(true);
@@ -62,10 +62,12 @@ describe("a listing's form that nobody touched", () => {
 
 describe("saving before publishing", () => {
   it("asks the form that is on the page, and needs none", async () => {
-    expect(await saveEdits("l")).toBe("saved");
-    const takeBack = offerSave("l", async () => "refused");
-    expect(await saveEdits("l")).toBe("refused");
+    const nothing = { result: "saved" };
+    expect(await saveEdits("l", "edit")).toEqual(nothing);
+    const takeBack = offerSave("l", "edit", async () => ({ result: "refused" }));
+    expect(await saveEdits("l", "edit")).toEqual({ result: "refused" });
+    expect(await saveEdits("l", "property")).toEqual(nothing);
     takeBack();
-    expect(await saveEdits("l")).toBe("saved");
+    expect(await saveEdits("l", "edit")).toEqual(nothing);
   });
 });

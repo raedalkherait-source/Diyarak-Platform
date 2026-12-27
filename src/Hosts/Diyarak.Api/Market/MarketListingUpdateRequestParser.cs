@@ -37,7 +37,12 @@ internal static class MarketListingUpdateRequestParser
             "contact",
             out JsonElement contactElement);
 
+        bool updateDescription = request.TryGetProperty(
+            "description",
+            out JsonElement descriptionElement);
+
         ListingContext? context = null;
+        ListingDescription? description = null;
         ListingHeadline? headline = null;
         ListingPrice? price = null;
         ListingAvailableFromDate? availableFromDate = null;
@@ -57,6 +62,12 @@ internal static class MarketListingUpdateRequestParser
 
         if (updateHeadline &&
             !TryParseHeadline(headlineElement, out headline))
+        {
+            return false;
+        }
+
+        if (updateDescription &&
+            !TryParseDescription(descriptionElement, out description))
         {
             return false;
         }
@@ -86,7 +97,9 @@ internal static class MarketListingUpdateRequestParser
             updateAvailableFromDate,
             availableFromDate,
             updateContact,
-            contact);
+            contact,
+            updateDescription,
+            description);
 
         return true;
     }
@@ -142,6 +155,30 @@ internal static class MarketListingUpdateRequestParser
             return false;
 
         headline = new ListingHeadline(value);
+        return true;
+    }
+
+    /// <summary>Nothing, or only spaces, removes the description.</summary>
+    private static bool TryParseDescription(
+        JsonElement element,
+        out ListingDescription? description)
+    {
+        description = null;
+
+        if (element.ValueKind == JsonValueKind.Null)
+            return true;
+
+        if (element.ValueKind != JsonValueKind.String)
+            return false;
+
+        string text = ListingDescription.Tidy(element.GetString()!);
+        if (text.Length == 0)
+            return true;
+
+        if (text.Length > ListingDescription.MaximumLength)
+            return false;
+
+        description = new ListingDescription(text);
         return true;
     }
 

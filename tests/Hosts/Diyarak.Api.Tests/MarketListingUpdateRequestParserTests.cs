@@ -36,6 +36,28 @@ public sealed class MarketListingUpdateRequestParserTests
         Assert.Equal("شقة فاخرة", patch.Headline!.Value);
     }
 
+    [Theory]
+    [InlineData("\"  مع مصعد\\r\\nوشرفة \"", "مع مصعد\nوشرفة")]
+    [InlineData("\" \\n \"", null)]
+    [InlineData("null", null)]
+    public void Parses_description_update(string json, string? expected)
+    {
+        Assert.True(MarketListingUpdateRequestParser.TryParse(
+            Parse($$"""{"version":1,"description":{{json}}}"""), out UpdateListingPatch patch));
+
+        Assert.True(patch.UpdateDescription);
+        Assert.True(patch.HasChanges);
+        Assert.Equal(expected, patch.Description?.Value);
+    }
+
+    [Fact]
+    public void Refuses_a_description_that_is_no_text_or_too_long()
+    {
+        Assert.False(MarketListingUpdateRequestParser.TryParse(Parse("""{"version":1,"description":5}"""), out _));
+        Assert.False(MarketListingUpdateRequestParser.TryParse(
+            Parse($$"""{"version":1,"description":"{{new string('a', 3001)}}"}"""), out _));
+    }
+
     [Fact]
     public void Parses_on_request_price()
     {

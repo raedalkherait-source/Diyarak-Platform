@@ -15,6 +15,7 @@ internal static class ImportWords
         ("governorate", ["governorate", "المحافظة"]),
         ("district", ["district", "الحي"]),
         ("headline", ["headline", "عنوان الإعلان", "العنوان"]),
+        ("description", ["description", "وصف الإعلان", "الوصف"]),
         ("publishingRole", ["publishingRole", "صفة المعلن"]),
         ("transactionIntent", ["transactionIntent", "نوع العرض"]),
         ("price", ["price", "السعر"]),

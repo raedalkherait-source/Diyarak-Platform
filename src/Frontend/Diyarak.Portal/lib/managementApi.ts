@@ -30,6 +30,7 @@ export interface ManagementListing {
   subject: { subjectId: string; subjectType: string };
   context: { publishingRole: string; transactionIntent: string } | null;
   headline: string | null;
+  description: string | null;
   price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
   availableFromDate: string | null;
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;

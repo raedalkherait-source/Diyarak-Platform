@@ -190,6 +190,19 @@ public sealed class GetPublishedListingEndpointTests
     }
 
     [Fact]
+    public async Task The_answer_about_one_listing_has_its_description()
+    {
+        MarketListing listing = CreatePublishedListing();
+        listing.SetDescription(new ListingDescription("Quiet street\nNear the market"));
+        using var factory = new TestApiFactory(listing, authenticationEnabled: false);
+        using HttpClient client = factory.CreateClient();
+
+        using JsonDocument document = JsonDocument.Parse(await (await SendGetAsync(client, listing.Id)).Content.ReadAsStringAsync());
+
+        Assert.Equal("Quiet street\nNear the market", document.RootElement.GetProperty("description").GetString());
+    }
+
+    [Fact]
     public async Task Published_listing_200_uses_public_no_cache_policy()
     {
         MarketListing listing = CreatePublishedListing();

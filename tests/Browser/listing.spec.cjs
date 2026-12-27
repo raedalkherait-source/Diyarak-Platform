@@ -15,16 +15,18 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await expect(page.locator("[name=headline]")).toHaveAttribute("aria-invalid", "true");
 
   await fillListing(page, headline);
+  await page.fill("textarea[name=description]", "مع مصعد.\n\nقريبة من السوق.");
   // An iPhone's digits come without a minus, so the basement is chosen (ADR-0174).
   await page.locator("[name=floorNumber]").selectOption({ label: "القبو 1" });
   await save(page);
   await page.waitForURL("**/my/listings/*");
   await expect(page.locator("[name=floorNumber]")).toHaveValue("-1");
+  await expect(page.locator("textarea[name=description]")).toHaveValue("مع مصعد.\n\nقريبة من السوق.");
   const id = new URL(page.url()).pathname.split("/").pop();
 
   // What is left to do comes before the long form (ADR-0156).
   const headings = (await page.locator("main h2").allInnerTexts()).map((text) => text.replace(/ \(.*/, ""));
-  expect(headings.slice(0, 3)).toEqual(["الصور", "النشر", "تفاصيل العقار"]);
+  expect(headings.slice(0, 3)).toEqual(["الصور", "النشر", "تعديل الإعلان"]);
 
   const photo = await page.screenshot({ type: "jpeg" });
   await page.setInputFiles("input[type=file]", { name: "flat.jpg", mimeType: "image/jpeg", buffer: photo });
@@ -39,6 +41,8 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await visitor.waitForURL(`**/listings/${id}`);
   await expect(visitor.locator("h1")).toHaveText(headline);
   await expect(visitor.locator("main")).toContainText("القبو 1");
+  expect(await visitor.locator(".listing-description").innerText()).toBe("مع مصعد.\n\nقريبة من السوق.");
+  await expect(visitor.locator("meta[name=description]")).toHaveAttribute("content", /مع مصعد\. قريبة من السوق\.$/);
   await visitor.getByRole("button", { name: "إظهار رقم التواصل" }).first().click();
   await expect(visitor.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
   await visitor.context().close();
@@ -48,6 +52,7 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await signIn(page);
   await openNewListing(page);
   await fillListing(page, "أول إرسال ضاع رده");
+  await page.fill("textarea[name=description]", "وصف محفوظ");
   const arrive = await loseAnswers(page, "**/my/new");
   await save(page);
   await expect(alertOf(page)).toContainText(lost);
@@ -59,6 +64,7 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await expect(page.getByText(restored)).toBeVisible();
   await expect(page.locator("[name=governorate]")).toHaveValue("Aleppo");
   await expect(page.locator("[name=headline]")).toHaveValue("إرسال ثان مصحح");
+  await expect(page.locator("textarea[name=description]")).toHaveValue("وصف محفوظ");
   // On a slow phone React's next step comes a moment later, and somebody leaves the page before it.
   await page.evaluate(() => {
     const post = MessagePort.prototype.postMessage;
@@ -145,7 +151,7 @@ test("details typed on a draft survive a photo, and publishing saves them", asyn
   await fillListing(page, "تفاصيل كُتبت ولم تُحفظ");
   await save(page);
   await page.waitForURL("**/my/listings/*");
-  const details = page.locator("form.listing-form");
+  const details = page.locator("form.listing-form", { has: page.locator("[name=livingArea]") });
   const kept = page.getByText("أعدنا ما كتبته هنا ولم يُحفظ بعد.");
   await ready(details);
   await expect(kept).toHaveCount(0);
@@ -164,16 +170,24 @@ test("details typed on a draft survive a photo, and publishing saves them", asyn
 
   // Publishing is refused after the details are saved: the form can still save again.
   await page.fill("[name=livingArea]", "120");
+  await page.fill("[name=priceAmount]", "abc");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("لأن تعديلاته لم تُحفظ")).toBeVisible();
+  await expect(page.locator("[name=priceAmount]")).toBeFocused();
+  await page.fill("[name=priceAmount]", "46000");
   await page.route("**/publish", (route) => route.abort());
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.getByText("تعذّر النشر")).toBeVisible();
   await page.unroute("**/publish");
   await page.fill("[name=totalRooms]", "4");
+  await page.fill("textarea[name=description]", "كُتب في المسودة");
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.locator(".status-published")).toBeVisible();
   await expect(page.locator("[name=district]")).toHaveValue("الحمدانية");
   await expect(page.locator("[name=livingArea]")).toHaveValue("120");
   await expect(page.locator("[name=totalRooms]")).toHaveValue("4");
+  await expect(page.locator("[name=priceAmount]")).toHaveValue("46000");
+  await expect(page.locator("textarea[name=description]")).toHaveValue("كُتب في المسودة");
   await expect(kept).toHaveCount(0);
 
   // The other form of a published listing, and dropping what was typed.

@@ -621,7 +621,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("listing_changes", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_listing_changes_what", "what BETWEEN 1 AND 15");
+                            t.HasCheckConstraint("ck_market_listing_changes_what", "what BETWEEN 1 AND 31");
                         });
                 });
 
@@ -807,6 +807,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
                     b.Property<DateTimeOffset?>("ExpiredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expired_at");
@@ -895,6 +899,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                             t.HasCheckConstraint("ck_market_listings_confirmed_at", "(status IN (1, 6)) = (confirmed_at IS NULL)");
 
                             t.HasCheckConstraint("ck_market_listings_contact_options", "(contact_allow_calls IS NULL) = (contact_allow_whatsapp IS NULL) AND (contact_allow_calls IS NULL OR contact_allow_calls OR contact_allow_whatsapp)");
+
+                            t.HasCheckConstraint("ck_market_listings_description", "char_length(description) BETWEEN 1 AND 3000");
 
                             t.HasCheckConstraint("ck_market_listings_expired_at", "status = 3 OR expired_at IS NULL");
 

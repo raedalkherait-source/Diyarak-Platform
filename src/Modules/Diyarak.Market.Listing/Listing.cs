@@ -61,6 +61,9 @@ public sealed class Listing : AggregateRoot<Guid>
 
     public ListingHeadline? Headline { get; private set; }
 
+    /// <summary>In the publisher's own words; <c>null</c> when they wrote nothing (ADR-0218).</summary>
+    public ListingDescription? Description { get; private set; }
+
     public ListingPrice? Price { get; private set; }
 
     public ListingAvailableFromDate? AvailableFromDate { get; private set; }
@@ -152,6 +155,14 @@ public sealed class Listing : AggregateRoot<Guid>
         EnsureEditable();
 
         Headline = headline;
+    }
+
+    /// <param name="description">The text; <c>null</c> removes it.</param>
+    public void SetDescription(ListingDescription? description)
+    {
+        EnsureEditable();
+
+        Description = description;
     }
 
     public void SetPrice(ListingPrice price)

@@ -130,6 +130,7 @@ export function listingStructuredData(listing: PublicListing): Record<string, un
     "@context": "https://schema.org",
     "@type": "RealEstateListing",
     name: listing.headline,
+    ...(listing.description ? { description: listing.description } : {}),
     url,
     image: listing.photos.map((photo) => `${siteUrl()}${photoSrc(listing.listingId, photo.photoId)}`),
     contentLocation: {
@@ -155,6 +156,15 @@ export function listingStructuredData(listing: PublicListing): Record<string, un
   }
 
   return data;
+}
+
+/** The first words of a text on one line, cut between two words. */
+export function textStart(text: string, length: number): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= length) return line;
+  const cut = line.lastIndexOf(" ", length);
+  // Without a space, never half of a character that takes two places.
+  return `${cut > 0 ? line.slice(0, cut) : line.slice(0, length).replace(/[\uD800-\uDBFF]$/, "")}…`;
 }
 
 /** Metadata while the API is unavailable: a neutral title that must never be indexed. */

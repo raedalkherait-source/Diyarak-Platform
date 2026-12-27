@@ -43,14 +43,14 @@ export async function saveListingEdit(listingId: string, form: FormData): Promis
   if (!parsed.ok) return { errors: parsed.errors, values: parsed.values };
 
   // contact: null clears the options when both boxes are unticked.
-  const result = await managementFetch(`/api/market/listings/${listingId}`, {
+  const result = await managementFetch<{ version: number }>(`/api/market/listings/${listingId}`, {
     method: "PATCH",
     json: { version, ...parsed.edit },
   });
   if (!result.ok) return { formError: errorMessage(result.code, result.status), values: parsed.values };
 
   listingChanged(listingId);
-  return { location: listingPage(listingId, "updated"), saved: true };
+  return { location: listingPage(listingId, "updated"), saved: true, version: result.value.version };
 }
 
 /**

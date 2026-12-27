@@ -96,7 +96,8 @@ public static class CsvParser
                 Get("buildingFloorCount"),
                 Get("finishingLevel"),
                 Get("legalTitleType"),
-                Get("commercialSubtype")));
+                Get("commercialSubtype")),
+            Get("description"));
     }
 
     private static bool HasContent(IReadOnlyList<string> cells) => cells.Any(cell => cell.Length > 0);

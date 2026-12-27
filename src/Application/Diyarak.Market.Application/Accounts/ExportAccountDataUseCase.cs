@@ -128,6 +128,7 @@ public sealed record ExportedProperty(
 /// <param name="PublishingRole">Whether the user published as owner or agent.</param>
 /// <param name="TransactionIntent">Sale or rent.</param>
 /// <param name="Headline">The headline.</param>
+/// <param name="Description">What the publisher wrote about the property (ADR-0218).</param>
 /// <param name="PriceIsOnRequest">Whether the price is given on request.</param>
 /// <param name="PriceAmount">The asking price.</param>
 /// <param name="PriceCurrency">The currency of the asking price.</param>
@@ -149,6 +150,7 @@ public sealed record ExportedListing(
     PublishingRole? PublishingRole,
     TransactionIntent? TransactionIntent,
     string? Headline,
+    string? Description,
     bool? PriceIsOnRequest,
     decimal? PriceAmount,
     string? PriceCurrency,

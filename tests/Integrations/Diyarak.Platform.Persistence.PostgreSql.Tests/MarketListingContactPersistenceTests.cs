@@ -21,6 +21,7 @@ public sealed class MarketListingContactPersistenceTests
         listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
         listing.SetHeadline(new ListingHeadline("Apartment"));
         listing.SetPrice(ListingPrice.OnRequest());
+        listing.SetDescription(new ListingDescription("Sunny\n\nWith a balcony"));
         listing.SetContact(new ListingContactOptions(false, true));
         listing.Publish();
 
@@ -30,6 +31,7 @@ public sealed class MarketListingContactPersistenceTests
         Assert.False(record.ContactAllowCalls);
         Assert.True(record.ContactAllowWhatsApp);
         Assert.Equal(listing.Contact, restored.Contact);
+        Assert.Equal(listing.Description, restored.Description);
         Assert.Equal(ListingStatus.Published, restored.Status);
     }
 
