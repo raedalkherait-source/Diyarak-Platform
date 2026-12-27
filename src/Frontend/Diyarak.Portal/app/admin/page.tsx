@@ -5,7 +5,7 @@ import { decideAgency, decidePayment, moderate } from "./actions";
 import type { PaymentOrderView } from "@/components/FeatureListingPanel";
 import type { OwnerAgency } from "@/lib/agency";
 import { formatAmount, formatDays, formatPrice } from "@/lib/format";
-import { label } from "@/lib/labels";
+import { label, paymentMethodLabels } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { reportReasonLabels } from "@/lib/moderation";
@@ -51,6 +51,13 @@ export default async function AdminPage() {
   const suspendedItems = suspended.ok ? suspended.value.items : [];
   const pageErrors = queue.ok ? recentPageErrors() : [];
   const awaitingReview = awaitingReviewCount(suspendedItems);
+  const waiting = [
+    { id: "pending", name: "إعلانات قبل النشر", count: pendingListings.length },
+    { id: "payments", name: "مدفوعات", count: pendingPayments.length },
+    { id: "agencies", name: "توثيق مكاتب", count: pendingAgencies.length },
+    { id: "reports", name: "بلاغات", count: items.length },
+    { id: "suspended", name: "طلبات مراجعة", count: awaitingReview },
+  ].filter(({ count }) => count > 0);
 
   return (
     <div className="container section narrow">
@@ -74,22 +81,29 @@ export default async function AdminPage() {
           </ul>
         </details>
       ) : null}
-      <p className="notice"><Link href="/admin/log">سجل المراجعة ←</Link> كل القرارات السابقة ومن اتخذها.</p>
-      <p className="notice">
-        <Link href="/admin/reviews">مراجعة التقييمات ←</Link> حذف التقييمات المسيئة أو الوهمية.
-        {reportedReviews.ok && reportedReviews.value.items.length > 0 ? (
-          <strong> {reportedCountText(reportedReviews.value.items.length, reportedReviews.value.hasMore)}</strong>
-        ) : null}
-      </p>
-      <p className="notice"><Link href="/admin/agencies">المكاتب والباقات ←</Link> البحث عن مكتب وإضافة باقة أو إلغاؤها.</p>
-      {access.ok && access.value.administrator ? (
-        <p className="notice"><Link href="/admin/moderators">المشرفون ←</Link> إضافة مشرف برقم هاتفه أو إزالته.</p>
+      <nav className="toolbar admin-nav" aria-label="صفحات المراجعة">
+        <Link className="chip" href="/admin/log">سجل المراجعة</Link>
+        <Link className="chip" href="/admin/reviews">
+          التقييمات
+          {reportedReviews.ok && reportedReviews.value.items.length > 0 ? (
+            <strong> · {reportedCountText(reportedReviews.value.items.length, reportedReviews.value.hasMore)}</strong>
+          ) : null}
+        </Link>
+        <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
+        {access.ok && access.value.administrator ? <Link className="chip" href="/admin/moderators">المشرفون</Link> : null}
+      </nav>
+      {/* The queues follow each other, so the last ones are far down (ADR-0185). */}
+      {waiting.length > 0 ? (
+        <nav className="toolbar admin-nav" aria-label="ما ينتظر قرارك">
+          <strong>ينتظر قرارك:</strong>
+          {waiting.map(({ id, name, count }) => <a key={id} className="chip" href={`#${id}`}>{name} ({count})</a>)}
+        </nav>
       ) : null}
       {system.ok && system.value.problems.length === 0 ? <p className="notice">{systemHealthyText(system.value)}</p> : null}
 
       {pendingListings.length > 0 ? (
         <section>
-          <h2>إعلانات بانتظار الموافقة قبل النشر ({pendingListings.length})</h2>
+          <h2 id="pending">إعلانات بانتظار الموافقة قبل النشر ({pendingListings.length})</h2>
           <p className="notice">الأقدم أولاً. افتح الإعلان لترى صوره وتفاصيل العقار قبل القرار.</p>
           <ul className="my-list" role="list">
             {pendingListings.map((listing) => (
@@ -124,7 +138,7 @@ export default async function AdminPage() {
       ) : null}
 
       <section>
-        <h2>مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>
+        <h2 id="payments">مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>
         {pendingPayments.length === 0 ? <div className="empty">لا توجد مدفوعات بانتظار التأكيد.</div> : null}
         <ul className="my-list" role="list">
           {pendingPayments.map((order) => (
@@ -132,7 +146,7 @@ export default async function AdminPage() {
               <div>
                 <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {formatDays(order.days)}</Link> : <>تمييز {formatDays(order.days)}</>}</h3>
                 <p className="notice">
-                  {formatAmount(order.amount, order.currency)} · {order.method} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
+                  {formatAmount(order.amount, order.currency)} · {label(paymentMethodLabels, order.method)} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
                   <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
                 </p>
                 {/* Paid days would pass unseen, so the API refuses to start them (ADR-0115). */}
@@ -152,9 +166,12 @@ export default async function AdminPage() {
                     <button className="button" type="submit">وصل المبلغ — تفعيل</button>
                   </ActionForm>
                 ) : null}
-                <ActionForm action={decidePayment.bind(null, order.orderId)} className="toolbar">
+                <ActionForm action={decidePayment.bind(null, order.orderId)} className="suspend-form">
                   <input type="hidden" name="decision" value="reject" />
-                  <input name="note" placeholder="سبب الرفض" required maxLength={300} aria-label="سبب الرفض" />
+                  <label className="field">
+                    سبب الرفض (يظهر للمعلن)
+                    <input name="note" required maxLength={300} />
+                  </label>
                   <button className="button secondary" type="submit">رفض</button>
                 </ActionForm>
               </div>
@@ -164,7 +181,7 @@ export default async function AdminPage() {
       </section>
 
       <section>
-        <h2>طلبات توثيق المكاتب ({pendingAgencies.length})</h2>
+        <h2 id="agencies">طلبات توثيق المكاتب ({pendingAgencies.length})</h2>
         {pendingAgencies.length === 0 ? <div className="empty">لا توجد طلبات توثيق.</div> : null}
         <ul className="my-list" role="list">
           {pendingAgencies.map((agency) => (
@@ -178,9 +195,12 @@ export default async function AdminPage() {
                   <input type="hidden" name="decision" value="verify" />
                   <button className="button" type="submit">توثيق</button>
                 </ActionForm>
-                <ActionForm action={decideAgency.bind(null, agency.agencyId)} className="toolbar">
+                <ActionForm action={decideAgency.bind(null, agency.agencyId)} className="suspend-form">
                   <input type="hidden" name="decision" value="reject" />
-                  <input name="note" placeholder="سبب الرفض" required maxLength={500} aria-label="سبب الرفض" />
+                  <label className="field">
+                    سبب الرفض (يظهر للمكتب)
+                    <input name="note" required maxLength={500} />
+                  </label>
                   <button className="button secondary" type="submit">رفض</button>
                 </ActionForm>
               </div>
@@ -190,7 +210,7 @@ export default async function AdminPage() {
       </section>
 
       <section>
-        <h2>البلاغات المفتوحة ({items.length})</h2>
+        <h2 id="reports">البلاغات المفتوحة ({items.length})</h2>
         {items.length === 0 ? <div className="empty">لا توجد بلاغات بانتظار المراجعة.</div> : null}
         <ul className="my-list" role="list">
           {items.map(({ listing, openReports }) => (
@@ -231,7 +251,7 @@ export default async function AdminPage() {
       </section>
 
       <section className="section">
-        <h2>الإعلانات الموقوفة ({suspendedItems.length})</h2>
+        <h2 id="suspended">الإعلانات الموقوفة ({suspendedItems.length})</h2>
         {awaitingReview > 0 ? (
           <p className="notice">{awaitingReview} منها بانتظار المراجعة بطلب من المعلن، وتظهر أولاً بترتيب الطلب.</p>
         ) : null}

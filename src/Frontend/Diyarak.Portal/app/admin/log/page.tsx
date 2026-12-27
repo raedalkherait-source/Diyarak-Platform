@@ -91,7 +91,7 @@ export default async function ModerationLogPage({ searchParams }: Props) {
                     {details.map((detail) => (
                       <div key={detail.key}>
                         <dt>{detail.label}</dt>
-                        <dd dir="ltr" translate="no" title={detail.value}>{shortenId(detail.value)}</dd>
+                        <dd dir="auto" translate="no" title={detail.value}>{shortenId(detail.value)}</dd>
                       </div>
                     ))}
                   </dl>

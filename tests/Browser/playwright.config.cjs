@@ -8,6 +8,7 @@ process.env.MODERATOR_PHONE ??= `+96394${randomInt(1_000_000, 9_999_999)}`;
 // One for each test that signs a moderator in: a number gets only a few codes.
 process.env.SECOND_MODERATOR_PHONE ??= `+96393${randomInt(1_000_000, 9_999_999)}`;
 process.env.THIRD_MODERATOR_PHONE ??= `+96392${randomInt(1_000_000, 9_999_999)}`;
+process.env.FOURTH_MODERATOR_PHONE ??= `+96391${randomInt(1_000_000, 9_999_999)}`;
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
 const root = join(__dirname, "../..");
@@ -57,6 +58,7 @@ module.exports = defineConfig({
         Moderation__ModeratorPhoneNumbers__0: process.env.MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__1: process.env.SECOND_MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__2: process.env.THIRD_MODERATOR_PHONE,
+        Moderation__ModeratorPhoneNumbers__3: process.env.FOURTH_MODERATOR_PHONE,
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",

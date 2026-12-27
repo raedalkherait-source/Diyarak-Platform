@@ -43,6 +43,8 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   // Each fact is a box of its own, with its name above it.
   expect(await facts.evaluateAll((boxes) => boxes.every((box) => box.querySelector("dt").getBoundingClientRect().bottom <= box.querySelector("dd").getBoundingClientRect().top + 1))).toBe(true);
   await expect(page.getByText("موقف لكل شقة")).toBeVisible();
+  await facts.filter({ hasText: "المطور" }).getByRole("link").click();
+  await expect(page.locator("#review-comment")).toHaveCSS("border-top-left-radius", "10px");
   await page.goto("/projects");
   await expect(page.locator(".project-card", { hasText: digits }).first()).toContainText("1,200 وحدة");
 });

@@ -5,7 +5,7 @@ import { formatAmount, formatDays } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
 import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormUrl, paymentFailed, type PaymentFormState } from "@/lib/listingFormStates";
-import { label } from "@/lib/labels";
+import { label, paymentMethodLabels } from "@/lib/labels";
 
 export interface PaymentCatalog {
   products: { product: string; days: number; amount: number; currency: string }[];
@@ -26,12 +26,6 @@ export interface PaymentOrderView {
   /** Only in the moderators' list; missing when the listing is gone (ADR-0115). */
   listingStatus?: string;
 }
-
-const methodLabels: Record<string, string> = {
-  BankTransfer: "تحويل مصرفي",
-  SyriatelCash: "Syriatel Cash",
-  MtnCash: "MTN Cash",
-};
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
@@ -64,7 +58,7 @@ export function FeaturedPaymentStatus({ closed, featuredUntil, order }: { closed
 function PendingOrderText({ order }: { order: PaymentOrderView }) {
   return (
     <>
-      طلب دفع قيد المراجعة: {formatDays(order.days)} · {formatAmount(order.amount, order.currency)} · {label(methodLabels, order.method)} · رقم
+      طلب دفع قيد المراجعة: {formatDays(order.days)} · {formatAmount(order.amount, order.currency)} · {label(paymentMethodLabels, order.method)} · رقم
       العملية <bdi>{order.reference}</bdi>.
     </>
   );
@@ -128,7 +122,7 @@ export function FeatureListingPanel({
                 طريقة الدفع
                 <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
                   {catalog.methods.map((item) => (
-                    <option key={item.method} value={item.method}>{label(methodLabels, item.method)}</option>
+                    <option key={item.method} value={item.method}>{label(paymentMethodLabels, item.method)}</option>
                   ))}
                 </select>
               </label>

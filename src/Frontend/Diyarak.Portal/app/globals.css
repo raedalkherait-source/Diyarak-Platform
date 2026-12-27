@@ -364,7 +364,7 @@ img { max-width: 100%; display: block; }
 .report { margin-top: 16px; }
 .report summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .report-form { display: grid; gap: 10px; margin-top: 10px; max-width: 420px; }
-.report-form textarea, .field textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--text); }
+.report-form textarea, .field textarea, .review-form textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--text); }
 .moderation-item { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
 .moderation-item h3 { margin: 6px 0 2px; }
 .report-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
@@ -380,6 +380,8 @@ img { max-width: 100%; display: block; }
 .moderation-log-details dd { margin: 0; overflow-wrap: anywhere; }
 .moderation-actions { display: grid; gap: 10px; align-content: start; }
 .suspend-form { display: grid; gap: 8px; }
+.admin-nav { margin-top: 12px; margin-bottom: 12px; }
+.admin-nav .chip { background: var(--surface); }
 form > .form-error:last-child { margin-top: 8px; }
 form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 @media (max-width: 700px) { .moderation-item { grid-template-columns: minmax(0, 1fr); } }
@@ -605,7 +607,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .skip-link:focus { top: 0; }
 #main-content:focus { outline: none; }
 /* The photo buttons return here (ADR-0099); keep the heading clear of the sticky header. */
-#photos { scroll-margin-top: 80px; }
+#photos, .container > section > h2[id] { scroll-margin-top: 80px; }
 #photos:focus, [data-answer]:focus { outline: none; }
 /* At least as tall as the screen, so the footer starts below the fold whether the page is still
    loading or done. When a page's data is not cached, the loading skeleton streams first and the
@@ -866,7 +868,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .card-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
 
 /* Import page */
-.import-form input { max-width: 100%; }
+.import-form input { max-width: 100%; font: inherit; }
+.import-form input::file-selector-button { font: inherit; font-weight: 700; padding: 8px 16px; margin-left: 10px; border: 1px solid var(--brand); border-radius: 10px; background: transparent; color: var(--brand); cursor: pointer; }
 .import-form { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
 .import-result { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
 
@@ -965,7 +968,7 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
   input, select, textarea { font-size: 16px !important; }
   .chip, .neighborhood-links a { padding: 9px 14px; border-radius: 20px; }
   .footer-col { gap: 0; }
-  .footer-col a, .report summary, .panel summary { padding-top: 9px; padding-bottom: 9px; }
+  .footer-col a, .report summary, .panel summary, .system-problems summary { padding-top: 9px; padding-bottom: 9px; }
   .section-title a:not(.button) { padding: 7px 0; }
   .breadcrumbs { padding-top: 11px; align-items: center; }
   .breadcrumbs a { padding: 9px 0; }
