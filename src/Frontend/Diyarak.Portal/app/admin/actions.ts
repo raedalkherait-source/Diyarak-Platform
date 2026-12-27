@@ -145,8 +145,8 @@ export async function dismissReviewReports(reviewId: string): Promise<ActionAnsw
   return {};
 }
 
-const projectDecisions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
-const projectDecisionsWithNote = new Set(["suspend", "keep-suspended"]);
+const projectDecisions = new Set(["approve", "reject", "suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
+const projectDecisionsWithNote = new Set(["reject", "suspend", "keep-suspended"]);
 
 /** Takes a project down with a reason, publishes it again, or dismisses its reports (ADR-0191). */
 export async function moderateProject(projectId: string, form: FormData): Promise<ActionAnswer> {

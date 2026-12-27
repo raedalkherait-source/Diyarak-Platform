@@ -53,7 +53,7 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
         Assert.True((await update.ExecuteAsync(agency.OwnerUserId, project.Id, suspended.Version, new("اسم جديد", null, "Aleppo", "العزيزية", ConstructionStatus.Planned, 5, null, null, null))).IsSuccess);
         suspended = (await projects.FindByIdAsync(project.Id))!;
         Assert.Equal("إعلان وهمي", suspended.SuspensionReason);
-        var publish = new PublishOffPlanProjectUseCase(services.GetRequiredService<IAgencyRepository>(), projects);
+        var publish = new PublishOffPlanProjectUseCase(services.GetRequiredService<IAgencyRepository>(), projects, new ProjectReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System);
         Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await publish.ExecuteAsync(agency.OwnerUserId, project.Id, suspended.Version, true)).Error);
 
         // Its agency asks for another look, and gets two answers.
@@ -84,6 +84,67 @@ public sealed class ProjectModerationTests(PostgreSqlDatabase database)
 
         async Task<ProjectForModeration[]> FindAsync(ProjectModerationFilter filter) =>
             [.. (await reports.ListAsync(filter, 0, 50)).Items.Where(item => item.Project.Id == project.Id || item.Project.Id == other.Id)];
+    }
+
+    [PostgreSqlFact]
+    public async Task A_new_agency_waits_for_moderators_before_its_first_project_is_published()
+    {
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        IServiceProvider services = scope.ServiceProvider;
+        IAgencyRepository agencies = services.GetRequiredService<IAgencyRepository>();
+        IOffPlanProjectRepository projects = services.GetRequiredService<IOffPlanProjectRepository>();
+        IProjectReportRepository reports = services.GetRequiredService<IProjectReportRepository>();
+        IOwnerNoticeOutbox notices = services.GetRequiredService<IOwnerNoticeOutbox>();
+        var publish = new PublishOffPlanProjectUseCase(agencies, projects, new ProjectReviewPolicy(ReviewBeforePublicationMode.NewPublishers), TimeProvider.System);
+        var moderate = new ModerateProjectUseCase(
+            projects,
+            reports,
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            notices,
+            TimeProvider.System);
+        var agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب جديد", null, "Aleppo", "حلب");
+        Assert.True(await agencies.TryAddAsync(agency));
+        OffPlanProject first = await AddDraftAsync("الأول");
+
+        Assert.True((await PublishAsync(first.Id)).IsAwaitingApproval);
+        Assert.Contains(first.Id, await ListAsync(ProjectModerationFilter.Pending));
+        Assert.Contains(first.Id, await ListAsync(ProjectModerationFilter.Waiting));
+        Assert.DoesNotContain(first.Id, await ListAsync(ProjectModerationFilter.Suspended));
+
+        Assert.Equal(ProjectModerationErrors.InvalidRequest, (await moderate.ExecuteAsync(first.Id, Moderator, ProjectModerationAction.Reject)).Error);
+        Assert.True((await moderate.ExecuteAsync(first.Id, Moderator, ProjectModerationAction.Reject, "أرسل الرخصة")).IsSuccess);
+        Assert.Equal("أرسل الرخصة", (await projects.FindByIdAsync(first.Id))!.RejectionReason);
+        Assert.Equal(OwnerNoticeKind.ProjectRejected, await WaitingNoticeAsync());
+        Assert.Equal(ProjectModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(first.Id, Moderator, ProjectModerationAction.Approve)).Error);
+
+        Assert.Null((await PublishAsync(first.Id)).RejectionReason);
+        Assert.True((await moderate.ExecuteAsync(first.Id, Moderator, ProjectModerationAction.Approve)).IsSuccess);
+        Assert.True((await projects.FindByIdAsync(first.Id))!.IsPublished);
+        Assert.Equal(OwnerNoticeKind.ProjectApproved, await WaitingNoticeAsync());
+
+        // The next one is published at once, but none is while one of them is suspended.
+        Assert.True((await PublishAsync((await AddDraftAsync("الثاني")).Id)).IsPublished);
+        Assert.True((await moderate.ExecuteAsync(first.Id, Moderator, ProjectModerationAction.Suspend, "سبب")).IsSuccess);
+        Assert.True((await PublishAsync((await AddDraftAsync("الثالث")).Id)).IsAwaitingApproval);
+
+        async Task<OffPlanProject> AddDraftAsync(string name)
+        {
+            var draft = OffPlanProject.Create(Guid.NewGuid(), agency.Id, "مشروع " + name, null, "Aleppo", "العزيزية", ConstructionStatus.Planned, 5, null, null, null, DateTimeOffset.UtcNow);
+            Assert.True(await projects.TryAddAsync(draft));
+            return draft;
+        }
+
+        async Task<OffPlanProject> PublishAsync(Guid id)
+        {
+            Assert.True((await publish.ExecuteAsync(agency.OwnerUserId, id, (await projects.FindByIdAsync(id))!.Version, true)).IsSuccess);
+            return (await projects.FindByIdAsync(id))!;
+        }
+
+        async Task<Guid[]> ListAsync(ProjectModerationFilter filter) => [.. (await reports.ListAsync(filter, 0, 50)).Items.Select(item => item.Project.Id)];
+
+        async Task<OwnerNoticeKind?> WaitingNoticeAsync() =>
+            (await notices.ListWaitingAsync(1000)).SingleOrDefault(notice => notice.SubjectId == first.Id)?.Kind;
     }
 
     [PostgreSqlFact]

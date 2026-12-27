@@ -74,6 +74,8 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.ProjectSuspended => ("ديارك: أوقفت الإدارة أحد مشاريعك. السبب وطلب المراجعة في صفحة مشاريعك:", "/my/projects"),
             OwnerNoticeKind.ProjectKeptSuspended => ("ديارك: راجعت الإدارة مشروعك وأبقته موقوفاً. السبب الجديد في صفحة مشاريعك:", "/my/projects"),
             OwnerNoticeKind.ProjectReinstated => ("ديارك: راجعت الإدارة مشروعك وأعادت نشره.", "/my/projects"),
+            OwnerNoticeKind.ProjectApproved => ("ديارك: وافقت الإدارة على مشروعك ونشرته، ويظهر الآن للزوار.", "/my/projects"),
+            OwnerNoticeKind.ProjectRejected => ("ديارك: لم توافق الإدارة على نشر مشروعك. السبب في صفحة مشاريعك، وبعد التصحيح أرسله مجدداً:", "/my/projects"),
             OwnerNoticeKind.PaymentConfirmed => ("ديارك: أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك. تاريخ الانتهاء في صفحة الإعلان:", ListingPath(pageId)),
             OwnerNoticeKind.PaymentRejected => ("ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان:", ListingPath(pageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

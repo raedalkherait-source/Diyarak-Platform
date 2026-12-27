@@ -17,12 +17,21 @@ type Props = { searchParams: Promise<{ notice?: string; error?: string }> };
 const notices: Record<string, string> = {
   created: "أُنشئ المشروع كمسودة. انشره ليظهر في صفحة المشاريع.",
   published: "نُشر المشروع، ويظهر الآن في صفحة المشاريع.",
-  unpublished: "أُلغي نشر المشروع.",
+  submitted: "أُرسل المشروع إلى فريق ديارك. يُنشر بعد الموافقة، وستجد القرار هنا.",
+  unpublished: "لم يعد المشروع منشوراً، وعاد مسودة.",
   "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
   deleted: "حُذف المشروع.",
 };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
+
+/** The style and the text of the badge. */
+function projectStatus(project: ManagedOffPlanProject): [string, string] {
+  if (project.isPublished) return ["published", "منشور"];
+  if (project.suspensionReason) return ["suspended", project.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف"];
+  if (project.isAwaitingApproval) return ["draft", "بانتظار موافقة الإدارة"];
+  return ["draft", project.rejectionReason ? "مسودة · لم توافق الإدارة على نشرها" : "مسودة"];
+}
 
 function priceRange(project: ManagedOffPlanProject): string | null {
   const { minPriceUsd: min, maxPriceUsd: max } = project;
@@ -78,8 +87,8 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                 const completion = projectCompletion(project.expectedCompletion, new Date());
                 return (
                   <li key={project.id} className="panel">
-                    <span className={`status status-${project.isPublished ? "published" : project.suspensionReason ? "suspended" : "draft"}`}>
-                      {project.isPublished ? "منشور" : project.suspensionReason ? (project.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف") : "مسودة"}
+                    <span className={`status status-${projectStatus(project)[0]}`}>
+                      {projectStatus(project)[1]}
                     </span>
                     <h2>
                       {project.isPublished ? <Link href={`/projects/${project.id}`}>{project.name}</Link> : project.name}
@@ -115,10 +124,19 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                         )}
                       </>
                     ) : null}
+                    {project.rejectionReason ? (
+                      <p className="warning">لم توافق الإدارة على نشر هذا المشروع. السبب: {project.rejectionReason}</p>
+                    ) : null}
+                    {project.isAwaitingApproval ? (
+                      <p className="notice">يراجع فريق ديارك هذا المشروع قبل نشره، وستجد القرار هنا. يمكنك تعديله أو سحبه حتى ذلك الحين.</p>
+                    ) : null}
+                    {project.needsReview && !project.isAwaitingApproval ? (
+                      <p className="notice">يراجع فريق ديارك المشروع قبل نشره أول مرة.</p>
+                    ) : null}
                     {project.suspensionReason ? null : <div className="card-actions">
-                      <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished)}>
-                        <button type="submit" className={`button${project.isPublished ? " secondary" : ""}`}>
-                          {project.isPublished ? "إلغاء النشر" : "نشر"}
+                      <ActionForm action={toggleOffPlanPublish.bind(null, project.id, project.version, !project.isPublished && !project.isAwaitingApproval)}>
+                        <button type="submit" className={`button${project.isPublished || project.isAwaitingApproval ? " secondary" : ""}`}>
+                          {project.isPublished ? "إلغاء النشر" : project.isAwaitingApproval ? "سحب من المراجعة" : project.needsReview ? "إرسال للمراجعة" : "نشر"}
                         </button>
                       </ActionForm>
                     </div>}

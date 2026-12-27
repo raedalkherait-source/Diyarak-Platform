@@ -32,5 +32,9 @@ internal sealed class MarketOffPlanProjectRecord
 
     public DateTimeOffset? ReviewRequestedAt { get; set; }
 
+    public string? RejectionReason { get; set; }
+
+    public bool WasPublished { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

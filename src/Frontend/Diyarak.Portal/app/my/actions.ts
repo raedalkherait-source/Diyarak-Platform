@@ -396,10 +396,10 @@ function projectsChanged(): void {
 
 export async function toggleOffPlanPublish(projectId: string, expectedVersion: number, publish: boolean): Promise<void> {
   if (!isListingId(projectId)) failedTo("/my/projects", { status: 404, code: "market.offplan.not_found" });
-  const result = await managementFetch(`/api/market/offplan/${projectId}/publish`, { method: "PUT", json: { expectedVersion, publish } });
+  const result = await managementFetch<{ isAwaitingApproval: boolean }>(`/api/market/offplan/${projectId}/publish`, { method: "PUT", json: { expectedVersion, publish } });
   projectsChanged();
   if (!result.ok) failedTo("/my/projects", result);
-  redirect(`/my/projects?notice=${publish ? "published" : "unpublished"}`);
+  redirect(`/my/projects?notice=${!publish ? "unpublished" : result.value.isAwaitingApproval ? "submitted" : "published"}`);
 }
 
 /** Asks moderators to look at a suspended project again (ADR-0192). */

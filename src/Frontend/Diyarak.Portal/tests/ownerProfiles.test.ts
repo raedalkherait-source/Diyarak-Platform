@@ -72,8 +72,10 @@ describe("off-plan project actions", () => {
   });
 
   it("refreshes the public project pages after publishing", async () => {
-    managementFetch.mockResolvedValue({ ok: true, value: null });
+    managementFetch.mockResolvedValue({ ok: true, value: { isAwaitingApproval: true } });
+    expect(await redirectOf(actions.toggleOffPlanPublish(id, 2, true))).toBe("/my/projects?notice=submitted");
 
+    managementFetch.mockResolvedValue({ ok: true, value: { isAwaitingApproval: false } });
     expect(await redirectOf(actions.toggleOffPlanPublish(id, 2, true))).toBe("/my/projects?notice=published");
     expect(revalidatePath).toHaveBeenCalledWith("/my/projects");
     expect(revalidateTag).toHaveBeenCalledWith("public-pages", { expire: 0 });

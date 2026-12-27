@@ -49,6 +49,8 @@ export const moderationLogActionLabels: Record<string, string> = {
   listingRejected: "رفض نشر إعلان",
   projectSuspended: "إيقاف مشروع",
   projectKeptSuspended: "إبقاء مشروع موقوفاً",
+  projectApproved: "الموافقة على نشر مشروع",
+  projectRejected: "رفض نشر مشروع",
   projectReinstated: "إعادة نشر مشروع",
   projectReportsDismissed: "رفض بلاغات مشروع",
 };

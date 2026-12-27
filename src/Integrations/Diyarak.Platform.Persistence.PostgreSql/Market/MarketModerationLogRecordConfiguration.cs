@@ -13,7 +13,7 @@ internal sealed class MarketModerationLogRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 20");
+                tableBuilder.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 22");
                 tableBuilder.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 6");
             });
 

@@ -57,7 +57,19 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
     /// <summary>Why moderators took the project down (ADR-0191); <see langword="null"/> unless they did.</summary>
     public string? SuspensionReason { get; private set; }
 
-    /// <summary>When the agency said that the suspended project is corrected; <see langword="null"/> unless it waits for an answer.</summary>
+    /// <summary>Whether visitors could ever see it. Only the first publication can wait for moderators.</summary>
+    public bool WasPublished { get; private set; }
+
+    /// <summary>Why moderators did not agree to publish the draft; <see langword="null"/> once it is sent again.</summary>
+    public string? RejectionReason { get; private set; }
+
+    /// <summary>Whether the draft waits for moderators before its first publication (ADR-0193).</summary>
+    public bool IsAwaitingApproval => ReviewRequestedAt is not null && SuspensionReason is null;
+
+    /// <summary>
+    /// When the agency sent the draft to moderators, or said that the suspended project is corrected;
+    /// <see langword="null"/> unless it waits for an answer.
+    /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -97,13 +109,17 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         bool isPublished,
         DateTimeOffset createdAt,
         string? suspensionReason = null,
-        DateTimeOffset? reviewRequestedAt = null)
+        DateTimeOffset? reviewRequestedAt = null,
+        string? rejectionReason = null,
+        bool wasPublished = false)
     {
         var project = new OffPlanProject(id, agencyId, version)
         {
             IsPublished = isPublished,
             SuspensionReason = suspensionReason,
             ReviewRequestedAt = reviewRequestedAt,
+            RejectionReason = rejectionReason,
+            WasPublished = wasPublished || isPublished || suspensionReason is not null,
             CreatedAt = createdAt,
         };
         project.SetDetailsUnchecked(name, description, governorate, district, constructionStatus, totalUnits, minPriceUsd, maxPriceUsd, expectedCompletion);
@@ -132,7 +148,57 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         if (SuspensionReason is not null)
             throw new InvalidOperationException("Moderators took the project down.");
 
+        if (ReviewRequestedAt is not null)
+            throw new InvalidOperationException("The project waits for moderators.");
+
+        MakePublic();
+    }
+
+    /// <summary>Sends the draft to moderators, who decide on its first publication.</summary>
+    public void SubmitForReview(DateTimeOffset submittedAt)
+    {
+        if (IsPublished || WasPublished || ReviewRequestedAt is not null)
+            throw new InvalidOperationException("Only a draft that was never published waits for moderators.");
+
+        ReviewRequestedAt = submittedAt;
+        RejectionReason = null;
+    }
+
+    /// <summary>The agency takes the draft back before moderators decide.</summary>
+    public void WithdrawFromReview()
+    {
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+    }
+
+    /// <summary>Moderators agree, and the project is published.</summary>
+    public void Approve()
+    {
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+        MakePublic();
+    }
+
+    /// <summary>Moderators do not agree. The project is a draft again, and its agency reads why.</summary>
+    public void Reject(string reason)
+    {
+        string kept = Required(reason, MaximumSuspensionReasonLength, nameof(reason));
+        EnsureAwaitingApproval();
+        ReviewRequestedAt = null;
+        RejectionReason = kept;
+    }
+
+    private void MakePublic()
+    {
         IsPublished = true;
+        WasPublished = true;
+        RejectionReason = null;
+    }
+
+    private void EnsureAwaitingApproval()
+    {
+        if (!IsAwaitingApproval)
+            throw new InvalidOperationException("The project does not wait for moderators.");
     }
 
     public void Unpublish()

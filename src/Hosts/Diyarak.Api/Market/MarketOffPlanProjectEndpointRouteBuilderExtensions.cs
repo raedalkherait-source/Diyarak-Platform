@@ -84,12 +84,12 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
-        Result<IReadOnlyList<OffPlanProject>> result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
+        Result<IReadOnlyList<MyOffPlanProject>> result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
 
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return Results.Ok(new { items = result.Value.Select(ToManagementResponse) });
+        return Results.Ok(new { items = result.Value.Select(item => ToManagementResponse(item.Project, item.NeedsReview)) });
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -217,7 +217,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         },
     };
 
-    private static object ToManagementResponse(OffPlanProject project) => new
+    private static object ToManagementResponse(OffPlanProject project, bool? needsReview = null) => new
     {
         id = project.Id,
         version = project.Version,
@@ -233,6 +233,9 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         isPublished = project.IsPublished,
         suspensionReason = project.SuspensionReason,
         reviewRequestedAt = project.ReviewRequestedAt,
+        isAwaitingApproval = project.IsAwaitingApproval,
+        rejectionReason = project.RejectionReason,
+        needsReview,
         createdAt = project.CreatedAt,
     };
 

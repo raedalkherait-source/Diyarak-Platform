@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
@@ -13,6 +14,8 @@ public sealed class OffPlanProjectTests
     private static readonly Guid AgencyId = Guid.NewGuid();
     private static readonly Guid OwnerUserId = Guid.NewGuid();
     private static readonly Agency TestAgency = Agency.Create(AgencyId, OwnerUserId, "مكتب النور", null, "Damascus", "دمشق");
+
+    private static readonly ProjectReviewPolicy NoReview = new(ReviewBeforePublicationMode.Off);
 
     private static SaveOffPlanProjectCommand ValidCommand() => new(
         "برج السلام",
@@ -83,7 +86,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects);
+        var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System);
 
         Result<OffPlanProject> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         Assert.True(created.IsSuccess);
@@ -104,7 +107,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects);
+        var publishUseCase = new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System);
         var deleteUseCase = new DeleteOffPlanProjectUseCase(agencies, projects);
 
         Result<OffPlanProject> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -140,6 +143,66 @@ public sealed class OffPlanProjectTests
         waiting.KeepSuspended("ما زال ناقصاً");
         Assert.Equal(("ما زال ناقصاً", null, false), (waiting.SuspensionReason, waiting.ReviewRequestedAt, waiting.IsPublished));
     }
+
+    [Theory]
+    [InlineData(ReviewBeforePublicationMode.Off, false, "", false)]
+    [InlineData(ReviewBeforePublicationMode.Off, false, "suspended", false)]
+    [InlineData(ReviewBeforePublicationMode.All, true, "published", true)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, false, "", true)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, false, "draft", true)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, false, "published", false)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, true, "", false)]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers, true, "suspended", true)]
+    public void The_setting_the_agency_and_its_other_projects_decide_about_review(ReviewBeforePublicationMode mode, bool verified, string other, bool expected)
+    {
+        var agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب", null, "Damascus", "دمشق");
+        if (verified)
+        {
+            agency.RequestVerification("12345");
+            agency.Verify(DateTimeOffset.UtcNow);
+        }
+
+        OffPlanProject project = NewProject();
+        List<OffPlanProject> all = [project];
+        if (other.Length > 0)
+        {
+            OffPlanProject second = NewProject();
+            all.Add(second);
+            if (other != "draft")
+                second.Publish();
+            if (other == "suspended")
+                second.Suspend("سبب");
+        }
+
+        var policy = new ProjectReviewPolicy(mode);
+        Assert.Equal(expected, policy.RequiresReview(agency, project, all));
+
+        // Only the first publication waits.
+        project.Publish();
+        project.Unpublish();
+        Assert.False(policy.RequiresReview(agency, project, all));
+    }
+
+    [Fact]
+    public async Task A_draft_waits_for_moderators_and_its_agency_can_take_it_back()
+    {
+        var agencies = new InMemoryAgencyRepo([TestAgency]);
+        var projects = new InMemoryProjectRepo();
+        OffPlanProject project = NewProject();
+        projects.Items.Add(project);
+        var review = new ProjectReviewPolicy(ReviewBeforePublicationMode.All);
+        var publish = new PublishOffPlanProjectUseCase(agencies, projects, review, TimeProvider.System);
+
+        Assert.True(Assert.Single((await new ListMyOffPlanProjectsUseCase(agencies, projects, review).ExecuteAsync(OwnerUserId)).Value).NeedsReview);
+        Assert.True((await publish.ExecuteAsync(OwnerUserId, project.Id, 1, true)).IsSuccess);
+        Assert.Equal((false, true), (projects.Items[0].IsPublished, projects.Items[0].IsAwaitingApproval));
+        Assert.Equal(OffPlanProjectErrors.InvalidTransition, (await publish.ExecuteAsync(OwnerUserId, project.Id, 2, true)).Error);
+        Assert.True((await publish.ExecuteAsync(OwnerUserId, project.Id, 2, false)).IsSuccess);
+        Assert.Equal((false, false), (projects.Items[0].IsPublished, projects.Items[0].IsAwaitingApproval));
+    }
+
+    private static OffPlanProject NewProject() =>
+        OffPlanProject.Create(Guid.NewGuid(), AgencyId, "مشروع", null, "Damascus", "المزة", ConstructionStatus.Planned, 5, null, null, null, DateTimeOffset.UtcNow);
 
     [Fact]
     public async Task Delete_succeeds_when_unpublished()
@@ -193,12 +256,12 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateOffPlanProjectUseCase(agencies, projects, clock);
-        var listUseCase = new ListMyOffPlanProjectsUseCase(agencies, projects);
+        var listUseCase = new ListMyOffPlanProjectsUseCase(agencies, projects, NoReview);
 
         await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
         await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand() with { Name = "برج الأمل" });
 
-        Result<IReadOnlyList<OffPlanProject>> result = await listUseCase.ExecuteAsync(OwnerUserId);
+        Result<IReadOnlyList<MyOffPlanProject>> result = await listUseCase.ExecuteAsync(OwnerUserId);
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Count);
     }
@@ -210,7 +273,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
             .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
-        var publish = new PublishOffPlanProjectUseCase(agencies, projects);
+        var publish = new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System);
         var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(OwnerUserId));
 
         Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
@@ -229,7 +292,7 @@ public sealed class OffPlanProjectTests
         var projects = new InMemoryProjectRepo();
         OffPlanProject project = (await new CreateOffPlanProjectUseCase(agencies, projects, new FakeTimeProvider(DateTimeOffset.UtcNow))
             .ExecuteAsync(OwnerUserId, ValidCommand())).Value;
-        await new PublishOffPlanProjectUseCase(agencies, projects).ExecuteAsync(OwnerUserId, project.Id, 1, true);
+        await new PublishOffPlanProjectUseCase(agencies, projects, NoReview, TimeProvider.System).ExecuteAsync(OwnerUserId, project.Id, 1, true);
         var contact = new GetOffPlanProjectContactUseCase(new GetPublicOffPlanProjectUseCase(projects, agencies), new Phones(Guid.NewGuid()));
 
         Assert.Equal(OffPlanProjectErrors.NotFound, (await contact.ExecuteAsync(project.Id)).Error);
@@ -306,7 +369,7 @@ public sealed class OffPlanProjectTests
                     project.Name, project.Description, project.Governorate, project.District,
                     project.ConstructionStatus, project.TotalUnits, project.MinPriceUsd, project.MaxPriceUsd,
                     project.ExpectedCompletion, project.IsPublished, project.CreatedAt,
-                    project.SuspensionReason, project.ReviewRequestedAt);
+                    project.SuspensionReason, project.ReviewRequestedAt, project.RejectionReason, project.WasPublished);
             }
             return Task.FromResult(true);
         }
