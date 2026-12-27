@@ -9,6 +9,8 @@ test("fingers hit what they press, and no field makes an iPhone enlarge the page
   for (const path of pages) {
     await page.goto(path);
     await expect(page.locator("h1").first(), path).toBeVisible();
+    // The map comes later, and its buttons with it.
+    if (path === "/my/new") await expect(page.locator(".leaflet-control-zoom")).toBeVisible();
     const { letters, small } = await page.evaluate(() => {
       document.querySelectorAll("details").forEach((details) => (details.open = true));
       const name = (element) => `${element.tagName} ${element.className || element.closest("[class]")?.className} ${(element.name || element.textContent).trim().slice(0, 30)}`;

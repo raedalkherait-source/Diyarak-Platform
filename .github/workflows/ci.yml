@@ -116,6 +116,9 @@ jobs:
           npm ci
           npx playwright install --with-deps --only-shell ${{ matrix.browser }}
           npm test
+      - name: Show what was on the page
+        if: failure()
+        run: find tests/Browser/test-results -name error-context.md -exec cat {} +
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

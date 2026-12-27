@@ -9,14 +9,27 @@ declare global {
 }
 
 /**
- * Runs before the files of the page arrive. Files that are asked for later carry data-webpack, and what
- * needs them says so itself: components/MapView.tsx and app/error.tsx. Without the others React never takes
- * the page over, which the banner of components/IncompletePage.tsx tells.
+ * Runs before the files of the page arrive. A script that got lost is asked for twice more, and meanwhile
+ * nobody hears of it (ADR-0181). Its second try is another element, and what waits for the first one learns
+ * from that how it went.
+ *
+ * When it stays lost: files that are asked for later carry data-webpack, and what needs them says so itself:
+ * components/MapView.tsx and app/error.tsx. Without the others React never takes the page over, which the
+ * banner of components/IncompletePage.tsx tells.
  */
 export const watchLostFiles =
   `(function(){var lost=[];window.diyarakLostFiles=function(){var l=lost;lost=[];return Promise.all(l.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))};` +
-  `addEventListener("error",function(e){var t=e.target,u=t&&(t.tagName==="SCRIPT"?t.src:t.tagName==="LINK"?t.href:"");if(!u||u.indexOf("/_next/")<0)return;lost.push(u);` +
-  `if(t.tagName==="SCRIPT"&&!t.hasAttribute("data-webpack"))document.documentElement.setAttribute("data-incomplete","")},true);` +
+  `function again(t,u,waits){if(!waits.length)return end(t,"error");setTimeout(function(){fetch(u,{cache:"reload"}).then(function(r){` +
+  // The server has answered: after an update of the site the file is gone for good.
+  `if(!r.ok)return end(t,"error");return r.blob().then(function(){var s=document.createElement("script");s.nonce=t.nonce;s.again=true;` +
+  `s.onload=function(){s.remove();end(t,"load")};s.onerror=function(){s.remove();again(t,u,waits.slice(1))};s.src=u;document.head.appendChild(s)})` +
+  `}).catch(function(){again(t,u,waits.slice(1))})},waits[0])}` +
+  // Webpack would wait for an element whose fate is sealed already.
+  `function end(t,how){t.again=true;t.dispatchEvent(new Event(how));if(how==="error")t.remove()}` +
+  `addEventListener("error",function(e){var t=e.target,script=t&&t.tagName==="SCRIPT",u=script?t.src:t&&t.tagName==="LINK"?t.href:"";if(!u||u.indexOf("/_next/")<0)return;` +
+  `if(script&&!t.again){e.stopImmediatePropagation();return again(t,u,[500,2000])}` +
+  `if(script&&e.isTrusted)return;lost.push(u);` +
+  `if(script&&!t.hasAttribute("data-webpack"))document.documentElement.setAttribute("data-incomplete","")},true);` +
   `addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".incomplete-page a");if(!a)return;e.preventDefault();a.setAttribute("aria-busy","true");` +
   `window.diyarakLostFiles().then(function(){location.assign(a.href)})})})()`;
 

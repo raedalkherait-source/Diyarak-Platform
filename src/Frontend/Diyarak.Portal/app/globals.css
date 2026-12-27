@@ -968,7 +968,8 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
   .mobile-nav-toggle { padding: 13px 10px; }
   .gallery-nav button { min-width: 40px; min-height: 40px; }
   .gallery-nav { padding: 0 6px; }
-  .leaflet-host .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+  /* The styles of Leaflet come later, so that this has to weigh more. */
+  .leaflet-host.leaflet-container .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
 }
 
 /*
