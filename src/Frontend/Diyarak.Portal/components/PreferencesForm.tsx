@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { typedNumber } from "@/lib/typedNumber";
 
 type Currency = "USD" | "SYP";
@@ -56,7 +56,8 @@ export function PreferencesForm() {
   const [rate, setRate] = useState(String(DEFAULTS.exchangeRate));
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
+  // Before anything is typed: a later step could put back what was there a moment ago.
+  useLayoutEffect(() => {
     const loaded = load();
     setPrefs(loaded);
     setRate(String(loaded.exchangeRate));

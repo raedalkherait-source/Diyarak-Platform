@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EarlyButton } from "@/components/EarlyButton";
 
 const STORAGE_KEY = "diyarak_notes";
@@ -32,7 +32,8 @@ export function ListingNotes({ listingId }: { listingId: string }) {
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  useEffect(() => {
+  // Before anything is typed: a later step could put back what was there a moment ago.
+  useLayoutEffect(() => {
     const all = loadAll();
     const existing = all[listingId] ?? "";
     setNote(existing);
