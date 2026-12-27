@@ -911,6 +911,9 @@ button[data-early][aria-busy="true"] { opacity: .6; cursor: progress; animation:
 /* On a phone the comparison takes one line, and its listings show when asked for (ADR-0177). */
 @media (max-width: 900px) {
   .compare-bar-inner { justify-content: space-between; }
+  /* Asks for no width of its own, so the line holds whatever the letters of the phone measure. */
+  .compare-bar-toggle { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+  .compare-bar-actions .button { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
   .compare-bar-items { display: none; order: 1; flex: 1 0 100%; }
   .compare-bar-items.expanded { display: flex; }
   .compare-bar-actions .notice { font-size: 0.85rem; }

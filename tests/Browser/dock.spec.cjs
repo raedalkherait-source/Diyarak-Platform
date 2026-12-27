@@ -43,6 +43,11 @@ test("on a phone the number stays within reach, and nothing hides the end of the
   expect(await overlap(page, ".contact-bar", ".footer-bottom")).toBe(false);
   expect(await overlap(page, ".back-to-top", ".contact-bar")).toBe(false);
   expect((await page.locator(".compare-bar").boundingBox()).height).toBeLessThan(80);
+  // Also with wide letters on the narrowest phones.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addStyleTag({ content: ".compare-bar { letter-spacing: 1px }" });
+  expect((await page.locator(".compare-bar").boundingBox()).height).toBeLessThan(80);
+  await page.setViewportSize({ width: 390, height: 664 });
 
   // A browser within another app has no clipboard for pages.
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));

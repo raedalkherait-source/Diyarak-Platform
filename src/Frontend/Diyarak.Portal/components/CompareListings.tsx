@@ -100,7 +100,7 @@ export function CompareBar() {
       <div className="container compare-bar-inner">
         <span className="desktop-only">المقارنة ({items.length} من {MAX_COMPARE})</span>
         <button type="button" className="compare-bar-toggle mobile-only" aria-expanded={expanded} aria-controls="compare-bar-items" onClick={() => setExpanded(!expanded)}>
-          {expanded ? "▾" : "▴"} المقارنة ({items.length} من {MAX_COMPARE})
+          {expanded ? "▾" : "▴"} المقارنة ({items.length})
         </button>
         <div id="compare-bar-items" className={`compare-bar-items${expanded ? " expanded" : ""}`}>
           {items.map((item) => (
