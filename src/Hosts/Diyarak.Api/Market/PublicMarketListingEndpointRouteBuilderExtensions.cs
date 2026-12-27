@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Diyarak.Market.Application.Agencies;
 using MarketListing = Diyarak.Market.Listing.Listing;
 using MarketProperty = Diyarak.Market.Property.Property;
@@ -7,6 +8,15 @@ namespace Diyarak.Api.Market;
 public static class PublicMarketListingEndpointRouteBuilderExtensions
 {
     private const string PublicListingsPath = "/api/market/public/listings";
+
+    /// <summary>The values of <c>sort</c> (ADR-0211).</summary>
+    private static readonly FrozenDictionary<string, PublishedListingOrder> Orders = new Dictionary<string, PublishedListingOrder>(StringComparer.Ordinal)
+    {
+        ["newest"] = PublishedListingOrder.Newest,
+        ["price_asc"] = PublishedListingOrder.PriceAscending,
+        ["price_desc"] = PublishedListingOrder.PriceDescending,
+        ["area_desc"] = PublishedListingOrder.LargestArea,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly string[] PublicReadMethods =
     [
@@ -620,7 +630,15 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 return Fail(out criteria);
         }
 
-        if (mapArea is null &&
+        PublishedListingOrder order = PublishedListingOrder.Newest;
+        if (query.TryGetValue("sort", out var sortValues) &&
+            (sortValues.Count != 1 || sortValues[0] is not { } sort || !Orders.TryGetValue(sort, out order)))
+        {
+            return Fail(out criteria);
+        }
+
+        if (order == PublishedListingOrder.Newest &&
+            mapArea is null &&
             transactionIntents is null &&
             categories is null &&
             commercialSubtypes is null &&
@@ -690,6 +708,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 Property: property)
             {
                 MapArea = mapArea,
+                Order = order,
             };
 
         return true;

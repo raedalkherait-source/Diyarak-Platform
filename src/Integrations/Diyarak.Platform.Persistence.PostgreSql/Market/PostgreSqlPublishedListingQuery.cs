@@ -31,6 +31,7 @@ internal sealed class PostgreSqlPublishedListingQuery
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
+        PublishedListingOrder order = criteria?.Order ?? PublishedListingOrder.Newest;
 
         IQueryable<MarketListingRecord> listings =
             BuildQuery(criteria)
@@ -49,12 +50,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                 listing => !_context.MarketListingPromotions.Any(
                     promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now));
 
-        // Featured listings come first (ADR-0071), then newest; the id keeps paging stable (ADR-0066).
+        // Featured listings come first (ADR-0071), then the chosen order; the id keeps paging stable (ADR-0066).
         // Sorting on the featured flag itself makes PostgreSQL join and sort every published listing,
         // so the two parts are paged separately: the small featured set first, then the rest read
         // in order from the (status, first_published_at DESC, id) index.
         List<PublishedListingProjection> page =
-            await LoadPageAsync(featured, skip, take, isFeatured: true, cancellationToken);
+            await LoadPageAsync(featured, order, skip, take, isFeatured: true, cancellationToken);
 
         if (page.Count == take)
             return page;
@@ -67,6 +68,7 @@ internal sealed class PostgreSqlPublishedListingQuery
         page.AddRange(
             await LoadPageAsync(
                 regular,
+                order,
                 Math.Max(0, skip - featuredTotal),
                 take - page.Count,
                 isFeatured: false,
@@ -103,14 +105,14 @@ internal sealed class PostgreSqlPublishedListingQuery
 
     private async Task<List<PublishedListingProjection>> LoadPageAsync(
         IQueryable<MarketListingRecord> listings,
+        PublishedListingOrder order,
         int skip,
         int take,
         bool isFeatured,
         CancellationToken cancellationToken)
     {
         List<ListingWithProperty> records =
-            await JoinProperties(listings)
-                .OrderByDescending(pair => pair.Listing.FirstPublishedAt)
+            await Sort(JoinProperties(listings), order)
                 .ThenBy(pair => pair.Listing.Id)
                 .Skip(skip)
                 .Take(take)
@@ -126,6 +128,43 @@ internal sealed class PostgreSqlPublishedListingQuery
                 })
             .ToList();
     }
+
+    private static IOrderedQueryable<ListingWithProperty> Sort(IQueryable<ListingWithProperty> listings, PublishedListingOrder order)
+    {
+        IOrderedQueryable<ListingWithProperty> sorted;
+        switch (order)
+        {
+            case PublishedListingOrder.PriceAscending:
+                sorted = ByCurrency(listings).ThenBy(pair => pair.Listing.PriceAmount);
+                break;
+            case PublishedListingOrder.PriceDescending:
+                sorted = ByCurrency(listings).ThenByDescending(pair => pair.Listing.PriceAmount);
+                break;
+            case PublishedListingOrder.LargestArea:
+                // The factors of Area.ConvertTo, which the database cannot call.
+                sorted = listings
+                    .OrderBy(pair => pair.Property.LivingAreaValue == null ? 1 : 0)
+                    .ThenByDescending(pair =>
+                        pair.Property.LivingAreaValue *
+                        (pair.Property.LivingAreaUnit == (int)AreaUnit.SquareFoot ? 0.09290304m
+                            : pair.Property.LivingAreaUnit == (int)AreaUnit.Hectare ? 10_000m
+                            : pair.Property.LivingAreaUnit == (int)AreaUnit.Dunum ? 1_000m
+                            : 1m));
+                break;
+            default:
+                return listings.OrderByDescending(pair => pair.Listing.FirstPublishedAt);
+        }
+
+        return sorted.ThenByDescending(pair => pair.Listing.FirstPublishedAt);
+    }
+
+    /// <summary>Listings with a stated price first, those in US dollars before those in each other currency.</summary>
+    private static IOrderedQueryable<ListingWithProperty> ByCurrency(IQueryable<ListingWithProperty> listings) =>
+        listings
+            .OrderBy(pair => pair.Listing.PriceIsOnRequest == false && pair.Listing.PriceAmount != null
+                ? (pair.Listing.PriceCurrency == "USD" ? 0 : 1)
+                : 2)
+            .ThenBy(pair => pair.Listing.PriceCurrency);
 
     // A member-initialised type (not a positional record) so EF Core can translate ordering on its members.
     private sealed class ListingWithProperty

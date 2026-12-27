@@ -80,3 +80,33 @@ test("an owner on a phone finds where to add a listing, and gets there after sig
   await signIn(page, undefined, "/my/new");
   await expect(page.getByRole("heading", { name: "إعلان جديد" })).toBeVisible();
 });
+
+test("results follow the price order that is chosen", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  // The cheaper one is older, so that the newest first is not the lowest price first.
+  for (const price of ["61000", "62000"]) {
+    await openNewListing(page);
+    await fillListing(page, `مرتب ${price}`, price);
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+  }
+
+  // The API sorted by date whatever was chosen (ADR-0211).
+  const prices = async (sort) => {
+    await page.goto(`/search?sort=${sort}&priceMin=61000&priceMax=62000&priceCurrency=USD`);
+    await expect(page.locator("[name=sort]")).toHaveValue(sort);
+    return page.locator(".card:not(.featured) .price").evaluateAll((all) => all.map((price) => Number(price.textContent.replace(/[^\d]/g, ""))));
+  };
+  const up = await prices("price_asc");
+  expect(up[0]).toBe(61000);
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  const down = await prices("price_desc");
+  expect(down[0]).toBe(62000);
+  expect(down).toEqual([...down].sort((a, b) => b - a));
+  await expect(page.getByText("الأسعار بالدولار أولاً")).toHaveCount(0);
+  await page.goto("/search?sort=price_asc");
+  await expect(page.getByText("الأسعار بالدولار أولاً")).toBeVisible();
+});
