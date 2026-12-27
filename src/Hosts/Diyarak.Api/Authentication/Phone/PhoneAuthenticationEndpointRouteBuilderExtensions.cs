@@ -205,7 +205,7 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
             ? value.GetString()
             : null;
 
-    private static IResult ToProblem(Error error, HttpContext httpContext)
+    internal static IResult ToProblem(Error error, HttpContext httpContext)
     {
         int? statusCodeOverride =
             error == PhoneAuthenticationErrors.TooManyRequests || error == PhoneAuthenticationErrors.DailyLimitReached

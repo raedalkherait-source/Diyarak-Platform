@@ -12,6 +12,7 @@ import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
 import type { ImportProblem } from "@/lib/importFile";
 import { typedNumber } from "@/lib/typedNumber";
+import { normalizePhone, typedCode } from "@/lib/phone";
 
 export interface CreateListingState {
   errors?: Record<string, string>;
@@ -443,12 +444,16 @@ function parseContractorForm(form: FormData): ContractorPayload {
     governorate: String(form.get("governorate") ?? ""),
     district: String(form.get("district") ?? "").trim() || null,
     specialty: String(form.get("specialty") ?? "GeneralConstruction"),
-    phone: String(form.get("phone") ?? "").trim(),
+    // Codes go to mobile numbers only, and an unconfirmed number cannot be published (ADR-0195).
+    phone: normalizePhone(String(form.get("phone") ?? "")) ?? "",
   };
 }
 
+const contractorPhoneInvalid: ContractorFormState = { status: "error", message: "أدخل رقم جوال صحيح، مثال: 0912345678" };
+
 export async function createContractor(_state: ContractorFormState, form: FormData): Promise<ContractorFormState> {
   const payload = parseContractorForm(form);
+  if (!payload.phone) return contractorPhoneInvalid;
   const result = await managementFetch("/api/market/contractor", { method: "POST", json: payload });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   revalidatePath("/my/contractor");
@@ -459,10 +464,11 @@ export async function updateContractor(contractorId: string, _state: ContractorF
   const expectedVersion = formVersion(form);
   if (!isListingId(contractorId) || expectedVersion === null) return { status: "error", message: errorMessage("market.contractor.not_found") };
   const payload = parseContractorForm(form);
-  const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
+  if (!payload.phone) return contractorPhoneInvalid;
+  const result = await managementFetch<{ isPhoneConfirmed: boolean }>(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   contractorChanged();
-  return { status: "saved", message: "تم حفظ التعديلات." };
+  return { status: "saved", message: result.value.isPhoneConfirmed ? "تم حفظ التعديلات." : "تم حفظ التعديلات. أكّد رقمك الجديد ليظهر ملفك في الدليل." };
 }
 
 function contractorChanged(): void {
@@ -476,6 +482,25 @@ export async function toggleContractorPublish(contractorId: string, expectedVers
   contractorChanged();
   if (!result.ok) failedTo("/my/contractor", result);
   redirect(`/my/contractor?notice=${publish ? "published" : "unpublished"}`);
+}
+
+/** Sends a code to the number on the profile (ADR-0195). */
+export async function sendContractorPhoneCode(contractorId: string): Promise<void> {
+  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}/phone-code`, { method: "POST", json: {} });
+  if (!result.ok) failedTo("/my/contractor", result);
+  redirect("/my/contractor?notice=code-sent");
+}
+
+export async function confirmContractorPhone(contractorId: string, form: FormData): Promise<void> {
+  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}/phone-confirmation`, {
+    method: "POST",
+    json: { code: typedCode(form) },
+  });
+  revalidatePath("/my/contractor");
+  if (!result.ok) failedTo("/my/contractor", result);
+  redirect("/my/contractor?notice=phone-confirmed");
 }
 
 /** Asks moderators to look at a suspended profile again (ADR-0194). */

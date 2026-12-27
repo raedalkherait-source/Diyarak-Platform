@@ -46,45 +46,12 @@ public sealed class VerifyPhoneUseCase
         string? userAgent = null,
         CancellationToken cancellationToken = default)
     {
-        if (!PhoneNumber.TryCreate(phoneNumber, out PhoneNumber? phone))
-        {
-            return Result.Failure<PhoneSignInResult>(
-                PhoneAuthenticationErrors.InvalidPhoneNumber);
-        }
-
-        if (!PhoneVerificationCode.IsWellFormed(code))
-        {
-            return Result.Failure<PhoneSignInResult>(
-                PhoneAuthenticationErrors.InvalidCodeFormat);
-        }
-
-        PhoneVerificationChallenge? challenge =
-            await _challenges.GetLatestAsync(phone, cancellationToken);
-
-        if (challenge is null)
-        {
-            return Result.Failure<PhoneSignInResult>(
-                PhoneAuthenticationErrors.VerificationFailed);
-        }
-
         DateTimeOffset now = _timeProvider.GetUtcNow();
+        Result<PhoneNumber> entered = await PhoneCodeCheck.EnterAsync(_challenges, _unitOfWork, phoneNumber, code, now, cancellationToken);
+        if (!entered.IsSuccess)
+            return Result.Failure<PhoneSignInResult>(entered.Error);
 
-        PhoneVerificationOutcome outcome = challenge.Attempt(
-            PhoneVerificationCode.Matches(challenge.Id, code!, challenge.CodeHash),
-            now);
-
-        await _challenges.UpdateAsync(challenge, cancellationToken);
-
-        if (outcome != PhoneVerificationOutcome.Verified)
-        {
-            // Persist the failed-attempt counter before reporting failure.
-            if (outcome is PhoneVerificationOutcome.InvalidCode or PhoneVerificationOutcome.TooManyAttempts)
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            return Result.Failure<PhoneSignInResult>(
-                PhoneAuthenticationErrors.VerificationFailed);
-        }
-
+        PhoneNumber phone = entered.Value;
         PhoneAccount? account = await _accounts.FindAsync(phone, cancellationToken);
         bool isNewUser = account is null;
 

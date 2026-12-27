@@ -21,15 +21,17 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
         IContractorRepository contractors = services.GetRequiredService<IContractorRepository>();
         IContractorReportRepository reports = services.GetRequiredService<IContractorReportRepository>();
         IOwnerNoticeOutbox notices = services.GetRequiredService<IOwnerNoticeOutbox>();
+        IPublisherPhoneLookup phones = services.GetRequiredService<IPublisherPhoneLookup>();
         var moderate = new ModerateContractorUseCase(
             contractors,
             reports,
+            phones,
             services.GetRequiredService<IMarketTransactionRunner>(),
             services.GetRequiredService<IModerationLog>(),
             notices,
             TimeProvider.System);
         var report = new ReportContractorUseCase(contractors, reports, TimeProvider.System);
-        var request = new RequestContractorReviewUseCase(contractors, TimeProvider.System);
+        var request = new RequestContractorReviewUseCase(contractors, phones, TimeProvider.System);
         Contractor profile = await AddPublishedAsync(contractors);
         Guid id = profile.Id, owner = profile.OwnerUserId;
 
@@ -46,12 +48,20 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
 
         // Its owner can change it, but neither publish nor delete it.
         long version = (await contractors.FindByIdAsync(id))!.Version;
-        Assert.True((await new UpdateContractorUseCase(contractors).ExecuteAsync(owner, id, version, new("اسم", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111"))).IsSuccess);
-        Assert.Equal(ContractorErrors.Suspended, (await new ToggleContractorPublishUseCase(contractors).ExecuteAsync(owner, id, version + 1, true)).Error);
+        Assert.True((await new UpdateContractorUseCase(contractors, phones).ExecuteAsync(owner, id, version, new("اسم", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944000111"))).IsSuccess);
+        Assert.Equal(ContractorErrors.Suspended, (await new ToggleContractorPublishUseCase(contractors, phones).ExecuteAsync(owner, id, version + 1, true)).Error);
         Assert.Equal(ContractorErrors.Suspended, (await new DeleteContractorUseCase(contractors).ExecuteAsync(owner, id)).Error);
         Assert.Equal("الرقم لغيرك", (await contractors.FindByIdAsync(id))!.SuspensionReason);
 
         Assert.Equal(ContractorErrors.NotFound, (await request.ExecuteAsync(Guid.NewGuid(), id)).Error);
+
+        // The new number is confirmed before anybody publishes it (ADR-0195).
+        Assert.Equal(ContractorErrors.PhoneNotConfirmed, (await request.ExecuteAsync(owner, id)).Error);
+        Assert.Equal(ContractorErrors.PhoneNotConfirmed, (await moderate.ExecuteAsync(id, Moderator, ContractorModerationAction.Reinstate)).Error);
+        Contractor corrected = (await contractors.FindByIdAsync(id))!;
+        corrected.ConfirmPhone();
+        Assert.True(await contractors.TrySaveAsync(corrected, corrected.Version));
+        Assert.True((await contractors.FindByIdAsync(id))!.PhoneConfirmedByCode);
         Assert.True((await request.ExecuteAsync(owner, id)).IsSuccess);
         DateTimeOffset? asked = (await contractors.FindByIdAsync(id))!.ReviewRequestedAt;
         Assert.NotNull(asked);
@@ -106,6 +116,7 @@ public sealed class ContractorModerationTests(PostgreSqlDatabase database)
     private static async Task<Contractor> AddPublishedAsync(IContractorRepository contractors)
     {
         var profile = Contractor.Create(Guid.NewGuid(), Guid.NewGuid(), "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111222", DateTimeOffset.UtcNow);
+        profile.ConfirmPhone();
         profile.Publish();
         Assert.True(await contractors.TryAddAsync(profile));
         return profile;

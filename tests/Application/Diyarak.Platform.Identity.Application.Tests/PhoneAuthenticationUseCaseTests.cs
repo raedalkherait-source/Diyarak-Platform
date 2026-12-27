@@ -185,6 +185,22 @@ public sealed class PhoneAuthenticationUseCaseTests
     }
 
     [Fact]
+    public async Task Confirming_a_number_uses_the_code_up_and_creates_no_account()
+    {
+        var confirm = new ConfirmPhoneUseCase(_store, _store, _clock);
+        string code = await RequestCodeAsync();
+
+        Assert.Equal(PhoneAuthenticationErrors.InvalidCodeFormat, (await confirm.ExecuteAsync(Phone, "12")).Error);
+        Assert.Equal(PhoneAuthenticationErrors.VerificationFailed, (await confirm.ExecuteAsync(Phone, code == "111111" ? "222222" : "111111")).Error);
+        Assert.Equal(1, Assert.Single(_store.Challenges.Values).FailedAttempts);
+        Assert.True((await confirm.ExecuteAsync(Phone, code)).IsSuccess);
+        Assert.Empty(_store.Accounts);
+
+        Assert.Equal(PhoneAuthenticationErrors.VerificationFailed, (await confirm.ExecuteAsync(Phone, code)).Error);
+        Assert.Equal(PhoneAuthenticationErrors.VerificationFailed, (await CreateVerify().ExecuteAsync(Phone, code)).Error);
+    }
+
+    [Fact]
     public async Task Verify_code_cannot_be_used_twice()
     {
         string code = await RequestCodeAsync();
