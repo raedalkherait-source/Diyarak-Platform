@@ -3,6 +3,9 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add new Syrian pounds as the currency of amounts in pounds (ADR-0214)
+- Add photos of the work to contractor profiles (ADR-0215)
+- Fix photo uploads that did not go on when the connection came back at the moment they stopped (ADR-0215)
 - Fix the newest listings on the home page, which repeated the featured ones (ADR-0213)
 - Fix the currency button, which changed no price: prices are converted at the rate a visitor types (ADR-0212)
 - Fix the order of search results by price and by area, which the API ignored (ADR-0211)
