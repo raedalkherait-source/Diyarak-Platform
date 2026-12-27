@@ -32,5 +32,13 @@ internal sealed class MarketContractorRecord
 
     public DateTimeOffset? ReviewRequestedAt { get; set; }
 
+    public int? ChangedWhat { get; set; }
+
+    public string? PreviousName { get; set; }
+
+    public DateTimeOffset? ChangedFirstAt { get; set; }
+
+    public DateTimeOffset? ChangedLastAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

@@ -80,7 +80,11 @@ public sealed class CreateContractorUseCase(
     }
 }
 
-public sealed class UpdateContractorUseCase(IContractorRepository repository, IPublisherPhoneLookup phones)
+public sealed class UpdateContractorUseCase(
+    IContractorRepository repository,
+    IPublisherPhoneLookup phones,
+    ContractorReviewPolicy review,
+    TimeProvider timeProvider)
 {
     public async Task<Result<Contractor>> ExecuteAsync(
         Guid userId,
@@ -101,7 +105,8 @@ public sealed class UpdateContractorUseCase(IContractorRepository repository, IP
             contractor.Update(
                 command.Name, command.Description,
                 command.Governorate, command.District,
-                command.Specialty, command.Phone);
+                command.Specialty, command.Phone,
+                review.NotesChanges ? timeProvider.GetUtcNow() : null);
         }
         catch (ArgumentException)
         {

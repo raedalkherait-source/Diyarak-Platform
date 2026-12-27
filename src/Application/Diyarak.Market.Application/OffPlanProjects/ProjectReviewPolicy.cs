@@ -9,6 +9,9 @@ namespace Diyarak.Market.Application.OffPlanProjects;
 /// </summary>
 public sealed class ProjectReviewPolicy(ReviewBeforePublicationMode mode)
 {
+    /// <summary>Whether moderators see what owners change after publication (ADR-0208).</summary>
+    public bool NotesChanges => mode != ReviewBeforePublicationMode.Off;
+
     /// <param name="agency">The agency of the project.</param>
     /// <param name="project">The project to publish.</param>
     /// <param name="ofAgency">Every project of the agency.</param>

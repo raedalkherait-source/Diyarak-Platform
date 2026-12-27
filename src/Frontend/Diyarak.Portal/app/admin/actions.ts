@@ -63,6 +63,16 @@ export async function closeMessage(messageId: string): Promise<ActionAnswer> {
   return {};
 }
 
+/** Leaves a project or a contractor's profile as its owner changed it after publication (ADR-0208). */
+export async function acceptProfileChanges(kind: "projects" | "contractors", id: string, lastAt: string): Promise<ActionAnswer> {
+  if (!["projects", "contractors"].includes(kind) || !isListingId(id) || typeof lastAt !== "string" || Number.isNaN(Date.parse(lastAt))) return outdated;
+  const result = await managementFetch(`/api/moderation/${kind}/${id}/accept-changes`, { method: "POST", json: { lastAt }, allowForbidden: true });
+  if (!result.ok) return failure(result);
+  revalidatePath(`/admin/${kind}`);
+  revalidatePath("/admin");
+  return {};
+}
+
 const agencyDecisions = new Set(["verify", "reject"]);
 
 export async function decideAgency(agencyId: string, form: FormData): Promise<ActionAnswer> {

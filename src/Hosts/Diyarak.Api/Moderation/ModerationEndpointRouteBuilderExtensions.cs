@@ -107,6 +107,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
         group.MapProjectModerationEndpoints();
         group.MapContractorModerationEndpoints();
+        group.MapProfileChangeEndpoints();
         group.MapAgencyReportEndpoints();
         group.MapSupportMessageEndpoints();
         endpoints.MapModeratorManagementEndpoints();

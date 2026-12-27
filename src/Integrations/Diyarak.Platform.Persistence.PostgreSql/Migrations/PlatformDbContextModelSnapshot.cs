@@ -395,6 +395,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ChangedFirstAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_first_at");
+
+                    b.Property<DateTimeOffset?>("ChangedLastAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_last_at");
+
+                    b.Property<int?>("ChangedWhat")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_what");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -436,6 +448,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("phone_confirmed_by_code");
 
+                    b.Property<string>("PreviousName")
+                        .HasColumnType("text")
+                        .HasColumnName("previous_name");
+
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
@@ -475,6 +491,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("contractors", "market", t =>
                         {
+                            t.HasCheckConstraint("ck_market_contractors_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_market_contractors_name_length", "char_length(name) BETWEEN 2 AND 100");
 
                             t.HasCheckConstraint("ck_market_contractors_rejection", "rejection_reason IS NULL OR (NOT was_published AND review_requested_at IS NULL AND char_length(rejection_reason) BETWEEN 1 AND 500)");
@@ -939,7 +957,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 35");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 37");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 8");
                         });
@@ -987,6 +1005,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agency_id");
 
+                    b.Property<DateTimeOffset?>("ChangedFirstAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_first_at");
+
+                    b.Property<DateTimeOffset?>("ChangedLastAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_last_at");
+
+                    b.Property<int?>("ChangedWhat")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_what");
+
                     b.Property<int>("ConstructionStatus")
                         .HasColumnType("integer")
                         .HasColumnName("construction_status");
@@ -1030,6 +1060,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("PreviousName")
+                        .HasColumnType("text")
+                        .HasColumnName("previous_name");
+
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
@@ -1066,6 +1100,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("off_plan_projects", "market", t =>
                         {
+                            t.HasCheckConstraint("ck_market_off_plan_projects_changes", "(changed_what IS NULL AND previous_name IS NULL AND changed_first_at IS NULL AND changed_last_at IS NULL) OR (changed_what IS NOT NULL AND changed_what BETWEEN 1 AND 15 AND changed_first_at IS NOT NULL AND changed_last_at IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_market_off_plan_projects_name_length", "char_length(name) BETWEEN 3 AND 120");
 
                             t.HasCheckConstraint("ck_market_off_plan_projects_price_range", "min_price_usd IS NULL OR max_price_usd IS NULL OR min_price_usd <= max_price_usd");

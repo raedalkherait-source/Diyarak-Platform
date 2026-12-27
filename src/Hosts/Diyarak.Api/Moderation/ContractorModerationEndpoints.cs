@@ -88,6 +88,7 @@ internal static class ContractorModerationEndpoints
                 item.Contractor.IsAwaitingApproval,
                 item.Contractor.ReviewRequestedAt,
                 item.Contractor.CreatedAt,
+                ProfileChangeEndpoints.ToResponse(item.Contractor.Changes),
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
@@ -121,6 +122,7 @@ internal static class ContractorModerationEndpoints
         bool IsAwaitingApproval,
         DateTimeOffset? ReviewRequestedAt,
         DateTimeOffset CreatedAt,
+        ProfileChangeEndpoints.ProfileChangesResponse? Changes,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
 

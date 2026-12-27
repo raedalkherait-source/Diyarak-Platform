@@ -64,9 +64,13 @@ internal sealed class PostgreSqlProjectReportRepository(PlatformDbContext db) : 
                 .Where(project => project.ReviewRequestedAt != null && project.SuspensionReason == null)
                 .OrderBy(project => project.ReviewRequestedAt)
                 .ThenBy(project => project.Id),
+            ProjectModerationFilter.Changed => projects
+                .Where(project => project.IsPublished && project.ChangedWhat != null && !reports.Any(report => report.ProjectId == project.Id))
+                .OrderBy(project => project.ChangedFirstAt)
+                .ThenBy(project => project.Id),
             ProjectModerationFilter.Waiting => projects
                 .Where(project => project.ReviewRequestedAt != null ||
-                    (project.IsPublished && reports.Any(report => report.ProjectId == project.Id)))
+                    (project.IsPublished && (project.ChangedWhat != null || reports.Any(report => report.ProjectId == project.Id))))
                 .OrderBy(project => project.CreatedAt)
                 .ThenBy(project => project.Id),
             _ => projects

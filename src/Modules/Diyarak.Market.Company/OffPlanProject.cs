@@ -72,6 +72,9 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
     /// </summary>
     public DateTimeOffset? ReviewRequestedAt { get; private set; }
 
+    /// <summary>What its owner changed after publication and no moderator has seen yet (ADR-0208).</summary>
+    public ProfileChanges? Changes { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static OffPlanProject Create(
@@ -111,7 +114,8 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         string? suspensionReason = null,
         DateTimeOffset? reviewRequestedAt = null,
         string? rejectionReason = null,
-        bool wasPublished = false)
+        bool wasPublished = false,
+        ProfileChanges? changes = null)
     {
         var project = new OffPlanProject(id, agencyId, version)
         {
@@ -121,6 +125,7 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
             RejectionReason = rejectionReason,
             WasPublished = wasPublished || isPublished || suspensionReason is not null,
             CreatedAt = createdAt,
+            Changes = changes,
         };
         project.SetDetailsUnchecked(name, description, governorate, district, constructionStatus, totalUnits, minPriceUsd, maxPriceUsd, expectedCompletion);
         return project;
@@ -135,9 +140,23 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
         int totalUnits,
         decimal? minPriceUsd,
         decimal? maxPriceUsd,
-        DateOnly? expectedCompletion)
+        DateOnly? expectedCompletion,
+        DateTimeOffset? notedAt = null)
     {
+        (string nameBefore, string? descriptionBefore) = (Name, Description);
+        (string, string) placeBefore = (Governorate, District);
         SetDetails(name, description, governorate, district, constructionStatus, totalUnits, minPriceUsd, maxPriceUsd, expectedCompletion);
+
+        // Moderators see a draft and a suspended project before visitors do. Prices, units and progress
+        // change often and leave the project the same one.
+        if (notedAt is not { } at || !WasPublished || SuspensionReason is not null)
+            return;
+
+        ProfileChange what =
+            (Name == nameBefore ? ProfileChange.None : ProfileChange.Name) |
+            (Description == descriptionBefore ? ProfileChange.None : ProfileChange.Description) |
+            ((Governorate, District) == placeBefore ? ProfileChange.None : ProfileChange.Place);
+        Changes = ProfileChanges.Add(Changes, what, nameBefore, at);
     }
 
     public void Publish()
@@ -219,6 +238,7 @@ public sealed class OffPlanProject : AggregateRoot<Guid>
 
         IsPublished = false;
         SuspensionReason = kept;
+        Changes = null;
     }
 
     /// <summary>

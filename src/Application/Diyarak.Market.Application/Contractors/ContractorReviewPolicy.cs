@@ -10,6 +10,9 @@ namespace Diyarak.Market.Application.Contractors;
 /// </summary>
 public sealed class ContractorReviewPolicy(ReviewBeforePublicationMode mode)
 {
+    /// <summary>Whether moderators see what owners change after publication (ADR-0208).</summary>
+    public bool NotesChanges => mode != ReviewBeforePublicationMode.Off;
+
     public bool RequiresReview(Contractor contractor)
     {
         ArgumentNullException.ThrowIfNull(contractor);
