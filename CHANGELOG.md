@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the newest listings on the home page, which repeated the featured ones (ADR-0213)
+- Fix the currency button, which changed no price: prices are converted at the rate a visitor types (ADR-0212)
 - Fix the order of search results by price and by area, which the API ignored (ADR-0211)
 - Add the off-plan projects of an agency to its page, and a list of all of them (ADR-0210)
 - Add photos to off-plan projects, shown on their pages, cards and shared links and to moderators (ADR-0209)
