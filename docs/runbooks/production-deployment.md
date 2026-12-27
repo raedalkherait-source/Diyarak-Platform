@@ -110,29 +110,26 @@ cd Diyarak-Platform
 ```
 
 ```bash
-cp deploy/.env.example deploy/.env
+bash deploy/setup.sh
 ```
 
-```bash
-cp deploy/api.env.example deploy/api.env
-```
+ينشئ هذا الأمر الملفين `deploy/.env` و`deploy/api.env`، وفيهما كلمة مرور جديدة لقاعدة البيانات ومفتاح جديد لتوقيع الجلسات، ثم يعدّد ما بقي عليك (ADR-0187). عدّل الملفين:
 
-بعد النسخ، عدّل الملفين:
-
-- **`deploy/.env`:** النطاقان (مضبوطان مسبقاً على `diyarak.app` و`api.diyarak.app`)، والبريد الإلكتروني لإشعارات الشهادات، و`POSTGRES_PASSWORD`. أنشئ كلمة المرور بالأمر `openssl rand -base64 32`.
+- **`deploy/.env`:** بريدك في `ACME_EMAIL`، لإشعارات الشهادات. النطاقان مضبوطان مسبقاً على `diyarak.app` و`api.diyarak.app`.
 - **`deploy/api.env`:**
-  - `Authentication__Phone__Issuer`: عنوان الـAPI العام `https://api.diyarak.app`.
-  - `Authentication__Phone__SigningKey`: أنشئه بالأمر `openssl rand -base64 32`.
   - إعدادات مزوّد الرسائل `Messaging__Sms__Http__*` حسب توثيق المزوّد. ارجع إلى قسم «SMS gateway» في `development.md`.
   - أرقام المشرفين في `Moderation__ModeratorPhoneNumbers__0` وما بعده.
+  - حساباتك الحقيقية في `Payments__Methods__*`، فهذا النص يراه من يريد تمييز إعلانه. ضع `#` أول سطر الطريقة التي لا تستخدمها.
 
-اجعل الملفين مقروءين للمستخدم الحالي فقط، ولا تضفهما إلى git، فهما مُستثنيان في `.gitignore`:
+ثم أعد الأمر نفسه. كل سطر يبدأ بـ`✗` يجب إصلاحه قبل التشغيل، والسطر الذي يبدأ بـ`!` تنبيه للمراجعة. يفحص الأمر أيضاً Docker والمنافذ والذاكرة والنطاقات، ولا يغيّر ملفاً موجوداً ولا يطبع سراً، فأعده متى شئت:
 
 ```bash
-chmod 600 deploy/.env deploy/api.env
+bash deploy/setup.sh
 ```
 
-ثم شغّل المنصة:
+الملفان مقروءان لمستخدمك فقط ومُستثنيان في `.gitignore`. لا تضفهما إلى git، واحفظ نسخة منهما في مكان آمن خارج الخادم.
+
+حين يقول «كل شيء جاهز» شغّل المنصة:
 
 ```bash
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --build

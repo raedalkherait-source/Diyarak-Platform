@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Prepares and checks a server before the platform is started (ADR-0187). Safe to run again at any time:
+# it creates deploy/.env and deploy/api.env only when they are missing, changes nothing else, and never
+# prints a secret. Ends with 1 while something still has to be put right.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+env=deploy/.env
+api=deploy/api.env
+compose="docker compose -f deploy/compose.production.yaml --env-file deploy/.env"
+errors=0
+warnings=0
+
+error() { echo "✗ $1"; errors=$((errors + 1)); }
+warning() { echo "! $1"; warnings=$((warnings + 1)); }
+
+# value <file> <key>: as docker reads it, the last one counts and quotes around it do not.
+value() {
+  local line
+  line=$(grep -E "^$2=" "$1" | tail -n 1 || true)
+  line=${line#*=}
+  case "$line" in
+    \"*\") line=${line#\"}; line=${line%\"} ;;
+    \'*\') line=${line#\'}; line=${line%\'} ;;
+  esac
+  printf '%s' "$line"
+}
+
+# create <file> <key>: from its example, with a new secret in that key.
+create() {
+  [ ! -e "$1" ] || return 0
+  (
+    umask 077
+    secret=$(openssl rand -base64 32)
+    awk -v key="$2=" -v secret="$secret" '$0 == key { print key secret; next } { print }' "$1.example" > "$1.new"
+  )
+  mv "$1.new" "$1"
+  echo "+ أُنشئ $1، وفيه $2 جديد."
+}
+
+for program in openssl docker getent; do
+  command -v "$program" > /dev/null || { echo "✗ البرنامج $program غير موجود على الخادم. ثبّته ثم أعد هذا الأمر."; exit 1; }
+done
+create "$env" POSTGRES_PASSWORD
+create "$api" Authentication__Phone__SigningKey
+
+for file in "$env" "$api"; do
+  mode=$(stat -c %a "$file")
+  [ "${mode: -2}" = 00 ] || error "$file يقرؤه غيرك على الخادم. نفّذ: chmod 600 $file"
+  ! grep -q $'\r' "$file" || error "$file محفوظ بأسطر Windows. نفّذ: sed -i 's/\\r\$//' $file"
+done
+
+# --- deploy/.env ---
+# domain <key>: empty when it is not one.
+domain() {
+  local name
+  name=$(value "$env" "$1")
+  [[ ! "$name" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || printf '%s' "$name"
+}
+portal_domain=$(domain PORTAL_DOMAIN)
+api_domain=$(domain API_DOMAIN)
+for key in PORTAL_DOMAIN API_DOMAIN; do
+  [ -n "$(domain "$key")" ] || error "$key في $env يجب أن يكون اسم النطاق وحده بأحرف صغيرة، مثل diyarak.app، دون https:// أو /."
+done
+[[ "$(value "$env" ACME_EMAIL)" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
+  error "ACME_EMAIL في $env: اكتب بريدك، لتصلك تنبيهات شهادة الأمان."
+password=$(value "$env" POSTGRES_PASSWORD)
+if [ "${#password}" -lt 16 ]; then error "POSTGRES_PASSWORD في $env قصيرة أو فارغة. أنشئها بالأمر: openssl rand -base64 32"
+elif [[ ! "$password" =~ ^[A-Za-z0-9+/=_.-]+$ ]]; then
+  error "POSTGRES_PASSWORD في $env فيها رمز يفسد عنوان قاعدة البيانات. أنشئها بالأمر: openssl rand -base64 32"
+fi
+
+# --- deploy/api.env ---
+address() {
+  [ -z "$2" ] || [ "$(value "$api" "$1")" = "https://$2" ] || error "$1 في $api يجب أن يكون https://$2، كما في $env."
+}
+address Authentication__Phone__Issuer "$api_domain"
+for feature in SavedSearchAlerts OwnerNotices; do
+  [ "$(value "$api" "${feature}__Enabled")" != true ] || address "${feature}__PortalUrl" "$portal_domain"
+done
+bytes=$(value "$api" Authentication__Phone__SigningKey | openssl base64 -d -A 2> /dev/null | wc -c)
+[ "$bytes" -ge 32 ] || error "Authentication__Phone__SigningKey في $api غير صالح. أنشئه بالأمر: openssl rand -base64 32"
+
+endpoint=$(value "$api" Messaging__Sms__Http__Endpoint)
+if [[ ! "$endpoint" =~ ^https:// || "$endpoint" == *sms-provider.example* ]]; then
+  error "Messaging__Sms__Http__Endpoint في $api: ضع عنوان مزوّد الرسائل. دونه لا يصل رمز الدخول إلى أحد."
+fi
+[ -n "$(value "$api" Messaging__Sms__Http__ApiKey)" ] || error "Messaging__Sms__Http__ApiKey في $api فارغ. ضع مفتاح مزوّد الرسائل."
+
+moderators=0
+while IFS= read -r key; do
+  phone=$(value "$api" "$key")
+  moderators=$((moderators + 1))
+  [[ "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]] || error "$key في $api: اكتب رقم المشرف كاملاً مع رمز البلد، مثل +963 ثم الرقم، دون فراغات."
+done < <(grep -oE '^Moderation__ModeratorPhoneNumbers__[0-9]+' "$api" | sort -u)
+[ "$moderators" -gt 0 ] || error "لا يوجد رقم مشرف في $api، فلن يستطيع أحد فتح /admin."
+
+# What is still as in the example. People would be told to pay to an account that does not exist.
+while IFS= read -r key; do
+  case "$key" in Moderation__ModeratorPhoneNumbers__*) continue ;; esac
+  error "$key في $api ما زال فيه نص المثال. اكتب القيمة الحقيقية، أو ضع # أول السطر إن كنت لا تحتاجه."
+done < <(grep -E '^[A-Za-z0-9_]+=.*(XXX|<[A-Za-z-]+>|=SK\.\.\.$|\.\.\.$)' "$api" | cut -d= -f1 | sort -u)
+
+# --- the server ---
+if ! docker info > /dev/null 2>&1; then
+  error "Docker لا يستجيب. تأكد أنه يعمل وأن مستخدمك يستطيع استخدامه: docker info"
+elif ! docker compose version > /dev/null 2>&1; then
+  error "Docker Compose v2 غير موجود. ثبّت الحزمة docker-compose-plugin."
+else
+  $compose config --quiet 2> /dev/null || error "Docker Compose لا يقبل الإعدادات. لترى السبب: $compose config --quiet"
+  # A platform that runs already uses the ports itself.
+  if [ -z "$($compose ps --quiet caddy 2> /dev/null || true)" ] && command -v ss > /dev/null; then
+    for port in 80 443; do
+      [ -z "$(ss -Hltn "sport = :$port")" ] || error "المنفذ $port يستخدمه برنامج آخر على الخادم، مثل nginx أو apache. أوقفه أولاً."
+    done
+  fi
+fi
+memory=$(awk '/^MemTotal/ { print int($2 / 1024) }' "${MEMINFO:-/proc/meminfo}")
+[ "$memory" -ge 3500 ] || warning "ذاكرة الخادم $memory MB. الموصى به 4 GB، وقد يفشل بناء الموقع بأقل من ذلك."
+free=$(df -Pm . | awk 'NR == 2 { print int($4 / 1024) }')
+[ "$free" -ge 15 ] || warning "المساحة الحرة $free GB. أبقِ 15 GB على الأقل للبناء والصور والنسخ الاحتياطية."
+
+# --- the names on the internet ---
+own=" $(hostname -I 2> /dev/null || true) "
+for name in $portal_domain ${portal_domain:+www.$portal_domain} $api_domain; do
+  found=$(getent ahosts "$name" | awk '{ print $1 }' | sort -u || true)
+  if [ -z "$found" ]; then
+    error "النطاق $name لا يشير إلى أي خادم بعد. أضف سجله عند مسجّل النطاق (القسم 2 من الدليل)، وقد يحتاج ساعات ليصل."
+    continue
+  fi
+  for ip in $found; do
+    [[ "$own" == *" $ip "* ]] || warning "النطاق $name يشير إلى $ip، وهو ليس من عناوين هذا الخادم الظاهرة له. تأكد أنه عنوانه العام."
+  done
+done
+
+echo
+if [ "$errors" -gt 0 ]; then
+  echo "بقي ما يجب إصلاحه: $errors. أصلحه ثم أعد: bash deploy/setup.sh"
+  exit 1
+fi
+[ "$warnings" = 0 ] || echo "تنبيهات للمراجعة: $warnings. لا تمنع التشغيل."
+echo "كل شيء جاهز. شغّل المنصة بهذا الأمر:"
+echo "$compose up -d --build"
