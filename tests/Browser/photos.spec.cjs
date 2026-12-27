@@ -61,3 +61,34 @@ test("an upload goes on when its page is left, and does not bring people back", 
   await page.goto(listing);
   await expect(page.locator("#photos img")).toHaveCount(2);
 });
+
+test("a link pressed while photos are sent leads to its page, also when that page is slow", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "ضغط أثناء الرفع");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const listing = page.url();
+
+  const buffer = await page.screenshot({ type: "jpeg" });
+  let answered = 0;
+  await page.route("**/photos/upload", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  page.on("response", (response) => response.url().endsWith("/photos/upload") && (answered += 1));
+  // The data of the next page arrives only after the last photo.
+  await page.route((url) => url.pathname === "/" && url.searchParams.has("_rsc"), async (route) => {
+    await expect.poll(() => answered).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue().catch(() => {});
+  });
+  await page.setInputFiles("input[type=file]", { name: "1.jpg", mimeType: "image/jpeg", buffer });
+  await page.locator(".logo").first().click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await page.waitForTimeout(2500);
+  expect(new URL(page.url()).pathname).toBe("/");
+
+  await page.goto(listing);
+  await expect(page.locator("#photos img")).toHaveCount(1);
+});

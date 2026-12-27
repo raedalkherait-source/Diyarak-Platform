@@ -7,6 +7,7 @@ import { isLocation } from "@/lib/formReply";
 import { listingFormUrl, photoUploadFailed, type PhotoUploadState } from "@/lib/listingFormStates";
 import { photosPage } from "@/lib/photoOrder";
 import { sendWithRetries } from "@/lib/photoSending";
+import { leadsToAnotherPage } from "@/lib/stuckNavigation";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 
 /** Where the refusals of the last uploads wait while the page loads afresh to show the new photos. */
@@ -54,6 +55,16 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     };
   }, []);
 
+  // A link pressed while photos are sent, whose page is still on its way.
+  const pressed = useRef<string | null>(null);
+
+  /** Loads a page of this listing, or the one that somebody has asked for meanwhile (ADR-0198). */
+  function leaveFor(target: string) {
+    leaving.current = true;
+    if (pressed.current) window.location.assign(pressed.current);
+    else loadPage(target);
+  }
+
   async function upload() {
     setStopped(0);
     setErrors([]);
@@ -73,8 +84,7 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
       if (isLocation(reply)) {
         // Signed out meanwhile.
         if (elsewhere.current) return;
-        leaving.current = true;
-        loadPage(reply.location);
+        leaveFor(reply.location);
         return;
       }
       if (!reply.ok && reply.retry) {
@@ -106,8 +116,7 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     } catch {
       // No storage: the page still shows the new photos.
     }
-    leaving.current = true;
-    loadPage(photosPage(listingId));
+    leaveFor(photosPage(listingId));
   }
 
   function onChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -136,6 +145,18 @@ export function PhotoUploader({ listingId, remaining }: { listingId: string; rem
     };
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
+  }, [unsent]);
+
+  useEffect(() => {
+    if (!unsent) return;
+    pressed.current = null;
+    // On the window, so after Next.js: a link that the browser follows by itself needs nothing.
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link?.href && event.defaultPrevented && leadsToAnotherPage(window.location.href, link.href)) pressed.current = link.href;
+    };
+    window.addEventListener("click", onClick);
+    return () => window.removeEventListener("click", onClick);
   }, [unsent]);
 
   if (remaining <= 0) return <p className="notice">وصلت إلى الحد الأقصى من الصور.</p>;

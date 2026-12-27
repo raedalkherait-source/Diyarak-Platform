@@ -27,6 +27,11 @@ function plainAddress(address: string): string {
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`;
 }
 
+/** Whether a pressed link leads to another page of this site, not only to a place on this page. */
+export function leadsToAnotherPage(from: string, href: string): boolean {
+  return new URL(href).origin === new URL(from).origin && plainAddress(href) !== plainAddress(from);
+}
+
 export function createNavigationGuard(window: NavigationWindow) {
   let press: Press | null = null;
 
@@ -37,8 +42,7 @@ export function createNavigationGuard(window: NavigationWindow) {
      */
     pressed(href: string, time: number): void {
       const from = window.location.href;
-      const sameSite = new URL(href).origin === new URL(from).origin;
-      press = sameSite && plainAddress(href) !== plainAddress(from) ? { from, to: href, time } : null;
+      press = leadsToAnotherPage(from, href) ? { from, to: href, time } : null;
     },
 
     /** The page has received something. */
