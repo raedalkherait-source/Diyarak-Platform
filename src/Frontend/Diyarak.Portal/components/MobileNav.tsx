@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AddListingLink } from "@/components/AddListing";
 import { EarlyButton } from "@/components/EarlyButton";
 import { usePathname } from "next/navigation";
+import { useBackCloses } from "@/lib/useBackCloses";
 
 const links = [
   { href: "/search?transactionIntent=Sell", label: "شراء" },
@@ -21,10 +22,13 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
-  const close = useCallback(() => {
+  const closed = useCallback(() => {
     setOpen(false);
     toggleRef.current?.focus();
   }, []);
+  const close = useBackCloses(open, closed);
+  // The next page may differ in its filter alone, and takes the menu's step in the history.
+  const link = { replace: true, onClick: () => setOpen(false) };
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
@@ -56,7 +60,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
       <EarlyButton
         ref={toggleRef}
         className="mobile-nav-toggle"
-        onClick={() => setOpen(!open)}
+        onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-label={open ? "إغلاق القائمة" : "فتح القائمة"}
       >
@@ -72,22 +76,22 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
             aria-label="القائمة الرئيسية"
             onClick={(e) => e.stopPropagation()}
           >
-            {links.map((link) => {
-              const target = link.href.split("?")[0]!;
+            {links.map(({ href, label }) => {
+              const target = href.split("?")[0]!;
               const isCurrent = pathname === target || pathname.startsWith(`${target}/`);
               return (
-                <Link key={link.href} href={link.href} className="mobile-nav-link" aria-current={isCurrent ? "page" : undefined}>
-                  {link.label}
+                <Link key={href} href={href} {...link} className="mobile-nav-link" aria-current={isCurrent ? "page" : undefined}>
+                  {label}
                 </Link>
               );
             })}
             <hr className="mobile-nav-divider" />
             {signedIn ? (
-              <Link href="/my" className="mobile-nav-link mobile-nav-cta">إعلاناتي</Link>
+              <Link href="/my" {...link} className="mobile-nav-link mobile-nav-cta">إعلاناتي</Link>
             ) : (
               <>
-                <AddListingLink className="mobile-nav-link mobile-nav-cta" />
-                <Link href="/login" className="mobile-nav-link">تسجيل الدخول</Link>
+                <AddListingLink {...link} className="mobile-nav-link mobile-nav-cta" />
+                <Link href="/login" {...link} className="mobile-nav-link">تسجيل الدخول</Link>
               </>
             )}
           </nav>

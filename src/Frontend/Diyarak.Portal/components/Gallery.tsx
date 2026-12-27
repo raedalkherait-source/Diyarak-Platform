@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { photoSrc } from "@/lib/format";
 import { fullScreenPhotoSizes, galleryPhotoSizes } from "@/lib/photoPreview";
 import type { PublicListingPhoto } from "@/lib/types";
+import { useBackCloses } from "@/lib/useBackCloses";
+import { useSwipe } from "@/lib/useSwipe";
 
 export function Gallery({ listingId, photos, title }: { listingId: string; photos: PublicListingPhoto[]; title: string }) {
   const [index, setIndex] = useState(0);
@@ -14,15 +16,20 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
 
   const prev = useCallback(() => setIndex((i) => (i - 1 + photos.length) % photos.length), [photos.length]);
   const next = useCallback(() => setIndex((i) => (i + 1) % photos.length), [photos.length]);
+  const turn = useCallback((to: "next" | "previous") => (to === "next" ? next() : prev()), [next, prev]);
+  const close = useBackCloses(lightbox, useCallback(() => setLightbox(false), []));
+  useSwipe(mainRef, photos.length > 1, turn);
+  useSwipe(lightboxRef, lightbox && photos.length > 1, turn);
 
   useEffect(() => {
     if (!lightbox) return;
     closeRef.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { setLightbox(false); return; }
+      if (e.key === "Escape") { close(); return; }
       if (e.key === "ArrowLeft") { next(); return; }
       if (e.key === "ArrowRight") { prev(); return; }
       if (e.key !== "Tab" || !lightboxRef.current) return;
@@ -40,20 +47,22 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
       document.body.style.overflow = "";
       openRef.current?.focus();
     };
-  }, [lightbox, prev, next]);
+  }, [lightbox, prev, next, close]);
 
   if (!current) {
     return <div className="gallery-main empty">لا توجد صور لهذا الإعلان</div>;
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // The large photo listens on the document.
+    if (lightbox) return;
     if (e.key === "ArrowLeft") next();
     else if (e.key === "ArrowRight") prev();
   }
 
   return (
     <div onKeyDown={handleKeyDown} role="region" aria-roledescription="معرض صور" aria-label={title}>
-      <div className="gallery-main">
+      <div ref={mainRef} className="gallery-main">
         <EarlyButton
           ref={openRef}
           className="gallery-open"
@@ -71,7 +80,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
         {photos.length > 1 ? (
           <div className="gallery-nav">
             <EarlyButton onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="الصورة السابقة">→</EarlyButton>
-            <span>{index + 1} / {photos.length}</span>
+            <span>{index + 1} من {photos.length}</span>
             <EarlyButton onClick={(e) => { e.stopPropagation(); next(); }} aria-label="الصورة التالية">←</EarlyButton>
           </div>
         ) : null}
@@ -93,8 +102,8 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
       ) : null}
 
       {lightbox ? (
-        <div ref={lightboxRef} className="lightbox" onClick={() => setLightbox(false)} role="dialog" aria-modal="true" aria-label={`${title} — صورة ${index + 1} من ${photos.length}`}>
-          <button ref={closeRef} type="button" className="lightbox-close" onClick={() => setLightbox(false)} aria-label="إغلاق">✕</button>
+        <div ref={lightboxRef} className="lightbox" onClick={close} role="dialog" aria-modal="true" aria-label={`${title} — صورة ${index + 1} من ${photos.length}`}>
+          <button ref={closeRef} type="button" className="lightbox-close" onClick={(e) => { e.stopPropagation(); close(); }} aria-label="إغلاق">✕</button>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
             <Image
               src={photoSrc(listingId, current.photoId)}
@@ -108,7 +117,7 @@ export function Gallery({ listingId, photos, title }: { listingId: string; photo
             <>
               <button type="button" className="lightbox-prev" onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="السابقة">→</button>
               <button type="button" className="lightbox-next" onClick={(e) => { e.stopPropagation(); next(); }} aria-label="التالية">←</button>
-              <div className="lightbox-counter">{index + 1} / {photos.length}</div>
+              <div className="lightbox-counter">{index + 1} من {photos.length}</div>
             </>
           ) : null}
         </div>
