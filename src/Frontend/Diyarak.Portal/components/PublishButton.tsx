@@ -19,7 +19,8 @@ export function PublishButton({
 }: {
   listingId: string;
   version: number;
-  photoCount: number;
+  /** Null when the photos could not be loaded. */
+  photoCount: number | null;
   reviewBeforePublication: boolean;
 }) {
   const { state, pending, onSubmit } = useFormPost<PublishState>(listingFormUrl(listingId, "publish"), publishFailed, {

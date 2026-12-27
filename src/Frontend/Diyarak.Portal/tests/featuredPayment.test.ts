@@ -45,7 +45,7 @@ it("the order form shows a rejection only while it is the latest order", () => {
 
 it("the owner's page shows a payment in every status after publication", () => {
   const page = readFileSync(new URL("../app/my/listings/[id]/page.tsx", import.meta.url), "utf8");
-  expect(page).toContain('{isPublished ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}');
+  expect(page).toContain('{isPublished || paymentUnknown ? null : <FeaturedPaymentStatus closed={value.status === "Closed"} featuredUntil={featuredUntil} order={latestOrder} />}');
   // Asked for in every such status; only the offer to buy needs a published listing.
   expect(page).toContain('isPublished ? managementFetch<PaymentCatalog>("/api/market/payments/catalog") : null,');
   expect(page).toMatch(/^ {10}managementFetch<\{ items: PaymentOrderView\[\] \}>\("\/api\/market\/payments\/orders"\),$/m);

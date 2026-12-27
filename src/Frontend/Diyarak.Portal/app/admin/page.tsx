@@ -55,6 +55,18 @@ export default async function AdminPage() {
   const suspendedItems = suspended.ok ? suspended.value.items : [];
   const pageErrors = queue.ok ? recentPageErrors() : [];
   const awaitingReview = awaitingReviewCount(suspendedItems);
+  // An empty section would say that nobody waits (ADR-0201).
+  const notLoaded = [
+    { name: "إعلانات قبل النشر", answer: pending },
+    { name: "المدفوعات", answer: payments },
+    { name: "توثيق المكاتب", answer: agencies },
+    { name: "البلاغات", answer: queue },
+    { name: "الإعلانات الموقوفة", answer: suspended },
+    { name: "بلاغات التقييمات", answer: reportedReviews },
+    { name: "المشاريع", answer: waitingProjects },
+    { name: "المقاولون", answer: waitingContractors },
+    { name: "بلاغات المكاتب", answer: waitingAgencies },
+  ].filter(({ answer }) => !answer.ok);
   const waiting = [
     { id: "pending", name: "إعلانات قبل النشر", count: pendingListings.length },
     { id: "payments", name: "مدفوعات", count: pendingPayments.length },
@@ -71,6 +83,9 @@ export default async function AdminPage() {
           <strong>مشكلة تحتاج إلى حل. أبلغ من يدير الموقع:</strong>
           <ul>{systemProblemTexts(system.value).map((text) => <li key={text}>{text}</li>)}</ul>
         </div>
+      ) : null}
+      {notLoaded.length > 0 ? (
+        <p className="form-error" role="alert">تعذّر تحميل: {notLoaded.map(({ name }) => name).join("، ")}. قد يكون فيها ما ينتظر قرارك. حدّث الصفحة بعد قليل.</p>
       ) : null}
       {pageErrors.length > 0 ? (
         <details className="warning system-problems">
@@ -160,8 +175,8 @@ export default async function AdminPage() {
       ) : null}
 
       <section>
-        <h2 id="payments">مدفوعات بانتظار التأكيد ({pendingPayments.length})</h2>
-        {pendingPayments.length === 0 ? <div className="empty">لا توجد مدفوعات بانتظار التأكيد.</div> : null}
+        <h2 id="payments">مدفوعات بانتظار التأكيد{payments.ok ? ` (${pendingPayments.length})` : null}</h2>
+        {payments.ok && pendingPayments.length === 0 ? <div className="empty">لا توجد مدفوعات بانتظار التأكيد.</div> : null}
         <ul className="my-list" role="list">
           {pendingPayments.map((order) => (
             <li key={order.orderId} className="panel moderation-item">
@@ -203,8 +218,8 @@ export default async function AdminPage() {
       </section>
 
       <section>
-        <h2 id="agencies">طلبات توثيق المكاتب ({pendingAgencies.length})</h2>
-        {pendingAgencies.length === 0 ? <div className="empty">لا توجد طلبات توثيق.</div> : null}
+        <h2 id="agencies">طلبات توثيق المكاتب{agencies.ok ? ` (${pendingAgencies.length})` : null}</h2>
+        {agencies.ok && pendingAgencies.length === 0 ? <div className="empty">لا توجد طلبات توثيق.</div> : null}
         <ul className="my-list" role="list">
           {pendingAgencies.map((agency) => (
             <li key={agency.agencyId} className="panel moderation-item">
@@ -233,8 +248,8 @@ export default async function AdminPage() {
       </section>
 
       <section>
-        <h2 id="reports">البلاغات المفتوحة ({items.length})</h2>
-        {items.length === 0 ? <div className="empty">لا توجد بلاغات بانتظار المراجعة.</div> : null}
+        <h2 id="reports">البلاغات المفتوحة{queue.ok ? ` (${items.length})` : null}</h2>
+        {queue.ok && items.length === 0 ? <div className="empty">لا توجد بلاغات بانتظار المراجعة.</div> : null}
         <ul className="my-list" role="list">
           {items.map(({ listing, openReports }) => (
             <li key={listing.listingId} className="panel moderation-item">
@@ -274,11 +289,11 @@ export default async function AdminPage() {
       </section>
 
       <section className="section">
-        <h2 id="suspended">الإعلانات الموقوفة ({suspendedItems.length})</h2>
+        <h2 id="suspended">الإعلانات الموقوفة{suspended.ok ? ` (${suspendedItems.length})` : null}</h2>
         {awaitingReview > 0 ? (
           <p className="notice">{awaitingReview} منها بانتظار المراجعة بطلب من المعلن، وتظهر أولاً بترتيب الطلب.</p>
         ) : null}
-        {suspendedItems.length === 0 ? <div className="empty">لا توجد إعلانات موقوفة.</div> : null}
+        {suspended.ok && suspendedItems.length === 0 ? <div className="empty">لا توجد إعلانات موقوفة.</div> : null}
         <ul className="my-list" role="list">
           {suspendedItems.map((listing) => (
             <li key={listing.listingId} className="panel my-item">

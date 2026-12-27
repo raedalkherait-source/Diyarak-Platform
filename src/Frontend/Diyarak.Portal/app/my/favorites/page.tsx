@@ -59,6 +59,7 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
       )}
 
       {shownNotice ? <p id="notice" className={shownNotice[1]} role="status" data-answer>{shownNotice[0]}</p> : null}
+      {first.ok && !endedResult.ok ? <p className="form-error" role="alert">تعذر تحميل ما بيع أو أُجّر من مفضلتك. حدّث الصفحة.</p> : null}
       {ended.length > 0 ? (
         <section className="ended-favorites" aria-labelledby="ended-title">
           <h2 id="ended-title">بيعت أو أُجّرت</h2>

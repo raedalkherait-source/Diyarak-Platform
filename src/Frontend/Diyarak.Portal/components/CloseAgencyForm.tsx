@@ -11,7 +11,8 @@ export function CloseAgencyForm({
   activePackage,
 }: {
   version: number;
-  activePackage: { listingQuota: number; expiresAt: string } | null;
+  /** "unknown" when the packages could not be loaded. */
+  activePackage: { listingQuota: number; expiresAt: string } | null | "unknown";
 }) {
   const [state, action, pending] = useFormAction<CloseAgencyState>(
     (previous, form) => closeAgency(version, previous, form),
@@ -25,7 +26,9 @@ export function CloseAgencyForm({
         يحذف هذا صفحة المكتب وتوثيقه وباقاته ومشاريعه على المخطط والتقييمات التي كُتبت عنه، نهائياً.
         تبقى إعلاناتك منشورة باسمك كإعلانات شخصية.
       </p>
-      {activePackage ? (
+      {activePackage === "unknown" ? (
+        <p className="form-error" role="note">تعذر التحقق من باقاتك الآن. إن كانت لديك باقة فعّالة فستُلغى عند إغلاق المكتب.</p>
+      ) : activePackage ? (
         <p className="form-error" role="note">
           لديك باقة فعّالة ({activePackage.listingQuota} إعلان) تنتهي{" "}
           <time dateTime={activePackage.expiresAt}>{dateFormat.format(new Date(activePackage.expiresAt))}</time>.
