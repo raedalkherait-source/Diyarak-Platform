@@ -6,6 +6,8 @@ const { test, expect, ready, newPhone } = require("./helpers.cjs");
  * that it has seen. "Translated" texts are in brackets here.
  */
 async function translate(page) {
+  // React marks its elements a moment before the guard starts.
+  await expect.poll(() => page.evaluate(() => Node.prototype.insertBefore.toString().includes("[native code]"))).toBe(false);
   await page.evaluate(() => {
     const seen = new WeakSet();
     const replace = (text) => {
