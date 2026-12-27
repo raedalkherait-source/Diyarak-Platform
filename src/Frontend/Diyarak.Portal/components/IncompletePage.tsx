@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { rememberEarlyPress } from "@/lib/earlyPress";
+import { rememberOwnMove } from "@/lib/ownMove";
 import { watchLostFiles } from "@/lib/lostFiles";
 import { olderBrowsers } from "@/lib/olderBrowsers";
 import { reportPageErrors } from "@/lib/pageErrors";
@@ -16,7 +17,7 @@ export async function IncompletePage() {
 
   return (
     <>
-      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `${olderBrowsers};${reportPageErrors};${watchLostFiles};${theme};${rememberEarlyPress}` }} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `${olderBrowsers};${reportPageErrors};${watchLostFiles};${theme};${rememberOwnMove};${rememberEarlyPress}` }} />
       <div className="incomplete-page" role="alert" hidden>
         <p>لم تصل كل ملفات الصفحة، وقد لا تستجيب بعض الأزرار.</p>
         {/* An empty address is the page itself. */}

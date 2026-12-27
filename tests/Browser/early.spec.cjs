@@ -1,4 +1,4 @@
-const { test, expect, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { test, expect, signIn, openNewListing, fillListing, save, ready } = require("./helpers.cjs");
 
 /** Holds the page's own scripts back, as a slow line does, until the returned function is called. */
 async function holdScripts(page) {
@@ -75,4 +75,35 @@ test("a visitor gets the number, and a kept note stays open, when pressed early"
   await visitor.waitForTimeout(300);
   await expect(visitor.locator(".listing-notes textarea")).toBeVisible();
   await visitor.context().close();
+});
+
+test("a page that comes to life does not move away under the finger", async ({ page }) => {
+  // So low that the photos and the button are not on the screen together.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "نشر فور رفع الصور");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const path = new URL(page.url()).pathname;
+  const publish = page.getByRole("button", { name: "نشر الإعلان" });
+
+  // Nobody touched it: it shows the photos.
+  await page.goto("/my");
+  let arrive = await openEarly(page, `${path}#photos`);
+  await expect(publish).toBeVisible();
+  arrive();
+  await expect(page.locator("#photos")).toBeFocused();
+
+  // The finger is on the button when the scripts run.
+  await page.goto("/my");
+  arrive = await openEarly(page, `${path}#photos`);
+  await publish.scrollIntoViewIfNeeded();
+  await publish.hover();
+  await page.mouse.down();
+  arrive();
+  await ready(page.locator("form.publish"));
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await expect(page.locator(".status-published")).toBeVisible();
 });
