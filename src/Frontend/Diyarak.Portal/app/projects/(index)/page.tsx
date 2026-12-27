@@ -2,28 +2,34 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { listOffPlanProjects, orUnavailable, unavailable } from "@/lib/api";
+import { listOffPlanProjects, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels } from "@/lib/labels";
 import { isListingId } from "@/lib/contact";
-import { firstParams } from "@/lib/pageParams";
-import { breadcrumbStructuredData } from "@/lib/seo";
+import { firstParams, textFor } from "@/lib/pageParams";
+import { breadcrumbStructuredData, listPageMetadata } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "مشاريع على المخطط",
-  description: "تصفح المشاريع العقارية قيد الإنشاء في سوريا — احجز وحدتك قبل الانتهاء.",
-  alternates: { canonical: "/projects" },
-  openGraph: {
-    title: "مشاريع على المخطط — ديارك",
-    description: "تصفح المشاريع العقارية قيد الإنشاء في سوريا.",
-  },
+type Props = { searchParams: Promise<{ page?: string; governorate?: string; agency?: string }> };
+
+const titleFor = (governorate?: string) => {
+  const place = textFor(governorateLabels, governorate);
+  return place ? `مشاريع على المخطط في ${place}` : "مشاريع على المخطط";
 };
 
-export default async function ProjectsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; governorate?: string; agency?: string }>;
-}) {
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { page, governorate, agency } = await firstParams(searchParams);
+  const place = textFor(governorateLabels, governorate);
+  const first = !page || page === "1";
+  const found = first && !agency && place ? await orNull(listOffPlanProjects(1, governorate)) : null;
+  return listPageMetadata({
+    title: titleFor(governorate),
+    description: `تصفح المشاريع العقارية قيد الإنشاء في ${place ?? "سوريا"} — احجز وحدتك قبل الانتهاء.`,
+    path: place ? `/projects?governorate=${governorate}` : "/projects",
+    indexable: first && !agency && (!governorate || (place !== undefined && found?.items.length !== 0)),
+  });
+}
+
+export default async function ProjectsPage({ searchParams }: Props) {
   const params = await firstParams(searchParams);
   const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
   // The projects of one agency, reached from its page (ADR-0210).
@@ -48,7 +54,7 @@ export default async function ProjectsPage({
         <span>مشاريع على المخطط</span>
       </nav>
 
-      <h1>مشاريع على المخطط</h1>
+      <h1>{titleFor(params.governorate)}</h1>
       {agencyId ? (
         <p className="notice">
           {agency ? <>مشاريع <Link className="text-link" href={`/agencies/${agency.id}`}>{agency.name}</Link></> : "مشاريع مكتب واحد"}

@@ -8,7 +8,7 @@ import { SaveSearchButton } from "@/components/SaveSearchButton";
 import { getSessionToken } from "@/lib/session";
 import { mapConfig } from "@/lib/map";
 import { Options } from "@/components/Options";
-import { ApiUnavailableError, searchListings } from "@/lib/api";
+import { ApiUnavailableError, orNull, searchListings } from "@/lib/api";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 import {
@@ -18,7 +18,7 @@ import {
   legalTitleLabels,
   transactionIntentLabels,
 } from "@/lib/labels";
-import { isIndexableSearch } from "@/lib/seo";
+import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
 import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
@@ -30,13 +30,15 @@ type Props = { searchParams: Promise<RawSearchParams> };
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = await searchParams;
   const title = describeSearch(params);
-  return {
+  // Only simple landing combinations with a result are indexed; the others stay crawlable but unindexed.
+  // The page itself asks the same, and one answer serves both.
+  const found = isIndexableSearch(params) ? await orNull(searchListings(toApiQuery(params))) : null;
+  return listPageMetadata({
     title,
-    alternates: { canonical: "/search" },
-    openGraph: { title: `${title} — ديارك`, description: "ابحث عن عقارات للبيع والإيجار في جميع المحافظات السورية." },
-    // Only simple landing combinations are indexed; deep filter combinations stay crawlable but unindexed.
-    robots: isIndexableSearch(params) ? undefined : { index: false, follow: true },
-  };
+    description: `${title}: أسعار وصور وأرقام تواصل من المالكين والمكاتب العقارية على ديارك.`,
+    path: searchLandingHref(params),
+    indexable: isIndexableSearch(params) && found?.items.length !== 0,
+  });
 }
 
 export default async function SearchPage({ searchParams }: Props) {

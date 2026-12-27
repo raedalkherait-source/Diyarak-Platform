@@ -28,6 +28,16 @@ export const categoryLabels: Record<string, string> = {
   CommercialProperty: "عقار تجاري",
 };
 
+/** For titles of lists: "شقق للبيع في حلب" is what people search for. */
+export const categoryPluralLabels: Record<string, string> = {
+  Apartment: "شقق",
+  House: "بيوت",
+  Plot: "أراضٍ",
+  InvestmentProperty: "عقارات استثمارية",
+  GarageOrParkingSpace: "كراجات ومواقف",
+  CommercialProperty: "عقارات تجارية",
+};
+
 export const commercialSubtypeLabels: Record<string, string> = {
   OfficeOrPractice: "مكتب / عيادة",
   RestaurantOrHotel: "مطعم / فندق",

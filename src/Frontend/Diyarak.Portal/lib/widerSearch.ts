@@ -1,12 +1,12 @@
 import { formatAmount, formatNumber } from "./format";
-import { categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
+import { categoryLabels, categoryPluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
 import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
 import type { PublicListingPage } from "./types";
 
 /** What a search looks for, in words. */
 export function describeSearch(params: RawSearchParams): string {
   const intent = label(transactionIntentLabels, firstValue(params.transactionIntent));
-  const category = label(categoryLabels, firstValue(params.propertyCategory)) || "عقارات";
+  const category = label(categoryPluralLabels, firstValue(params.propertyCategory)) || "عقارات";
   const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
   if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ");
   return [category, intent, "في", place].filter(Boolean).join(" ");

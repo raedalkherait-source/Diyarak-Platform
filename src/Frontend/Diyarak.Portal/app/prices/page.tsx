@@ -1,22 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { getPriceReport, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
+import { getPriceReport, orNull, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
 import { currencySymbol } from "@/lib/format";
 import { governorateLabels, categoryLabels, transactionIntentLabels, label } from "@/lib/labels";
-import { firstParams } from "@/lib/pageParams";
-import { breadcrumbStructuredData } from "@/lib/seo";
+import { firstParams, textFor } from "@/lib/pageParams";
+import { breadcrumbStructuredData, listPageMetadata } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "أسعار العقارات في سوريا",
-  description: "أسعار العقارات حسب المحافظة والمنطقة في سوريا: السعر الوسيط وسعر المتر للشقق والبيوت والأراضي والمحلات التجارية.",
-  alternates: { canonical: "/prices" },
-  openGraph: {
-    title: "أسعار العقارات في سوريا — ديارك",
-    description: "أسعار العقارات حسب المحافظة والمنطقة في سوريا: السعر الوسيط وسعر المتر.",
-  },
-};
+type Props = { searchParams: Promise<{ governorate?: string }> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { governorate } = await firstParams(searchParams);
+  const place = textFor(governorateLabels, governorate);
+  const report = await orNull(getPriceReport(governorate));
+  return listPageMetadata({
+    title: `أسعار العقارات في ${place ?? "سوريا"}`,
+    description: `أسعار العقارات ${place ? `في ${place} حسب المنطقة` : "حسب المحافظة والمنطقة في سوريا"}: السعر الوسيط وسعر المتر للشقق والبيوت والأراضي والمحلات التجارية.`,
+    path: place ? `/prices?governorate=${governorate}` : "/prices",
+    indexable: !governorate || (place !== undefined && report?.entries.length !== 0),
+  });
+}
 
 const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 });
 const fmtSmall = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
@@ -46,11 +50,7 @@ function groupByArea(entries: PriceReportEntry[]): Map<string, PriceReportEntry[
   return map;
 }
 
-export default async function PricesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ governorate?: string }>;
-}) {
+export default async function PricesPage({ searchParams }: Props) {
   const { governorate } = await firstParams(searchParams);
   const report = await orUnavailable(getPriceReport(governorate));
   if (report === unavailable) return <ServiceUnavailable />;

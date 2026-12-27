@@ -1,13 +1,18 @@
 import type { PhotoOwner } from "@/lib/photoOrder";
 import type { Metadata } from "next";
+import { textFor } from "./pageParams";
 import { siteUrl } from "./site";
 import type { PublicListing } from "./types";
 import { photoSrc } from "./format";
-import { governorateLabels, label } from "./labels";
+import { categoryLabels, governorateLabels, label, transactionIntentLabels } from "./labels";
 import { linkPreviewPhotoWidth } from "./photoPreview";
 
 /** Search pages with only these filters are useful landing pages; others are not indexed. */
-const indexableSearchKeys = new Set(["transactionIntent", "propertyCategory", "governorate"]);
+const landingFilters: Record<string, Record<string, string>> = {
+  transactionIntent: transactionIntentLabels,
+  propertyCategory: categoryLabels,
+  governorate: governorateLabels,
+};
 
 export function isIndexableSearch(params: Record<string, string | string[] | undefined>): boolean {
   for (const [key, value] of Object.entries(params)) {
@@ -16,9 +21,33 @@ export function isIndexableSearch(params: Record<string, string | string[] | und
       if (value !== "1") return false;
       continue;
     }
-    if (!indexableSearchKeys.has(key) || Array.isArray(value)) return false;
+    const known = textFor(landingFilters, key);
+    if (!known || Array.isArray(value) || !Object.hasOwn(known, value)) return false;
   }
   return true;
+}
+
+/** The one address of a landing page of the search, whatever the order of the filters in a link (ADR-0217). */
+export function searchLandingHref(params: Record<string, string | string[] | null | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, labels] of Object.entries(landingFilters)) {
+    const value = params[key];
+    if (typeof value === "string" && Object.hasOwn(labels, value)) query.set(key, value);
+  }
+  return query.size > 0 ? `/search?${query}` : "/search";
+}
+
+/**
+ * What search engines are told about a page that lists something. Each page worth finding names itself as its
+ * address; naming the page without filters instead would hide it (ADR-0217). The others are not indexed.
+ */
+export function listPageMetadata(input: { title: string; description: string; path: string; indexable: boolean }): Metadata {
+  return {
+    title: input.title,
+    description: input.description,
+    openGraph: { title: `${input.title} — ديارك`, description: input.description },
+    ...(input.indexable ? { alternates: { canonical: input.path } } : { robots: { index: false, follow: true } }),
+  };
 }
 
 /** schema.org BreadcrumbList for structured navigation. */
