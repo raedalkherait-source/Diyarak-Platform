@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add search by word to listings, in the headline and the description (ADR-0219)
 - Add a description to listings, and fix that the headline and price of a draft could not be changed (ADR-0218)
 - Fix the site map, which search engines could not read, and the pages of a governorate, which hid themselves from them (ADR-0217)
 - Add search by word to the directory of contractors, with the best rated first (ADR-0216)
