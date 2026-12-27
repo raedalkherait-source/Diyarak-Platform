@@ -35,12 +35,30 @@ public sealed class SearchOrderTests
     [Fact]
     public void Two_orders_are_refused() => Assert.False(Parse(new StringValues(["newest", "price_asc"]), out _));
 
+    [Theory]
+    [InlineData("only", PublishedFeaturedListings.Only)]
+    [InlineData("mixed", PublishedFeaturedListings.Mixed)]
+    public void The_place_of_featured_listings_reaches_the_search(string featured, PublishedFeaturedListings place)
+    {
+        Assert.True(Parse("newest", out PublishedListingSearchCriteria? criteria, featured));
+        Assert.Equal(new PublishedListingSearchCriteria { Featured = place }, criteria);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("none")]
+    [InlineData("Only")]
+    public void An_unknown_place_of_featured_listings_is_refused(string featured) =>
+        Assert.False(Parse("newest", out _, featured));
+
     [Fact]
     public void A_saved_search_has_no_order() =>
         Assert.Equal("governorate=Damascus", MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("governorate=Damascus&sort=price_asc"));
 
-    private static bool Parse(StringValues sort, out PublishedListingSearchCriteria? criteria) =>
+    private static bool Parse(StringValues sort, out PublishedListingSearchCriteria? criteria, string? featured = null) =>
         PublicMarketListingEndpointRouteBuilderExtensions.TryParseSearchCriteria(
-            new QueryCollection(new Dictionary<string, StringValues> { ["sort"] = sort }),
+            new QueryCollection(featured is null
+                ? new Dictionary<string, StringValues> { ["sort"] = sort }
+                : new Dictionary<string, StringValues> { ["sort"] = sort, ["featured"] = featured }),
             out criteria);
 }

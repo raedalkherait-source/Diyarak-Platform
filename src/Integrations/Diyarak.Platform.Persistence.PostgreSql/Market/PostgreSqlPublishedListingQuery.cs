@@ -40,15 +40,22 @@ internal sealed class PostgreSqlPublishedListingQuery
                         listing.SubjectType ==
                         MarketListingSubjectTypes.Property);
 
-        IQueryable<MarketListingRecord> featured =
-            listings.Where(
-                listing => _context.MarketListingPromotions.Any(
-                    promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now));
+        IQueryable<Guid> promoted =
+            _context.MarketListingPromotions
+                .Where(promotion => promotion.StartsAt <= now && promotion.EndsAt > now)
+                .Select(promotion => promotion.ListingId);
 
-        IQueryable<MarketListingRecord> regular =
-            listings.Where(
-                listing => !_context.MarketListingPromotions.Any(
-                    promotion => promotion.ListingId == listing.Id && promotion.StartsAt <= now && promotion.EndsAt > now));
+        if (criteria?.Featured == PublishedFeaturedListings.Mixed)
+        {
+            List<PublishedListingProjection> mixed =
+                await LoadPageAsync(listings, order, skip, take, isFeatured: false, cancellationToken);
+            Guid[] found = [.. mixed.Select(item => item.Listing.Id)];
+            HashSet<Guid> marked = await promoted.Where(id => found.Contains(id)).ToHashSetAsync(cancellationToken);
+            return [.. mixed.Select(item => item with { IsFeatured = marked.Contains(item.Listing.Id) })];
+        }
+
+        IQueryable<MarketListingRecord> featured = listings.Where(listing => promoted.Any(id => id == listing.Id));
+        IQueryable<MarketListingRecord> regular = listings.Where(listing => !promoted.Any(id => id == listing.Id));
 
         // Featured listings come first (ADR-0071), then the chosen order; the id keeps paging stable (ADR-0066).
         // Sorting on the featured flag itself makes PostgreSQL join and sort every published listing,
@@ -57,7 +64,7 @@ internal sealed class PostgreSqlPublishedListingQuery
         List<PublishedListingProjection> page =
             await LoadPageAsync(featured, order, skip, take, isFeatured: true, cancellationToken);
 
-        if (page.Count == take)
+        if (page.Count == take || criteria?.Featured == PublishedFeaturedListings.Only)
             return page;
 
         int featuredTotal =

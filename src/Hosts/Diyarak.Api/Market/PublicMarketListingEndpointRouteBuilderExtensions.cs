@@ -637,7 +637,24 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             return Fail(out criteria);
         }
 
+        PublishedFeaturedListings featured = PublishedFeaturedListings.First;
+        if (query.TryGetValue("featured", out var featuredValues))
+        {
+            switch (featuredValues.Count == 1 ? featuredValues[0] : null)
+            {
+                case "only":
+                    featured = PublishedFeaturedListings.Only;
+                    break;
+                case "mixed":
+                    featured = PublishedFeaturedListings.Mixed;
+                    break;
+                default:
+                    return Fail(out criteria);
+            }
+        }
+
         if (order == PublishedListingOrder.Newest &&
+            featured == PublishedFeaturedListings.First &&
             mapArea is null &&
             transactionIntents is null &&
             categories is null &&
@@ -709,6 +726,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             {
                 MapArea = mapArea,
                 Order = order,
+                Featured = featured,
             };
 
         return true;

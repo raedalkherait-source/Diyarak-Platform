@@ -5,7 +5,7 @@ import { Options } from "@/components/Options";
 import { SearchHistory } from "@/components/SearchHistory";
 import { ApiUnavailableError, searchListings } from "@/lib/api";
 import { categoryLabels, governorateLabels } from "@/lib/labels";
-import { toApiQuery } from "@/lib/search";
+import { featuredCount, homeQuery, latestBeside, latestCount } from "@/lib/home";
 import { organizationStructuredData, websiteStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
@@ -15,26 +15,26 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 export const dynamic = "force-dynamic";
 
-async function latestListings(): Promise<PublicListing[] | null> {
+async function newestListings(): Promise<PublicListing[] | null> {
   try {
-    return (await searchListings(toApiQuery({}, 8)))?.items ?? [];
+    return (await searchListings(homeQuery("mixed", latestCount + featuredCount)))?.items ?? [];
   } catch (error) {
     if (error instanceof ApiUnavailableError) return null;
     throw error;
   }
 }
 
-async function featuredListings(): Promise<PublicListing[] | null> {
+async function featuredListings(): Promise<PublicListing[]> {
   try {
-    const result = await searchListings(toApiQuery({ sort: "newest" }, 12));
-    return (result?.items ?? []).filter((l) => l.featured).slice(0, 4);
+    return (await searchListings(homeQuery("only", featuredCount)))?.items ?? [];
   } catch {
-    return null;
+    return [];
   }
 }
 
 export default async function HomePage() {
-  const [listings, featured] = await Promise.all([latestListings(), featuredListings()]);
+  const [newest, featured] = await Promise.all([newestListings(), featuredListings()]);
+  const listings = newest && latestBeside(newest, featured);
 
   return (
     <>
@@ -103,7 +103,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {featured && featured.length > 0 ? (
+      {featured.length > 0 ? (
         <section className="section">
           <div className="container">
             <div className="section-title">
@@ -139,6 +139,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {listings?.length === 0 && featured.length > 0 ? null : (
       <section className="section">
         <div className="container">
           <div className="section-title">
@@ -161,6 +162,7 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+      )}
     </>
   );
 }

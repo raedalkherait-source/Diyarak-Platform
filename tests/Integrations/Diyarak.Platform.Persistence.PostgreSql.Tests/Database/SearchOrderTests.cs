@@ -29,7 +29,7 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
         Add("lira-dear", 900_000, "SYP", null, null);
         Add("cheap-newer", 20_000, "USD", 1_000, AreaUnit.SquareFoot);
         Guid featured = Add("featured", 50_000, "USD", 10, AreaUnit.SquareMeter);
-        context.MarketListingPromotions.Add(new MarketListingPromotionRecord { Id = Guid.NewGuid(), ListingId = featured, OrderId = Guid.NewGuid(), StartsAt = Now.AddDays(-1), EndsAt = Now.AddDays(1) });
+        Promote(featured);
         await context.SaveChangesAsync();
         IPublishedListingQuery query = scope.ServiceProvider.GetRequiredService<IPublishedListingQuery>();
 
@@ -38,9 +38,19 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
         await AssertOrderAsync(PublishedListingOrder.PriceDescending, "featured dear cheap-newer cheap lira-dear lira unpriced");
         await AssertOrderAsync(PublishedListingOrder.LargestArea, "featured lira dear cheap-newer unpriced cheap lira-dear");
 
-        async Task AssertOrderAsync(PublishedListingOrder order, string expected)
+        // An older one is featured too: the list of what is new keeps it in its place (ADR-0213).
+        Promote(names.Single(item => item.Value == "cheap").Key);
+        await context.SaveChangesAsync();
+        await AssertOrderAsync(PublishedListingOrder.Newest, "featured cheap", PublishedFeaturedListings.Only);
+        await AssertOrderAsync(PublishedListingOrder.PriceAscending, "cheap featured", PublishedFeaturedListings.Only);
+        await AssertOrderAsync(PublishedListingOrder.Newest, "featured cheap-newer lira-dear lira dear cheap unpriced", PublishedFeaturedListings.Mixed);
+        IReadOnlyList<PublishedListingProjection> newest = await query.ListPageAsync(
+            0, 20, new PublishedListingSearchCriteria { PublisherUserId = publisher, Featured = PublishedFeaturedListings.Mixed });
+        Assert.Equal("featured cheap", Names(newest.Where(item => item.IsFeatured)));
+
+        async Task AssertOrderAsync(PublishedListingOrder order, string expected, PublishedFeaturedListings place = PublishedFeaturedListings.First)
         {
-            var criteria = new PublishedListingSearchCriteria { PublisherUserId = publisher, Order = order };
+            var criteria = new PublishedListingSearchCriteria { PublisherUserId = publisher, Order = order, Featured = place };
             Assert.Equal(expected, Names(await query.ListPageAsync(0, 20, criteria)));
 
             List<PublishedListingProjection> paged = [];
@@ -48,6 +58,9 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
                 paged.AddRange(await query.ListPageAsync(skip, 2, criteria));
             Assert.Equal(expected, Names(paged));
         }
+
+        void Promote(Guid listing) =>
+            context.MarketListingPromotions.Add(new MarketListingPromotionRecord { Id = Guid.NewGuid(), ListingId = listing, OrderId = Guid.NewGuid(), StartsAt = Now.AddDays(-1), EndsAt = Now.AddDays(1) });
 
         string Names(IEnumerable<PublishedListingProjection> found) => string.Join(' ', found.Select(item => names[item.Listing.Id]));
 
