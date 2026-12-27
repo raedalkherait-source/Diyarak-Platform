@@ -2,7 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { LocationPicker } from "@/components/LocationPicker";
+import { formatFloor } from "@/lib/format";
+import { highestFloor, lowestFloor } from "@/lib/listingForm";
 import type { MapConfig } from "@/lib/map";
+import { typedNumber } from "@/lib/typedNumber";
 import { Options } from "@/components/Options";
 import {
   categoryLabels,
@@ -13,6 +16,9 @@ import {
   label,
   legalTitleLabels,
 } from "@/lib/labels";
+
+/** Chosen and not typed: the digits of an iPhone's keyboard come without a minus for the basement (ADR-0174). */
+const floors = Array.from({ length: highestFloor - lowestFloor + 1 }, (_, index) => lowestFloor + index);
 
 interface Props {
   value: (name: string) => string;
@@ -104,8 +110,11 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
             {error("bathroomCount")}
           </label>
           <label className="field">
-            الطابق (0 = أرضي)
-            <input name="floorNumber" inputMode="numeric" defaultValue={value("floorNumber")} />
+            الطابق
+            <select name="floorNumber" defaultValue={typedNumber(value("floorNumber")) ?? ""}>
+              <option value="">غير محدد</option>
+              {floors.map((floor) => <option key={floor} value={floor}>{formatFloor(floor, null)}</option>)}
+            </select>
             {error("floorNumber")}
           </label>
           <label className="field">

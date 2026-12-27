@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/errors";
 import { isListingId } from "@/lib/contact";
 import { managementFetch } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
+import { typedNumber } from "@/lib/typedNumber";
 
 const outdated: ActionAnswer = { error: "حدّث الصفحة وحاول مجدداً." };
 const noteMissing: ActionAnswer = { error: "اكتب السبب أولاً." };
@@ -79,12 +80,12 @@ export async function decidePayment(orderId: string, form: FormData): Promise<Ac
 
 /** The page chooses the id each time it is shown, so that sending the form again adds nothing (ADR-0147). */
 export async function assignPackage(agencyId: string, packageId: string, form: FormData): Promise<ActionAnswer> {
-  const listingQuota = Number(form.get("listingQuota") ?? "0");
-  const durationDays = Number(form.get("durationDays") ?? "0");
+  const listingQuota = Number(typedNumber(String(form.get("listingQuota") ?? "")) ?? NaN);
+  const durationDays = Number(typedNumber(String(form.get("durationDays") ?? "")) ?? NaN);
   const note = String(form.get("note") ?? "").trim() || null;
   if (!isListingId(agencyId) || !isListingId(packageId)) return outdated;
-  if (!Number.isInteger(listingQuota) || listingQuota <= 0) return outdated;
-  if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return outdated;
+  if (!Number.isInteger(listingQuota) || listingQuota <= 0) return { error: "اكتب عدد الإعلانات رقماً صحيحاً أكبر من صفر." };
+  if (!Number.isInteger(durationDays) || durationDays <= 0 || durationDays > 365) return { error: "اكتب المدة رقماً بين 1 و365." };
   if (note && note.length > 500) return outdated;
 
   const result = await managementFetch(`/api/moderation/agencies/${agencyId}/packages`, {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCurrency, convertPrice } from "@/components/CurrencyToggle";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
+import { formatFloor } from "@/lib/format";
 import { label } from "@/lib/labels";
 
 interface ListingDetail {
@@ -108,7 +109,7 @@ export default function ComparePage() {
     { label: "غرف النوم", values: (li) => li.property.bedroomCount !== null ? String(li.property.bedroomCount) : "—" },
     { label: "الحمامات", values: (li) => li.property.bathroomCount !== null ? String(li.property.bathroomCount) : "—" },
     { label: "عدد الغرف", values: (li) => li.property.totalRooms !== null ? String(li.property.totalRooms) : "—" },
-    { label: "الطابق", values: (li) => li.property.floorNumber !== null ? String(li.property.floorNumber) : "—" },
+    { label: "الطابق", values: (li) => formatFloor(li.property.floorNumber, null) || "—" },
     { label: "الوضع القانوني", values: (li) => l(li.property.legalTitleType) || "—" },
     { label: "الإكساء", values: (li) => l(li.property.finishingLevel) || "—" },
     { label: "سنة البناء", values: (li) => li.property.constructionYear !== null ? String(li.property.constructionYear) : "—" },

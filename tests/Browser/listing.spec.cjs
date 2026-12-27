@@ -15,8 +15,11 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await expect(page.locator("[name=headline]")).toHaveAttribute("aria-invalid", "true");
 
   await fillListing(page, headline);
+  // An iPhone's digits come without a minus, so the basement is chosen (ADR-0174).
+  await page.locator("[name=floorNumber]").selectOption({ label: "القبو 1" });
   await save(page);
   await page.waitForURL("**/my/listings/*");
+  await expect(page.locator("[name=floorNumber]")).toHaveValue("-1");
   const id = new URL(page.url()).pathname.split("/").pop();
 
   // What is left to do comes before the long form (ADR-0156).
@@ -35,6 +38,7 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await visitor.getByRole("link", { name: headline }).first().click();
   await visitor.waitForURL(`**/listings/${id}`);
   await expect(visitor.locator("h1")).toHaveText(headline);
+  await expect(visitor.locator("main")).toContainText("القبو 1");
   await visitor.getByRole("button", { name: "إظهار رقم التواصل" }).first().click();
   await expect(visitor.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
   await visitor.context().close();

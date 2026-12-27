@@ -81,6 +81,12 @@ describe("package actions", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/agencies/${agencyId}`);
   });
 
+  it("reads Arabic digits, and says which number is wrong", async () => {
+    await assignPackage(agencyId, packageId, form({ listingQuota: "٥٠", durationDays: "٣٠" }));
+    expect(managementFetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ json: expect.objectContaining({ listingQuota: 50, durationDays: 30 }) }));
+    expect((await assignPackage(agencyId, packageId, form({ listingQuota: "50", durationDays: "400" }))).error).toContain("365");
+  });
+
   it.each<Record<string, string>>([
     { listingQuota: "0", durationDays: "30" },
     { listingQuota: "2.5", durationDays: "30" },

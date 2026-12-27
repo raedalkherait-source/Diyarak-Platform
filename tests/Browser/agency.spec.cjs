@@ -54,7 +54,7 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await moderator.getByRole("link", { name }).click();
   const newPackage = moderator.locator(".package-form");
   await ready(newPackage);
-  await newPackage.locator("[name=listingQuota]").fill("40");
+  await newPackage.locator("[name=listingQuota]").fill("٤٠");
   let restore = await loseAnswers(moderator, "**/admin/agencies/*");
   await newPackage.locator("button").click();
   await expect(newPackage.locator(".form-error")).toContainText("انقطع الاتصال");
