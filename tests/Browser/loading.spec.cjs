@@ -1,13 +1,13 @@
-const { test, expect, signIn } = require("./helpers.cjs");
+const { test, expect, ready, signIn } = require("./helpers.cjs");
 
 const banner = (page) => page.locator(".incomplete-page");
 
 /** Keeps one file of a page from arriving, until the returned function is called. */
-async function loseFile(page, part) {
+async function loseFile(page, part, moment = () => new Promise((resolve) => setTimeout(resolve, 200))) {
   const isLost = (url) => url.pathname.startsWith("/_next/") && url.pathname.includes(part);
   // A file is lost on its way: after the text of the page, which asks for it.
   await page.route(isLost, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await moment();
     await route.abort();
   });
   return () => page.unroute(isLost);
@@ -25,13 +25,30 @@ test("the error page opens the page when the connection is back", async ({ page 
 });
 
 test("a page opened by its address leads to the error page when its own file does not arrive", async ({ page }) => {
-  const arrive = await loseFile(page, "app/compare/page");
+  // Once React has started: before that, nobody waits for the file yet, and the banner tells (below).
+  const arrive = await loseFile(page, "app/compare/page", () => ready(page.locator(".mobile-nav-toggle")));
   await page.goto("/compare");
   await expect(page.getByRole("heading", { name: "لم يكتمل تحميل الصفحة" })).toBeVisible();
   await expect(banner(page)).toBeHidden();
   await arrive();
   await page.getByRole("button", { name: "إعادة المحاولة" }).click();
   await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+});
+
+test("a page whose own file is lost before the others arrive says that it is incomplete", async ({ page }) => {
+  const arrive = await loseFile(page, "app/compare/page");
+  await page.route((url) => /\/_next\/.*(webpack|main-app)/.test(url.pathname), async (route) => {
+    await banner(page).waitFor();
+    await route.continue();
+  });
+  await page.goto("/compare");
+  await ready(page.locator(".mobile-nav-toggle"));
+  await expect(banner(page)).toBeVisible();
+  await arrive();
+  await page.unrouteAll();
+  await banner(page).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+  await expect(banner(page)).toBeHidden();
 });
 
 // Without the files that all pages share, React does not start at all.
