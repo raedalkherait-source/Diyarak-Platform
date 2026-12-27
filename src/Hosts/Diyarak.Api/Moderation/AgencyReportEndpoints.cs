@@ -1,3 +1,4 @@
+using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Agencies;
 
@@ -56,6 +57,7 @@ internal static class AgencyReportEndpoints
 
     private static async Task<IResult> ListAsync(
         ListReportedAgenciesUseCase useCase,
+        FindAgencyNamesakesUseCase namesakes,
         HttpContext httpContext,
         CancellationToken cancellationToken,
         string show = nameof(AgencyModerationFilter.Reported),
@@ -83,7 +85,9 @@ internal static class AgencyReportEndpoints
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
             page,
-            result.Value.HasMore));
+            result.Value.HasMore,
+            MarketAgencyEndpointRouteBuilderExtensions.ToResponse(
+                await namesakes.ExecuteAsync([.. result.Value.Items.Select(item => item.Agency)], cancellationToken))));
     }
 
     private static async Task<IResult> ModerateAsync(
@@ -110,5 +114,9 @@ internal static class AgencyReportEndpoints
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
 
-    private sealed record AgenciesResponse(IReadOnlyList<AgencyResponse> Items, int Page, bool HasMore);
+    private sealed record AgenciesResponse(
+        IReadOnlyList<AgencyResponse> Items,
+        int Page,
+        bool HasMore,
+        IReadOnlyDictionary<Guid, IReadOnlyList<MarketAgencyEndpointRouteBuilderExtensions.NamesakeResponse>> Namesakes);
 }

@@ -1,9 +1,10 @@
 import { ActionForm } from "@/components/ActionForm";
+import { AgencyNamesakes } from "@/components/AgencyNamesakes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { decideAgency, decidePayment, moderate } from "./actions";
 import type { PaymentOrderView } from "@/components/FeatureListingPanel";
-import type { OwnerAgency } from "@/lib/agency";
+import type { AgencyNamesake, OwnerAgency } from "@/lib/agency";
 import { formatAmount, formatDays, formatPrice } from "@/lib/format";
 import { label, paymentMethodLabels } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
@@ -28,7 +29,7 @@ export default async function AdminPage() {
   const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, system] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
-    managementFetch<{ items: OwnerAgency[] }>("/api/moderation/agencies", { allowForbidden: true }),
+    managementFetch<{ items: OwnerAgency[]; namesakes: Record<string, AgencyNamesake[]> }>("/api/moderation/agencies", { allowForbidden: true }),
     managementFetch<{ items: PaymentOrderView[] }>("/api/moderation/payments", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/reviews/reported", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/projects?show=waiting&page=1", { allowForbidden: true }),
@@ -210,6 +211,7 @@ export default async function AdminPage() {
               <div>
                 <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
                 <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong> · <Link href={`/admin/agencies/${agency.agencyId}`}>الباقات</Link></p>
+                <AgencyNamesakes agencies={agencies.ok ? agencies.value.namesakes[agency.agencyId] : null} />
               </div>
               <div className="moderation-actions">
                 <ActionForm action={decideAgency.bind(null, agency.agencyId)}>

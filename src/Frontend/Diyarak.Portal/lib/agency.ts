@@ -17,6 +17,15 @@ export interface OwnerAgency {
   reviewRequestedAt: string | null;
 }
 
+/** Another agency with the same name, as moderators see it (ADR-0197). */
+export interface AgencyNamesake {
+  agencyId: string;
+  name: string;
+  city: string;
+  verificationStatus: OwnerAgency["verificationStatus"];
+  suspended: boolean;
+}
+
 export interface PublicAgencyProfile {
   agencyId: string;
   name: string;

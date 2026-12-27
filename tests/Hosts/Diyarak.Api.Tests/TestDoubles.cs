@@ -156,6 +156,12 @@ internal sealed class EmptyAgencyRepository : IAgencyRepository
         Task.FromResult(true);
 }
 
+internal sealed class EmptyAgencyNameQuery : IAgencyNameQuery
+{
+    public Task<IReadOnlyList<NamedAgency>> ListAsync(bool verifiedOnly, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<NamedAgency>>([]);
+}
+
 internal sealed class EmptyAgencyModerationQuery : IAgencyModerationQuery
 {
     public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerPhoneNumber, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default) =>

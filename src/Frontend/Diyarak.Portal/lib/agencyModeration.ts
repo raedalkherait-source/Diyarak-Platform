@@ -1,4 +1,4 @@
-import type { OwnerAgency } from "./agency";
+import type { AgencyNamesake, OwnerAgency } from "./agency";
 import { normalizePhone } from "./phone";
 
 export interface ModerationAgencyPackage {
@@ -21,6 +21,8 @@ export interface ModerationAgency {
   suspensionReason: string | null;
   ownerPhoneNumber: string | null;
   activePackage: ModerationAgencyPackage | null;
+  /** Other agencies with the same name; only when one agency is loaded. */
+  namesakes?: AgencyNamesake[] | null;
 }
 
 export interface ModerationAgenciesResponse {

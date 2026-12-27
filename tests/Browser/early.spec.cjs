@@ -69,7 +69,18 @@ test("a visitor gets the number, and a kept note stays open, when pressed early"
   await visitor.locator(".listing-notes").getByRole("button", { name: "حفظ" }).click();
   await visitor.unrouteAll();
   arrive = await openEarly(visitor, path);
-  await notes.click();
+  // Now and then WebKit does not find the button here. The report shows only the first page, so say what this one holds.
+  await notes.click().catch(async (error) => {
+    const state = await visitor.evaluate(() => ({
+      address: location.href,
+      ready: document.readyState,
+      visibility: document.visibilityState,
+      waiting: document.querySelectorAll("[hidden][id^='S:'], template[id^='B:']").length,
+      html: document.documentElement.outerHTML.length,
+      text: document.body?.innerText.slice(0, 600),
+    }));
+    throw new Error(`${error.message}\n${JSON.stringify(state, null, 2)}`);
+  });
   arrive();
   await expect(visitor.locator(".listing-notes textarea")).toHaveValue("اتصل مساءً");
   await visitor.waitForTimeout(300);

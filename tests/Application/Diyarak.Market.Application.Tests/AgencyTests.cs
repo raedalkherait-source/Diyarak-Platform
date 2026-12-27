@@ -61,7 +61,7 @@ public sealed class AgencyTests
     public async Task Save_creates_then_updates_with_the_expected_version()
     {
         var repository = new Repository();
-        var useCase = new SaveMyAgencyUseCase(repository, new StubMarketTransactionRunner());
+        var useCase = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner());
 
         Result<Agency> created = await useCase.ExecuteAsync(Owner, new SaveAgencyCommand("مكتب الريف", null, "RifDimashq", "جرمانا", null));
         Assert.True(created.IsSuccess);
@@ -75,11 +75,51 @@ public sealed class AgencyTests
     }
 
     [Theory]
+    [InlineData("مكتب الأمل العقاري", "الامل للعقارات", true)]
+    [InlineData("مكتب الأمل", "شركة الأمَـل - العقارية", true)]
+    [InlineData("بيت الشام", "بيتالشام", true)]
+    [InlineData("Aleppo Homes", "ALEPPO homes Agency", true)]
+    [InlineData("مكتب الأمل", "مكتب الأمل حلب", false)]
+    [InlineData("مكتب العقارات", "شركة العقارات", false)]
+    [InlineData("مكتب ١٢", "مكتب 13", false)]
+    public void Names_are_compared_the_way_visitors_read_them(string one, string other, bool same) =>
+        Assert.Equal(same, AgencyName.Key(one) == AgencyName.Key(other));
+
+    [Fact]
+    public async Task The_name_of_a_verified_agency_is_refused_to_others()
+    {
+        var repository = new Repository();
+        var save = new SaveMyAgencyUseCase(repository, repository, new StubMarketTransactionRunner());
+        Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب الأمل العقاري", null, null, "حلب");
+        repository.Items.Add(agency);
+        SaveAgencyCommand Command(string name, string city, long? version) => new(name, null, null, city, version);
+
+        // Before a moderator has checked it, the name is nobody's.
+        var early = Guid.NewGuid();
+        Result<Agency> first = await save.ExecuteAsync(early, Command("الامل للعقارات", "حمص", null));
+        Assert.True(first.IsSuccess);
+        IReadOnlyDictionary<Guid, IReadOnlyList<NamedAgency>> namesakes = await new FindAgencyNamesakesUseCase(repository).ExecuteAsync([agency]);
+        Assert.Equal(first.Value.Id, Assert.Single(namesakes[agency.Id]).Id);
+
+        agency.RequestVerification("1");
+        agency.Verify(Now);
+        Assert.Equal(AgencyErrors.NameTaken, (await save.ExecuteAsync(Owner, Command("شركة الأمل", "دمشق", null))).Error);
+        Result<Agency> other = await save.ExecuteAsync(Owner, Command("مكتب الأمل دمشق", "دمشق", null));
+        Assert.True(other.IsSuccess);
+        Assert.Empty(await new FindAgencyNamesakesUseCase(repository).ExecuteAsync([other.Value]));
+        Assert.Equal(AgencyErrors.NameTaken, (await save.ExecuteAsync(Owner, Command("مكتب الأمل", "دمشق", other.Value.Version))).Error);
+
+        // Who had the name before can correct the rest, and the verified agency can write its name another way.
+        Assert.True((await save.ExecuteAsync(early, Command("الأمل للعقارات", "حماة", first.Value.Version))).IsSuccess);
+        Assert.True((await save.ExecuteAsync(agency.OwnerUserId, Command("الأمل", "حلب", agency.Version))).IsSuccess);
+    }
+
+    [Theory]
     [InlineData("Narnia")]
     [InlineData("3")]
     public async Task Unknown_governorates_are_rejected(string governorate)
     {
-        Result<Agency> result = await new SaveMyAgencyUseCase(new Repository(), new StubMarketTransactionRunner())
+        Result<Agency> result = await new SaveMyAgencyUseCase(new Repository(), new Repository(), new StubMarketTransactionRunner())
             .ExecuteAsync(Owner, new SaveAgencyCommand("مكتب", null, governorate, "دمشق", null));
 
         Assert.Equal(AgencyErrors.InvalidRequest, result.Error);
@@ -130,9 +170,14 @@ public sealed class AgencyTests
 
     private static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
 
-    private sealed class Repository : IAgencyRepository
+    private sealed class Repository : IAgencyRepository, IAgencyNameQuery
     {
         public List<Agency> Items { get; } = [];
+
+        public Task<IReadOnlyList<NamedAgency>> ListAsync(bool verifiedOnly, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<NamedAgency>>([.. Items
+                .Where(item => !verifiedOnly || item.IsVerified)
+                .Select(item => new NamedAgency(item.Id, item.Name, item.City, item.VerificationStatus, item.IsSuspended))]);
 
         public Task<Agency?> FindByIdAsync(Guid agencyId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.SingleOrDefault(item => item.Id == agencyId));
