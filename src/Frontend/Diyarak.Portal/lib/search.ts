@@ -58,6 +58,7 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
       const value = key in numberFields || key === "page" ? searchNumber(typed) : typed;
       if (value === null) continue;
       if (key === "bbox" && !parseBbox(value)) continue;
+      if (key === "sort" && !Object.hasOwn(sortOptions, value)) continue;
       query.append(key, value);
     }
   }
@@ -78,6 +79,14 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
 function searchNumber(typed: string): string | null {
   const value = typedNumber(typed);
   return value?.startsWith("-") ? null : value;
+}
+
+/** What the results sorted by price cannot show: the site knows no exchange rate (ADR-0211). */
+export function priceOrderNote(params: RawSearchParams): string | null {
+  const query = toApiQuery(params);
+  // With a price from or to, the search is in one currency, and only listings with a price are found.
+  if (!["price_asc", "price_desc"].includes(query.get("sort") ?? "") || query.has("priceCurrency")) return null;
+  return "الأسعار بالدولار أولاً، ثم بالليرة السورية، ثم الإعلانات التي لم يُذكر سعرها.";
 }
 
 /** Names of the number fields that hold something else, which the search leaves out. */

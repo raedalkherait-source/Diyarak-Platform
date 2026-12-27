@@ -20,6 +20,23 @@ public sealed record PublishedListingSearchCriteria(
     /// snapped point, never the exact one, means narrowing the area cannot reveal a building.
     /// </summary>
     public PublishedMapArea? MapArea { get; init; }
+
+    /// <summary>The order of the results; featured Listings come first in each (ADR-0211).</summary>
+    public PublishedListingOrder Order { get; init; }
+}
+
+public enum PublishedListingOrder
+{
+    Newest = 0,
+
+    /// <summary>Within a currency, US dollars first: no exchange rate is known. Listings without a stated price come last.</summary>
+    PriceAscending = 1,
+
+    /// <summary>As <see cref="PriceAscending"/>, from the highest price of each currency.</summary>
+    PriceDescending = 2,
+
+    /// <summary>By living area in square metres. Listings without one come last.</summary>
+    LargestArea = 3,
 }
 
 public sealed record PublishedMapArea(double South, double West, double North, double East)

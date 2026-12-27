@@ -19,7 +19,7 @@ import {
   transactionIntentLabels,
 } from "@/lib/labels";
 import { isIndexableSearch } from "@/lib/seo";
-import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
+import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { CurrencyToggle } from "@/components/CurrencyToggle";
 import type { PublicListingPage } from "@/lib/types";
@@ -57,8 +57,10 @@ export default async function SearchPage({ searchParams }: Props) {
   const value = (key: string) => firstValue(params[key]);
   const ignored = unreadNumbers(params);
   const activeFilters = [...new Set([...query.keys()])].filter(
-    (key) => !["page", "pageSize", "priceCurrency", "livingAreaUnit"].includes(key),
+    (key) => !["page", "pageSize", "priceCurrency", "livingAreaUnit", "sort"].includes(key),
   ).length;
+
+  const orderNote = priceOrderNote(params);
 
   const searchQuery = new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]),
@@ -202,6 +204,7 @@ export default async function SearchPage({ searchParams }: Props) {
                 area={parseBbox(firstValue(params.bbox))}
               />
             ) : null}
+            {orderNote ? <p className="notice">{orderNote}</p> : null}
             <h2 className="sr-only">نتائج البحث</h2>
             <div className="grid">
               {result.items.map((listing) => (

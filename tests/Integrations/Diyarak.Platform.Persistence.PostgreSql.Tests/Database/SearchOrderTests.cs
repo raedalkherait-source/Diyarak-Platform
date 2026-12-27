@@ -1,0 +1,89 @@
+using Diyarak.Market.Application;
+using Diyarak.Market.Listing;
+using Diyarak.Platform.Domain.Primitives;
+using Diyarak.Platform.Persistence.PostgreSql.Market;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Diyarak.Platform.Persistence.PostgreSql.Tests.Database;
+
+/// <summary>The order chosen on the search page (ADR-0211).</summary>
+[Collection(DatabaseTests.Name)]
+public sealed class SearchOrderTests(PostgreSqlDatabase database)
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
+
+    [PostgreSqlFact]
+    public async Task Results_follow_the_chosen_order_after_the_featured_ones_on_every_page()
+    {
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        PlatformDbContext context = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var publisher = Guid.NewGuid();
+        var names = new Dictionary<Guid, string>();
+
+        // From the oldest to the newest.
+        Add("unpriced", null, null, 90, AreaUnit.SquareMeter);
+        Add("cheap", 20_000, "USD", 60, AreaUnit.SquareMeter);
+        Add("dear", 90_000, "USD", 2, AreaUnit.Dunum);
+        Add("lira", 500_000, "SYP", 1, AreaUnit.Hectare);
+        Add("lira-dear", 900_000, "SYP", null, null);
+        Add("cheap-newer", 20_000, "USD", 1_000, AreaUnit.SquareFoot);
+        Guid featured = Add("featured", 50_000, "USD", 10, AreaUnit.SquareMeter);
+        context.MarketListingPromotions.Add(new MarketListingPromotionRecord { Id = Guid.NewGuid(), ListingId = featured, OrderId = Guid.NewGuid(), StartsAt = Now.AddDays(-1), EndsAt = Now.AddDays(1) });
+        await context.SaveChangesAsync();
+        IPublishedListingQuery query = scope.ServiceProvider.GetRequiredService<IPublishedListingQuery>();
+
+        await AssertOrderAsync(PublishedListingOrder.Newest, "featured cheap-newer lira-dear lira dear cheap unpriced");
+        await AssertOrderAsync(PublishedListingOrder.PriceAscending, "featured cheap-newer cheap dear lira lira-dear unpriced");
+        await AssertOrderAsync(PublishedListingOrder.PriceDescending, "featured dear cheap-newer cheap lira-dear lira unpriced");
+        await AssertOrderAsync(PublishedListingOrder.LargestArea, "featured lira dear cheap-newer unpriced cheap lira-dear");
+
+        async Task AssertOrderAsync(PublishedListingOrder order, string expected)
+        {
+            var criteria = new PublishedListingSearchCriteria { PublisherUserId = publisher, Order = order };
+            Assert.Equal(expected, Names(await query.ListPageAsync(0, 20, criteria)));
+
+            List<PublishedListingProjection> paged = [];
+            for (int skip = 0; skip < 8; skip += 2)
+                paged.AddRange(await query.ListPageAsync(skip, 2, criteria));
+            Assert.Equal(expected, Names(paged));
+        }
+
+        string Names(IEnumerable<PublishedListingProjection> found) => string.Join(' ', found.Select(item => names[item.Listing.Id]));
+
+        Guid Add(string name, decimal? price, string? currency, decimal? area, AreaUnit? unit)
+        {
+            var id = Guid.NewGuid();
+            var propertyId = Guid.NewGuid();
+            context.MarketProperties.Add(new MarketPropertyRecord
+            {
+                Id = propertyId,
+                OwnerUserId = publisher,
+                Version = 1,
+                Category = 1,
+                City = "حلب",
+                LivingAreaValue = area,
+                LivingAreaUnit = (int?)unit,
+            });
+            context.MarketListings.Add(new MarketListingRecord
+            {
+                Id = id,
+                PublisherUserId = publisher,
+                SubjectId = propertyId,
+                SubjectType = MarketListingSubjectTypes.Property,
+                Status = (int)ListingStatus.Published,
+                Version = 1,
+                PublishingRole = (int)PublishingRole.Owner,
+                TransactionIntent = (int)TransactionIntent.Sell,
+                Headline = name,
+                PriceIsOnRequest = price is null,
+                PriceAmount = price,
+                PriceCurrency = currency,
+                FirstPublishedAt = Now.AddMinutes(names.Count - 100),
+                ConfirmedAt = Now,
+            });
+            names[id] = name;
+            return id;
+        }
+    }
+}
