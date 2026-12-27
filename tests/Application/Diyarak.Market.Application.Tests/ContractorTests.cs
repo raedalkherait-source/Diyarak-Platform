@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
@@ -90,7 +91,7 @@ public sealed class ContractorTests
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var toggleUseCase = new ToggleContractorPublishUseCase(repo, new AccountPhones());
+        var toggleUseCase = Toggle(repo, new AccountPhones());
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
 
@@ -110,7 +111,7 @@ public sealed class ContractorTests
         var phones = new AccountPhones();
         var codes = new PhoneCodes();
         var update = new UpdateContractorUseCase(repo, phones);
-        var toggle = new ToggleContractorPublishUseCase(repo, phones);
+        var toggle = Toggle(repo, phones);
         var send = new SendContractorPhoneCodeUseCase(repo, phones, codes);
         var confirm = new ConfirmContractorPhoneUseCase(repo, phones, codes);
         SaveContractorCommand other = ValidCommand() with { Phone = "+963944555666" };
@@ -139,13 +140,56 @@ public sealed class ContractorTests
         Assert.False((await update.ExecuteAsync(OwnerUserId, id, repo.Items.Single().Version, other)).Value.PhoneConfirmedByCode);
     }
 
+    [Theory]
+    [InlineData(ReviewBeforePublicationMode.NewPublishers)]
+    [InlineData(ReviewBeforePublicationMode.All)]
+    public async Task Only_the_first_publication_waits_for_moderators(ReviewBeforePublicationMode mode)
+    {
+        var repo = new InMemoryContractorRepo();
+        var phones = new AccountPhones();
+        var toggle = Toggle(repo, phones, mode);
+        var update = new UpdateContractorUseCase(repo, phones);
+        Guid id = (await new CreateContractorUseCase(repo, TimeProvider.System).ExecuteAsync(OwnerUserId, ValidCommand())).Value.Id;
+        Contractor Stored() => repo.Items.Single();
+        Task<Result<Contractor>> PublishAsync(bool publish) => toggle.ExecuteAsync(OwnerUserId, id, Stored().Version, publish);
+
+        // Sent, taken back, and sent again.
+        Contractor sent = (await PublishAsync(true)).Value;
+        Assert.Equal((false, true, false), (sent.IsPublished, sent.IsAwaitingApproval, sent.WasPublished));
+        Assert.Equal(ContractorErrors.ConcurrentModification, (await PublishAsync(true)).Error);
+        Assert.False((await PublishAsync(false)).Value.IsAwaitingApproval);
+        Assert.True((await PublishAsync(true)).Value.IsAwaitingApproval);
+
+        // It can be corrected while it waits, but not to a number that nobody confirmed.
+        Assert.True((await update.ExecuteAsync(OwnerUserId, id, Stored().Version, ValidCommand() with { Name = "اسم جديد" })).Value.IsAwaitingApproval);
+        Contractor changed = (await update.ExecuteAsync(OwnerUserId, id, Stored().Version, ValidCommand() with { Phone = "+963944555666" })).Value;
+        Assert.Equal((false, false), (changed.IsPublished, changed.IsAwaitingApproval));
+        Assert.Equal(ContractorErrors.PhoneNotConfirmed, (await PublishAsync(true)).Error);
+
+        // Once published, it comes and goes without them.
+        Contractor confirmed = Stored();
+        confirmed.ConfirmPhone();
+        Assert.True((await PublishAsync(true)).Value.IsAwaitingApproval);
+        Contractor approved = Stored();
+        approved.Approve();
+        await repo.TrySaveAsync(approved, approved.Version);
+        Assert.False((await PublishAsync(false)).Value.IsPublished);
+        Assert.True((await PublishAsync(true)).Value.IsPublished);
+    }
+
+    private static ToggleContractorPublishUseCase Toggle(
+        IContractorRepository contractors,
+        IPublisherPhoneLookup phones,
+        ReviewBeforePublicationMode mode = ReviewBeforePublicationMode.Off) =>
+        new(contractors, phones, new ContractorReviewPolicy(mode), TimeProvider.System);
+
     [Fact]
     public async Task Delete_fails_when_published()
     {
         var repo = new InMemoryContractorRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var createUseCase = new CreateContractorUseCase(repo, clock);
-        var toggleUseCase = new ToggleContractorPublishUseCase(repo, new AccountPhones());
+        var toggleUseCase = Toggle(repo, new AccountPhones());
         var deleteUseCase = new DeleteContractorUseCase(repo);
 
         Result<Contractor> created = await createUseCase.ExecuteAsync(OwnerUserId, ValidCommand());
@@ -269,7 +313,8 @@ public sealed class ContractorTests
                     contractor.Id, contractor.OwnerUserId, expectedVersion + 1,
                     contractor.Name, contractor.Description, contractor.Governorate, contractor.District,
                     contractor.Specialty, contractor.Phone, contractor.IsPublished, contractor.CreatedAt,
-                    contractor.SuspensionReason, contractor.ReviewRequestedAt, contractor.PhoneConfirmedByCode);
+                    contractor.SuspensionReason, contractor.ReviewRequestedAt, contractor.PhoneConfirmedByCode,
+                    contractor.RejectionReason, contractor.WasPublished);
             }
             return Task.FromResult(true);
         }

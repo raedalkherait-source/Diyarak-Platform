@@ -16,12 +16,21 @@ const notices: Record<string, string> = {
   "code-sent": "أرسلنا الرمز. اكتبه أدناه خلال 5 دقائق.",
   "phone-confirmed": "تأكد رقمك.",
   published: "نُشر ملفك، ويظهر الآن في دليل المقاولين.",
-  unpublished: "أُلغي نشر ملفك.",
+  submitted: "أُرسل ملفك إلى فريق ديارك. يُنشر بعد الموافقة، وستجد القرار هنا.",
+  unpublished: "ملفك مسودة، ولا يظهر في دليل المقاولين.",
   "review-requested": "أُرسل طلب المراجعة. ستجد القرار هنا.",
   deleted: "حُذف ملفك.",
 };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
+
+/** The style and the text of the badge. */
+function profileStatus(contractor: OwnerContractor): [string, string] {
+  if (contractor.isPublished) return ["published", "منشور في دليل المقاولين"];
+  if (contractor.suspensionReason) return ["suspended", contractor.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف"];
+  if (contractor.isAwaitingApproval) return ["draft", "بانتظار موافقة الإدارة"];
+  return ["draft", contractor.rejectionReason ? "مسودة · لم توافق الإدارة على نشرها" : "مسودة — لا يظهر في الدليل"];
+}
 
 /** The signed-in user's contractor profile, loaded on the server with the session token (ADR-0087). */
 export default async function ContractorManagementPage({ searchParams }: Props) {
@@ -42,18 +51,24 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
       ) : contractor ? (
         <>
           <div className="toolbar profile-status">
-            <span className={`status status-${contractor.isPublished ? "published" : contractor.suspensionReason ? "suspended" : "draft"}`}>
-              {contractor.isPublished ? "منشور في دليل المقاولين" : contractor.suspensionReason ? (contractor.reviewRequestedAt ? "موقوف · بانتظار المراجعة" : "موقوف") : "مسودة — لا يظهر في الدليل"}
-            </span>
+            <span className={`status status-${profileStatus(contractor)[0]}`}>{profileStatus(contractor)[1]}</span>
             {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
-            {contractor.suspensionReason || (!contractor.isPublished && !contractor.isPhoneConfirmed) ? null : (
-              <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished)}>
-                <button type="submit" className={`button${contractor.isPublished ? " secondary" : ""}`}>
-                  {contractor.isPublished ? "إلغاء النشر" : "انشر ملفك"}
+            {contractor.suspensionReason || (!contractor.isPublished && !contractor.isAwaitingApproval && !contractor.isPhoneConfirmed) ? null : (
+              <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished && !contractor.isAwaitingApproval)}>
+                <button type="submit" className={`button${contractor.isPublished || contractor.isAwaitingApproval ? " secondary" : ""}`}>
+                  {contractor.isPublished ? "إلغاء النشر" : contractor.isAwaitingApproval ? "سحب من المراجعة" : contractor.needsReview ? "إرسال للمراجعة" : "انشر ملفك"}
                 </button>
               </ActionForm>
             )}
           </div>
+          {contractor.rejectionReason ? (
+            <p className="warning">لم توافق الإدارة على نشر ملفك. السبب: {contractor.rejectionReason}</p>
+          ) : null}
+          {contractor.isAwaitingApproval ? (
+            <p className="notice">يراجع فريق ديارك ملفك قبل نشره، وستجد القرار هنا. يمكنك تعديله أو سحبه حتى ذلك الحين.</p>
+          ) : contractor.needsReview ? (
+            <p className="notice">يراجع فريق ديارك الملف قبل نشره أول مرة.</p>
+          ) : null}
           {contractor.isPhoneConfirmed ? null : (
             <section className="panel" aria-labelledby="confirm-phone-title">
               <h2 id="confirm-phone-title">أكّد رقم جوالك</h2>

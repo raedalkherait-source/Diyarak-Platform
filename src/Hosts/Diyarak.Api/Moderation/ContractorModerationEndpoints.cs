@@ -16,7 +16,11 @@ internal static class ContractorModerationEndpoints
 
     internal static void MapContractorModerationEndpoints(this RouteGroupBuilder group)
     {
-        group.MapGet("/contractors", ListAsync).WithTags("Moderation").WithSummary("List reported, suspended or published contractors").WithName("ListContractorsForModeration");
+        group.MapGet("/contractors", ListAsync).WithTags("Moderation").WithSummary("List waiting, reported, suspended or published contractors").WithName("ListContractorsForModeration");
+        group.MapPost("/contractors/{contractorId}/approve", (Guid contractorId, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.Approve, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Publish a contractor that waited for review").WithName("ApproveContractor");
+        group.MapPost("/contractors/{contractorId}/reject", (Guid contractorId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(contractorId, ContractorModerationAction.Reject, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Refuse to publish a contractor that waited for review").WithName("RejectContractor");
         group.MapPost("/contractors/{contractorId}/suspend", (Guid contractorId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(contractorId, ContractorModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Take a contractor down").WithName("SuspendContractor");
         group.MapPost("/contractors/{contractorId}/keep-suspended", (Guid contractorId, ModerationEndpointRouteBuilderExtensions.SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateContractorUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -81,6 +85,7 @@ internal static class ContractorModerationEndpoints
                 item.Contractor.Phone,
                 item.Contractor.IsPublished,
                 item.Contractor.SuspensionReason,
+                item.Contractor.IsAwaitingApproval,
                 item.Contractor.ReviewRequestedAt,
                 item.Contractor.CreatedAt,
                 item.ReportCount,
@@ -113,6 +118,7 @@ internal static class ContractorModerationEndpoints
         string Phone,
         bool IsPublished,
         string? SuspensionReason,
+        bool IsAwaitingApproval,
         DateTimeOffset? ReviewRequestedAt,
         DateTimeOffset CreatedAt,
         int ReportCount,

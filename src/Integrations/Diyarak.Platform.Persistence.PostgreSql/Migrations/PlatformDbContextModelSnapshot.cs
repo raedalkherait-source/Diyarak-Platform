@@ -436,6 +436,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("phone_confirmed_by_code");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
                     b.Property<DateTimeOffset?>("ReviewRequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("review_requested_at");
@@ -453,6 +457,12 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
+                    b.Property<bool>("WasPublished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("was_published");
+
                     b.HasKey("Id")
                         .HasName("pk_market_contractors");
 
@@ -467,9 +477,13 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         {
                             t.HasCheckConstraint("ck_market_contractors_name_length", "char_length(name) BETWEEN 2 AND 100");
 
-                            t.HasCheckConstraint("ck_market_contractors_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+                            t.HasCheckConstraint("ck_market_contractors_rejection", "rejection_reason IS NULL OR (NOT was_published AND review_requested_at IS NULL AND char_length(rejection_reason) BETWEEN 1 AND 500)");
+
+                            t.HasCheckConstraint("ck_market_contractors_review_request", "review_requested_at IS NULL OR suspension_reason IS NOT NULL OR NOT was_published");
 
                             t.HasCheckConstraint("ck_market_contractors_suspension", "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
+
+                            t.HasCheckConstraint("ck_market_contractors_was_published", "was_published OR (NOT is_published AND suspension_reason IS NULL)");
                         });
                 });
 
@@ -891,7 +905,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 30");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 32");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 7");
                         });
@@ -1064,7 +1078,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 25");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 27");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });

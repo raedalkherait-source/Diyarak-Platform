@@ -71,6 +71,8 @@ export const moderationLogActionLabels: Record<string, string> = {
   projectRejected: "رفض نشر مشروع",
   projectReinstated: "إعادة نشر مشروع",
   projectReportsDismissed: "رفض بلاغات مشروع",
+  contractorApproved: "الموافقة على نشر ملف مقاول",
+  contractorRejected: "رفض نشر ملف مقاول",
   contractorSuspended: "إيقاف ملف مقاول",
   contractorKeptSuspended: "إبقاء ملف مقاول موقوفاً",
   contractorReinstated: "إعادة نشر ملف مقاول",

@@ -16,8 +16,11 @@ public enum ContractorModerationFilter
     /// <summary>Every published contractor, newest first.</summary>
     Published = 3,
 
-    /// <summary>What waits for a decision: reported ones, and those whose owner asks for another look.</summary>
+    /// <summary>What waits for a decision: reported ones, and those whose owner asks for another look, and drafts to publish.</summary>
     Waiting = 4,
+
+    /// <summary>Drafts that wait for their first publication, the longest waiting first (ADR-0202).</summary>
+    Pending = 5,
 }
 
 /// <param name="Contractor">The contractor.</param>
@@ -109,10 +112,12 @@ public enum ContractorModerationAction
     Reinstate = 2,
     DismissReports = 3,
     KeepSuspended = 4,
+    Approve = 5,
+    Reject = 6,
 }
 
 /// <summary>
-/// Moderators take a contractor down, keep it down, publish it again, or dismiss its reports. The log records
+/// Moderators decide on the first publication of a contractor, take it down, keep it down, publish it again, or dismiss its reports. The log records
 /// each, and the owner hears of all but the last (ADR-0194).
 /// </summary>
 public sealed class ModerateContractorUseCase(
@@ -146,9 +151,9 @@ public sealed class ModerateContractorUseCase(
                 if (contractor is null)
                     return Result.Failure(ContractorErrors.NotFound);
 
-                // Its owner may have changed the number after asking for another look.
-                if (action == ContractorModerationAction.Reinstate &&
-                    contractor.SuspensionReason is not null &&
+                // The number may have changed, on the profile or on the account, after its owner asked.
+                if (((action == ContractorModerationAction.Reinstate && contractor.SuspensionReason is not null) ||
+                        (action == ContractorModerationAction.Approve && contractor.IsAwaitingApproval)) &&
                     !await ContractorPhone.IsConfirmedAsync(contractor, phones, token))
                 {
                     return Result.Failure(ContractorErrors.PhoneNotConfirmed);
@@ -166,6 +171,12 @@ public sealed class ModerateContractorUseCase(
                                 break;
                             case ContractorModerationAction.KeepSuspended:
                                 contractor.KeepSuspended(reason!);
+                                break;
+                            case ContractorModerationAction.Approve:
+                                contractor.Approve();
+                                break;
+                            case ContractorModerationAction.Reject:
+                                contractor.Reject(reason!);
                                 break;
                             default:
                                 contractor.Reinstate();
@@ -201,6 +212,8 @@ public sealed class ModerateContractorUseCase(
                             ContractorModerationAction.Suspend => ModerationLogAction.ContractorSuspended,
                             ContractorModerationAction.KeepSuspended => ModerationLogAction.ContractorKeptSuspended,
                             ContractorModerationAction.Reinstate => ModerationLogAction.ContractorReinstated,
+                            ContractorModerationAction.Approve => ModerationLogAction.ContractorApproved,
+                            ContractorModerationAction.Reject => ModerationLogAction.ContractorRejected,
                             _ => ModerationLogAction.ContractorReportsDismissed,
                         },
                         ModerationLogSubject.Contractor,
@@ -217,6 +230,8 @@ public sealed class ModerateContractorUseCase(
                         {
                             ContractorModerationAction.Suspend => OwnerNoticeKind.ContractorSuspended,
                             ContractorModerationAction.KeepSuspended => OwnerNoticeKind.ContractorKeptSuspended,
+                            ContractorModerationAction.Approve => OwnerNoticeKind.ContractorApproved,
+                            ContractorModerationAction.Reject => OwnerNoticeKind.ContractorRejected,
                             _ => OwnerNoticeKind.ContractorReinstated,
                         },
                         now,
@@ -229,5 +244,5 @@ public sealed class ModerateContractorUseCase(
     }
 
     private static bool NeedsReason(ContractorModerationAction action) =>
-        action is ContractorModerationAction.Suspend or ContractorModerationAction.KeepSuspended;
+        action is ContractorModerationAction.Suspend or ContractorModerationAction.KeepSuspended or ContractorModerationAction.Reject;
 }

@@ -79,6 +79,8 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.ContractorSuspended => ("ديارك: أوقفت الإدارة ملفك في دليل المقاولين. السبب وطلب المراجعة في صفحة ملفك:", "/my/contractor"),
             OwnerNoticeKind.ContractorKeptSuspended => ("ديارك: راجعت الإدارة ملفك في دليل المقاولين وأبقته موقوفاً. السبب الجديد في صفحة ملفك:", "/my/contractor"),
             OwnerNoticeKind.ContractorReinstated => ("ديارك: راجعت الإدارة ملفك وأعادت نشره في دليل المقاولين.", "/my/contractor"),
+            OwnerNoticeKind.ContractorApproved => ("ديارك: وافقت الإدارة على ملفك ونشرته في دليل المقاولين.", "/my/contractor"),
+            OwnerNoticeKind.ContractorRejected => ("ديارك: لم توافق الإدارة على نشر ملفك في دليل المقاولين. السبب في صفحة ملفك، وبعد التصحيح أرسله مجدداً:", "/my/contractor"),
             OwnerNoticeKind.AgencySuspended => ("ديارك: أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك:", "/my/agency"),
             OwnerNoticeKind.AgencyKeptSuspended => ("ديارك: راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك:", "/my/agency"),
             OwnerNoticeKind.AgencyReinstated => ("ديارك: راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.", "/my/agency"),

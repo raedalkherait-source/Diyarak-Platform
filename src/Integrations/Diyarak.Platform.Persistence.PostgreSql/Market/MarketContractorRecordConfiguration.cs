@@ -21,7 +21,13 @@ internal sealed class MarketContractorRecordConfiguration
                     "suspension_reason IS NULL OR (NOT is_published AND char_length(suspension_reason) BETWEEN 1 AND 500)");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_contractors_review_request",
-                    "review_requested_at IS NULL OR suspension_reason IS NOT NULL");
+                    "review_requested_at IS NULL OR suspension_reason IS NOT NULL OR NOT was_published");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_contractors_rejection",
+                    "rejection_reason IS NULL OR (NOT was_published AND review_requested_at IS NULL AND char_length(rejection_reason) BETWEEN 1 AND 500)");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_contractors_was_published",
+                    "was_published OR (NOT is_published AND suspension_reason IS NULL)");
             });
 
         builder.HasKey(record => record.Id)
@@ -40,6 +46,8 @@ internal sealed class MarketContractorRecordConfiguration
         // The default lets the previous release keep inserting while an update rolls out.
         builder.Property(record => record.PhoneConfirmedByCode).HasColumnName("phone_confirmed_by_code").HasDefaultValue(false);
         builder.Property(record => record.SuspensionReason).HasColumnName("suspension_reason");
+        builder.Property(record => record.RejectionReason).HasColumnName("rejection_reason").HasColumnType("text");
+        builder.Property(record => record.WasPublished).HasColumnName("was_published").HasColumnType("boolean").HasDefaultValue(false);
         builder.Property(record => record.ReviewRequestedAt).HasColumnName("review_requested_at");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at");
 

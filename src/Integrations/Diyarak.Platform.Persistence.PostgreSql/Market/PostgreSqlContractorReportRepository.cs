@@ -60,6 +60,10 @@ internal sealed class PostgreSqlContractorReportRepository(PlatformDbContext db)
                 .ThenBy(contractor => contractor.ReviewRequestedAt)
                 .ThenByDescending(contractor => contractor.CreatedAt)
                 .ThenBy(contractor => contractor.Id),
+            ContractorModerationFilter.Pending => contractors
+                .Where(contractor => contractor.ReviewRequestedAt != null && contractor.SuspensionReason == null)
+                .OrderBy(contractor => contractor.ReviewRequestedAt)
+                .ThenBy(contractor => contractor.Id),
             ContractorModerationFilter.Waiting => contractors
                 .Where(contractor => contractor.ReviewRequestedAt != null ||
                     (contractor.IsPublished && reports.Any(report => report.ContractorId == contractor.Id)))

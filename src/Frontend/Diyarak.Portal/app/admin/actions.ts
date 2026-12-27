@@ -167,14 +167,15 @@ export async function moderateProject(projectId: string, form: FormData): Promis
   return {};
 }
 
-const contractorDecisions = new Set(["suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
+const contractorDecisions = new Set(["approve", "reject", "suspend", "keep-suspended", "reinstate", "dismiss-reports"]);
+const contractorDecisionsWithNote = new Set(["reject", "suspend", "keep-suspended"]);
 
-/** Takes a contractor's profile down or keeps it down with a reason, publishes it again, or dismisses its reports (ADR-0194). */
+/** Decides on the first publication of a contractor's profile (ADR-0202), takes it down or keeps it down with a reason, publishes it again, or dismisses its reports (ADR-0194). */
 export async function moderateContractor(contractorId: string, form: FormData): Promise<ActionAnswer> {
   const action = String(form.get("action") ?? "");
   const note = String(form.get("note") ?? "").trim();
   if (!isListingId(contractorId) || !contractorDecisions.has(action)) return outdated;
-  const needsNote = action === "suspend" || action === "keep-suspended";
+  const needsNote = contractorDecisionsWithNote.has(action);
   if (needsNote && (note.length === 0 || note.length > 500)) return noteMissing;
 
   const result = await managementFetch(`/api/moderation/contractors/${contractorId}/${action}`, {

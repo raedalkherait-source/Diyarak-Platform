@@ -119,6 +119,14 @@ describe("contractor profile actions", () => {
     expect(await redirectOf(actions.toggleContractorPublish(id, 1, true))).toBe("/my/contractor?error=503");
   });
 
+  it("says whether the profile is public or waits for moderators", async () => {
+    managementFetch.mockResolvedValue({ ok: true, value: { isAwaitingApproval: true } });
+    expect(await redirectOf(actions.toggleContractorPublish(id, 1, true))).toBe("/my/contractor?notice=submitted");
+    managementFetch.mockResolvedValue({ ok: true, value: { isAwaitingApproval: false } });
+    expect(await redirectOf(actions.toggleContractorPublish(id, 1, true))).toBe("/my/contractor?notice=published");
+    expect(await redirectOf(actions.toggleContractorPublish(id, 1, false))).toBe("/my/contractor?notice=unpublished");
+  });
+
   it("deletes only after the box is ticked, and explains a published profile cannot be deleted", async () => {
     expect(await redirectOf(actions.deleteContractor(id, form({})))).toBe("/my/contractor?error=confirm_required");
     expect(managementFetch).not.toHaveBeenCalled();

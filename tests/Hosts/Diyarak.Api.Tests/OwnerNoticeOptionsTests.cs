@@ -91,6 +91,8 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.ContractorSuspended, "ديارك: أوقفت الإدارة ملفك في دليل المقاولين. السبب وطلب المراجعة في صفحة ملفك:", "https://diyarak.app/my/contractor")]
     [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "ديارك: راجعت الإدارة ملفك في دليل المقاولين وأبقته موقوفاً. السبب الجديد في صفحة ملفك:", "https://diyarak.app/my/contractor")]
     [InlineData(OwnerNoticeKind.ContractorReinstated, "ديارك: راجعت الإدارة ملفك وأعادت نشره في دليل المقاولين.", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorApproved, "ديارك: وافقت الإدارة على ملفك ونشرته في دليل المقاولين.", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorRejected, "ديارك: لم توافق الإدارة على نشر ملفك في دليل المقاولين. السبب في صفحة ملفك، وبعد التصحيح أرسله مجدداً:", "https://diyarak.app/my/contractor")]
     [InlineData(OwnerNoticeKind.AgencySuspended, "ديارك: أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "ديارك: راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك:", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyReinstated, "ديارك: راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.", "https://diyarak.app/my/agency")]

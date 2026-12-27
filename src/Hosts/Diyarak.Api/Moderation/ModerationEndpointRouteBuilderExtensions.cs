@@ -26,6 +26,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
         services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>()));
         services.AddSingleton(new Diyarak.Market.Application.OffPlanProjects.ProjectReviewPolicy(review));
+        services.AddSingleton(new Diyarak.Market.Application.Contractors.ContractorReviewPolicy(review));
         services.AddAuthorizationBuilder()
             .AddPolicy(
                 ModeratorPolicy,
