@@ -5,6 +5,7 @@ const session = vi.hoisted(() => ({ token: null as string | null }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => session.token }));
 
 import { GET } from "@/app/api/contact/[id]/route";
+import { GET as getProject } from "@/app/api/contact/project/[id]/route";
 
 const id = "49dcb706-e9be-4569-80d5-fa121cd1357c";
 
@@ -34,6 +35,16 @@ describe("the phone number route", () => {
   it.each([[404, 404], [500, 503], [502, 503], [429, 429]])("answers an API status of %i with %i", async (api, answer) => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status: api }));
     expect((await GET(new NextRequest(`http://portal/api/contact/${id}`), { params: Promise.resolve({ id }) })).status).toBe(answer);
+  });
+
+  it("asks for the number of a project where the API keeps it", async () => {
+    const api = vi.fn(async (_url: string) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", api);
+    const ask = (project: string) => getProject(new NextRequest("http://portal/api/contact/project/x"), { params: Promise.resolve({ id: project }) });
+    expect((await ask(id)).headers.get("Cache-Control")).toBe("no-store");
+    expect(api.mock.calls[0]![0]).toMatch(new RegExp(`/api/market/public/offplan/${id}/contact$`));
+    expect((await ask("../listings")).status).toBe(404);
+    expect(api).toHaveBeenCalledTimes(1);
   });
 
   it("sends only the address for a visitor", async () => {

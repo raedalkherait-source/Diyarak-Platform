@@ -224,7 +224,7 @@ function ContactPanel({ listing, docked }: { listing: PublicListing; docked?: bo
         <p className="notice">المعلن: {label(publishingRoleLabels, listing.context.publishingRole)}</p>
       )}
       {listing.contact ? (
-        <ContactButton listingId={listing.listingId} headline={listing.headline} dockedPrice={docked ? formatPrice(listing.price) : undefined} />
+        <ContactButton subject={{ listing: listing.listingId }} headline={listing.headline} dockedPrice={docked ? formatPrice(listing.price) : undefined} />
       ) : (
         <p className="notice">لم يحدد المعلن طريقة تواصل بعد.</p>
       )}

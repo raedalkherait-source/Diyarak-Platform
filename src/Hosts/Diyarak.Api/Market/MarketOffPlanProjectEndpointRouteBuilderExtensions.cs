@@ -1,3 +1,4 @@
+using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.OffPlanProjects;
 
 namespace Diyarak.Api.Market;
@@ -11,6 +12,11 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
 
         endpoints.MapGet("/api/market/public/offplan", ListPublicAsync).AllowAnonymous().WithTags("Off-Plan Projects").WithSummary("List public off-plan projects").WithName("ListPublicOffPlanProjects");
         endpoints.MapGet("/api/market/public/offplan/{projectId}", GetPublicAsync).AllowAnonymous().WithTags("Off-Plan Projects").WithSummary("Get a public off-plan project").WithName("GetPublicOffPlanProject");
+        endpoints
+            .MapGet("/api/market/public/offplan/{projectId}/contact", GetContactAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ContactPolicy)
+            .WithTags("Off-Plan Projects").WithSummary("Get contact details of an off-plan project").WithName("GetOffPlanProjectContact");
 
         endpoints.MapGet("/api/market/offplan", ListMineAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("List my off-plan projects").WithName("ListMyOffPlanProjects");
         endpoints.MapPost("/api/market/offplan", CreateAsync).RequireMappedUserManagement().WithTags("Off-Plan Projects").WithSummary("Create an off-plan project").WithName("CreateOffPlanProject");
@@ -53,6 +59,21 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(ToPublicResponse(result.Value.Project, result.Value.Agency));
+    }
+
+    internal static async Task<IResult> GetContactAsync(
+        Guid projectId,
+        HttpContext httpContext,
+        GetOffPlanProjectContactUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        PublicListingContactEndpointRouteBuilderExtensions.KeepPrivate(httpContext);
+
+        Result<PhoneNumber> result = await useCase.ExecuteAsync(projectId, cancellationToken);
+
+        return result.IsSuccess
+            ? Results.Ok(PublicListingContactEndpointRouteBuilderExtensions.ToResponse(result.Value, allowCalls: true, allowWhatsApp: true))
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     internal static async Task<IResult> ListMineAsync(

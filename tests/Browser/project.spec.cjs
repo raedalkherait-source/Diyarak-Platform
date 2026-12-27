@@ -43,6 +43,11 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   // Each fact is a box of its own, with its name above it.
   expect(await facts.evaluateAll((boxes) => boxes.every((box) => box.querySelector("dt").getBoundingClientRect().bottom <= box.querySelector("dd").getBoundingClientRect().top + 1))).toBe(true);
   await expect(page.getByText("موقف لكل شقة")).toBeVisible();
+  // A visitor reaches the agency from here; the number is not in the page before it is asked for.
+  await expect(page.locator("a[href^='tel:']")).toHaveCount(0);
+  await page.getByRole("button", { name: "إظهار رقم التواصل" }).click();
+  await expect(page.locator(".contact-actions a[href^='tel:']")).toHaveAttribute("href", new RegExp(`${digits}$`));
+  await expect(page.getByRole("link", { name: "مراسلة عبر واتساب" })).toHaveAttribute("href", new RegExp(`${digits}\\?`));
   await facts.filter({ hasText: "المطور" }).getByRole("link").click();
   await expect(page.locator("#review-comment")).toHaveCSS("border-top-left-radius", "10px");
   await page.goto("/projects");

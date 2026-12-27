@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { formatNumber } from "@/lib/format";
 import { projectCompletion } from "@/lib/projectCompletion";
 import { notFound } from "next/navigation";
+import { ContactButton } from "@/components/ContactButton";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getOffPlanProject, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, constructionStatusLabels, label } from "@/lib/labels";
@@ -88,6 +89,12 @@ export default async function ProjectDetailPage({ params }: Props) {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section className="panel">
+        <h2>للحجز والاستفسار</h2>
+        <p className="notice">تواصل مباشرة مع {project.agency.name}. الحجز والدفع بينك وبين المكتب، وليس عبر ديارك.</p>
+        <ContactButton subject={{ project: project.id }} headline={project.name} />
       </section>
 
       {project.description ? (

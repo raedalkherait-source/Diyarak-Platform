@@ -80,6 +80,7 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
         تاريخ التسليم المتوقع
         <input type="date" name="expectedCompletion" defaultValue={project?.expectedCompletion ?? ""} />
       </label>
+      <p className="notice">عند نشر المشروع يظهر رقم هاتف حسابك لمن يطلبه من الزوار، للاتصال وواتساب.</p>
       <button className="button" type="submit" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : project ? "حفظ التعديلات" : "إنشاء المشروع"}
       </button>

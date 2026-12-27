@@ -308,6 +308,7 @@ img { max-width: 100%; display: block; }
   .filters-disclosure { position: sticky; top: 80px; }
   /* Its last buttons stay on the screen, however many fields there are (ADR-0188). */
   .filters { position: static; max-height: calc(100vh - 150px); overflow-y: auto; }
+  body:has(.compare-bar) .filters { max-height: calc(100vh - 230px); }
   .filters-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--line); }
   .filters-actions .button { padding-right: 8px; padding-left: 8px; }
 }
