@@ -64,6 +64,11 @@ visit https://diyarak.localhost/ 200 "ديارك"
 visit https://diyarak.localhost/search 200 "</html>"
 visit https://www.diyarak.localhost/faq 301 ""
 
+# The owner's own check, with the names from deploy/.env. Nobody trusts the certificates of Caddy here (ADR-0250).
+settings=$(mktemp -d)
+echo insecure > "$settings/.curlrc"
+CURL_HOME=$settings bash deploy/check-live.sh
+
 compose exec -T backup sh /scripts/backup.sh once
 compose exec -T backup ls /backups/db
 echo "node $(compose exec -T portal node --version), $(compose exec -T postgres postgres --version), caddy $(compose exec -T caddy caddy version)"
