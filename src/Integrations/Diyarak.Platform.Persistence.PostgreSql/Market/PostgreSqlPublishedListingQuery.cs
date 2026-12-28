@@ -212,24 +212,24 @@ internal sealed class PostgreSqlPublishedListingQuery
                         listing.Status ==
                         (int)ListingStatus.Published);
 
+        // What is asked of the property is gathered here and joined once. One join for each filter took PostgreSQL
+        // many times as long, and past eight tables it no longer looks for the best order (ADR-0240).
+        IQueryable<MarketPropertyRecord> properties = _context.MarketProperties;
+
         if (criteria?.MapArea is { } area)
         {
             const double grid = PublishedMapArea.GridDegrees;
             double south = area.South, west = area.West, north = area.North, east = area.East;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType == MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.Latitude.HasValue &&
-                                property.Longitude.HasValue &&
-                                Math.Round(property.Latitude.Value / grid) * grid >= south &&
-                                Math.Round(property.Latitude.Value / grid) * grid <= north &&
-                                Math.Round(property.Longitude.Value / grid) * grid >= west &&
-                                Math.Round(property.Longitude.Value / grid) * grid <= east));
+            properties =
+                properties.Where(
+                    property =>
+                        property.Latitude.HasValue &&
+                        property.Longitude.HasValue &&
+                        Math.Round(property.Latitude.Value / grid) * grid >= south &&
+                        Math.Round(property.Latitude.Value / grid) * grid <= north &&
+                        Math.Round(property.Longitude.Value / grid) * grid >= west &&
+                        Math.Round(property.Longitude.Value / grid) * grid <= east);
         }
 
         if (criteria?.PublisherUserId is { } publisherUserId)
@@ -304,15 +304,10 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Select(category => (int)category)
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                categoryValues.Contains(property.Category)));
+            properties =
+                properties.Where(
+                    property =>
+                        categoryValues.Contains(property.Category));
         }
 
         if (criteria?.Property?.CommercialSubtypes is
@@ -323,19 +318,14 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Select(subtype => (int)subtype)
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.Category ==
-                                (int)Diyarak.Market.Property.PropertyCategory.CommercialProperty &&
-                                property.CommercialSubtype.HasValue &&
-                                subtypeValues.Contains(
-                                    property.CommercialSubtype.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.Category ==
+                        (int)Diyarak.Market.Property.PropertyCategory.CommercialProperty &&
+                        property.CommercialSubtype.HasValue &&
+                        subtypeValues.Contains(
+                            property.CommercialSubtype.Value));
         }
 
         if (criteria?.Property?.Location is { City: not null } location)
@@ -343,18 +333,13 @@ internal sealed class PostgreSqlPublishedListingQuery
             string cityPattern =
                 EscapeLikePattern(location.City);
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                EF.Functions.ILike(
-                                    property.City,
-                                    cityPattern,
-                                    @"\")));
+            properties =
+                properties.Where(
+                    property =>
+                        EF.Functions.ILike(
+                            property.City,
+                            cityPattern,
+                            @"\"));
         }
 
         if (criteria?.Property?.Location is
@@ -363,19 +348,14 @@ internal sealed class PostgreSqlPublishedListingQuery
             string postalCodePattern =
                 EscapeLikePattern(postalLocation.PostalCode);
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.PostalCode != null &&
-                                EF.Functions.ILike(
-                                    property.PostalCode,
-                                    postalCodePattern,
-                                    @"\")));
+            properties =
+                properties.Where(
+                    property =>
+                        property.PostalCode != null &&
+                        EF.Functions.ILike(
+                            property.PostalCode,
+                            postalCodePattern,
+                            @"\"));
         }
 
         if (criteria?.Property?.Location?.Governorates is
@@ -386,17 +366,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Select(governorate => (int)governorate)
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.Governorate.HasValue &&
-                                governorateValues.Contains(
-                                    property.Governorate.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.Governorate.HasValue &&
+                        governorateValues.Contains(
+                            property.Governorate.Value));
         }
 
         if (criteria?.Property?.Location is
@@ -404,12 +379,7 @@ internal sealed class PostgreSqlPublishedListingQuery
         {
             IQueryable<Guid> found = PropertiesInPlace(districtLocation.District);
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        found.Contains(listing.SubjectId));
+            properties = properties.Where(property => found.Contains(property.Id));
         }
 
         if (criteria?.Property?.LegalTitleTypes is
@@ -420,17 +390,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Select(title => (int)title)
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.LegalTitleType.HasValue &&
-                                legalTitleValues.Contains(
-                                    property.LegalTitleType.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.LegalTitleType.HasValue &&
+                        legalTitleValues.Contains(
+                            property.LegalTitleType.Value));
         }
 
         if (criteria?.Property?.FinishingLevels is
@@ -441,17 +406,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Select(level => (int)level)
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.FinishingLevel.HasValue &&
-                                finishingValues.Contains(
-                                    property.FinishingLevel.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.FinishingLevel.HasValue &&
+                        finishingValues.Contains(
+                            property.FinishingLevel.Value));
         }
 
         if (criteria?.Property?.FloorNumber is { } floorRange)
@@ -459,19 +419,14 @@ internal sealed class PostgreSqlPublishedListingQuery
             int? minimumFloor = floorRange.Minimum;
             int? maximumFloor = floorRange.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.FloorNumber.HasValue &&
-                                (!minimumFloor.HasValue ||
-                                 property.FloorNumber.Value >= minimumFloor.Value) &&
-                                (!maximumFloor.HasValue ||
-                                 property.FloorNumber.Value <= maximumFloor.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.FloorNumber.HasValue &&
+                        (!minimumFloor.HasValue ||
+                         property.FloorNumber.Value >= minimumFloor.Value) &&
+                        (!maximumFloor.HasValue ||
+                         property.FloorNumber.Value <= maximumFloor.Value));
         }
         if (criteria?.Property?.LivingArea is
             { Unit: not null } livingArea)
@@ -494,129 +449,109 @@ internal sealed class PostgreSqlPublishedListingQuery
                         .Value
                     : null;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.LivingAreaValue.HasValue &&
-                                property.LivingAreaUnit.HasValue &&
-                                (
-                                    property.LivingAreaUnit.Value ==
-                                    (int)AreaUnit.SquareMeter
-                                        ? property.LivingAreaValue.Value
+            properties =
+                properties.Where(
+                    property =>
+                        property.LivingAreaValue.HasValue &&
+                        property.LivingAreaUnit.HasValue &&
+                        (
+                            property.LivingAreaUnit.Value ==
+                            (int)AreaUnit.SquareMeter
+                                ? property.LivingAreaValue.Value
+                                : property.LivingAreaUnit.Value ==
+                                  (int)AreaUnit.SquareFoot
+                                    ? property.LivingAreaValue.Value *
+                                      0.09290304m
+                                    : property.LivingAreaUnit.Value ==
+                                      (int)AreaUnit.Hectare
+                                        ? property.LivingAreaValue.Value *
+                                          10_000m
                                         : property.LivingAreaUnit.Value ==
-                                          (int)AreaUnit.SquareFoot
+                                          (int)AreaUnit.Dunum
                                             ? property.LivingAreaValue.Value *
-                                              0.09290304m
-                                            : property.LivingAreaUnit.Value ==
-                                              (int)AreaUnit.Hectare
-                                                ? property.LivingAreaValue.Value *
-                                                  10_000m
-                                                : property.LivingAreaUnit.Value ==
-                                                  (int)AreaUnit.Dunum
-                                                    ? property.LivingAreaValue.Value *
-                                                      1_000m
-                                                    : (decimal?)null
-                                ).HasValue &&
-                                (!minimumSquareMeters.HasValue ||
-                                 (
-                                     property.LivingAreaUnit.Value ==
-                                     (int)AreaUnit.SquareMeter
-                                         ? property.LivingAreaValue.Value
+                                              1_000m
+                                            : (decimal?)null
+                        ).HasValue &&
+                        (!minimumSquareMeters.HasValue ||
+                         (
+                             property.LivingAreaUnit.Value ==
+                             (int)AreaUnit.SquareMeter
+                                 ? property.LivingAreaValue.Value
+                                 : property.LivingAreaUnit.Value ==
+                                   (int)AreaUnit.SquareFoot
+                                     ? property.LivingAreaValue.Value *
+                                       0.09290304m
+                                     : property.LivingAreaUnit.Value ==
+                                       (int)AreaUnit.Hectare
+                                         ? property.LivingAreaValue.Value *
+                                           10_000m
                                          : property.LivingAreaUnit.Value ==
-                                           (int)AreaUnit.SquareFoot
+                                           (int)AreaUnit.Dunum
                                              ? property.LivingAreaValue.Value *
-                                               0.09290304m
-                                             : property.LivingAreaUnit.Value ==
-                                               (int)AreaUnit.Hectare
-                                                 ? property.LivingAreaValue.Value *
-                                                   10_000m
-                                                 : property.LivingAreaUnit.Value ==
-                                                   (int)AreaUnit.Dunum
-                                                     ? property.LivingAreaValue.Value *
-                                                       1_000m
-                                                     : (decimal?)null
-                                 ) >= minimumSquareMeters) &&
-                                (!maximumSquareMeters.HasValue ||
-                                 (
-                                     property.LivingAreaUnit.Value ==
-                                     (int)AreaUnit.SquareMeter
-                                         ? property.LivingAreaValue.Value
+                                               1_000m
+                                             : (decimal?)null
+                         ) >= minimumSquareMeters) &&
+                        (!maximumSquareMeters.HasValue ||
+                         (
+                             property.LivingAreaUnit.Value ==
+                             (int)AreaUnit.SquareMeter
+                                 ? property.LivingAreaValue.Value
+                                 : property.LivingAreaUnit.Value ==
+                                   (int)AreaUnit.SquareFoot
+                                     ? property.LivingAreaValue.Value *
+                                       0.09290304m
+                                     : property.LivingAreaUnit.Value ==
+                                       (int)AreaUnit.Hectare
+                                         ? property.LivingAreaValue.Value *
+                                           10_000m
                                          : property.LivingAreaUnit.Value ==
-                                           (int)AreaUnit.SquareFoot
+                                           (int)AreaUnit.Dunum
                                              ? property.LivingAreaValue.Value *
-                                               0.09290304m
-                                             : property.LivingAreaUnit.Value ==
-                                               (int)AreaUnit.Hectare
-                                                 ? property.LivingAreaValue.Value *
-                                                   10_000m
-                                                 : property.LivingAreaUnit.Value ==
-                                                   (int)AreaUnit.Dunum
-                                                     ? property.LivingAreaValue.Value *
-                                                       1_000m
-                                                     : (decimal?)null
-                                 ) <= maximumSquareMeters)));
+                                               1_000m
+                                             : (decimal?)null
+                         ) <= maximumSquareMeters));
         }
         if (criteria?.Property?.Rooms?.TotalRooms is { } totalRooms)
         {
             decimal? minimum = totalRooms.Minimum;
             decimal? maximum = totalRooms.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.TotalRooms.HasValue &&
-                                (!minimum.HasValue ||
-                                 property.TotalRooms.Value >= minimum.Value) &&
-                                (!maximum.HasValue ||
-                                 property.TotalRooms.Value <= maximum.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.TotalRooms.HasValue &&
+                        (!minimum.HasValue ||
+                         property.TotalRooms.Value >= minimum.Value) &&
+                        (!maximum.HasValue ||
+                         property.TotalRooms.Value <= maximum.Value));
         }
         if (criteria?.Property?.Rooms?.BedroomCount is { } bedroomCount)
         {
             int? minimum = bedroomCount.Minimum;
             int? maximum = bedroomCount.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.BedroomCount.HasValue &&
-                                (!minimum.HasValue ||
-                                 property.BedroomCount.Value >= minimum.Value) &&
-                                (!maximum.HasValue ||
-                                 property.BedroomCount.Value <= maximum.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.BedroomCount.HasValue &&
+                        (!minimum.HasValue ||
+                         property.BedroomCount.Value >= minimum.Value) &&
+                        (!maximum.HasValue ||
+                         property.BedroomCount.Value <= maximum.Value));
         }
         if (criteria?.Property?.Rooms?.BathroomCount is { } bathroomCount)
         {
             int? minimum = bathroomCount.Minimum;
             int? maximum = bathroomCount.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.BathroomCount.HasValue &&
-                                (!minimum.HasValue ||
-                                 property.BathroomCount.Value >= minimum.Value) &&
-                                (!maximum.HasValue ||
-                                 property.BathroomCount.Value <= maximum.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.BathroomCount.HasValue &&
+                        (!minimum.HasValue ||
+                         property.BathroomCount.Value >= minimum.Value) &&
+                        (!maximum.HasValue ||
+                         property.BathroomCount.Value <= maximum.Value));
         }
         if (criteria?.Property?.FurnishingQualities is { Count: > 0 } furnishingQualities)
         {
@@ -626,17 +561,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                     .Distinct()
                     .ToArray();
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.FurnishingQuality.HasValue &&
-                                values.Contains(
-                                    property.FurnishingQuality.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.FurnishingQuality.HasValue &&
+                        values.Contains(
+                            property.FurnishingQuality.Value));
         }
         if (criteria?.Property?.RequiredFeatures is { Count: > 0 } requiredFeatures)
         {
@@ -650,15 +580,10 @@ internal sealed class PostgreSqlPublishedListingQuery
             {
                 int feature = requiredFeature;
 
-                query =
-                    query.Where(
-                        listing =>
-                            listing.SubjectType ==
-                            MarketListingSubjectTypes.Property &&
-                            _context.MarketProperties.Any(
-                                property =>
-                                    property.Id == listing.SubjectId &&
-                                    property.Features.Contains(feature)));
+                properties =
+                    properties.Where(
+                        property =>
+                            property.Features.Contains(feature));
             }
         }
         if (criteria?.Property?.ConstructionYear is { } constructionYear)
@@ -666,40 +591,37 @@ internal sealed class PostgreSqlPublishedListingQuery
             int? minimum = constructionYear.Minimum;
             int? maximum = constructionYear.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.ConstructionYear.HasValue &&
-                                (!minimum.HasValue ||
-                                 property.ConstructionYear.Value >= minimum.Value) &&
-                                (!maximum.HasValue ||
-                                 property.ConstructionYear.Value <= maximum.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.ConstructionYear.HasValue &&
+                        (!minimum.HasValue ||
+                         property.ConstructionYear.Value >= minimum.Value) &&
+                        (!maximum.HasValue ||
+                         property.ConstructionYear.Value <= maximum.Value));
         }
         if (criteria?.Property?.ParkingSpaceCount is { } parkingSpaceCount)
         {
             int? minimum = parkingSpaceCount.Minimum;
             int? maximum = parkingSpaceCount.Maximum;
 
-            query =
-                query.Where(
-                    listing =>
-                        listing.SubjectType ==
-                        MarketListingSubjectTypes.Property &&
-                        _context.MarketProperties.Any(
-                            property =>
-                                property.Id == listing.SubjectId &&
-                                property.ParkingSpaceCount.HasValue &&
-                                (!minimum.HasValue ||
-                                 property.ParkingSpaceCount.Value >= minimum.Value) &&
-                                (!maximum.HasValue ||
-                                 property.ParkingSpaceCount.Value <= maximum.Value)));
+            properties =
+                properties.Where(
+                    property =>
+                        property.ParkingSpaceCount.HasValue &&
+                        (!minimum.HasValue ||
+                         property.ParkingSpaceCount.Value >= minimum.Value) &&
+                        (!maximum.HasValue ||
+                         property.ParkingSpaceCount.Value <= maximum.Value));
         }
-        return query;
+
+        if (ReferenceEquals(properties, _context.MarketProperties))
+            return query;
+
+        return query.Where(
+            listing =>
+                listing.SubjectType == MarketListingSubjectTypes.Property &&
+                properties.Any(property => property.Id == listing.SubjectId));
     }
 
     /// <summary>

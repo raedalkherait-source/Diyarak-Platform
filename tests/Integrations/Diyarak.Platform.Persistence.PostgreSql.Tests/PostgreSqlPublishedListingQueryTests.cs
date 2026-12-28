@@ -552,6 +552,25 @@ public sealed class PostgreSqlPublishedListingQueryTests
     }
 
     [Fact]
+    public void BuildQuery_joins_the_property_once_however_many_filters_ask_for_it()
+    {
+        using var context = new PlatformDbContext(
+            new DbContextOptionsBuilder<PlatformDbContext>()
+                .UseNpgsql("Host=localhost;Database=diyarak_query_translation_test")
+                .Options);
+        var criteria = new PublishedListingSearchCriteria(
+            Property: new PublishedPropertySearchCriteria(
+                Categories: [PropertyCategory.Apartment],
+                Location: new PublishedPropertyLocationSearchCriteria(City: "دمشق", PostalCode: "12345")));
+
+        int Joins(PublishedListingSearchCriteria? asked) =>
+            new PostgreSqlPublishedListingQuery(context).BuildQuery(asked).ToQueryString().Split("market.properties").Length - 1;
+
+        Assert.Equal(1, Joins(criteria));
+        Assert.Equal(0, Joins(null));
+    }
+
+    [Fact]
     public void BuildQuery_postal_code_filter_translates_to_exact_postgresql_ilike()
     {
         var options =
