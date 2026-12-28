@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.SavedSearches;
 using Microsoft.Extensions.DependencyInjection;
@@ -160,23 +161,29 @@ public sealed class SavedSearchEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Set_alerts_enabled_returns_204()
+    /// <summary>Nobody is told that messages will come where the server sends none (ADR-0253).</summary>
+    [Theory]
+    [InlineData(true, HttpStatusCode.NoContent)]
+    [InlineData(false, HttpStatusCode.Conflict)]
+    public async Task Alerts_can_be_turned_on_only_where_the_server_sends_them(bool sent, HttpStatusCode expected)
     {
         using var factory = new TestApiFactory();
-        using HttpClient client = factory.ClientFor(UserId);
+        using var configured = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Singleton(new SavedSearchAlertOptions { Enabled = sent }))));
+        using HttpClient client = configured.CreateClient();
+        client.DefaultRequestHeaders.Authorization = factory.ClientFor(UserId).DefaultRequestHeaders.Authorization;
 
         HttpResponseMessage createResponse = await client.PostAsJsonAsync(
             "/api/market/saved-searches",
             new { Name = "Alert me", Query = "city=Tartus" });
         using JsonDocument created = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
-        Guid searchId = created.RootElement.GetProperty("searchId").GetGuid();
+        Assert.Equal(sent, created.RootElement.GetProperty("alertsAvailable").GetBoolean());
+        string alerts = $"/api/market/saved-searches/{created.RootElement.GetProperty("searchId").GetGuid()}/alerts";
 
-        HttpResponseMessage response = await client.PutAsJsonAsync(
-            $"/api/market/saved-searches/{searchId}/alerts",
-            new { Enabled = true });
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        HttpResponseMessage on = await client.PutAsJsonAsync(alerts, new { Enabled = true });
+        Assert.Equal(expected, on.StatusCode);
+        Assert.Equal(!sent, (await on.Content.ReadAsStringAsync()).Contains("market.saved_search.alerts_unavailable", StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(alerts, new { Enabled = false })).StatusCode);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Text;
+using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application.SavedSearches;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
@@ -82,6 +83,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
     internal static async Task<IResult> ListAsync(
         IAuthenticatedActorAccessor actorAccessor,
         ListSavedSearchesUseCase useCase,
+        SavedSearchAlertOptions alerts,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -102,13 +104,15 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
                 summary.Search.LastSeenAt,
                 summary.NewListingCount,
                 summary.NewListingCountCapped,
-                summary.Search.AlertsEnabled))]));
+                summary.Search.AlertsEnabled,
+                alerts.Enabled))]));
     }
 
     internal static async Task<IResult> CreateAsync(
         CreateSavedSearchRequest? request,
         IAuthenticatedActorAccessor actorAccessor,
         CreateSavedSearchUseCase useCase,
+        SavedSearchAlertOptions alerts,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -126,7 +130,7 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         return result.IsSuccess
             ? Results.Created(
                 $"{SavedSearchesPath}/{result.Value.Id}",
-                new SavedSearchResponse(result.Value.Id, result.Value.Name, result.Value.Query, result.Value.CreatedAt, result.Value.LastSeenAt, 0, false, false))
+                new SavedSearchResponse(result.Value.Id, result.Value.Name, result.Value.Query, result.Value.CreatedAt, result.Value.LastSeenAt, 0, false, false, alerts.Enabled))
             : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -163,11 +167,16 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         SetAlertsRequest? request,
         IAuthenticatedActorAccessor actorAccessor,
         SetSavedSearchAlertsUseCase useCase,
+        SavedSearchAlertOptions alerts,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(searchId, out Guid parsed) || request?.Enabled is not { } enabled)
             return ErrorResultMapper.ToProblemResult(SavedSearchErrors.InvalidRequest, httpContext);
+
+        // Nobody is told that messages will come where the server sends none (ADR-0253).
+        if (enabled && !alerts.Enabled)
+            return ErrorResultMapper.ToProblemResult(SavedSearchErrors.AlertsUnavailable, httpContext);
 
         Result result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), parsed, enabled, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
@@ -186,7 +195,8 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         DateTimeOffset LastSeenAt,
         int NewListingCount,
         bool NewListingCountCapped,
-        bool AlertsEnabled);
+        bool AlertsEnabled,
+        bool AlertsAvailable);
 
     internal sealed record SavedSearchListResponse(IReadOnlyList<SavedSearchResponse> Items);
 }
