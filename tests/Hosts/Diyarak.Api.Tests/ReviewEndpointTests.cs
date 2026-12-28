@@ -153,6 +153,18 @@ public sealed class ReviewEndpointTests
         Assert.Equal(JsonValueKind.Null, (await ShownAsync()).ValueKind);
     }
 
+    /// <summary>ADR-0257. Which reviews are news is tested on PostgreSQL.</summary>
+    [Fact]
+    public async Task News_about_reviews_are_for_people_who_are_signed_in()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient client = factory.ClientFor(UserId);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/market/reviews/news")).StatusCode);
+        Assert.Equal("""{"received":[],"answers":[]}""", await client.GetStringAsync("/api/market/reviews/news"));
+    }
+
     [Fact]
     public async Task Create_duplicate_review_returns_409()
     {

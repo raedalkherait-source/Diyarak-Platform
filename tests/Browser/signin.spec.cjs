@@ -54,6 +54,37 @@ test("signing in leads back to the page, and finishes the save that a session wh
   await expect(page.getByRole("button", { name: "احفظ هذا البحث" })).toBeVisible();
 });
 
+test("the bell tells of new listings of a saved search until they are seen", async ({ page }) => {
+  const word = `جرس${Date.now()}`;
+  await signIn(page);
+  await page.goto(`/search?q=${word}`);
+  await page.getByRole("button", { name: "احفظ هذا البحث" }).click();
+  await expect(page.getByText("تم حفظ البحث")).toBeVisible();
+  await page.goto("/my");
+  await expect(page.getByRole("button", { name: "الإشعارات", exact: true })).toBeVisible();
+
+  await openNewListing(page);
+  await fillListing(page, `شقة ${word}`);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+  await page.goto("/my");
+  await page.getByRole("button", { name: "الإشعارات (1 جديدة)" }).click();
+  // On a phone the list stays on the screen.
+  await page.setViewportSize({ width: 320, height: 700 });
+  const list = page.getByRole("region", { name: "الإشعارات" });
+  await expect(list.locator(".notification-item.read")).toHaveCount(0);
+  const { left, right } = await list.evaluate((element) => element.getBoundingClientRect().toJSON());
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThanOrEqual(320);
+  await page.getByRole("link", { name: "إعلانات جديدة: 1" }).click();
+  await page.waitForURL("**/my/searches");
+  // Read already, on this device.
+  await page.goto("/my");
+  await expect(page.getByRole("button", { name: "الإشعارات", exact: true })).toBeVisible();
+});
+
 test("a visitor whose network has asked for too many numbers gets this one by signing in", async ({ browser, page }) => {
   const phone = await signIn(page);
   await openNewListing(page);

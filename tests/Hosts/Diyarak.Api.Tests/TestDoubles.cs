@@ -259,8 +259,11 @@ internal sealed class EmptyContractorRepository : IContractorRepository
         Task.FromResult<IReadOnlyList<string>?>(true ? [] : null);
 }
 
-internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerationQuery
+internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerationQuery, IReviewNewsQuery
 {
+    public Task<ReviewNews> ListAsync(Guid userId, DateTimeOffset since, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReviewNews([], []));
+
     public Task<ReviewModerationPage> ListRecentAsync(int skip, int take, CancellationToken cancellationToken = default) =>
         Task.FromResult(new ReviewModerationPage([], false));
 

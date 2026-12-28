@@ -224,6 +224,9 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<
             Diyarak.Market.Application.Reviews.IReviewModerationQuery,
             PostgreSqlReviewModerationQuery>();
+        services.AddScoped<
+            Diyarak.Market.Application.Reviews.IReviewNewsQuery,
+            PostgreSqlReviewNewsQuery>();
 
         services.AddScoped<
             Diyarak.Market.Application.Reviews.IReviewReportRepository,

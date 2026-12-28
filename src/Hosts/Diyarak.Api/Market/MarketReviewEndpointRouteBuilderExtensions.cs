@@ -21,6 +21,11 @@ public static class MarketReviewEndpointRouteBuilderExtensions
 
         endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Submit a review").WithName("CreateReview");
         endpoints.MapGet("/api/market/reviews/mine", FindOwnAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Get the caller's own review of a subject").WithName("GetOwnReview");
+        endpoints.MapGet("/api/market/reviews/news", async (HttpContext http, IAuthenticatedActorAccessor actor, ListReviewNewsUseCase useCase, CancellationToken token) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await useCase.ExecuteAsync(actor.GetRequiredUserId(), token));
+        }).RequireMappedUserManagement().WithTags("Reviews").WithSummary("List new reviews of the caller's profiles and new answers to their own reviews").WithName("ListReviewNews");
         endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review").WithName("DeleteReview");
 
         endpoints.MapPut("/api/market/reviews/{reviewId}/reply", (Guid reviewId, ReplyRequest request, HttpContext http, IAuthenticatedActorAccessor actor, ReplyToReviewUseCase useCase, IOutputCacheStore cache, CancellationToken token) =>
