@@ -10,7 +10,7 @@ import {
   transactionIntentLabels,
 } from "./labels";
 import { maximumDunums, maximumSquareMeters } from "./area";
-import { isAvailabilityDate } from "./availability";
+import { availableFromText, isAvailabilityDate } from "./availability";
 import { parseCoordinates } from "./geo";
 import { hasFeature, hasField } from "./propertyKinds";
 import type { ManagementListing } from "./managementApi";
@@ -381,4 +381,20 @@ export function parseListingEditForm(form: FormData): EditParseResult {
       contact: allowCalls || allowWhatsApp ? { allowCalls, allowWhatsApp } : null,
     },
   };
+}
+
+/**
+ * What the form for a new listing starts with when it is to be like one that the publisher has (ADR-0241). Two listings
+ * of the same name would look like one published twice, so the headline is left to write.
+ */
+export function likeListingValues(
+  listing: Pick<ManagementListing, "context" | "headline" | "description" | "availableFromDate" | "price" | "contact">,
+  property: ManagementProperty,
+  now: Date,
+): FormValues {
+  const values: FormValues = { ...listingEditValues(listing), ...propertyFormValues(property), category: property.category, headline: "" };
+  // A day that has come says nothing about the next property.
+  if (availableFromText(listing.availableFromDate, now) === "الآن") values.availableFromDate = "";
+  if (!listing.price) values.priceMode = "known";
+  return values;
 }
