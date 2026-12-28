@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the days of publication and of the last update to the page of a listing (ADR-0225)
 - Add what a rent is paid for (month, year or day) to prices, forms and the import, and compare rents by the month (ADR-0224)
 - Add the kind of commercial property, the number of bathrooms and the year of construction to the search (ADR-0223)
 - Add the day from which a property is free to the listing forms, and fix English feature names in the comparison (ADR-0222)
