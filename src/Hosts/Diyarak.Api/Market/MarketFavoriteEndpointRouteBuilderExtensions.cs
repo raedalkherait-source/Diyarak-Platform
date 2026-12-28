@@ -15,6 +15,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
 
         endpoints.MapGet(FavoritesPath, ListAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings").WithName("ListFavorites");
         endpoints.MapGet($"{FavoritesPath}/ended", ListEndedAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings that were sold or rented in the last 90 days").WithName("ListEndedFavorites");
+        endpoints.MapGet($"{FavoritesPath}/news", ListNewsAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("List favorite listings whose price changed, and those that were sold or rented in the last 30 days").WithName("ListFavoriteNews");
         endpoints.MapGet($"{FavoritesPath}/{{listingId}}", GetStatusAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Check if a listing is favorited").WithName("GetFavoriteStatus");
         endpoints.MapPut($"{FavoritesPath}/{{listingId}}", AddAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Add a listing to favorites").WithName("AddFavorite");
         endpoints.MapDelete($"{FavoritesPath}/{{listingId}}", RemoveAsync).RequireMappedUserManagement().WithTags("Favorites").WithSummary("Remove a listing from favorites").WithName("RemoveFavorite");
@@ -56,7 +57,7 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
     private static PublicMarketListingEndpointRouteBuilderExtensions.PublicMarketListingResponse ToResponse(PublishedListingProjection item) =>
         PublicMarketListingEndpointRouteBuilderExtensions.ToResponse(item) with
         {
-            SavedPrice = item.SavedPrice is { } saved && !saved.Equals(item.Listing.Price)
+            SavedPrice = item.SavedPrice is { } saved && !saved.AsksTheSameAs(item.Listing.Price)
                 ? PublicMarketListingEndpointRouteBuilderExtensions.ToPriceResponse(saved)
                 : null,
         };
@@ -75,7 +76,29 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
         httpContext.Response.Headers.CacheControl = "no-store";
 
         return Results.Ok(new EndedFavoritesResponse(
-            [.. result.Value.Select(favorite => new EndedFavoriteResponse(favorite.ListingId, favorite.Headline, favorite.Reason.ToString(), favorite.SavedAt))]));
+            [.. result.Value.Select(ToEndedResponse)]));
+    }
+
+    private static EndedFavoriteResponse ToEndedResponse(EndedFavorite favorite) =>
+        new(favorite.ListingId, favorite.Headline, favorite.Reason.ToString(), favorite.SavedAt);
+
+    internal static async Task<IResult> ListNewsAsync(
+        IAuthenticatedActorAccessor actorAccessor,
+        ListFavoriteNewsUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        FavoriteNews news = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), cancellationToken);
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        return Results.Ok(new FavoriteNewsResponse(
+            [.. news.PriceChanges.Select(change => new FavoritePriceChangeResponse(
+                change.ListingId,
+                change.Headline,
+                PublicMarketListingEndpointRouteBuilderExtensions.ToPriceResponse(change.SavedPrice),
+                PublicMarketListingEndpointRouteBuilderExtensions.ToPriceResponse(change.Price)))],
+            [.. news.Ended.Select(ToEndedResponse)]));
     }
 
     internal static async Task<IResult> GetStatusAsync(
@@ -143,6 +166,14 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
 
 
     internal sealed record FavoriteStatusResponse(Guid ListingId, bool IsFavorite);
+
+    internal sealed record FavoriteNewsResponse(FavoritePriceChangeResponse[] PriceChanges, EndedFavoriteResponse[] Ended);
+
+    internal sealed record FavoritePriceChangeResponse(
+        Guid ListingId,
+        string Headline,
+        PublicMarketListingEndpointRouteBuilderExtensions.PublicMarketListingPriceResponse SavedPrice,
+        PublicMarketListingEndpointRouteBuilderExtensions.PublicMarketListingPriceResponse Price);
 
     internal sealed record EndedFavoritesResponse(EndedFavoriteResponse[] Items);
 

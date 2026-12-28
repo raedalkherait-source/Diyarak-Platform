@@ -136,6 +136,9 @@ public sealed class ListingStatisticsUseCaseTests
 
     private sealed class Favorites(int count) : IListingFavoriteStore
     {
+        public Task<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>> ListPriceChangesAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>>([]);
+
         public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
         public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) => Task.CompletedTask;

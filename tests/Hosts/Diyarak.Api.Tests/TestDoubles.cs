@@ -350,6 +350,9 @@ internal sealed class EmptyReviewReportRepository : IReviewReportRepository
 
 internal sealed class NullFavoriteStore : IListingFavoriteStore
 {
+    public Task<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>> ListPriceChangesAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>>([]);
+
     public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 

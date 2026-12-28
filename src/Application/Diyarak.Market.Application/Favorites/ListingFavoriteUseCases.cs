@@ -56,7 +56,19 @@ public interface IListingFavoriteStore
         DateTimeOffset closedAfter,
         int take,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Saved published Listings that ask another price than when they were saved, most recently saved first.</summary>
+    public Task<IReadOnlyList<FavoritePriceChange>> ListPriceChangesAsync(
+        Guid userId,
+        int take,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>A saved Listing whose price is another one now (ADR-0258).</summary>
+public sealed record FavoritePriceChange(Guid ListingId, string Headline, ListingPrice SavedPrice, ListingPrice Price);
+
+/// <summary>What the bell on the account page tells about saved Listings (ADR-0258).</summary>
+public sealed record FavoriteNews(IReadOnlyList<FavoritePriceChange> PriceChanges, IReadOnlyList<EndedFavorite> Ended);
 
 /// <summary>A saved Listing that was sold or rented. Its title is what the user knows it by.</summary>
 public sealed record EndedFavorite(
@@ -226,4 +238,18 @@ public sealed class ListEndedFavoritesUseCase(
             ListingFavoriteErrors.MaximumFavorites,
             cancellationToken));
     }
+}
+
+/// <summary>Changed prices, and what was sold or rented in the last 30 days, at most ten of each (ADR-0258).</summary>
+public sealed class ListFavoriteNewsUseCase(
+    IListingFavoriteStore favorites,
+    TimeProvider timeProvider)
+{
+    public const int Days = 30;
+    public const int MaximumOfEach = 10;
+
+    public async Task<FavoriteNews> ExecuteAsync(Guid actorUserId, CancellationToken cancellationToken = default) =>
+        new(
+            await favorites.ListPriceChangesAsync(actorUserId, MaximumOfEach, cancellationToken),
+            await favorites.ListEndedAsync(actorUserId, timeProvider.GetUtcNow().AddDays(-Days), MaximumOfEach, cancellationToken));
 }
