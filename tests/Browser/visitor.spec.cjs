@@ -464,10 +464,10 @@ test("the estimator opens with the property of the listing", async ({ page }) =>
 });
 
 test("an estimate comes from the district when three listings there are known", async ({ page }) => {
-  test.setTimeout(80_000);
+  test.setTimeout(180_000);
   await signIn(page);
   let id;
-  // No other test uses this governorate, whose prices are kept for a minute.
+  // No other test has listings in this governorate.
   for (const [district, price] of [["خان أرنبة", "50000"], ["خان ارنبه", "60000"], ["خان أرنبة", "90000"]]) {
     await openNewListing(page);
     await fillListing(page, `شقة في خان أرنبة بسعر ${price}`, price);
@@ -481,8 +481,11 @@ test("an estimate comes from the district when three listings there are known", 
     await page.getByRole("button", { name: "نشر الإعلان" }).click();
     await expect(page.locator(".status-published")).toBeVisible();
   }
-  await page.goto(`/listings/${id}`);
-  await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $");
+  // A page of another test may have asked for its prices before: they are kept for a minute, and half of one more.
+  await expect(async () => {
+    await page.goto(`/listings/${id}`);
+    await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $", { timeout: 2000 });
+  }).toPass({ timeout: 100_000, intervals: [3000] });
   await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في القنيطرة" }).click();
   const district = page.getByLabel("الحي أو المدينة");
   await expect(district).toHaveValue("خان أرنبة");
