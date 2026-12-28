@@ -26,7 +26,7 @@ import { chosenPlace, firstValue, pageHref, parseBbox, savedSearchHref, savedSea
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
-import { describeSearch } from "@/lib/widerSearch";
+import { describeSearch, describeWholeSearch, searchConditions } from "@/lib/widerSearch";
 import { isRent } from "@/lib/listingForm";
 
 type Props = { searchParams: Promise<RawSearchParams> };
@@ -62,9 +62,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   const value = (key: string) => firstValue(params[key]);
   const ignored = unreadNumbers(params);
-  const activeFilters = [...new Set([...query.keys()])].filter(
-    (key) => !["page", "pageSize", "priceCurrency", "livingAreaUnit", "sort"].includes(key),
-  ).length;
+  const conditions = searchConditions(params);
 
   const orderNote = priceOrderNote(params);
 
@@ -82,9 +80,10 @@ export default async function SearchPage({ searchParams }: Props) {
         <span>›</span>
         <span>البحث</span>
       </nav>
-      {activeFilters > 0 && <SearchRecorder query={searchQuery} label={describeSearch(params)} />}
-      <FiltersDisclosure activeCount={activeFilters}>
-      <form className="filters" action="/search" method="get" aria-label="تصفية النتائج">
+      {conditions.length > 0 && <SearchRecorder query={searchQuery} label={describeWholeSearch(params)} />}
+      <FiltersDisclosure activeCount={conditions.length}>
+      {/* A condition taken back below also leaves the form, which keeps what was typed otherwise. */}
+      <form key={searchQuery} className="filters" action="/search" method="get" aria-label="تصفية النتائج">
         <h2>تصفية النتائج</h2>
         <label className="field">
           نوع العرض
@@ -231,6 +230,18 @@ export default async function SearchPage({ searchParams }: Props) {
             returnTo={savedSearchHref(savedSearchQuery(params))}
           />
         </div>
+
+        {result && result.items.length > 0 && conditions.length > 0 ? (
+          <ul className="search-conditions" role="list" aria-label="شروط البحث">
+            {conditions.map(({ text, href }) => (
+              <li key={text}>
+                <Link className="chip" href={href} rel="nofollow" prefetch={false} aria-label={`أزل الشرط: ${text}`}>
+                  {text} <span aria-hidden="true">×</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         {ignored.length > 0 ? (
           <p className="form-error" role="alert">لم نستطع قراءة: {ignored.join("، ")}. اكتبها بالأرقام، مثل 50000.</p>

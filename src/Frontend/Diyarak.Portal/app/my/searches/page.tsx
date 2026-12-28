@@ -5,6 +5,7 @@ import { deleteSavedSearch, openSavedSearch, setSavedSearchAlerts } from "@/app/
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
 import { savedSearchHref } from "@/lib/search";
+import { asParams, conditionsBesideName } from "@/lib/widerSearch";
 
 export const metadata: Metadata = { title: "عمليات البحث المحفوظة", robots: { index: false } };
 
@@ -53,10 +54,12 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
         <ul className="saved-searches" role="list">
           {items.map((search) => {
             const href = savedSearchHref(search.query);
+            const conditions = conditionsBesideName(asParams(new URLSearchParams(search.query)));
             return (
               <li key={search.searchId} className="panel saved-search">
                 <div>
                   <h2>{search.name}</h2>
+                  {conditions.length > 0 ? <p>{conditions.join(" · ")}</p> : null}
                   <p className="notice">آخر زيارة: <time dateTime={search.lastSeenAt}>{dateFormat.format(new Date(search.lastSeenAt))}</time></p>
                 </div>
                 {search.newListingCount > 0 ? (
