@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add `deploy/check-live.sh`, which visits the site after the first start and says what is wrong and where to look (ADR-0250)
 - Add place, area and a hint about prices that are far off to the list of one's listings, before drafts are published together (ADR-0249)
 - Fix forms that waited without end when a request stood still: they give up after 90 seconds and can be sent again (ADR-0248)
 - Add a page for moderators with published listings whose price is far from comparable ones, and the price comparison on their review page (ADR-0247)
