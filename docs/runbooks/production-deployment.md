@@ -174,31 +174,16 @@ bash deploy/check-live.sh diyarak.app api.diyarak.app
 
 ## 4. نشر تحديث
 
-خذ نسخة احتياطية أولاً، قبل `git pull`. إن انتهى الأمر بخطأ فلا تكمل التحديث:
-
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup sh /scripts/backup.sh once
+bash deploy/update.sh
 ```
 
-```bash
-git pull
-```
+يأخذ هذا الأمر نسخة احتياطية، ثم ينزّل الإصدار الجديد وأحدث إصلاحات PostgreSQL وCaddy و.NET وNode.js، ثم يبني المنصة ويشغّلها (ADR-0263). إن فشلت خطوة توقف وكتب السبب. لا يتغير الموقع قبل الخطوة الأخيرة. إن لم يجب الموقع بعدها كتب رقم الإصدار السابق لترجع إليه (القسم 5).
 
-ثم نزّل أحدث إصلاحات PostgreSQL وCaddy، وابنِ صور المنصة فوق أحدث إصلاحات .NET وNode.js. لا يتغير الموقع أثناء هذين
-الأمرين. إن فشل أحدهما فلا تكمل:
+**نفّذه مرة كل شهر على الأقل، حتى إن لم يصدر جديد للمنصة**، فدونه لا تصل الإصلاحات الأمنية إلى الخادم (ADR-0171). ثم افحص الموقع:
 
 ```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env pull --ignore-buildable
-```
-
-```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env build --pull
-```
-
-ثم شغّل الجديد:
-
-```bash
-docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
+bash deploy/check-live.sh
 ```
 
 خطوات التشغيل بالترتيب:
@@ -208,21 +193,9 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
 3. إن فشلت الـmigrations، لا يتغيّر الـAPI.
 4. إن نجحت، يُعاد تشغيل الـAPI ثم الواجهة.
 
-**كرّر هذا القسم مرة كل شهر على الأقل، حتى إن لم يصدر جديد للمنصة.** الأمر `up -d --build` وحده يعيد استعمال ما نزّله
-الخادم أول مرة، فلا تصل إليه الإصلاحات الأمنية (ADR-0171).
-
-بعد نجاح التحديث احذف ما بقي من بناء الإصدارات السابقة، فكل تحديث يترك منه على القرص. لا يمسّ هذا البيانات ولا
-الصور ولا النسخ الاحتياطية:
-
-```bash
-docker image prune -f
-```
-
-```bash
-docker builder prune -f --filter until=168h
-```
-
 أثناء ذلك تنتظر طلبات الزوار بضع ثوانٍ بدل أن تفشل (ADR-0152).
+
+بعد النجاح يحذف الأمر من القرص ما بقي من بناء الإصدارات السابقة. لا يمسّ هذا البيانات ولا الصور ولا النسخ الاحتياطية.
 
 إعدادات Caddy في المجلد `deploy/caddy`، ويأخذ Caddy تعديلاتها وحده بعد `git pull`. إن كان في الملف خطأ بقيت
 الإعدادات القديمة، وظهر الخطأ في السجل:
@@ -241,6 +214,12 @@ git checkout <الإصدار-السابق>
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --build
 ```
 
+حين يصدر الإصلاح، عد إلى آخر إصدار ثم حدّث كما في القسم 4:
+
+```bash
+git checkout main
+```
+
 إن كان الإصدار الجديد قد أضاف migrations غيّرت شكل البيانات، فاستعد نسخة احتياطية من قبل النشر (القسم 6). لا تعتمد على الرجوع بالكود وحده.
 
 ## 6. النسخ الاحتياطي والاستعادة
@@ -250,10 +229,16 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --
   - الصور في `media/`: مجلد كامل لكل نسخة. الصورة التي لم تتغير تُخزَّن مرة واحدة مهما تعددت النسخ (ADR-0118).
 - **انسخها دورياً إلى مكان خارج الخادم.** النسخة على الخادم نفسه لا تحميك إن تعطّل الخادم.
 
-يجمع الأمر التالي أحدث نسخة من القاعدة ومن الصور في ملف واحد. انقله بعدها إلى خارج الخادم:
+يأخذ الأمر التالي نسخة الآن، ويضع القاعدة والصور في ملف واحد، ثم يكتب لك أمر نقله إلى جهازك (ADR-0263):
 
 ```bash
-docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)" $(ls erased-accounts 2>/dev/null)' > diyarak-backup.tar
+bash deploy/save-backup.sh
+```
+
+يحتاج الملف إلى مساحة حرة بحجم الصور. إن لم تكفِ، فخذه مباشرة من جهازك دون أن يُكتب على الخادم. نفّذ هذا على جهازك:
+
+```bash
+ssh root@<عنوان-الخادم> bash Diyarak-Platform/deploy/save-backup.sh - > diyarak-backup.tar
 ```
 
 عرض النسخ الموجودة:
