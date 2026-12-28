@@ -590,7 +590,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .notification-item a, .notification-item > div { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; }
 .notification-item strong { font-size: 0.85rem; }
 .notification-item span { font-size: 0.8rem; color: var(--muted); }
-.notification-item.read { opacity: 0.6; }
+.notification-item.read strong { font-weight: 400; }
 
 /* Settings */
 .settings-section { margin-top: 16px; margin-bottom: 16px; padding: 16px; }
@@ -769,6 +769,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bulk-actions { margin-top: 16px; }
 @media (max-width: 640px) {
   .my-title { flex-wrap: wrap; }
+  /* The bell is at the left edge there, and its list opens towards the middle (ADR-0257). */
+  [dir="rtl"] .my-title .notification-dropdown { left: 0; right: auto; width: 300px; max-width: calc(100vw - 32px); }
   .my-title .toolbar { flex-basis: 100%; flex-wrap: wrap; }
   .my-title .toolbar .button { display: inline-flex; align-items: center; padding: 6px 12px; min-height: 44px; font-size: 0.9rem; }
 }

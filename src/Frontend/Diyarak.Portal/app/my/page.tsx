@@ -11,9 +11,10 @@ import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
 import { farOffPriceText, loadPriceReports } from "@/lib/nearbyPrices";
+import { notificationsFrom, type ReviewNews, type SearchNews } from "@/lib/notifications";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { MoreMenu } from "@/components/MoreMenu";
-import { NotificationBell, type Notification } from "@/components/NotificationCenter";
+import { NotificationBell } from "@/components/NotificationCenter";
 
 export const metadata: Metadata = { title: "إعلاناتي", robots: { index: false } };
 
@@ -33,11 +34,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const notice = firstValue(params.notice);
   const view = parseMyListingsView(params);
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
-  const [result, totals, quotaResult, savedSearches, moderation, review] = await Promise.all([
+  const [result, totals, quotaResult, savedSearches, reviewNews, moderation, review] = await Promise.all([
     managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
     managementFetch<QuotaInfo>("/api/market/quota"),
-    managementFetch<{ items: Array<{ savedSearchId: string; name: string; newCount: number }> }>("/api/market/saved-searches"),
+    managementFetch<{ items: SearchNews[] }>("/api/market/saved-searches"),
+    managementFetch<ReviewNews>("/api/market/reviews/news"),
     // 204 for moderators, 403 for everyone else.
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication"),
@@ -67,21 +69,10 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const priceReports = await loadPriceReports(priced);
   const farOff = new Map(priced.map((listing) => [listing.listingId, farOffPriceText(listing, priceReports)] as const).filter(([, text]) => text));
   const farOffDrafts = priced.filter(({ listingId, status }) => status === "Draft" && farOff.has(listingId)).length;
-  const notifications: Notification[] = [];
-  if (savedSearches.ok) {
-    for (const s of savedSearches.value.items) {
-      if (s.newCount > 0) {
-        notifications.push({
-          id: `ss-${s.savedSearchId}`,
-          type: "saved-search",
-          title: s.name,
-          message: `${s.newCount} إعلان جديد`,
-          href: "/my/searches",
-          time: new Date().toISOString(),
-        });
-      }
-    }
-  }
+  const notifications = notificationsFrom(
+    savedSearches.ok ? savedSearches.value.items : [],
+    reviewNews.ok ? reviewNews.value : { received: [], answers: [] },
+  );
 
   return (
     <div className="container section">

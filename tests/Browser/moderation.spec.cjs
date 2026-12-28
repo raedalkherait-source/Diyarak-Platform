@@ -82,8 +82,10 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   };
   // Nobody reports what they wrote themselves (ADR-0255).
   await expect(visitor.locator(".review-card .report")).toHaveCount(0);
-  // The contractor answers it (ADR-0256).
-  await page.getByRole("link", { name: "اقرأ تقييماتك ورُدّ عليها" }).click();
+  // The bell tells the contractor, who answers it (ADR-0256, ADR-0257).
+  await page.goto("/my");
+  await page.getByRole("button", { name: "الإشعارات (1 جديدة)" }).click();
+  await page.getByRole("link", { name: `تقييم جديد: 4 من 5 عن مقاول ${digits}` }).click();
   await page.waitForURL("**#reviews");
   await expect(page.locator(".review-card")).toContainText(`تعليق ${digits}`);
   await page.getByText("ردّ على هذا التقييم").click();
@@ -94,6 +96,10 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await expect(page.getByText("نُشر ردك.")).toBeVisible();
   await expect(page.locator(".review-reply")).toContainText(`رد ${digits}`);
   await expect(answer.locator("[name=reply]")).toBeHidden();
+  await visitor.goto("/my");
+  await visitor.getByRole("button", { name: "الإشعارات (1 جديدة)" }).click();
+  await visitor.getByRole("link", { name: `رد على تقييمك من مقاول ${digits}` }).click();
+  await expect(visitor.locator(".review-reply")).toContainText(`رد ${digits}`);
   const reader = await (await browser.newContext()).newPage();
   await reader.goto(contractor);
   await expect(reader.locator(".review-reply")).toContainText(`رد ${digits}`);

@@ -2,15 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-
-export interface Notification {
-  id: string;
-  type: "saved-search" | "payment" | "info";
-  title: string;
-  message: string;
-  href?: string;
-  time: string;
-}
+import type { Notification } from "@/lib/notifications";
 
 const STORAGE_KEY = "diyarak_notifications_read";
 
@@ -38,9 +30,10 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
   const ref = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
 
+  // Also when the list closes: what is new stays marked while somebody reads it.
   useEffect(() => {
-    setReadIds(getReadIds());
-  }, []);
+    if (!open) setReadIds(getReadIds());
+  }, [open]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -69,7 +62,6 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
     setOpen(!open);
     if (!open && unread > 0) {
       markAllRead(notifications.map((n) => n.id));
-      setReadIds(getReadIds());
     }
   }
 
@@ -88,17 +80,10 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
             <ul className="notification-list" role="list">
               {notifications.map((n) => (
                 <li key={n.id} className={readIds.has(n.id) ? "notification-item read" : "notification-item"}>
-                  {n.href ? (
-                    <Link href={n.href} onClick={() => setOpen(false)}>
-                      <strong>{n.title}</strong>
-                      <span>{n.message}</span>
-                    </Link>
-                  ) : (
-                    <div>
-                      <strong>{n.title}</strong>
-                      <span>{n.message}</span>
-                    </div>
-                  )}
+                  <Link href={n.href} onClick={() => setOpen(false)}>
+                    <strong>{n.title}</strong>
+                    <span>{n.message}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
