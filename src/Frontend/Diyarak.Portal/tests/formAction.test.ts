@@ -15,6 +15,7 @@ describe("the action of a form", () => {
 
   it("answers with a message when the connection is lost or the site has changed", async () => {
     expect((await answerOrFailure(throws(new TypeError("Failed to fetch")), failed)).message).toContain("انقطع الاتصال");
+    expect((await answerOrFailure(throws(new DOMException("Aborted", "AbortError")), failed)).message).toContain("طال الانتظار");
     expect((await answerOrFailure(throws(new UnrecognizedActionError("gone")), failed)).message).toContain("حدّث الصفحة");
   });
 
