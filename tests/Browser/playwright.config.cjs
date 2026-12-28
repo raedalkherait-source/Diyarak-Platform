@@ -80,6 +80,7 @@ module.exports = defineConfig({
         // All tests come from one address.
         RateLimiting__PermitLimit: "100000",
         RateLimiting__Otp__PermitLimit: "1000",
+        RateLimiting__OtpVerify__PermitLimit: "1000",
       },
     },
     {

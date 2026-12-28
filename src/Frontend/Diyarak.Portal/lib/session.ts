@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { accountDeletedCookie } from "./accountDeleted";
 import { accessCookie, cookieOptions, refreshCookie, tokenExpiryMs, type SessionTokens } from "./sessionCookies";
 
 export const sessionCookie = accessCookie;
@@ -23,8 +24,10 @@ export async function setSessionTokens(tokens: SessionTokens): Promise<void> {
     jar.set(refreshCookie, tokens.refreshToken, cookieOptions(new Date(tokens.refreshTokenExpiresAt)));
 }
 
-export async function clearSession(): Promise<void> {
+/** After a deletion the page that follows also erases what the browser keeps (ADR-0261). */
+export async function clearSession(accountDeleted = false): Promise<void> {
   const jar = await cookies();
   jar.delete(accessCookie);
   jar.delete(refreshCookie);
+  if (accountDeleted) jar.set(accountDeletedCookie, "1", { path: "/", maxAge: 300, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
 }

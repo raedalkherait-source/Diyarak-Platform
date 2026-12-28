@@ -53,7 +53,8 @@ describe("account data export route", () => {
     expect(await response.text()).toBe('{"userId":"u"}');
     expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="diyarak-data-2026-12-21.json"');
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    // Safari shows what is called JSON (ADR-0261).
+    expect(response.headers.get("Content-Type")).toBe("application/octet-stream");
   });
 
   it.each([401, 403])("sends an expired session (%i) back to sign in", async (status) => {

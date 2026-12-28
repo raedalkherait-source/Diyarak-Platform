@@ -1,3 +1,4 @@
+import { ForgetDevice } from "@/components/ForgetDevice";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LoginForm } from "@/components/LoginForm";
@@ -17,7 +18,7 @@ export default async function LoginPage({ searchParams }: Props) {
     <div className="container section">
       {params.expired ? <p className="notice center" role="alert">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}
       {params.signedOut === "all" ? <p className="success center" role="status">تم تسجيل خروجك من جميع الأجهزة.</p> : null}
-      {params.accountDeleted ? <p className="success center" role="status">حُذف حسابك وبياناتك نهائياً.</p> : null}
+      {params.accountDeleted ? <><ForgetDevice /><p className="success center" role="status">حُذف حسابك وبياناتك نهائياً.</p></> : null}
       <LoginForm next={safeNextPath(params.next)} codeSentTo={codeSentTo} />
     </div>
   );
