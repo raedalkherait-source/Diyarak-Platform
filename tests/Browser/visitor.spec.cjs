@@ -574,6 +574,7 @@ test("a home is looked for in Damascus and its countryside at once", async ({ pa
   await expect(page.locator("article.card")).toHaveCount(3);
   await page.locator(".filters-disclosure > summary").click();
   await page.locator("form.filters [name=governorate]").selectOption({ label: "دمشق وريفها" });
+  await page.fill("[name=priceMax]", "60000");
   await page.getByRole("button", { name: "تطبيق" }).click();
   await page.waitForURL("**governorate=DamascusAndRif**");
   await expect(page.locator("h1")).toContainText("دمشق وريفها");
@@ -585,10 +586,21 @@ test("a home is looked for in Damascus and its countryside at once", async ({ pa
   await expect(page.getByText(/تم حفظ|حُفظ|محفوظ/).first()).toBeVisible();
   await page.goto("/my/searches");
   await expect(page.getByRole("heading", { name: /دمشق وريفها/ })).toBeVisible();
+  await expect(page.locator(".saved-search")).toContainText("السعر: حتى 60,000 $");
   await page.getByRole("button", { name: "عرض النتائج" }).click();
   await page.waitForURL("**governorate=DamascusAndRif**");
   await expect(page.locator("form.filters [name=governorate]")).toHaveValue("DamascusAndRif");
   await expect(page.locator("article.card")).toHaveCount(2);
+
+  // Each condition above the results can be taken back alone (ADR-0244).
+  const conditions = page.getByRole("list", { name: "شروط البحث" });
+  await expect(conditions.getByRole("link")).toHaveCount(3);
+  await conditions.getByRole("link", { name: "أزل الشرط: المحافظة: دمشق وريفها" }).click();
+  await page.waitForURL((url) => !url.searchParams.has("governorate") && url.searchParams.get("priceMax") === "60000");
+  await expect(page.locator("article.card")).toHaveCount(3);
+  await expect(conditions.getByRole("link")).toHaveCount(2);
+  // The form shows the search that is open, not the one before.
+  await expect(page.locator("form.filters [name=governorate]")).toHaveValue("");
 });
 
 test("a price says that it is negotiable", async ({ page }) => {

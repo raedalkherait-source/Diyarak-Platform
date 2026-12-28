@@ -21,6 +21,8 @@ export function describeSearch(params: RawSearchParams): string {
 interface Condition {
   /** The search parameters that make it up. */
   keys: string[];
+  /** The one of them without which it says nothing. */
+  needs?: string;
   text: (query: URLSearchParams) => string;
 }
 
@@ -30,6 +32,8 @@ const named = (key: string, name: string, labels?: Record<string, string>): Cond
 });
 
 const between = (min: string | null, max: string | null) => [min && `من ${min}`, max && (min ? `إلى ${max}` : `حتى ${max}`)].filter(Boolean).join(" ");
+
+const activeConditions = (query: URLSearchParams) => conditions.filter(({ keys, needs }) => (needs ? [needs] : keys).some((key) => query.has(key)));
 
 /** The conditions of a search, those that matter least to most people first. */
 const conditions: Condition[] = [
@@ -69,9 +73,50 @@ const conditions: Condition[] = [
   named("city", "المدينة"),
   { keys: ["governorate"], text: (query) => `المحافظة: ${placeText(query)}` },
   named("commercialSubtype", "النوع التجاري", commercialSubtypeLabels),
-  { ...named("propertyCategory", "نوع العقار", categoryLabels), keys: ["propertyCategory", "commercialSubtype"] },
+  { ...named("propertyCategory", "نوع العقار", categoryLabels), keys: ["propertyCategory", "commercialSubtype"], needs: "propertyCategory" },
   named("transactionIntent", "نوع العرض", transactionIntentLabels),
 ];
+
+export interface SearchCondition {
+  text: string;
+  /** The same search without this condition. */
+  href: string;
+}
+
+/** Everything that narrows a search, the most important first, each with a way to take it back (ADR-0244). */
+export function searchConditions(params: RawSearchParams): SearchCondition[] {
+  const query = new URLSearchParams(savedSearchQuery(params));
+  return activeConditions(query)
+    .reverse()
+    .flatMap(({ keys, text }) => {
+      const left = new URLSearchParams(query);
+      for (const key of keys) left.delete(key);
+      if (keys[0] !== "propertyFeature") return [{ text: text(query), href: savedSearchHref(left.toString()) }];
+      // Each feature was ticked on its own, so it goes on its own.
+      const features = query.getAll("propertyFeature");
+      return features.map((feature) => {
+        const others = new URLSearchParams(left);
+        for (const other of features) if (other !== feature) others.append("propertyFeature", other);
+        return { text: label(featureLabels, feature) || feature, href: savedSearchHref(others.toString()) };
+      });
+    });
+}
+
+/** The conditions that describeSearch leaves out, such as the price: two searches can differ in nothing else. */
+export function conditionsBesideName(params: RawSearchParams): string[] {
+  const query = new URLSearchParams(savedSearchQuery(params));
+  const named = ["q", "propertyFeature", "transactionIntent", "propertyCategory", "commercialSubtype"];
+  named.push(query.has("bbox") ? "bbox" : query.has("district") ? "district" : "governorate");
+  return activeConditions(query)
+    .filter(({ keys }) => !named.includes(keys[0]!))
+    .reverse()
+    .map(({ text }) => text(query));
+}
+
+/** A search in one line, for a list of searches. */
+export function describeWholeSearch(params: RawSearchParams): string {
+  return [describeSearch(params), ...conditionsBesideName(params)].join("، ");
+}
 
 /** Each empty search asks the API at most this often, plus three times when none of them helps. */
 const maximumConditionsTried = 8;
@@ -95,7 +140,7 @@ export interface WiderSearches {
  */
 export async function widerSearches(params: RawSearchParams, search: (query: URLSearchParams) => Promise<PublicListingPage | null>): Promise<WiderSearches> {
   const query = new URLSearchParams(savedSearchQuery(params));
-  const active = conditions.filter(({ keys }) => keys.some((key) => query.has(key)));
+  const active = activeConditions(query);
 
   const attempt = async (left: URLSearchParams, text: string): Promise<WiderSearch | null> => {
     const result = await search(toApiQuery(asParams(left))).catch(() => null);
@@ -124,6 +169,6 @@ export async function widerSearches(params: RawSearchParams, search: (query: URL
   return { without, simpler: null };
 }
 
-function asParams(query: URLSearchParams): RawSearchParams {
+export function asParams(query: URLSearchParams): RawSearchParams {
   return Object.fromEntries([...new Set(query.keys())].map((key) => [key, query.getAll(key)]));
 }
