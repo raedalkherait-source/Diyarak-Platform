@@ -10,8 +10,9 @@ const listing = (n) => ({
   property: {
     category: "Apartment", location: { city: "دمشق", governorate: "Damascus", district: "المزة" }, livingArea: { value: 120, unit: "SquareMeter" },
     totalRooms: 4, bedroomCount: 2, bathroomCount: 1, floorNumber: -1, buildingFloorCount: 5, legalTitleType: "GreenTitleDeed",
-    finishingLevel: "SuperDeluxe", features: ["Elevator", "Balcony"], constructionYear: 2010, parkingSpaceCount: null,
+    finishingLevel: "SuperDeluxe", features: ["Elevator", "BalconyOrTerrace"], constructionYear: 2010, parkingSpaceCount: null,
   },
+  availableFromDate: "2026-01-01",
   photos: [],
 });
 
@@ -32,6 +33,10 @@ test("a phone shows two listings beside each other, and keeps the names of the r
   await page.keyboard.press("Enter");
   await expect(wrapper.locator(".price-converted")).toHaveText(["≈ 7,670,000 ل.س جديدة", "≈ 15,340,000 ل.س جديدة"]);
   expect(await wrapper.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+  // The features were shown in English until ADR-0222.
+  await expect(wrapper.getByRole("row", { name: "المزايا" }).getByRole("cell").first()).toHaveText("مصعد، شرفة / تراس");
+  await expect(wrapper.getByRole("row", { name: "متاح من" }).getByRole("cell").first()).toHaveText("الآن");
 
   await compare(4);
   // One line, also on the narrowest phones.

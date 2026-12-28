@@ -2,11 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { availableFromText } from "@/lib/availability";
 import { ConvertedPrice, ExchangeRateButton } from "@/components/ExchangeRate";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
 import { formatFloor, formatPrice } from "@/lib/format";
-import { label } from "@/lib/labels";
+import {
+  categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels,
+} from "@/lib/labels";
 
 interface ListingDetail {
   listingId: string;
@@ -28,23 +31,12 @@ interface ListingDetail {
     constructionYear: number | null;
     parkingSpaceCount: number | null;
   };
+  availableFromDate: string | null;
   photos: Array<{ photoId: string; url: string }>;
 }
 
 const labels: Record<string, string> = {
-  Sell: "للبيع", Rent: "للإيجار", RentForLimitedPeriod: "إيجار مؤقت",
-  Apartment: "شقة", House: "بيت", Plot: "أرض", InvestmentProperty: "عقار استثماري",
-  CommercialProperty: "عقار تجاري", GarageOrParkingSpace: "كراج / موقف",
-  GreenTitleDeed: "طابو أخضر", AgriculturalTitleDeed: "طابو زراعي",
-  TitleDeedShares: "طابو أسهم", CourtRuling: "حكم محكمة",
-  NotarizedPowerOfAttorney: "وكالة كاتب عدل", HousingCooperativeAllocation: "جمعية سكنية",
-  KeyMoneyTenancy: "فروغ",
-  Unfinished: "على العظم", PartiallyFinished: "إكساء جزئي",
-  Standard: "إكساء عادي", Deluxe: "ديلوكس", SuperDeluxe: "سوبر ديلوكس",
-  Damascus: "دمشق", RifDimashq: "ريف دمشق", Aleppo: "حلب", Homs: "حمص",
-  Hama: "حماة", Latakia: "اللاذقية", Tartus: "طرطوس", Idlib: "إدلب",
-  Daraa: "درعا", AsSuwayda: "السويداء", Quneitra: "القنيطرة",
-  DeirEzZor: "دير الزور", Raqqa: "الرقة", AlHasakah: "الحسكة",
+  ...transactionIntentLabels, ...categoryLabels, ...legalTitleLabels, ...finishingLevelLabels, ...governorateLabels, ...featureLabels,
 };
 
 const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
@@ -101,6 +93,7 @@ export default function ComparePage() {
     { label: "الإكساء", values: (li) => l(li.property.finishingLevel) || "—" },
     { label: "سنة البناء", values: (li) => li.property.constructionYear !== null ? String(li.property.constructionYear) : "—" },
     { label: "مواقف", values: (li) => li.property.parkingSpaceCount !== null ? String(li.property.parkingSpaceCount) : "—" },
+    { label: "متاح من", values: (li) => availableFromText(li.availableFromDate, new Date()) || "—" },
     { label: "المزايا", values: (li) => li.property.features.length > 0 ? li.property.features.map((f) => l(f) || f).join("، ") : "—" },
   ];
 

@@ -74,18 +74,21 @@ test("a search that finds nothing leads to what is there", async ({ page }) => {
   await expect(page.locator(".results-count")).toBeVisible();
 });
 
-test("the features, the year and the parking spaces of a property are typed, shown and searched for", async ({ page }) => {
+test("the features, the year, the parking spaces and the free day of a property are typed, shown and searched for", async ({ page }) => {
   await signIn(page);
   await openNewListing(page);
   const headline = `بئر وحارس ${Date.now()}`;
   await fillListing(page, headline);
   await page.fill("[name=constructionYear]", "٢٠١٥");
   await page.fill("[name=parkingSpaceCount]", "2");
+  const year = new Date().getUTCFullYear() + 1;
+  await page.fill("[name=availableFromDate]", `${year}-03-01`);
   await page.getByLabel("بئر", { exact: true }).check();
   await page.getByLabel("حارس", { exact: true }).check();
   await save(page);
   await page.waitForURL("**/my/listings/*");
   await expect(page.locator("[name=constructionYear]")).toHaveValue("2015");
+  await expect(page.locator("[name=availableFromDate]")).toHaveValue(`${year}-03-01`);
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.locator(".status-published")).toBeVisible();
 
@@ -102,6 +105,7 @@ test("the features, the year and the parking spaces of a property are typed, sho
   await expect(page.locator("h1")).toHaveText(headline);
   await expect(page.getByText("سنة البناء")).toBeVisible();
   await expect(page.getByText("2015", { exact: true })).toBeVisible();
+  await expect(page.getByText(new RegExp(`^1 \\S+ ${year}$`))).toBeVisible();
 
   // The search history of the start page leads back to the same results, with both features.
   await page.goto("/");

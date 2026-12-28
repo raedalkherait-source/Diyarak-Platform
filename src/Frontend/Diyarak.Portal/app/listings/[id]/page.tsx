@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { availableFromText } from "@/lib/availability";
 import { notFound } from "next/navigation";
 import { ContactButton } from "@/components/ContactButton";
 import { EndedListing } from "@/components/EndedListing";
@@ -111,7 +112,7 @@ export default async function ListingPage({ params }: Props) {
     ["الإكساء", label(finishingLevelLabels, property.finishingLevel)],
     ["سنة البناء", property.constructionYear !== null ? String(property.constructionYear) : ""],
     ["مواقف السيارات", property.parkingSpaceCount !== null ? formatNumber(property.parkingSpaceCount) : ""],
-    ["متاح من", listing.availableFromDate ?? ""],
+    ["متاح من", availableFromText(listing.availableFromDate, new Date())],
   ].filter((fact): fact is [string, string] => Boolean(fact[1]));
 
   return (
