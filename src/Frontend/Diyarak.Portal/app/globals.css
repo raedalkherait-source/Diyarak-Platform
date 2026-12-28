@@ -292,6 +292,7 @@ img { max-width: 100%; display: block; }
 .panel h2 { margin: 0 0 12px; font-size: 1.1rem; }
 .detail h1 { font-size: clamp(1.3rem, 3vw, 1.8rem); margin: 16px 0 4px; line-height: 1.4; overflow-wrap: anywhere; }
 .facts-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+.form-error + .facts-table { margin-top: 12px; }
 .facts-table div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
 .facts-table dt { color: var(--muted); font-size: 0.85rem; }
 .facts-table dd { margin: 0; font-weight: 700; }

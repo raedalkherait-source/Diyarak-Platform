@@ -12,6 +12,7 @@ import { FeaturedPaymentStatus, FeatureListingPanel, type PaymentCatalog, type P
 import { firstParams, textFor } from "@/lib/pageParams";
 import type { ListingStatistics } from "@/lib/statistics";
 import { OwnerPhotos } from "@/components/OwnerPhotos";
+import { PriceNearby } from "@/components/PriceNearby";
 import { PublishButton } from "@/components/PublishButton";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { ShareButtons } from "@/components/ShareButtons";
@@ -270,6 +271,9 @@ export default async function ManageListingPage({ params, searchParams }: Props)
 
       {/* Above all other forms: what a listing needs most, and what is left to do with a draft (ADR-0156). */}
       <OwnerPhotos id={id} items={photos.ok ? items : null} editable={editable} notice={notice} />
+
+      {/* Before publishing, when a mistyped price can still be corrected unseen. */}
+      {property?.ok ? <PriceNearby listing={value} property={property.value} /> : null}
 
       {value.status === "Draft" ? (
         <section className="panel">

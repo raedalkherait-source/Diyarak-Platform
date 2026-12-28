@@ -486,6 +486,25 @@ test("an estimate comes from the district when three listings there are known", 
     await page.goto(`/listings/${id}`);
     await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $", { timeout: 2000 });
   }).toPass({ timeout: 100_000, intervals: [3000] });
+  // Its owner sees the same, and a price that is far off is pointed out before anybody else sees it (ADR-0246).
+  await page.goto(`/my/listings/${id}`);
+  const nearby = page.locator("section.panel", { has: page.getByRole("heading", { name: "سعرك مقارنة بالإعلانات القريبة" }) });
+  await expect(nearby).toContainText("سعر المتر في إعلانك أقل من الوسيط في خان أرنبة بنحو 17%.");
+  await openNewListing(page);
+  await fillListing(page, "شقة بسعر فيه صفر زائد", "600000");
+  await page.selectOption("[name=governorate]", "Quneitra");
+  await page.fill("[name=district]", "خان أرنبة");
+  await page.fill("[name=livingArea]", "100");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await expect(nearby.locator(".form-error")).toContainText("أعلى بكثير من الوسيط في خان أرنبة");
+  await page.fill("[name=priceAmount]", "60000");
+  await page.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await page.waitForURL("**notice=updated**");
+  await expect(nearby).toContainText("قريب من الوسيط");
+  await expect(nearby.locator(".form-error")).toHaveCount(0);
+
+  await page.goto(`/listings/${id}`);
   await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في القنيطرة" }).click();
   const district = page.getByLabel("الحي أو المدينة");
   await expect(district).toHaveValue("خان أرنبة");
