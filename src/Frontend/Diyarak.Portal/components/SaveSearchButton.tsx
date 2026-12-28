@@ -19,18 +19,25 @@ interface Props {
  * back (ADR-0251). Whoever saved it can ask for messages at once.
  */
 export function SaveSearchButton({ query, name, signedIn, returnTo }: Props) {
+  const asked = `search:${query}`;
   const [state, action, pending] = useFormAction<SaveSearchState>(
-    (previous) => saveSearch(query, name, previous),
+    async (previous) => {
+      // When the session has ended, this leads to the sign-in page and there is no answer: saved after it then.
+      rememberForSignIn(asked);
+      const answer = (await saveSearch(query, name, previous)) as SaveSearchState | undefined;
+      if (answer) takeAfterSignIn(asked);
+      return answer ?? previous;
+    },
     (message) => ({ status: "error", message }),
   );
 
   useEffect(() => {
-    if (signedIn && takeAfterSignIn(`search:${query}`)) startTransition(() => action(new FormData()));
+    if (signedIn && takeAfterSignIn(asked)) startTransition(() => action(new FormData()));
   }, [signedIn, query]);
 
   if (!signedIn)
     return (
-      <Link className="button secondary save-search" href={`/login?next=${encodeURIComponent(returnTo)}`} onClick={() => rememberForSignIn(`search:${query}`)}>
+      <Link className="button secondary save-search" href={`/login?next=${encodeURIComponent(returnTo)}`} onClick={() => rememberForSignIn(asked)}>
         🔔 احفظ هذا البحث
       </Link>
     );

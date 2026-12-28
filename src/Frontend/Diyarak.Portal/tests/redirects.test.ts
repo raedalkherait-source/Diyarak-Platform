@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath } from "@/lib/redirects";
+import { safeNextPath, signInHref } from "@/lib/redirects";
 
 describe("safeNextPath", () => {
   it("accepts valid relative path", () => {
@@ -41,4 +41,11 @@ describe("safeNextPath", () => {
   it("accepts path with query string", () => {
     expect(safeNextPath("/search?q=test")).toBe("/search?q=test");
   });
+});
+
+it("a link to the sign-in page leads back to its page, but not to the start page (ADR-0252)", () => {
+  expect(signInHref("/listings/1", "")).toBe("/login?next=%2Flistings%2F1");
+  expect(signInHref("/search", "q=a&governorate=Aleppo")).toBe("/login?next=%2Fsearch%3Fq%3Da%26governorate%3DAleppo");
+  expect(signInHref("/", "")).toBe("/login");
+  expect(signInHref("/login", "next=/my")).toBe("/login");
 });

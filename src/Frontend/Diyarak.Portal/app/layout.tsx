@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { AddListingLink } from "@/components/AddListing";
+import { SignInLink } from "@/components/SignInLink";
 import { NavLink } from "@/components/NavLink";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -83,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link className="button header-cta desktop-only" href="/my">إعلاناتي</Link>
             ) : (
               <div className="header-account desktop-only">
-                <Link href="/login">تسجيل الدخول</Link>
+                <SignInLink />
                 <AddListingLink className="button header-cta" />
               </div>
             )}

@@ -63,7 +63,7 @@ describe("account data export route", () => {
     const response = await GET(request);
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("Location")).toBe("/login?expired=1");
+    expect(response.headers.get("Location")).toBe("/login?expired=1&next=/my/settings");
   });
 
   it("returns to the settings page with a notice when the API fails", async () => {

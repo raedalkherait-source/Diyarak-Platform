@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { forwardedFor } from "@/lib/contact";
 import { contentSecurityPolicy, createNonce } from "@/lib/contentSecurityPolicy";
-import { safeNextPath } from "@/lib/redirects";
+import { pageHeader, pageOf, safeNextPath } from "@/lib/redirects";
 import { fetchTextWithDeadline, timeoutFrom } from "@/lib/resilience";
 import { accessCookie, cookieOptions, needsRenewal, refreshCookie, type SessionTokens } from "@/lib/sessionCookies";
 import { waitingPage, waitingPageRetrySeconds } from "@/lib/waitingPage";
@@ -54,6 +54,10 @@ export async function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(nonce);
   // Next.js reads the nonce from the request's policy and puts it on the scripts it writes.
   request.headers.set("Content-Security-Policy", policy);
+
+  const page = pageOf(request);
+  if (page) request.headers.set(pageHeader, page);
+  else request.headers.delete(pageHeader);
 
   const response = await continueSession(request, nonce);
   response.headers.set("Content-Security-Policy", policy);

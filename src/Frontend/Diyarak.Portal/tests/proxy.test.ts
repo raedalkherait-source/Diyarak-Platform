@@ -128,3 +128,20 @@ describe("a form sent after the sign-in has ended (ADR-0142)", () => {
     expect(response.headers.get("x-action-redirect")).toBeNull();
   });
 });
+
+describe("the page that signing in leads back to (ADR-0252)", () => {
+  const page = async (path: string, method = "GET", headers: Record<string, string> = {}) =>
+    (await proxy(new NextRequest(`${origin}${path}`, { method, headers }))).headers.get("x-middleware-request-x-diyarak-page");
+
+  it("is the page itself, also for its actions", async () => {
+    expect(await page("/search?governorate=Aleppo")).toBe("/search?governorate=Aleppo");
+    expect(await page("/search?governorate=Aleppo", "POST", { "next-action": "a" })).toBe("/search?governorate=Aleppo");
+    expect(await page("/search?governorate=Aleppo", "POST")).toBe("/search");
+  });
+
+  it("is never what the browser says, nor an address that is no page", async () => {
+    expect(await page("/search", "GET", { "x-diyarak-page": "/my" })).toBe("/search");
+    expect(await page("/api/favorites/1", "GET", { "x-diyarak-page": "/my" })).toBeNull();
+    expect(await page("/login?next=/my", "GET", { "x-diyarak-page": "/my" })).toBeNull();
+  });
+});
