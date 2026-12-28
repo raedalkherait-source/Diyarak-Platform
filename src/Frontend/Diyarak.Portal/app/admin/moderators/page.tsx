@@ -58,36 +58,40 @@ export default async function ModeratorsPage({ searchParams }: Props) {
           <section>
             <h2>المشرفون المضافون ({list.value.added.length})</h2>
             {list.value.added.length === 0 ? <div className="empty">لم يُضف مشرفون من هنا بعد.</div> : null}
-            <ul className="my-list" role="list">
-              {list.value.added.map((moderator) => (
-                <li key={moderator.userId} className="panel moderation-item">
-                  <div>
-                    <h3 dir="ltr" translate="no">{moderator.phoneNumber ?? "—"}</h3>
-                    <p className="notice">
-                      أُضيف <time dateTime={moderator.addedAt}>{dateFormat.format(new Date(moderator.addedAt))}</time>
-                    </p>
-                  </div>
-                  <ActionForm action={removeModerator.bind(null, moderator.userId)} className="toolbar">
-                    <label>
-                      <input type="checkbox" name="confirm" required /> تأكيد الإزالة
-                    </label>
-                    <button className="button secondary danger" type="submit">إزالة</button>
-                  </ActionForm>
-                </li>
-              ))}
-            </ul>
+            {list.value.added.length > 0 ? (
+              <ul className="my-list" role="list">
+                {list.value.added.map((moderator) => (
+                  <li key={moderator.userId} className="panel moderation-item">
+                    <div>
+                      <h3 dir="ltr" translate="no">{moderator.phoneNumber ?? "—"}</h3>
+                      <p className="notice">
+                        أُضيف <time dateTime={moderator.addedAt}>{dateFormat.format(new Date(moderator.addedAt))}</time>
+                      </p>
+                    </div>
+                    <ActionForm action={removeModerator.bind(null, moderator.userId)} className="toolbar">
+                      <label>
+                        <input type="checkbox" name="confirm" required /> تأكيد الإزالة
+                      </label>
+                      <button className="button secondary danger" type="submit">إزالة</button>
+                    </ActionForm>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
 
           <section>
             <h2>مديرو المنصة ({list.value.configured.length})</h2>
             <p className="notice">أرقامهم في إعدادات الخادم، ولا تتغير إلا هناك.</p>
-            <ul className="my-list" role="list">
-              {list.value.configured.map((phone) => (
-                <li key={phone} className="panel">
-                  <strong dir="ltr" translate="no">{phone}</strong>
-                </li>
-              ))}
-            </ul>
+            {list.value.configured.length > 0 ? (
+              <ul className="my-list" role="list">
+                {list.value.configured.map((phone) => (
+                  <li key={phone} className="panel">
+                    <strong dir="ltr" translate="no">{phone}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
         </>
       ) : null}

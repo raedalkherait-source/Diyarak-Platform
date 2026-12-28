@@ -191,115 +191,121 @@ export default async function AdminPage() {
       <section>
         <h2 id="payments">مدفوعات بانتظار التأكيد{payments.ok ? ` (${pendingPayments.length})` : null}</h2>
         {payments.ok && pendingPayments.length === 0 ? <div className="empty">لا توجد مدفوعات بانتظار التأكيد.</div> : null}
-        <ul className="my-list" role="list">
-          {pendingPayments.map((order) => (
-            <li key={order.orderId} className="panel moderation-item">
-              <div>
-                <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {formatDays(order.days)}</Link> : <>تمييز {formatDays(order.days)}</>}</h3>
-                <p className="notice">
-                  {formatAmount(order.amount, order.currency)} · {label(paymentMethodLabels, order.method)} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
-                  <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
-                </p>
-                {/* Paid days would pass unseen, so the API refuses to start them (ADR-0115). */}
-                {order.listingStatus === "Published" ? null : (
+        {pendingPayments.length > 0 ? (
+          <ul className="my-list" role="list">
+            {pendingPayments.map((order) => (
+              <li key={order.orderId} className="panel moderation-item">
+                <div>
+                  <h3>{order.listingStatus ? <Link href={moderationListingHref(order.listingId)}>تمييز {formatDays(order.days)}</Link> : <>تمييز {formatDays(order.days)}</>}</h3>
                   <p className="notice">
-                    {order.listingStatus && order.listingStatus !== "Closed"
-                      ? `الإعلان «${label(listingStatusLabels, order.listingStatus)}» ولا يراه الزوار. يمكنك تأكيد الدفعة بعد عودته، حتى لا تضيع أيام التمييز.`
-                      : "انتهى هذا الإعلان، فلن يبدأ التمييز. ارفض الطلب واكتب للمعلن ما سيحدث للمبلغ."}
+                    {formatAmount(order.amount, order.currency)} · {label(paymentMethodLabels, order.method)} · رقم العملية <strong dir="ltr" translate="no">{order.reference}</strong> ·{" "}
+                    <time dateTime={order.createdAt}>{dateFormat.format(new Date(order.createdAt))}</time>
                   </p>
-                )}
-              </div>
-              {/* Two forms, so that Enter in the reason cannot press the other button (ADR-0141). */}
-              <div className="moderation-actions">
-                {order.listingStatus === "Published" ? (
-                  <ActionForm action={decidePayment.bind(null, order.orderId)}>
-                    <input type="hidden" name="decision" value="confirm" />
-                    <button className="button" type="submit">وصل المبلغ — تفعيل</button>
+                  {/* Paid days would pass unseen, so the API refuses to start them (ADR-0115). */}
+                  {order.listingStatus === "Published" ? null : (
+                    <p className="notice">
+                      {order.listingStatus && order.listingStatus !== "Closed"
+                        ? `الإعلان «${label(listingStatusLabels, order.listingStatus)}» ولا يراه الزوار. يمكنك تأكيد الدفعة بعد عودته، حتى لا تضيع أيام التمييز.`
+                        : "انتهى هذا الإعلان، فلن يبدأ التمييز. ارفض الطلب واكتب للمعلن ما سيحدث للمبلغ."}
+                    </p>
+                  )}
+                </div>
+                {/* Two forms, so that Enter in the reason cannot press the other button (ADR-0141). */}
+                <div className="moderation-actions">
+                  {order.listingStatus === "Published" ? (
+                    <ActionForm action={decidePayment.bind(null, order.orderId)}>
+                      <input type="hidden" name="decision" value="confirm" />
+                      <button className="button" type="submit">وصل المبلغ — تفعيل</button>
+                    </ActionForm>
+                  ) : null}
+                  <ActionForm action={decidePayment.bind(null, order.orderId)} className="suspend-form">
+                    <input type="hidden" name="decision" value="reject" />
+                    <label className="field">
+                      سبب الرفض (يظهر للمعلن)
+                      <input name="note" required maxLength={300} />
+                    </label>
+                    <button className="button secondary" type="submit">رفض</button>
                   </ActionForm>
-                ) : null}
-                <ActionForm action={decidePayment.bind(null, order.orderId)} className="suspend-form">
-                  <input type="hidden" name="decision" value="reject" />
-                  <label className="field">
-                    سبب الرفض (يظهر للمعلن)
-                    <input name="note" required maxLength={300} />
-                  </label>
-                  <button className="button secondary" type="submit">رفض</button>
-                </ActionForm>
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section>
         <h2 id="agencies">طلبات توثيق المكاتب{agencies.ok ? ` (${pendingAgencies.length})` : null}</h2>
         {agencies.ok && pendingAgencies.length === 0 ? <div className="empty">لا توجد طلبات توثيق.</div> : null}
-        <ul className="my-list" role="list">
-          {pendingAgencies.map((agency) => (
-            <li key={agency.agencyId} className="panel moderation-item">
-              <div>
-                <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
-                <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong> · <Link href={`/admin/agencies/${agency.agencyId}`}>الباقات</Link></p>
-                <AgencyNamesakes agencies={agencies.ok ? agencies.value.namesakes[agency.agencyId] : null} />
-              </div>
-              <div className="moderation-actions">
-                <ActionForm action={decideAgency.bind(null, agency.agencyId)}>
-                  <input type="hidden" name="decision" value="verify" />
-                  <button className="button" type="submit">توثيق</button>
-                </ActionForm>
-                <ActionForm action={decideAgency.bind(null, agency.agencyId)} className="suspend-form">
-                  <input type="hidden" name="decision" value="reject" />
-                  <label className="field">
-                    سبب الرفض (يظهر للمكتب)
-                    <input name="note" required maxLength={500} />
-                  </label>
-                  <button className="button secondary" type="submit">رفض</button>
-                </ActionForm>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {pendingAgencies.length > 0 ? (
+          <ul className="my-list" role="list">
+            {pendingAgencies.map((agency) => (
+              <li key={agency.agencyId} className="panel moderation-item">
+                <div>
+                  <h3><Link href={`/agencies/${agency.agencyId}`} target="_blank" rel="noopener noreferrer">{agency.name}</Link></h3>
+                  <p className="notice">{agency.city} · رقم السجل/الترخيص: <strong dir="ltr" translate="no">{agency.registrationNumber}</strong> · <Link href={`/admin/agencies/${agency.agencyId}`}>الباقات</Link></p>
+                  <AgencyNamesakes agencies={agencies.ok ? agencies.value.namesakes[agency.agencyId] : null} />
+                </div>
+                <div className="moderation-actions">
+                  <ActionForm action={decideAgency.bind(null, agency.agencyId)}>
+                    <input type="hidden" name="decision" value="verify" />
+                    <button className="button" type="submit">توثيق</button>
+                  </ActionForm>
+                  <ActionForm action={decideAgency.bind(null, agency.agencyId)} className="suspend-form">
+                    <input type="hidden" name="decision" value="reject" />
+                    <label className="field">
+                      سبب الرفض (يظهر للمكتب)
+                      <input name="note" required maxLength={500} />
+                    </label>
+                    <button className="button secondary" type="submit">رفض</button>
+                  </ActionForm>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section>
         <h2 id="reports">البلاغات المفتوحة{queue.ok ? ` (${items.length})` : null}</h2>
         {queue.ok && items.length === 0 ? <div className="empty">لا توجد بلاغات بانتظار المراجعة.</div> : null}
-        <ul className="my-list" role="list">
-          {items.map(({ listing, openReports }) => (
-            <li key={listing.listingId} className="panel moderation-item">
-              <div>
-                <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
-                <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
-                <p className="notice">{listing.price ? formatPrice(listing.price) : ""}</p>
-                <ul className="report-list" role="list">
-                  {openReports.map((report) => (
-                    <li key={report.reportId}>
-                      <strong>{label(reportReasonLabels, report.reason)}</strong>
-                      <span className="notice"> · <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time></span>
-                      {report.comment ? <p>{report.comment}</p> : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="moderation-actions">
-                {listing.status === "Published" || listing.status === "Paused" ? (
-                  <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
-                    <input type="hidden" name="action" value="suspend" />
-                    <label className="field">
-                      سبب الإيقاف (يظهر للمعلن)
-                      <input name="note" required maxLength={500} />
-                    </label>
-                    <button className="button" type="submit">إيقاف الإعلان</button>
+        {items.length > 0 ? (
+          <ul className="my-list" role="list">
+            {items.map(({ listing, openReports }) => (
+              <li key={listing.listingId} className="panel moderation-item">
+                <div>
+                  <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
+                  <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
+                  <p className="notice">{listing.price ? formatPrice(listing.price) : ""}</p>
+                  <ul className="report-list" role="list">
+                    {openReports.map((report) => (
+                      <li key={report.reportId}>
+                        <strong>{label(reportReasonLabels, report.reason)}</strong>
+                        <span className="notice"> · <time dateTime={report.createdAt}>{dateFormat.format(new Date(report.createdAt))}</time></span>
+                        {report.comment ? <p>{report.comment}</p> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="moderation-actions">
+                  {listing.status === "Published" || listing.status === "Paused" ? (
+                    <ActionForm action={moderate.bind(null, listing.listingId)} className="suspend-form">
+                      <input type="hidden" name="action" value="suspend" />
+                      <label className="field">
+                        سبب الإيقاف (يظهر للمعلن)
+                        <input name="note" required maxLength={500} />
+                      </label>
+                      <button className="button" type="submit">إيقاف الإعلان</button>
+                    </ActionForm>
+                  ) : null}
+                  <ActionForm action={moderate.bind(null, listing.listingId)}>
+                    <input type="hidden" name="action" value="dismiss-reports" />
+                    <button className="button secondary" type="submit">رفض البلاغات</button>
                   </ActionForm>
-                ) : null}
-                <ActionForm action={moderate.bind(null, listing.listingId)}>
-                  <input type="hidden" name="action" value="dismiss-reports" />
-                  <button className="button secondary" type="submit">رفض البلاغات</button>
-                </ActionForm>
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className="section">
@@ -308,30 +314,32 @@ export default async function AdminPage() {
           <p className="notice">{awaitingReview} منها بانتظار المراجعة بطلب من المعلن، وتظهر أولاً بترتيب الطلب.</p>
         ) : null}
         {suspended.ok && suspendedItems.length === 0 ? <div className="empty">لا توجد إعلانات موقوفة.</div> : null}
-        <ul className="my-list" role="list">
-          {suspendedItems.map((listing) => (
-            <li key={listing.listingId} className="panel my-item">
-              <div>
-                {listing.reviewRequestedAt ? (
-                  <span className="status status-review">
-                    طلب المعلن المراجعة · <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time>
-                  </span>
-                ) : null}
-                <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
-                <p className="notice">السبب: {listing.moderationNote}</p>
-                <p className="notice">
-                  {listing.reviewRequestedAt
-                    ? "يقول المعلن إنه صحّح المشكلة. افتح الإعلان وتحقق، ثم أعد نشره أو أبقِه موقوفاً بملاحظة جديدة."
-                    : "راجع الإعلان بعد تعديل المعلن قبل إعادة نشره."}
-                </p>
-              </div>
-              <ActionForm action={moderate.bind(null, listing.listingId)}>
-                <input type="hidden" name="action" value="reinstate" />
-                <button className="button secondary" type="submit">إعادة النشر</button>
-              </ActionForm>
-            </li>
-          ))}
-        </ul>
+        {suspendedItems.length > 0 ? (
+          <ul className="my-list" role="list">
+            {suspendedItems.map((listing) => (
+              <li key={listing.listingId} className="panel my-item">
+                <div>
+                  {listing.reviewRequestedAt ? (
+                    <span className="status status-review">
+                      طلب المعلن المراجعة · <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time>
+                    </span>
+                  ) : null}
+                  <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
+                  <p className="notice">السبب: {listing.moderationNote}</p>
+                  <p className="notice">
+                    {listing.reviewRequestedAt
+                      ? "يقول المعلن إنه صحّح المشكلة. افتح الإعلان وتحقق، ثم أعد نشره أو أبقِه موقوفاً بملاحظة جديدة."
+                      : "راجع الإعلان بعد تعديل المعلن قبل إعادة نشره."}
+                  </p>
+                </div>
+                <ActionForm action={moderate.bind(null, listing.listingId)}>
+                  <input type="hidden" name="action" value="reinstate" />
+                  <button className="button secondary" type="submit">إعادة النشر</button>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       {changedListings.length > 0 ? (

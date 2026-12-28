@@ -6,6 +6,9 @@ tries it as an iPhone would (ADR-0172); that needs `npx playwright install --wit
 Files named `*.review.cjs` run afterwards, with `Moderation:ReviewBeforePublication` set to `NewPublishers`, which is the
 setting recommended for the launch (ADR-0259). `npm run test:review` runs only those.
 
+`accessible(page)` in `helpers.cjs` looks for what somebody with a screen reader, or who sees colours badly, would stumble
+over (ADR-0264). A test of a new page calls it once the page shows its content.
+
 ```bash
 export ConnectionStrings__Postgres="Host=localhost;Database=diyarak_browser;Username=postgres;Password=..."
 P=src/Integrations/Diyarak.Platform.Persistence.PostgreSql

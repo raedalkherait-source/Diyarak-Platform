@@ -101,7 +101,7 @@ export default async function AgencyPage({ params, searchParams }: Props) {
           <p className="notice">مكتب عقاري · {place}</p>
           {reviewCount > 0 ? (
             <p className="agency-rating">
-              <span className="stars" aria-label={`${avgRating.toFixed(1)} من 5`}>
+              <span className="stars" role="img" aria-label={`${avgRating.toFixed(1)} من 5`}>
                 {Array.from({ length: 5 }, (_, i) => <span key={i} className={i < Math.round(avgRating) ? "star filled" : "star"}>★</span>)}
               </span>
               <span className="rating-text">{avgRating.toFixed(1)} ({reviewCount} تقييم)</span>

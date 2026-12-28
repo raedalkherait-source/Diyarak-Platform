@@ -49,7 +49,8 @@ export function LeafletMap({ config, center, zoom, circle, markers, pin, onPick,
     let disposed = false;
     void import("leaflet").then((L) => {
       if (disposed || !container.current || map.current) return;
-      const instance = L.map(container.current, { scrollWheelZoom: false, attributionControl: true });
+      const instance = L.map(container.current, { scrollWheelZoom: false, attributionControl: true, zoomControl: false });
+      L.control.zoom({ zoomInTitle: "تكبير الخريطة", zoomOutTitle: "تصغير الخريطة" }).addTo(instance);
       instance.attributionControl.setPrefix(false);
       L.tileLayer(config.tileUrl, { attribution: config.attribution, maxZoom: 19 }).addTo(instance);
       instance.setView([center.latitude, center.longitude], zoom);

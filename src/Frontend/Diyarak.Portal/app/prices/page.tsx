@@ -142,7 +142,7 @@ export default async function PricesPage({ searchParams }: Props) {
                     <tr key={`${e.propertyCategory} ${e.transactionIntent} ${e.currency}`} role="row">
                       <th scope="row" role="rowheader">{label(categoryLabels, e.propertyCategory)} {label(transactionIntentLabels, e.transactionIntent)}</th>
                       <td role="cell" data-label={columns.median} className="price-avg">{amount(e.medianPrice, e.currency)}</td>
-                      <td role="cell" data-label={columns.perSquareMeter}>{e.medianPricePerSquareMeter === null ? <span aria-label="غير متوفر">—</span> : `${formatPerSquareMeter(e.medianPricePerSquareMeter)} ${currencySymbol(e.currency)}`}</td>
+                      <td role="cell" data-label={columns.perSquareMeter}>{e.medianPricePerSquareMeter === null ? <><span aria-hidden="true">—</span><span className="sr-only">غير متوفر</span></> : `${formatPerSquareMeter(e.medianPricePerSquareMeter)} ${currencySymbol(e.currency)}`}</td>
                       <td role="cell" data-label={columns.lowest}>{amount(e.minPrice, e.currency)}</td>
                       <td role="cell" data-label={columns.highest}>{amount(e.maxPrice, e.currency)}</td>
                       <td role="cell" data-label={columns.count}>{fmt.format(e.listingCount)}</td>

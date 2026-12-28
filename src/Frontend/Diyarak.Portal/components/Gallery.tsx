@@ -89,7 +89,8 @@ export function Gallery({ id, owner = "listings", photos, title }: Props) {
         {photos.length > 1 ? (
           <div className="gallery-nav">
             <EarlyButton onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="الصورة السابقة">→</EarlyButton>
-            <span>{index + 1} من {photos.length}</span>
+            {/* Whoever cannot see the photo hears that it changed; the large one says so itself. */}
+            <span aria-live={lightbox ? "off" : "polite"}>{index + 1} من {photos.length}</span>
             <EarlyButton onClick={(e) => { e.stopPropagation(); next(); }} aria-label="الصورة التالية">←</EarlyButton>
           </div>
         ) : null}
@@ -126,7 +127,7 @@ export function Gallery({ id, owner = "listings", photos, title }: Props) {
             <>
               <button type="button" className="lightbox-prev" onClick={(e) => { e.stopPropagation(); prev(); }} aria-label="السابقة">→</button>
               <button type="button" className="lightbox-next" onClick={(e) => { e.stopPropagation(); next(); }} aria-label="التالية">←</button>
-              <div className="lightbox-counter">{index + 1} من {photos.length}</div>
+              <div className="lightbox-counter" aria-live="polite">{index + 1} من {photos.length}</div>
             </>
           ) : null}
         </div>

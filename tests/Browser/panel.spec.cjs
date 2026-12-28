@@ -1,10 +1,11 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone } = require("./helpers.cjs");
+const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, accessible } = require("./helpers.cjs");
 
 test("an administrator makes somebody a moderator, and ends it", async ({ page, browser }) => {
   test.setTimeout(80_000);
   await signIn(page, process.env.EIGHTH_MODERATOR_PHONE, "/admin");
   await page.getByRole("link", { name: "المشرفون" }).click();
   await page.waitForURL("**/admin/moderators");
+  await accessible(page);
   const add = page.locator("form", { has: page.locator("[name=phone]") });
   await ready(add);
   const phone = newPhone();

@@ -1,4 +1,4 @@
-const { test, expect, signIn, enter, ready } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready, accessible } = require("./helpers.cjs");
 
 test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ browser, page }) => {
   test.setTimeout(80_000);
@@ -78,6 +78,7 @@ test("a contractor shows photos of the work, and takes them along when the profi
   const own = customer.locator(".own-review");
   await expect(own.getByRole("img", { name: "4 من 5 نجوم" })).toBeVisible();
   await expect(customer.getByText("التقييمات (1)")).toBeVisible();
+  await accessible(customer, "a contractor with a review");
   await own.getByText("احذف تقييمك").click();
   await ready(own.locator("form"));
   await own.getByRole("button", { name: "نعم، احذفه" }).click();

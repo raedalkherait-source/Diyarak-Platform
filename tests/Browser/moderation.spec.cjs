@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, codeFor } = require("./helpers.cjs");
+const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, codeFor, accessible } = require("./helpers.cjs");
 
 test("a moderator confirms a payment, suspends a reported listing and lets it back, and removes a review", async ({ page, browser }) => {
   test.setTimeout(140_000);
@@ -115,6 +115,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await signIn(moderator, process.env.SECOND_MODERATOR_PHONE);
   await moderator.goto("/admin");
   const item = (text) => moderator.locator("li.moderation-item, li.my-item", { hasText: text });
+  await accessible(moderator);
   // What waits is named at the top, and leads to its queue below the header.
   await moderator.getByRole("link", { name: /^بلاغات \(/ }).click();
   await expect(moderator.getByRole("heading", { name: /^البلاغات المفتوحة/ })).toBeInViewport();
@@ -141,6 +142,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await expect(visitor.locator(".featured-badge")).toBeVisible();
 
   await moderator.goto("/admin/reviews");
+  await accessible(moderator);
   const reported = item(`تعليق ${digits}`).first();
   await ready(reported.locator("form").first());
   // An abusive answer goes without the review (ADR-0256).

@@ -1,4 +1,4 @@
-const { test, expect, signIn, mismatch } = require("./helpers.cjs");
+const { test, expect, signIn, mismatch, accessible } = require("./helpers.cjs");
 
 const open = ["/", "/search", "/prices", "/projects", "/agencies", "/contractors", "/tools", "/tools/estimator", "/tools/mortgage", "/compare", "/faq", "/privacy", "/terms", "/contact", "/login"];
 const own = ["/my", "/my/new", "/my/agency", "/my/contractor", "/my/favorites", "/my/import", "/my/projects", "/my/searches", "/my/settings"];
@@ -40,6 +40,25 @@ test("the pages of an account open and fit a small phone", async ({ page }) => {
   await signIn(page);
   await check(page, own);
 });
+
+// Whoever cannot see the page, or not its colours, uses it too (ADR-0264).
+for (const colorScheme of ["light", "dark"]) {
+  test(`the pages can be read out, and their text stands out: ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const visit = async (paths) => {
+      for (const path of paths) {
+        await page.goto(path);
+        await expect(page.locator("h1").first(), path).toBeVisible();
+        await accessible(page, path);
+      }
+    };
+    await visit(open);
+    await page.getByRole("button", { name: "إرسال الرمز" }).click();
+    await signIn(page);
+    await visit(own);
+  });
+}
 
 // Just wide enough for two columns, where they are the narrowest.
 test("the pages fit a tablet", async ({ page }) => {

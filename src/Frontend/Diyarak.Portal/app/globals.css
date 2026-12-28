@@ -582,7 +582,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .notification-badge { position: absolute; top: -2px; right: -6px; background: #d92d20; color: #fff; font-size: 0.65rem; min-width: 16px; height: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 .notification-dropdown { position: absolute; top: 100%; left: 0; right: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); width: 300px; max-height: 400px; overflow-y: auto; z-index: 200; padding: 12px; }
 [dir="rtl"] .notification-dropdown { left: auto; right: 0; }
-.notification-dropdown h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.notification-dropdown h2 { margin: 0 0 8px; font-size: 0.95rem; }
 .notification-empty { color: var(--muted); font-size: 0.85rem; margin: 8px 0; }
 .notification-list { list-style: none; padding: 0; margin: 0; }
 .notification-item { border-bottom: 1px solid var(--line); padding: 8px 0; }

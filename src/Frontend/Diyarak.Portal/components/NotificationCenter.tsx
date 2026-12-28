@@ -73,7 +73,7 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
       </button>
       {open ? (
         <div className="notification-dropdown" role="region" aria-label="الإشعارات">
-          <h3>الإشعارات</h3>
+          <h2>الإشعارات</h2>
           {notifications.length === 0 ? (
             <p className="notification-empty">لا توجد إشعارات جديدة</p>
           ) : (
