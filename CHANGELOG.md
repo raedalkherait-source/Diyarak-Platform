@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the kind of commercial property, the number of bathrooms and the year of construction to the search (ADR-0223)
 - Add the day from which a property is free to the listing forms, and fix English feature names in the comparison (ADR-0222)
 - Add the year of construction, the parking spaces and the features to the import of listings from a file (ADR-0221)
 - Add features to the search form, and the year of construction and parking spaces to the property forms (ADR-0220)
