@@ -69,6 +69,17 @@ settings=$(mktemp -d)
 echo insecure > "$settings/.curlrc"
 CURL_HOME=$settings bash deploy/check-live.sh
 
+# An update (section 4), in a clone on main, as a server has it (ADR-0263).
+clone=$(mktemp -d)
+git clone -q --bare . "$clone/github"
+git -C "$clone/github" branch -f main HEAD
+git clone -q --branch main "$clone/github" "$clone/server"
+cp deploy/.env deploy/api.env "$clone/server/deploy/"
+bash "$clone/server/deploy/update.sh"
+visit https://diyarak.localhost/search 200 "</html>"
+compose up -d
+rm -rf "$clone"
+
 # Backups and what the guide says about using them (section 6), with two accounts and a photo (ADR-0262).
 sql() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "$1"; }
 person() { echo "00000000-0000-0000-0000-00000000000$1"; }
@@ -105,9 +116,8 @@ visit https://diyarak.localhost/search 200 "</html>"
 
 # The server is lost, and a new one gets the file that was kept elsewhere. Its database has another password.
 sleep 1
-compose exec -T backup sh /scripts/backup.sh once
 backup=$(mktemp)
-docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)" $(ls erased-accounts 2>/dev/null)' > "$backup"
+bash deploy/save-backup.sh "$backup"
 compose down --volumes
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" deploy/.env
 compose up -d
