@@ -132,6 +132,12 @@ export const constructionStatusLabels: Record<string, string> = {
   NearCompletion: "قرب الانتهاء",
 };
 
+/** The units the forms offer. */
+export const areaUnitNames: Record<string, string> = {
+  SquareMeter: "متر مربع (م²)",
+  Dunum: "دونم (1,000 م²)",
+};
+
 export const areaUnitLabels: Record<string, string> = {
   SquareMeter: "م²",
   SquareFoot: "قدم²",

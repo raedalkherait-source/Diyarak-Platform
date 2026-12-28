@@ -13,7 +13,7 @@ export interface UnsentListing {
 
 const key = "diyarak_new_listing";
 /** These have a value before anybody has typed. */
-const preset = new Set(["publishingRole", "priceMode", "priceCurrency", "allowCalls", "allowWhatsApp"]);
+const preset = new Set(["publishingRole", "priceMode", "priceCurrency", "livingAreaUnit", "allowCalls", "allowWhatsApp"]);
 
 export function keepUnsent(unsent: Pick<UnsentListing, "owner" | "ids" | "values">, sending = false): void {
   const typed = Object.entries(unsent.values).some(([name, value]) => !preset.has(name) && value.length > 0);

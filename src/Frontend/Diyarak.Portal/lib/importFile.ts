@@ -20,7 +20,7 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   governorate: { label: "المحافظة", hint: Object.values(governorateLabels).join("، ") },
   city: { label: "المدينة", required: true, hint: "حتى 100 حرف" },
   district: { label: "الحي", hint: "حتى 100 حرف" },
-  livingArea: { label: "المساحة (م²)", hint: "رقم بين 1 و 100,000" },
+  livingArea: { label: "المساحة (م²)", hint: "رقم بين 1 و 100,000، أو بالدونم مثل: 2.5 دونم" },
   totalRooms: { label: "عدد الغرف", hint: "رقم بين 0 و 100" },
   bedroomCount: { label: "غرف النوم", hint: "رقم بين 0 و 100" },
   bathroomCount: { label: "الحمامات", hint: "رقم بين 0 و 100" },

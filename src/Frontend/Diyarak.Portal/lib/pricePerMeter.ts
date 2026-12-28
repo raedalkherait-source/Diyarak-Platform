@@ -1,9 +1,7 @@
 import type { PriceReportEntry } from "./api";
+import { inSquareMeters } from "./area";
 import { formatNumber, formatRent } from "./format";
 import type { ListingPrice, PublicListingArea } from "./types";
-
-/** The factors of Area.ConvertTo in the API. */
-const squareMeters: Record<string, number> = { SquareMeter: 1, SquareFoot: 0.09290304, Hectare: 10_000, Dunum: 1_000 };
 
 /** Below this an area is most likely mistyped; the price report leaves such listings out too (ADR-0088). */
 const smallestArea = 10;
@@ -13,7 +11,7 @@ const rounded = (amount: number): number => (amount < 100 ? Math.round(amount * 
 
 /** The price of a square metre, or null without a price or a sensible area (ADR-0227). */
 export function pricePerMeter(price: ListingPrice, area: PublicListingArea | null): number | null {
-  const meters = area ? area.value * (squareMeters[area.unit] ?? 0) : 0;
+  const meters = area ? inSquareMeters(area) : 0;
   if (price.isOnRequest || !price.amount || meters < smallestArea) return null;
   return price.amount / meters;
 }

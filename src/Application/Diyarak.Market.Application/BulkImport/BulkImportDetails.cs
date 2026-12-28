@@ -20,7 +20,9 @@ public sealed record BulkImportDetails(
     string? Features = null)
 {
     // The limits of the portal's listing form.
-    private const int MaximumArea = 100_000;
+    private const int MaximumSquareMeters = 100_000;
+    private const int MaximumDunums = 10_000;
+    private const string Dunum = "دونم";
     private const int MaximumCount = 100;
     private const int MaximumParkingSpaces = 1000;
     private const int EarliestConstructionYear = 1000;
@@ -35,7 +37,7 @@ public sealed record BulkImportDetails(
     /// <param name="report">Takes the column and the text of a mistake.</param>
     internal Func<PropertyAddress, Guid, MarketProperty> Read(PropertyCategory? category, int thisYear, Action<string, string?> report)
     {
-        decimal? area = Number("livingArea", LivingArea, 1, MaximumArea, decimals: 2);
+        Area? area = Valid("livingArea", LivingArea, ReadArea(LivingArea));
         int? rooms = Count("totalRooms", TotalRooms, 0, MaximumCount);
         int? bedrooms = Count("bedroomCount", BedroomCount, 0, MaximumCount);
         int? bathrooms = Count("bathroomCount", BathroomCount, 0, MaximumCount);
@@ -65,7 +67,7 @@ public sealed record BulkImportDetails(
             Guid.NewGuid(),
             category!.Value,
             address,
-            livingArea: area is { } squareMeters ? new Area(squareMeters, AreaUnit.SquareMeter) : null,
+            livingArea: area,
             totalRooms: rooms,
             bedroomCount: bedrooms,
             bathroomCount: bathrooms,
@@ -87,15 +89,22 @@ public sealed record BulkImportDetails(
             return value;
         }
 
-        decimal? Number(string column, string? text, int minimum, int maximum, int decimals) =>
-            Valid<decimal>(
-                column,
-                text,
-                TypedNumber.Read(text) is { } number && number >= minimum && number <= maximum && decimal.Round(number, decimals) == number
-                    ? number
-                    : null);
-
         int? Count(string column, string? text, int minimum, int maximum) =>
-            (int?)Number(column, text, minimum, maximum, decimals: 0);
+            (int?)Valid(column, text, Number(text, minimum, maximum, decimals: 0));
     }
+
+    /// <summary>Square metres, or dunums when the cell says so, as in "2.5 دونم" (ADR-0228).</summary>
+    private static Area? ReadArea(string? text)
+    {
+        string typed = text?.Trim() ?? "";
+
+        return typed.EndsWith(Dunum, StringComparison.Ordinal)
+            ? Number(typed[..^Dunum.Length], 0.01m, MaximumDunums, decimals: 2) is { } dunums ? new Area(dunums, AreaUnit.Dunum) : null
+            : Number(typed, 1, MaximumSquareMeters, decimals: 2) is { } squareMeters ? new Area(squareMeters, AreaUnit.SquareMeter) : null;
+    }
+
+    private static decimal? Number(string? text, decimal minimum, decimal maximum, int decimals) =>
+        TypedNumber.Read(text) is { } number && number >= minimum && number <= maximum && decimal.Round(number, decimals) == number
+            ? number
+            : null;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { AreaFields } from "@/components/AreaFields";
 import { LocationPicker } from "@/components/LocationPicker";
 import { formatFloor } from "@/lib/format";
 import { highestFloor, lowestFloor } from "@/lib/listingForm";
@@ -89,11 +90,7 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
               {error("commercialSubtype")}
             </label>
           ) : null}
-          <label className="field">
-            المساحة (م²)
-            <input name="livingArea" inputMode="decimal" maxLength={20} defaultValue={value("livingArea")} />
-            {error("livingArea")}
-          </label>
+          <AreaFields value={value} error={error} />
           <label className="field">
             عدد الغرف
             <input name="totalRooms" inputMode="numeric" defaultValue={value("totalRooms")} />
