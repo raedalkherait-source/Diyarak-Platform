@@ -92,3 +92,54 @@ public sealed class RemoveReviewUseCase(
             cancellationToken);
     }
 }
+
+/// <summary>
+/// Moderators delete what the owner answered and keep the review, so that an abusive answer does not cost the author theirs (ADR-0256).
+/// The text is not kept in the log.
+/// </summary>
+public sealed class RemoveReviewReplyUseCase(
+    IReviewRepository reviews,
+    IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
+    TimeProvider timeProvider)
+{
+    public async Task<Result> ExecuteAsync(
+        Guid reviewId,
+        Guid moderatorUserId,
+        string? note,
+        CancellationToken cancellationToken = default)
+    {
+        string? reason = note?.Trim();
+        if (reviewId == Guid.Empty || moderatorUserId == Guid.Empty || string.IsNullOrEmpty(reason) || reason.Length > RemoveReviewUseCase.MaximumNoteLength)
+            return Result.Failure(ReviewModerationErrors.InvalidRequest);
+
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                Review? review = await reviews.FindByIdAsync(reviewId, token);
+                if (review?.Reply is null)
+                    return Result.Failure(ReviewErrors.NotFound);
+
+                review.RemoveReply();
+                if (!await reviews.TrySaveReplyAsync(review, token))
+                    return Result.Failure(ReviewErrors.NotFound);
+
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(
+                        timeProvider.GetUtcNow(),
+                        moderatorUserId,
+                        ModerationLogAction.ReviewReplyRemoved,
+                        ModerationLogSubject.Review,
+                        review.Id,
+                        reason,
+                        ModerationLogDetails(review)),
+                    token);
+                return Result.Success();
+            },
+            cancellationToken);
+    }
+
+    private static string ModerationLogDetails(Review review) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"reviewedType={(review.SubjectType == ReviewSubjectType.Agency ? "agency" : "contractor")}; reviewedId={review.SubjectId}; rating={review.Rating}");
+}

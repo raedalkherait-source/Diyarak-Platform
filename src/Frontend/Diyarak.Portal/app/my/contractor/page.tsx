@@ -56,6 +56,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
           <div className="toolbar profile-status">
             <span className={`status status-${profileStatus(contractor)[0]}`}>{profileStatus(contractor)[1]}</span>
             {contractor.isPublished ? <Link href={`/contractors/${contractor.id}`}>عرض صفحتك العامة</Link> : null}
+            {contractor.isPublished ? <Link href={`/contractors/${contractor.id}#reviews`}>اقرأ تقييماتك ورُدّ عليها</Link> : null}
             {contractor.suspensionReason || (!contractor.isPublished && !contractor.isAwaitingApproval && !contractor.isPhoneConfirmed) ? null : (
               <ActionForm action={toggleContractorPublish.bind(null, contractor.id, contractor.version, !contractor.isPublished && !contractor.isAwaitingApproval)}>
                 <button type="submit" className={`button${contractor.isPublished || contractor.isAwaitingApproval ? " secondary" : ""}`}>

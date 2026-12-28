@@ -28,14 +28,7 @@ internal sealed class PostgreSqlReviewModerationQuery(PlatformDbContext db) : IR
 
         return new ReviewModerationPage(
             [.. rows.Take(take).Select(row => new ReviewForModeration(
-                Review.Restore(
-                    row.Record.Id,
-                    row.Record.AuthorUserId,
-                    row.Record.SubjectId,
-                    (ReviewSubjectType)row.Record.SubjectType,
-                    row.Record.Rating,
-                    row.Record.Comment,
-                    row.Record.CreatedAt),
+                row.Record.ToReview(),
                 row.SubjectName))],
             rows.Count > take);
     }

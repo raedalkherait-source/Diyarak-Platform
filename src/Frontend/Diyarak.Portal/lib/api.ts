@@ -198,6 +198,8 @@ export interface PublicReview {
   rating: number;
   comment: string | null;
   createdAt: string;
+  /** What the owner of the profile answered (ADR-0256). */
+  reply: { text: string; createdAt: string } | null;
 }
 
 export interface PublicReviewsPage {

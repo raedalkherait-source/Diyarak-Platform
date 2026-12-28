@@ -104,6 +104,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             ModerateAsync(listingId, ModerationAction.DismissReports, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Dismiss reports on a listing").WithName("DismissListingReports");
         group.MapGet("/reviews", ReviewsAsync).WithTags("Moderation").WithSummary("List all reviews, newest first").WithName("ListReviewsForModeration");
         group.MapPost("/reviews/{reviewId}/remove", RemoveReviewAsync).WithTags("Moderation").WithSummary("Remove an abusive review").WithName("RemoveReview");
+        group.MapPost("/reviews/{reviewId}/remove-reply", RemoveReviewReplyAsync).WithTags("Moderation").WithSummary("Remove an abusive answer to a review, and keep the review").WithName("RemoveReviewReply");
         group.MapGet("/reviews/reported", ReportedReviewsAsync).WithTags("Moderation").WithSummary("List reported reviews, longest waiting first").WithName("ListReportedReviews");
         group.MapPost("/reviews/{reviewId}/dismiss-reports", DismissReviewReportsAsync).WithTags("Moderation").WithSummary("Keep a reported review and dismiss its reports").WithName("DismissReviewReports");
         group.MapGet("/log", LogAsync).WithTags("Moderation").WithSummary("List moderator decisions, newest first").WithName("ListModerationLog");
@@ -196,6 +197,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 item.Review.Review.Rating,
                 item.Review.Review.Comment,
                 item.Review.Review.CreatedAt,
+                item.Review.Review.Reply?.Text,
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationReportResponse(report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
             page,
@@ -299,7 +301,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 item.SubjectName,
                 item.Review.Rating,
                 item.Review.Comment,
-                item.Review.CreatedAt))],
+                item.Review.CreatedAt,
+                item.Review.Reply?.Text))],
             page,
             result.Value.HasMore));
     }
@@ -323,6 +326,28 @@ internal static class ModerationEndpointRouteBuilderExtensions
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         // The review disappears from public pages and ratings at once.
+        await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
+        return Results.NoContent();
+    }
+
+    internal static async Task<IResult> RemoveReviewReplyAsync(
+        string reviewId,
+        RemoveReviewRequest? request,
+        IAuthenticatedActorAccessor actor,
+        RemoveReviewReplyUseCase useCase,
+        IOutputCacheStore cache,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        if (!Guid.TryParse(reviewId, out Guid parsedReviewId))
+            return ErrorResultMapper.ToProblemResult(ReviewErrors.NotFound, httpContext);
+
+        Result result = await useCase.ExecuteAsync(parsedReviewId, actor.GetRequiredUserId(), request?.Note, cancellationToken);
+        if (result.IsFailure)
+            return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
         await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
         return Results.NoContent();
     }
@@ -570,7 +595,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         string? SubjectName,
         int Rating,
         string? Comment,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        string? Reply);
 
     internal sealed record ModerationReviewsResponse(IReadOnlyList<ModerationReviewResponse> Items, int Page, bool HasMore);
 
@@ -582,6 +608,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int Rating,
         string? Comment,
         DateTimeOffset CreatedAt,
+        string? Reply,
         int ReportCount,
         IReadOnlyList<ModerationReportResponse> Reports);
 

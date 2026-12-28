@@ -886,6 +886,10 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .review-comment { margin-top: 0.25rem; white-space: pre-line; }
 .review-time { font-size: 0.75rem; color: var(--muted); }
 .review-report { margin-top: 6px; }
+.review-reply { margin-top: 0.5rem; padding: 0.25rem 0.75rem; border-right: 3px solid var(--line); }
+.review-reply-form { margin-top: 0.5rem; }
+.review-reply-form summary { cursor: pointer; font-weight: 600; }
+.review-reply-form .review-form { margin: 0.5rem 0; padding: 0; border: 0; }
 .review-report summary { font-size: 0.8rem; }
 .review-report-count { margin: 12px 0 0; }
 .review-report-actions { display: grid; gap: 12px; align-content: start; }

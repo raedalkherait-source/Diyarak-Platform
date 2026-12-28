@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,8 +14,9 @@ internal sealed class MarketModerationLogRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 37");
-                tableBuilder.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 8");
+                // From the names themselves, so that a new one asks for a migration (ADR-0256).
+                tableBuilder.HasCheckConstraint("ck_market_moderation_log_action", $"action BETWEEN 1 AND {(int)Enum.GetValues<ModerationLogAction>().Max()}");
+                tableBuilder.HasCheckConstraint("ck_market_moderation_log_subject_type", $"subject_type BETWEEN 1 AND {(int)Enum.GetValues<ModerationLogSubject>().Max()}");
             });
 
         builder.HasKey(record => record.Id).HasName("pk_market_moderation_log");

@@ -76,7 +76,10 @@ export default async function MyAgencyPage({ searchParams }: Props) {
           {awaitsApproval(agency) ? (
             <span className="status status-draft">بانتظار موافقة الإدارة على الاسم</span>
           ) : (
-            <Link href={`/agencies/${agency.agencyId}`}>عرض صفحة المكتب العامة</Link>
+            <>
+              <Link href={`/agencies/${agency.agencyId}`}>عرض صفحة المكتب العامة</Link>{" · "}
+              <Link href={`/agencies/${agency.agencyId}#reviews`}>اقرأ تقييمات المكتب ورُدّ عليها</Link>
+            </>
           )}
         </p>
       )}

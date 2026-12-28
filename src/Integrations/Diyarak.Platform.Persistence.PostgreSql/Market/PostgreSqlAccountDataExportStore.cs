@@ -73,6 +73,13 @@ internal sealed class PostgreSqlAccountDataExportStore
                 .ToListAsync(cancellationToken))
             .ToLookup(photo => photo.ListingId);
 
+        List<MarketReviewRecord> answered = await _context.MarketReviews.AsNoTracking()
+            .Where(review => review.Reply != null &&
+                (contractorIds.Contains(review.SubjectId) ||
+                 _context.MarketAgencies.Any(agency => agency.OwnerUserId == userId && agency.Id == review.SubjectId)))
+            .OrderBy(review => review.RepliedAt)
+            .ToListAsync(cancellationToken);
+
         List<MarketPaymentOrderRecord> paymentOrders = await _context.MarketPaymentOrders.AsNoTracking()
             .Where(order => order.UserId == userId)
             .OrderBy(order => order.CreatedAt)
@@ -109,6 +116,11 @@ internal sealed class PostgreSqlAccountDataExportStore
                 review.Rating,
                 review.Comment,
                 review.CreatedAt))],
+            [.. answered.Select(review => new ExportedReviewReply(
+                (ReviewSubjectType)review.SubjectType,
+                review.SubjectId,
+                review.Reply!,
+                review.RepliedAt!.Value))],
             [.. contractors.Select(contractor => new ExportedContractor(
                 contractor.Id,
                 contractor.Name,

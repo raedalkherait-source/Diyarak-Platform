@@ -3,7 +3,7 @@
 import { keepInput } from "@/lib/keepInput";
 import Link from "next/link";
 import { useState } from "react";
-import { deleteReview, submitReview, type ReviewFormState } from "@/app/my/actions";
+import { deleteReview, deleteReviewReply, replyToReview, submitReview, type ReviewFormState } from "@/app/my/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { ReportForm } from "@/components/ReportForm";
 import { ScrollToHash } from "@/components/ScrollToHash";
@@ -87,7 +87,37 @@ function ReviewForm({ subjectId, subjectType, onSent }: Pick<ReviewSectionProps,
   );
 }
 
-function ReviewText({ review }: { review: PublicReview }) {
+function OwnerReply({ review, onDone }: { review: PublicReview; onDone: (message: string) => void }) {
+  const field = `reply-${review.id}`;
+  return (
+    // A new answer closes it again.
+    <details className="review-reply-form" key={review.reply?.createdAt ?? ""}>
+      <summary>{review.reply ? "عدّل ردك" : "ردّ على هذا التقييم"}</summary>
+      <ActionForm className="review-form" action={async (form) => {
+        const answer = await replyToReview(review.id, form);
+        if (answer && !answer.error) onDone("نُشر ردك.");
+        return answer;
+      }}>
+        <div className="review-field">
+          <label htmlFor={field}>ردك (يراه كل الزوار):</label>
+          <textarea id={field} name="reply" required maxLength={1000} rows={3} defaultValue={review.reply?.text} />
+        </div>
+        <button type="submit" className="button">انشر الرد</button>
+      </ActionForm>
+      {review.reply ? (
+        <ActionForm action={async () => {
+          const answer = await deleteReviewReply(review.id);
+          if (answer && !answer.error) onDone("حُذف ردك.");
+          return answer;
+        }}>
+          <button type="submit" className="button secondary danger">احذف الرد</button>
+        </ActionForm>
+      ) : null}
+    </details>
+  );
+}
+
+function ReviewText({ review, subjectType }: { review: PublicReview; subjectType: ReviewSectionProps["subjectType"] }) {
   return (
     <>
       <StarRating value={review.rating} />
@@ -95,6 +125,15 @@ function ReviewText({ review }: { review: PublicReview }) {
       <time className="review-time" dateTime={review.createdAt}>
         {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
       </time>
+      {review.reply ? (
+        <div className="review-reply">
+          <strong>{subjectType === "Agency" ? "رد المكتب" : "رد المقاول"}</strong>
+          <p className="review-comment">{review.reply.text}</p>
+          <time className="review-time" dateTime={review.reply.createdAt}>
+            {new Date(review.reply.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
+          </time>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -124,7 +163,7 @@ export function ReviewSection({ subjectId, subjectType, reviews, page, path, ave
       ) : own.review ? (
         <div className="review-card own-review">
           <h3>تقييمك</h3>
-          <ReviewText review={own.review} />
+          <ReviewText review={own.review} subjectType={subjectType} />
           <details className="close-listing">
             <summary>احذف تقييمك</summary>
             <ActionForm action={async () => {
@@ -145,11 +184,12 @@ export function ReviewSection({ subjectId, subjectType, reviews, page, path, ave
         <ul className="reviews-list" role="list">
           {others.map((review) => (
             <li key={review.id} className="review-card">
-              <ReviewText review={review} />
+              <ReviewText review={review} subjectType={subjectType} />
+              {own.isOwner ? <OwnerReply review={review} onDone={setMessage} /> : null}
               <ReportForm
                 url={`/api/review-report/${review.id}`}
                 reasons={reviewReportReasonLabels}
-                summary="الإبلاغ عن هذا التقييم"
+                summary={review.reply ? "الإبلاغ عن التقييم أو الرد" : "الإبلاغ عن هذا التقييم"}
                 className="report review-report"
               />
             </li>

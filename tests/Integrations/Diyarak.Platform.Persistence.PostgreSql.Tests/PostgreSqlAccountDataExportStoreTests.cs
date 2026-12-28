@@ -98,6 +98,10 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Assert.Equal(ReviewSubjectType.Contractor, review.SubjectType);
         Assert.Equal(theirs.ContractorId, review.SubjectId);
 
+        // What others answered to the user's reviews is theirs (ADR-0256).
+        ExportedReviewReply reply = Assert.Single(export.ReviewReplies);
+        Assert.Equal((mine.ContractorId, $"شكراً {mine.ContractorId}"), (reply.SubjectId, reply.Text));
+
         ExportedContractor contractor = Assert.Single(export.Contractors);
         Assert.Equal(mine.ContractorId, contractor.Id);
         Assert.Equal(ContractorSpecialty.Plumbing, contractor.Specialty);
@@ -253,6 +257,8 @@ public sealed class PostgreSqlAccountDataExportStoreTests
             Rating = 4,
             Comment = "عمل متقن",
             CreatedAt = Now,
+            Reply = $"شكراً {contractorId}",
+            RepliedAt = Now,
         });
 
     private static MarketListingPhotoRecord Photo(Guid listingId, int position) =>

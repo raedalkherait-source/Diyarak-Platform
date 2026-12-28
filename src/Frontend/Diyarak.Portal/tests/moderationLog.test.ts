@@ -21,7 +21,7 @@ describe("moderation log labels", () => {
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
-      "reviewReportsDismissed", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
+      "reviewReportsDismissed", "reviewReplyRemoved", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
       "supportMessageClosed", "projectChangesAccepted", "contractorChangesAccepted", "agencyApproved", "listingChangesAccepted", "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
       "contractorApproved", "contractorRejected", "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
       "projectSuspended", "projectApproved", "projectRejected", "projectKeptSuspended", "projectReinstated", "projectReportsDismissed",
@@ -120,7 +120,7 @@ describe("review moderation", () => {
     expect(admin).toContain('href="/admin/reviews"');
     expect(page).toContain("robots: { index: false }");
     expect(page).toMatch(/name="note" required maxLength=\{500\}/);
-    expect(actions).toContain("/api/moderation/reviews/${reviewId}/remove");
+    expect(actions).toContain("/api/moderation/reviews/${reviewId}/${what}");
     expect(actions).toMatch(/note\.length === 0 \|\| note\.length > 500/);
   });
 });

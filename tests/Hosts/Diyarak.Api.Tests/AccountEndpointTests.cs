@@ -106,6 +106,8 @@ public sealed class AccountEndpointTests
 
         public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();

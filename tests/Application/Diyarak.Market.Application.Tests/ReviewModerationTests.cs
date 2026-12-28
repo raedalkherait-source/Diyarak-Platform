@@ -37,6 +37,24 @@ public sealed class ReviewModerationTests
     }
 
     [Fact]
+    public async Task Removing_an_answer_keeps_the_review_and_logs_the_reason_without_the_text()
+    {
+        Review review = Review.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ReviewSubjectType.Agency, 2, "تأخروا", Now.AddDays(-1));
+        _reviews.Items.Add(review);
+        var remove = new RemoveReviewReplyUseCase(_reviews, _transactions, _log, new FakeTimeProvider(Now));
+        Assert.Equal(ReviewErrors.NotFound, (await remove.ExecuteAsync(review.Id, Moderator, "شتائم")).Error);
+
+        review.SetReply("رد مسيء", Now);
+        Assert.Equal(ReviewModerationErrors.InvalidRequest, (await remove.ExecuteAsync(review.Id, Moderator, " ")).Error);
+        Assert.True((await remove.ExecuteAsync(review.Id, Moderator, "شتائم")).IsSuccess);
+
+        Assert.Null(Assert.Single(_reviews.Items).Reply);
+        ModerationLogEntry entry = Assert.Single(_log.Entries);
+        Assert.Equal((ModerationLogAction.ReviewReplyRemoved, review.Id, "شتائم"), (entry.Action, entry.SubjectId, entry.Note));
+        Assert.DoesNotContain("رد مسيء", entry.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Contractor_reviews_are_logged_as_such()
     {
         Review review = Review.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ReviewSubjectType.Contractor, 2, null, Now);
@@ -108,6 +126,8 @@ public sealed class ReviewModerationTests
 
         public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) =>
             Task.FromResult<(double Average, int Count)?>(null);
+
+        public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {

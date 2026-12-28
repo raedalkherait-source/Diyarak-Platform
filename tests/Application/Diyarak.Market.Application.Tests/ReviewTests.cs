@@ -176,6 +176,8 @@ public sealed class ReviewTests
             return Task.FromResult<(double Average, int Count)?>((subjectReviews.Average(r => r.Rating), subjectReviews.Count));
         }
 
+        public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
         public Task<bool> TryAddAsync(Review review, CancellationToken ct = default) { Items.Add(review); return Task.FromResult(true); }
 
         public Task<bool> TryDeleteAsync(Guid id, CancellationToken ct = default) { Items.RemoveAll(r => r.Id == id); return Task.FromResult(true); }

@@ -1,3 +1,4 @@
+using Diyarak.Market.Company;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,6 +17,9 @@ internal sealed class MarketReviewRecordConfiguration
                 tableBuilder.HasCheckConstraint(
                     "ck_market_reviews_rating",
                     "rating BETWEEN 1 AND 5");
+                tableBuilder.HasCheckConstraint(
+                    "ck_market_reviews_reply",
+                    "(reply IS NULL) = (replied_at IS NULL)");
             });
 
         builder.HasKey(record => record.Id)
@@ -28,6 +32,8 @@ internal sealed class MarketReviewRecordConfiguration
         builder.Property(record => record.Rating).HasColumnName("rating");
         builder.Property(record => record.Comment).HasColumnName("comment");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at");
+        builder.Property(record => record.Reply).HasColumnName("reply").HasMaxLength(Review.MaximumCommentLength);
+        builder.Property(record => record.RepliedAt).HasColumnName("replied_at");
 
         builder.HasIndex(record => new { record.AuthorUserId, record.SubjectId })
             .HasDatabaseName("ix_market_reviews_author_subject")

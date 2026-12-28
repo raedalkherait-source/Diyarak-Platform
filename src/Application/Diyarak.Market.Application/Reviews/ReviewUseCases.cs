@@ -21,6 +21,9 @@ public interface IReviewRepository
     /// </summary>
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default);
 
+    /// <summary>Stores the reply of a review, or that it has none. Returns <see langword="false"/> when the review is gone.</summary>
+    public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default);
+
     /// <summary>Returns <see langword="false"/> when the review is gone, also when that happens meanwhile (ADR-0161).</summary>
     public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
@@ -111,6 +114,45 @@ public sealed class DeleteReviewUseCase(IReviewRepository reviews)
         return await reviews.TryDeleteAsync(reviewId, cancellationToken)
             ? Result.Success()
             : Result.Failure(ReviewErrors.NotFound);
+    }
+}
+
+/// <summary>
+/// The owner of a contractor or an agency answers a review of it in public, changes the answer or takes it back (ADR-0256). To everybody
+/// else the review is not there.
+/// </summary>
+public sealed class ReplyToReviewUseCase(
+    IReviewRepository reviews,
+    IContractorRepository contractors,
+    IAgencyRepository agencies,
+    TimeProvider timeProvider)
+{
+    /// <param name="ownerUserId">Who answers.</param>
+    /// <param name="reviewId">The review.</param>
+    /// <param name="text">The answer, or <see langword="null"/> to take it back.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public async Task<Result> ExecuteAsync(Guid ownerUserId, Guid reviewId, string? text, CancellationToken cancellationToken = default)
+    {
+        Review? review = await reviews.FindByIdAsync(reviewId, cancellationToken);
+        Guid? owner = review?.SubjectType switch
+        {
+            ReviewSubjectType.Contractor => (await contractors.FindByIdAsync(review.SubjectId, cancellationToken))?.OwnerUserId,
+            ReviewSubjectType.Agency => (await agencies.FindByIdAsync(review.SubjectId, cancellationToken))?.OwnerUserId,
+            _ => null,
+        };
+        if (review is null || owner != ownerUserId) return Result.Failure(ReviewErrors.NotFound);
+
+        try
+        {
+            if (text is null) review.RemoveReply();
+            else review.SetReply(text, timeProvider.GetUtcNow());
+        }
+        catch (ArgumentException)
+        {
+            return Result.Failure(ReviewErrors.InvalidRequest);
+        }
+
+        return await reviews.TrySaveReplyAsync(review, cancellationToken) ? Result.Success() : Result.Failure(ReviewErrors.NotFound);
     }
 }
 

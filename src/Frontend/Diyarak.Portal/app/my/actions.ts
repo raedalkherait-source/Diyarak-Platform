@@ -583,3 +583,23 @@ export async function deleteReview(reviewId: string): Promise<ActionAnswer> {
   refreshPublicPages();
   return {};
 }
+
+/** The owner of an agency or a contractor profile answers a review in public, or changes the answer (ADR-0256). */
+export async function replyToReview(reviewId: string, form: FormData): Promise<ActionAnswer> {
+  const text = String(form.get("reply") ?? "").trim();
+  if (!isListingId(reviewId)) return { error: "حدّث الصفحة وحاول مجدداً." };
+  if (!text) return { error: "اكتب ردك أولاً." };
+
+  const result = await managementFetch(`/api/market/reviews/${reviewId}/reply`, { method: "PUT", json: { text } });
+  if (!result.ok) return { error: result.status === 404 ? "لم يعد هذا التقييم موجوداً. حدّث الصفحة." : "تعذّر نشر ردك. حاول مجدداً." };
+  refreshPublicPages();
+  return {};
+}
+
+export async function deleteReviewReply(reviewId: string): Promise<ActionAnswer> {
+  if (!isListingId(reviewId)) return { error: "حدّث الصفحة وحاول مجدداً." };
+  const result = await managementFetch(`/api/market/reviews/${reviewId}/reply`, { method: "DELETE" });
+  if (!result.ok && result.status !== 404) return { error: "تعذّر حذف ردك. حاول مجدداً." };
+  refreshPublicPages();
+  return {};
+}

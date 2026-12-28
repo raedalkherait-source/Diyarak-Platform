@@ -1049,7 +1049,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 37");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 38");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 8");
                         });
@@ -1622,6 +1622,15 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("rating");
 
+                    b.Property<DateTimeOffset?>("RepliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replied_at");
+
+                    b.Property<string>("Reply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reply");
+
                     b.Property<Guid>("SubjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
@@ -1647,6 +1656,8 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("reviews", "market", t =>
                         {
                             t.HasCheckConstraint("ck_market_reviews_rating", "rating BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_market_reviews_reply", "(reply IS NULL) = (replied_at IS NULL)");
                         });
                 });
 

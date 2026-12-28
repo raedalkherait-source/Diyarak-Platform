@@ -78,14 +78,7 @@ internal sealed class PostgreSqlReviewReportRepository(PlatformDbContext db) : I
         return new ReportedReviewPage(
             [.. rows.Take(take).Select(row => new ReportedReview(
                 new ReviewForModeration(
-                    Review.Restore(
-                        row.Record.Id,
-                        row.Record.AuthorUserId,
-                        row.Record.SubjectId,
-                        (ReviewSubjectType)row.Record.SubjectType,
-                        row.Record.Rating,
-                        row.Record.Comment,
-                        row.Record.CreatedAt),
+                    row.Record.ToReview(),
                     row.SubjectName),
                 row.ReportCount,
                 [.. row.Latest.Select(report => new ReviewReport(

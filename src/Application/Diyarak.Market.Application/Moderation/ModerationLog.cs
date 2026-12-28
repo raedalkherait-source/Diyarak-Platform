@@ -52,6 +52,7 @@ public enum ModerationLogAction
     SupportMessageClosed = 35,
     ProjectChangesAccepted = 36,
     ContractorChangesAccepted = 37,
+    ReviewReplyRemoved = 38,
 }
 
 public enum ModerationLogSubject
