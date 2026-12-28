@@ -289,3 +289,23 @@ test("what is typed as soon as the form answers is not replaced by an older stat
     await expect(page.getByText(restored)).toHaveCount(0);
   }
 });
+
+test("land is measured in dunums, also after an edit", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أرض بالدونم", "50000");
+  await page.selectOption("[name=category]", "Plot");
+  await page.fill("[name=livingArea]", "2.5");
+  await page.selectOption("[name=livingAreaUnit]", "Dunum");
+  await expect(page.getByText("= 2,500 م²")).toBeVisible();
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const details = page.locator("form.listing-form", { has: page.locator("[name=livingArea]") });
+  await expect(details.locator("[name=livingAreaUnit]")).toHaveValue("Dunum");
+  await details.locator("[name=district]").fill("خان العسل");
+  await details.locator("button[type=submit]").click();
+  await page.waitForURL("**notice=property-updated");
+  await page.reload();
+  await expect(page.locator("[name=livingArea]")).toHaveValue("2.5");
+  await expect(page.locator("[name=livingAreaUnit]")).toHaveValue("Dunum");
+});

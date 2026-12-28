@@ -211,6 +211,33 @@ public sealed class BulkImportTests
         Assert.Null(properties.All[1].FloorNumber);
     }
 
+    [Theory]
+    [InlineData("2.5 دونم", "2.5")]
+    [InlineData("٢٥٠دونم ", "250")]
+    [InlineData("0 دونم", null)]
+    [InlineData("10001 دونم", null)]
+    [InlineData("دونم", null)]
+    [InlineData("100001", null)]
+    public async Task Land_can_be_measured_in_dunums(string typed, string? dunums)
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, InMemoryPropertyRepo properties, _) = CreateUseCaseWithAgency();
+        string csv = $"""
+            نوع العقار;المدينة;عنوان الإعلان;صفة المعلن;نوع العرض;السعر عند الطلب;المساحة (م²)
+            أرض;حلب;أرض للبيع;المالك;للبيع;نعم;{typed}
+            """;
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, CsvParser.Parse(csv).Value)).Value;
+
+        if (dunums is null)
+        {
+            Assert.Equal("livingArea", Assert.Single(result.Problems).Column);
+            return;
+        }
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(new Area(decimal.Parse(dunums, System.Globalization.CultureInfo.InvariantCulture), AreaUnit.Dunum), Assert.Single(properties.All).LivingArea);
+    }
+
     [Fact]
     public async Task Every_wrong_fact_about_the_property_is_named()
     {

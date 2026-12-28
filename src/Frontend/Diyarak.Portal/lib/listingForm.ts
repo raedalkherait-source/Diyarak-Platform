@@ -1,4 +1,5 @@
 import {
+  areaUnitLabels,
   categoryLabels,
   commercialSubtypeLabels,
   featureLabels,
@@ -8,6 +9,7 @@ import {
   publishingRoleLabels, rentPeriodLabels,
   transactionIntentLabels,
 } from "./labels";
+import { maximumDunums, maximumSquareMeters } from "./area";
 import { isAvailabilityDate } from "./availability";
 import { parseCoordinates } from "./geo";
 import type { ManagementListing } from "./managementApi";
@@ -33,7 +35,7 @@ export type ParseResult =
   | { ok: false; errors: Record<string, string>; values: FormValues };
 
 const singleFields = [
-  "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "totalRooms",
+  "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "livingAreaUnit", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
   "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "availableFromDate", "priceMode", "priceAmount",
   "priceCurrency", "rentPeriod", "allowCalls", "allowWhatsApp", "latitude", "longitude",
@@ -106,8 +108,13 @@ function parsePropertyFields(values: FormValues, category: string, errors: Recor
   const location = parseCoordinates(v("latitude"), v("longitude"));
   if (location === "invalid") errors.location = "اختر موقعاً داخل سوريا على الخريطة.";
 
-  const livingArea = decimal(v("livingArea"), 1, 100000);
-  if (livingArea === "invalid") errors.livingArea = "أدخل مساحة صحيحة بالمتر المربع.";
+  // A form opened before the unit could be chosen sends none.
+  const areaUnit = v("livingAreaUnit") || "SquareMeter";
+  const inMeters = areaUnit === "SquareMeter";
+  const livingArea = decimal(v("livingArea"), inMeters ? 1 : 0.01, inMeters ? maximumSquareMeters : maximumDunums);
+  if (!oneOf(areaUnit, areaUnitLabels)) errors.livingAreaUnit = "اختر وحدة المساحة.";
+  else if (livingArea === "invalid")
+    errors.livingArea = inMeters ? "أدخل مساحة بين 1 و 100,000 م²، أو اختر الدونم للأراضي الأكبر." : "أدخل مساحة بين 0.01 و 10,000.";
   const totalRooms = integer(v("totalRooms"), 0, 100);
   if (totalRooms === "invalid") errors.totalRooms = "عدد غير صالح.";
   const bedroomCount = integer(v("bedroomCount"), 0, 100);
@@ -141,7 +148,7 @@ function parsePropertyFields(values: FormValues, category: string, errors: Recor
     },
   };
   const optional: Record<string, unknown> = {
-    livingArea: livingArea === null || livingArea === "invalid" ? undefined : { value: livingArea, unit: "SquareMeter" },
+    livingArea: livingArea === null || livingArea === "invalid" ? undefined : { value: livingArea, unit: areaUnit },
     totalRooms, bedroomCount, bathroomCount, floorNumber, buildingFloorCount, constructionYear, parkingSpaceCount,
     legalTitleType: v("legalTitleType") || undefined,
     finishingLevel: v("finishingLevel") || undefined,
@@ -238,6 +245,7 @@ export function propertyFormValues(property: ManagementProperty): FormValues {
     latitude: text(property.address.location?.latitude),
     longitude: text(property.address.location?.longitude),
     livingArea: text(property.livingArea?.value),
+    livingAreaUnit: property.livingArea?.unit ?? "SquareMeter",
     totalRooms: text(property.totalRooms),
     bedroomCount: text(property.bedroomCount),
     bathroomCount: text(property.bathroomCount),
