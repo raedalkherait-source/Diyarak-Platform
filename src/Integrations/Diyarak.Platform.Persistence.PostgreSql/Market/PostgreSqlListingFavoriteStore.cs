@@ -1,6 +1,7 @@
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Listing;
+using Diyarak.Platform.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -23,6 +24,7 @@ internal sealed class PostgreSqlListingFavoriteStore
     public async Task<bool> AddAsync(
         Guid userId,
         Guid listingId,
+        ListingPrice? price,
         DateTimeOffset savedAt,
         CancellationToken cancellationToken = default)
     {
@@ -31,6 +33,9 @@ internal sealed class PostgreSqlListingFavoriteStore
             UserId = userId,
             ListingId = listingId,
             CreatedAt = savedAt,
+            SavedPriceAmount = price?.Amount?.Amount,
+            SavedPriceCurrency = price?.Amount?.Currency.Code,
+            SavedPricePeriod = (int?)price?.RentPeriod,
         };
 
         _context.MarketListingFavorites.Add(record);
@@ -113,13 +118,13 @@ internal sealed class PostgreSqlListingFavoriteStore
                     listing.SubjectType == MarketListingSubjectTypes.Property),
                 favorite => favorite.ListingId,
                 listing => listing.Id,
-                (favorite, listing) => new { favorite.CreatedAt, Listing = listing })
+                (favorite, listing) => new { Favorite = favorite, Listing = listing })
             .Join(
                 _context.MarketProperties.AsNoTracking(),
                 pair => pair.Listing.SubjectId,
                 property => property.Id,
-                (pair, property) => new { pair.CreatedAt, pair.Listing, Property = property })
-            .OrderByDescending(row => row.CreatedAt)
+                (pair, property) => new { pair.Favorite, pair.Listing, Property = property })
+            .OrderByDescending(row => row.Favorite.CreatedAt)
             .ThenBy(row => row.Listing.Id)
             .Skip(skip)
             .Take(take)
@@ -127,8 +132,16 @@ internal sealed class PostgreSqlListingFavoriteStore
 
         return [.. records.Select(row => new PublishedListingProjection(
             MarketListingRecordMapper.ToDomain(row.Listing),
-            MarketPropertyRecordMapper.ToDomain(row.Property)))];
+            MarketPropertyRecordMapper.ToDomain(row.Property))
+        {
+            SavedPrice = SavedPrice(row.Favorite),
+        })];
     }
+
+    private static ListingPrice? SavedPrice(MarketListingFavoriteRecord favorite) =>
+        favorite is { SavedPriceAmount: { } amount, SavedPriceCurrency: { } currency }
+            ? ListingPrice.Known(new Money(amount, Currency.Create(currency)), (RentPeriod?)favorite.SavedPricePeriod)
+            : null;
 
     public async Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(
         Guid userId,

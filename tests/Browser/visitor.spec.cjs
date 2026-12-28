@@ -1,4 +1,4 @@
-const { test, expect, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { ready, test, expect, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -271,4 +271,34 @@ test("a rent says what it is paid for, and is searched for by the month", async 
   await expect(page.locator(".price").first()).toHaveText("2,400 $ سنوياً");
   await page.goto(`${search}&priceMin=2000`);
   await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك.")).toBeVisible();
+});
+
+test("a saved listing says that its price went down", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "سعرها سينخفض", "50000");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto(`/listings/${id}`);
+  const favorite = page.locator("button.favorite-button").first();
+  await expect(favorite).toBeVisible();
+  await favorite.click();
+  await expect(favorite).toHaveText(/محفوظ في المفضلة/);
+  await page.goto("/my/favorites");
+  await expect(page.locator(".card .price")).toHaveText("50,000 $");
+  await expect(page.locator(".price-change")).toHaveCount(0);
+
+  await page.goto(`/my/listings/${id}`);
+  const form = page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") });
+  await ready(form);
+  await form.locator("[name=priceAmount]").fill("45000");
+  await form.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await expect(page.getByText("45,000 $").first()).toBeVisible();
+  await page.goto("/my/favorites");
+  await expect(page.locator(".price-change")).toHaveText("انخفض السعر، وكان 50,000 $ عندما حفظته");
 });

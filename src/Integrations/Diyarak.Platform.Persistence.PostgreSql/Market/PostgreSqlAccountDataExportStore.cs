@@ -91,7 +91,12 @@ internal sealed class PostgreSqlAccountDataExportStore
                 session.Platform?.ToString()))],
             [.. properties.Select(ToExport)],
             listings,
-            [.. favorites.Select(favorite => new ExportedFavorite(favorite.ListingId, favorite.CreatedAt))],
+            [.. favorites.Select(favorite => new ExportedFavorite(
+                favorite.ListingId,
+                favorite.CreatedAt,
+                favorite.SavedPriceAmount,
+                favorite.SavedPriceCurrency,
+                (RentPeriod?)favorite.SavedPricePeriod))],
             [.. savedSearches.Select(search => new ExportedSavedSearch(
                 search.Name,
                 search.Query,

@@ -47,11 +47,19 @@ public static class MarketFavoriteEndpointRouteBuilderExtensions
 
         return Results.Ok(
             new PublicMarketListingEndpointRouteBuilderExtensions.PublicMarketListingPageResponse(
-                [.. result.Value.Items.Select(PublicMarketListingEndpointRouteBuilderExtensions.ToResponse)],
+                [.. result.Value.Items.Select(ToResponse)],
                 result.Value.Page,
                 result.Value.PageSize,
                 result.Value.HasMore));
     }
+
+    private static PublicMarketListingEndpointRouteBuilderExtensions.PublicMarketListingResponse ToResponse(PublishedListingProjection item) =>
+        PublicMarketListingEndpointRouteBuilderExtensions.ToResponse(item) with
+        {
+            SavedPrice = item.SavedPrice is { } saved && !saved.Equals(item.Listing.Price)
+                ? PublicMarketListingEndpointRouteBuilderExtensions.ToPriceResponse(saved)
+                : null,
+        };
 
     internal static async Task<IResult> ListEndedAsync(
         IAuthenticatedActorAccessor actorAccessor,

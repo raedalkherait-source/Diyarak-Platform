@@ -195,9 +195,15 @@ public sealed record ExportedPromotion(
 
 /// <param name="ListingId">The saved listing.</param>
 /// <param name="CreatedAt">When it was saved.</param>
+/// <param name="SavedPriceAmount">The price when it was saved (ADR-0226).</param>
+/// <param name="SavedPriceCurrency">The currency of that price.</param>
+/// <param name="SavedRentPeriod">What a rent was paid for then.</param>
 public sealed record ExportedFavorite(
     Guid ListingId,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    decimal? SavedPriceAmount = null,
+    string? SavedPriceCurrency = null,
+    RentPeriod? SavedRentPeriod = null);
 
 /// <param name="Name">The name the user gave the search.</param>
 /// <param name="Query">The search filters.</param>
