@@ -121,6 +121,38 @@ public sealed class ReviewEndpointTests
         Assert.DoesNotContain(UserId.ToString(), list, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>ADR-0256.</summary>
+    [Fact]
+    public async Task Only_the_owner_answers_a_review_and_can_take_the_answer_back()
+    {
+        using var factory = new TestApiFactory();
+        Guid ownerId = Guid.NewGuid();
+        Contractor contractor = factory.AddPublishedContractor(ownerId);
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient author = factory.ClientFor(UserId);
+        using HttpClient owner = factory.ClientFor(ownerId);
+        HttpResponseMessage created = await author.PostAsJsonAsync("/api/market/reviews",
+            new { SubjectId = contractor.Id, SubjectType = "Contractor", Rating = 1, Comment = "Late" });
+        using JsonDocument review = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        string reply = $"/api/market/reviews/{review.RootElement.GetProperty("id").GetGuid()}/reply";
+        async Task<JsonElement> ShownAsync() => JsonDocument.Parse(
+            await visitor.GetStringAsync($"/api/market/public/reviews?subjectId={contractor.Id}")).RootElement.GetProperty("items")[0].GetProperty("reply");
+
+        Assert.Equal(JsonValueKind.Null, (await ShownAsync()).ValueKind);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PutAsJsonAsync(reply, new { Text = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await author.PutAsJsonAsync(reply, new { Text = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(reply, new { Text = "  " })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(reply, new { Text = new string('x', 1001) })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PutAsJsonAsync($"/api/market/reviews/{Guid.NewGuid()}/reply", new { Text = "x" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsJsonAsync(reply, new { Text = " The road was closed " })).StatusCode);
+        Assert.Equal("The road was closed", (await ShownAsync()).GetProperty("text").GetString());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await author.DeleteAsync(reply)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(reply)).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await ShownAsync()).ValueKind);
+    }
+
     [Fact]
     public async Task Create_duplicate_review_returns_409()
     {
@@ -266,6 +298,8 @@ public sealed class ReviewEndpointTests
                 return Task.FromResult<(double, int)?>(null);
             return Task.FromResult<(double, int)?>((subjectReviews.Average(r => r.Rating), subjectReviews.Length));
         }
+
+        public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {

@@ -30,12 +30,15 @@ beforeEach(() => {
 });
 
 describe("reviews on the page of their subject (ADR-0255)", () => {
-  const review = { id: "r1", rating: 4, comment: "سريع", createdAt: "2026-12-01T10:00:00Z" };
+  const review = { id: "r1", rating: 4, comment: "سريع", createdAt: "2026-12-01T10:00:00Z", reply: { text: "شكراً لك", createdAt: "2026-12-02T10:00:00Z" } };
   const reviewed = async (query: { page?: string; reviews?: string }) => renderToStaticMarkup(await AgencyPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(query) }));
 
   it("lead to the older ones and back, and keep the page of the listings", async () => {
     api.listReviews.mockResolvedValue({ items: [review], hasMore: true });
     const first = await reviewed({});
+    expect(first).toContain("رد المكتب");
+    expect(first).toContain("شكراً لك");
+    expect(first).not.toContain("عدّل ردك");
     expect(first).toContain(`href="/agencies/${id}?reviews=2#reviews"`);
     expect(first).not.toContain("تقييمات أحدث");
     const second = await reviewed({ page: "3", reviews: "2" });

@@ -12,7 +12,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
-        return record is null ? null : ToDomain(record);
+        return record is null ? null : record.ToReview();
     }
 
     public async Task<Review?> FindByAuthorAndSubjectAsync(
@@ -22,7 +22,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.AuthorUserId == authorUserId && r.SubjectId == subjectId, cancellationToken);
 
-        return record is null ? null : ToDomain(record);
+        return record is null ? null : record.ToReview();
     }
 
     public async Task<IReadOnlyList<Review>> ListBySubjectAsync(
@@ -37,7 +37,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
             .Take(take)
             .ToListAsync(cancellationToken);
 
-        return records.Select(ToDomain).ToArray();
+        return records.Select(record => record.ToReview()).ToArray();
     }
 
     public async Task<(double Average, int Count)?> GetSubjectAverageAsync(
@@ -58,6 +58,25 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
 
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken) =>
         db.TryInsertAsync(FromDomain(review), cancellationToken);
+
+    public async Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken)
+    {
+        MarketReviewRecord? record = await db.MarketReviews.FirstOrDefaultAsync(row => row.Id == review.Id, cancellationToken);
+        if (record is null) return false;
+        record.Reply = review.Reply?.Text;
+        record.RepliedAt = review.Reply?.CreatedAt;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.LostRace())
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
 
     public async Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -85,8 +104,4 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
         Comment = review.Comment,
         CreatedAt = review.CreatedAt,
     };
-
-    private static Review ToDomain(MarketReviewRecord record) =>
-        Review.Restore(record.Id, record.AuthorUserId, record.SubjectId,
-            (ReviewSubjectType)record.SubjectType, record.Rating, record.Comment, record.CreatedAt);
 }

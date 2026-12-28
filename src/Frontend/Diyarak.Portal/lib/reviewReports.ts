@@ -7,6 +7,8 @@ export interface ReportedReview {
   rating: number;
   comment: string | null;
   createdAt: string;
+  /** What the owner of the reviewed profile answered (ADR-0256). */
+  reply: string | null;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }

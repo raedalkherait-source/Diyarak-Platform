@@ -318,6 +318,8 @@ public sealed class ReviewModerationEndpointTests
         public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default) =>
             Task.FromResult<(double Average, int Count)?>(null);
 
+        public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {
             lock (_gate)

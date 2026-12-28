@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { dismissReviewReports, removeReview } from "../actions";
+import { dismissReviewReports, removeReview, removeReviewReply } from "../actions";
 import { label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogPage, reviewReportReasonLabels, reviewSubjectHref, reviewSubjectLabels } from "@/lib/moderation";
@@ -18,6 +18,7 @@ interface ModerationReview {
   rating: number;
   comment: string | null;
   createdAt: string;
+  reply: string | null;
 }
 
 interface ModerationReviewsResponse {
@@ -30,7 +31,7 @@ type Props = { searchParams: Promise<{ page?: string }> };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
-type ShownReview = Pick<ModerationReview, "reviewId" | "subjectType" | "subjectId" | "subjectName" | "rating" | "comment" | "createdAt">;
+type ShownReview = Pick<ModerationReview, "reviewId" | "subjectType" | "subjectId" | "subjectName" | "rating" | "comment" | "createdAt" | "reply">;
 
 function ReviewSummary({ review }: { review: ShownReview }) {
   return (
@@ -58,11 +59,34 @@ function ReviewSummary({ review }: { review: ShownReview }) {
         )}
       </p>
       {review.comment ? <p className="moderation-log-note">{review.comment}</p> : <p className="notice">بدون تعليق.</p>}
+      {review.reply ? (
+        <div className="review-reply">
+          <strong>رد صاحب الملف</strong>
+          <p className="moderation-log-note">{review.reply}</p>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function RemoveForm({ reviewId }: { reviewId: string }) {
+function RemoveForm({ review: { reviewId, reply } }: { review: ShownReview }) {
+  return (
+    <div className="review-report-actions">
+      <RemoveReviewForm reviewId={reviewId} />
+      {reply ? (
+        <ActionForm action={removeReviewReply.bind(null, reviewId)} className="suspend-form">
+          <label className="field">
+            سبب حذف الرد (لا يظهر لصاحبه)
+            <input name="note" required maxLength={500} />
+          </label>
+          <button className="button secondary danger" type="submit">حذف الرد وحده</button>
+        </ActionForm>
+      ) : null}
+    </div>
+  );
+}
+
+function RemoveReviewForm({ reviewId }: { reviewId: string }) {
   return (
     <ActionForm action={removeReview.bind(null, reviewId)} className="suspend-form">
       <label className="field">
@@ -126,7 +150,7 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
                   <ActionForm action={dismissReviewReports.bind(null, review.reviewId)}>
                     <button className="button secondary" type="submit">إبقاء التقييم ورفض البلاغات</button>
                   </ActionForm>
-                  <RemoveForm reviewId={review.reviewId} />
+                  <RemoveForm review={review} />
                 </div>
               </li>
             ))}
@@ -143,7 +167,7 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
           {reviews.value.items.map((review) => (
             <li key={review.reviewId} className="panel moderation-item">
               <ReviewSummary review={review} />
-              <RemoveForm reviewId={review.reviewId} />
+              <RemoveForm review={review} />
             </li>
           ))}
         </ul>

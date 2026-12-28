@@ -82,8 +82,22 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   };
   // Nobody reports what they wrote themselves (ADR-0255).
   await expect(visitor.locator(".review-card .report")).toHaveCount(0);
+  // The contractor answers it (ADR-0256).
+  await page.getByRole("link", { name: "اقرأ تقييماتك ورُدّ عليها" }).click();
+  await page.waitForURL("**#reviews");
+  await expect(page.locator(".review-card")).toContainText(`تعليق ${digits}`);
+  await page.getByText("ردّ على هذا التقييم").click();
+  const answer = page.locator(".review-reply-form form").first();
+  await ready(answer);
+  await answer.locator("[name=reply]").fill(`رد ${digits}`);
+  await answer.getByRole("button", { name: "انشر الرد" }).click();
+  await expect(page.getByText("نُشر ردك.")).toBeVisible();
+  await expect(page.locator(".review-reply")).toContainText(`رد ${digits}`);
+  await expect(answer.locator("[name=reply]")).toBeHidden();
   const reader = await (await browser.newContext()).newPage();
   await reader.goto(contractor);
+  await expect(reader.locator(".review-reply")).toContainText(`رد ${digits}`);
+  await expect(reader.locator(".review-reply-form")).toHaveCount(0);
   await ready(reader.locator(".review-card .report"));
   await report(reader.locator(".review-card .report"), "Fake", reader);
   await visitor.reload();
@@ -123,6 +137,12 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await moderator.goto("/admin/reviews");
   const reported = item(`تعليق ${digits}`).first();
   await ready(reported.locator("form").first());
+  // An abusive answer goes without the review (ADR-0256).
+  const withAnswer = reported.locator("form", { hasText: "حذف الرد وحده" });
+  await withAnswer.locator("[name=note]").fill("رد مسيء");
+  await withAnswer.getByRole("button").click();
+  await expect(reported.locator(".review-reply")).toHaveCount(0);
+  await expect(reported).toContainText(`تعليق ${digits}`);
   await reported.locator("[name=note]").fill("وهمي");
   await reported.getByRole("button", { name: "حذف التقييم" }).click();
   await expect(item(`تعليق ${digits}`)).toHaveCount(0);

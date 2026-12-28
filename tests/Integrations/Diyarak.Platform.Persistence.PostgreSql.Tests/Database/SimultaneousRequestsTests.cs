@@ -84,6 +84,16 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         AssertOnce(reviews, ReviewErrors.AlreadyReviewed);
 
         Guid reviewId = reviews.Single(result => result.IsSuccess).Value.Id;
+        async Task<Result> ReplyAsync(string? text) => await InScopeAsync(services => new ReplyToReviewUseCase(
+            services.GetRequiredService<IReviewRepository>(),
+            services.GetRequiredService<IContractorRepository>(),
+            services.GetRequiredService<IAgencyRepository>(),
+            TimeProvider.System).ExecuteAsync(owner, reviewId, text));
+        Assert.True((await ReplyAsync("شكراً لك")).IsSuccess);
+        Assert.Equal("شكراً لك", (await InScopeAsync(services => services.GetRequiredService<IReviewRepository>().ListBySubjectAsync(profile.Id, 0, 5))).Single().Reply?.Text);
+        Assert.True((await ReplyAsync(null)).IsSuccess);
+        Assert.Null((await InScopeAsync(services => services.GetRequiredService<IReviewRepository>().FindByIdAsync(reviewId)))?.Reply);
+
         AssertOnce(await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
             new DeleteReviewUseCase(services.GetRequiredService<IReviewRepository>()).ExecuteAsync(user, reviewId)))), ReviewErrors.NotFound);
 

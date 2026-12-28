@@ -8,6 +8,9 @@ public enum ReviewSubjectType
     Agency = 2,
 }
 
+/// <summary>What the owner of the reviewed profile answers in public (ADR-0256).</summary>
+public sealed record ReviewReply(string Text, DateTimeOffset CreatedAt);
+
 public sealed class Review : AggregateRoot<Guid>
 {
     public const int MinimumRating = 1;
@@ -41,6 +44,8 @@ public sealed class Review : AggregateRoot<Guid>
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public ReviewReply? Reply { get; private set; }
+
     public static Review Create(
         Guid id,
         Guid authorUserId,
@@ -65,10 +70,12 @@ public sealed class Review : AggregateRoot<Guid>
         ReviewSubjectType subjectType,
         int rating,
         string? comment,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        ReviewReply? reply = null)
     {
         var review = new Review(id, authorUserId, subjectId, subjectType)
         {
+            Reply = reply,
             Rating = rating,
             Comment = comment,
             CreatedAt = createdAt,
@@ -76,18 +83,33 @@ public sealed class Review : AggregateRoot<Guid>
         return review;
     }
 
+    /// <summary>Answers the review, in place of an earlier answer.</summary>
+    public void SetReply(string text, DateTimeOffset now)
+    {
+        if (Clean(text, nameof(text)) is not { } reply)
+            throw new ArgumentException("A reply needs a text.", nameof(text));
+        Reply = new ReviewReply(reply, now);
+    }
+
+    public void RemoveReply() => Reply = null;
+
     private void SetRatingAndComment(int rating, string? comment)
     {
         if (rating is < MinimumRating or > MaximumRating)
             throw new ArgumentException($"Rating must be between {MinimumRating} and {MaximumRating}.", nameof(rating));
 
-        string? trimmedComment = comment?.Trim();
-        if (trimmedComment is { Length: > MaximumCommentLength })
-            throw new ArgumentException($"Comment exceeds {MaximumCommentLength} characters.", nameof(comment));
-        if (trimmedComment is { Length: > 0 } && trimmedComment.Any(c => char.IsControl(c) && c is not '\n' and not '\r'))
-            throw new ArgumentException("Comment contains control characters.", nameof(comment));
-
+        Comment = Clean(comment, nameof(comment));
         Rating = rating;
-        Comment = string.IsNullOrEmpty(trimmedComment) ? null : trimmedComment;
+    }
+
+    private static string? Clean(string? text, string name)
+    {
+        string? trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > MaximumCommentLength)
+            throw new ArgumentException($"The text exceeds {MaximumCommentLength} characters.", name);
+        return trimmed.Any(c => char.IsControl(c) && c is not '\n' and not '\r')
+            ? throw new ArgumentException("The text contains control characters.", name)
+            : trimmed;
     }
 }

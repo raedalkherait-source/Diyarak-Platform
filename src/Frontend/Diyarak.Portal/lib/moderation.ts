@@ -61,6 +61,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   paymentRejected: "رفض دفعة",
   reviewRemoved: "حذف تقييم",
   reviewReportsDismissed: "رفض بلاغات تقييم",
+  reviewReplyRemoved: "حذف رد على تقييم",
   moderatorAdded: "إضافة مشرف",
   moderatorRemoved: "إزالة مشرف",
   listingApproved: "موافقة على نشر إعلان",

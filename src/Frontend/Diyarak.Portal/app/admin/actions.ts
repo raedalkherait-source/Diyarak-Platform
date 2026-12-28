@@ -151,10 +151,19 @@ export async function revokePackage(agencyId: string, packageId: string, form: F
 }
 
 export async function removeReview(reviewId: string, form: FormData): Promise<ActionAnswer> {
+  return removeFromReview(reviewId, "remove", form);
+}
+
+/** Deletes what the owner answered, and keeps the review (ADR-0256). */
+export async function removeReviewReply(reviewId: string, form: FormData): Promise<ActionAnswer> {
+  return removeFromReview(reviewId, "remove-reply", form);
+}
+
+async function removeFromReview(reviewId: string, what: "remove" | "remove-reply", form: FormData): Promise<ActionAnswer> {
   const note = String(form.get("note") ?? "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(reviewId) || note.length === 0 || note.length > 500) return noteMissing;
 
-  const result = await managementFetch(`/api/moderation/reviews/${reviewId}/remove`, {
+  const result = await managementFetch(`/api/moderation/reviews/${reviewId}/${what}`, {
     method: "POST",
     json: { note },
     allowForbidden: true,

@@ -23,6 +23,11 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         endpoints.MapGet("/api/market/reviews/mine", FindOwnAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Get the caller's own review of a subject").WithName("GetOwnReview");
         endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review").WithName("DeleteReview");
 
+        endpoints.MapPut("/api/market/reviews/{reviewId}/reply", (Guid reviewId, ReplyRequest request, HttpContext http, IAuthenticatedActorAccessor actor, ReplyToReviewUseCase useCase, IOutputCacheStore cache, CancellationToken token) =>
+            ReplyAsync(reviewId, request.Text ?? string.Empty, http, actor, useCase, cache, token)).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Answer a review of the caller's profile, or change the answer").WithName("ReplyToReview");
+        endpoints.MapDelete("/api/market/reviews/{reviewId}/reply", (Guid reviewId, HttpContext http, IAuthenticatedActorAccessor actor, ReplyToReviewUseCase useCase, IOutputCacheStore cache, CancellationToken token) =>
+            ReplyAsync(reviewId, null, http, actor, useCase, cache, token)).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Take the answer to a review back").WithName("DeleteReviewReply");
+
         return endpoints;
     }
 
@@ -112,6 +117,21 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         return Results.NoContent();
     }
 
+    private static async Task<IResult> ReplyAsync(
+        Guid reviewId,
+        string? text,
+        HttpContext httpContext,
+        IAuthenticatedActorAccessor actorAccessor,
+        ReplyToReviewUseCase useCase,
+        IOutputCacheStore cache,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), reviewId, text, cancellationToken);
+        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        await cache.EvictByTagAsync(CacheTag, cancellationToken);
+        return Results.NoContent();
+    }
+
     /// <summary>Without the author: their id is the same in every review, and would tell anybody what else they wrote (ADR-0255).</summary>
     private static object ToReviewResponse(Review r) => new
     {
@@ -119,8 +139,11 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         rating = r.Rating,
         comment = r.Comment,
         createdAt = r.CreatedAt,
+        reply = r.Reply is null ? null : new { text = r.Reply.Text, createdAt = r.Reply.CreatedAt },
     };
 
+
+    internal sealed record ReplyRequest(string? Text);
 
     internal sealed record CreateReviewRequest(Guid SubjectId, string SubjectType, int Rating, string? Comment);
 }

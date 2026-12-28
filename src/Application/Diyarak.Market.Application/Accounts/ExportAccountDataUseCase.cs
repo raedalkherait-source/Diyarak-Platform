@@ -21,6 +21,7 @@ namespace Diyarak.Market.Application.Accounts;
 /// <param name="Favorites">Listings the user saved.</param>
 /// <param name="SavedSearches">The user's saved searches.</param>
 /// <param name="Reviews">Reviews the user wrote.</param>
+/// <param name="ReviewReplies">What the user answered to reviews of their contractor profile or agency.</param>
 /// <param name="Contractors">Contractor profiles the user owns.</param>
 /// <param name="Agency">The agency the user owns, if any.</param>
 /// <param name="PaymentOrders">Payment orders the user placed.</param>
@@ -34,6 +35,7 @@ public sealed record AccountDataExport(
     IReadOnlyList<ExportedFavorite> Favorites,
     IReadOnlyList<ExportedSavedSearch> SavedSearches,
     IReadOnlyList<ExportedReview> Reviews,
+    IReadOnlyList<ExportedReviewReply> ReviewReplies,
     IReadOnlyList<ExportedContractor> Contractors,
     ExportedAgency? Agency,
     IReadOnlyList<ExportedPaymentOrder> PaymentOrders);
@@ -229,6 +231,16 @@ public sealed record ExportedReview(
     Guid SubjectId,
     int Rating,
     string? Comment,
+    DateTimeOffset CreatedAt);
+
+/// <param name="SubjectType">Whether the review is of a contractor or an agency.</param>
+/// <param name="SubjectId">The user's contractor profile or agency.</param>
+/// <param name="Text">The answer.</param>
+/// <param name="CreatedAt">When it was written or last changed.</param>
+public sealed record ExportedReviewReply(
+    ReviewSubjectType SubjectType,
+    Guid SubjectId,
+    string Text,
     DateTimeOffset CreatedAt);
 
 /// <param name="Id">The contractor profile's identifier.</param>
