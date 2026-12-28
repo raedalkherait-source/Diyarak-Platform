@@ -44,7 +44,8 @@ export function FavoriteButton({ listingId }: { listingId: string }) {
     const next = !state.isFavorite;
     setState({ status: "ready", isFavorite: next, busy: true });
     try {
-      const response = await fetch(`/api/favorites/${listingId}`, { method: next ? "PUT" : "DELETE" });
+      // The button shows it as saved already: leaving the page now must not cancel it.
+      const response = await fetch(`/api/favorites/${listingId}`, { method: next ? "PUT" : "DELETE", keepalive: true });
       const body = (await response.json()) as { signedIn?: boolean; error?: string };
       if (body.signedIn === false) return setState({ status: "signedOut" });
       if (!response.ok) {
