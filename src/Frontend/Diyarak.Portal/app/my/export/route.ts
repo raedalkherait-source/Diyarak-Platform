@@ -36,7 +36,8 @@ export async function GET(request: Request): Promise<Response> {
 
   return new Response(body, {
     headers: {
-      "Content-Type": "application/json; charset=utf-8",
+      // Not JSON: WebKit shows that as a page of code instead of downloading it, whatever the next line says (ADR-0261).
+      "Content-Type": "application/octet-stream",
       "Content-Disposition": response.headers.get("Content-Disposition") ?? 'attachment; filename="diyarak-data.json"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

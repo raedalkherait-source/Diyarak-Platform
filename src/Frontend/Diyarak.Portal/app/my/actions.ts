@@ -135,7 +135,7 @@ export async function deleteAccount(_state: DeleteAccountState, form: FormData):
     return { error: "تعذر حذف الحساب. حاول مرة أخرى." };
   }
 
-  await clearSession();
+  await clearSession(true);
   refreshPublicPages();
   redirect("/login?accountDeleted=1");
 }
