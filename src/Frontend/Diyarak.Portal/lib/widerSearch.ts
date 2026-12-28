@@ -1,7 +1,7 @@
 import { formatAmount, formatArea, formatFloor } from "./format";
-import { categoryLabels, categoryPluralLabels, commercialSubtypeLabels, commercialSubtypePluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
+import { categoryLabels, categoryPluralLabels, commercialSubtypeLabels, commercialSubtypePluralLabels, featureLabels, finishingLevelLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
 import { dayFormat } from "./projectCompletion";
-import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
+import { firstValue, parseBbox, placeText, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
 import type { PublicListingPage } from "./types";
 
 /** What a search looks for, in words. */
@@ -13,7 +13,7 @@ export function describeSearch(params: RawSearchParams): string {
   const typed = query.get("q");
   const features = query.getAll("propertyFeature").map((feature) => label(featureLabels, feature)).filter(Boolean);
   const words = (features.length > 0 ? `، المزايا: ${features.join("، ")}` : "") + (typed ? `، فيها «${typed}»` : "");
-  const place = firstValue(params.district) || label(governorateLabels, firstValue(params.governorate)) || "سوريا";
+  const place = firstValue(params.district) || placeText(query) || "سوريا";
   if (parseBbox(firstValue(params.bbox))) return [category, intent, "ضمن منطقة على الخريطة"].filter(Boolean).join(" ") + words;
   return [category, intent, "في", place].filter(Boolean).join(" ") + words;
 }
@@ -66,7 +66,7 @@ const conditions: Condition[] = [
   { keys: ["bbox"], text: () => "منطقة الخريطة" },
   named("district", "الحي أو المدينة"),
   named("city", "المدينة"),
-  named("governorate", "المحافظة", governorateLabels),
+  { keys: ["governorate"], text: (query) => `المحافظة: ${placeText(query)}` },
   named("commercialSubtype", "النوع التجاري", commercialSubtypeLabels),
   { ...named("propertyCategory", "نوع العقار", categoryLabels), keys: ["propertyCategory", "commercialSubtype"] },
   named("transactionIntent", "نوع العرض", transactionIntentLabels),

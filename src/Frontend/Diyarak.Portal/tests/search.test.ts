@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeSearch } from "@/lib/widerSearch";
-import { firstValue, formatBbox, pageHref, parseBbox, savedSearchHref, savedSearchName, savedSearchQuery, searchWithArea, toApiQuery, type RawSearchParams, unreadNumbers } from "@/lib/search";
+import { chosenPlace, firstValue, formatBbox, pageHref, parseBbox, savedSearchHref, savedSearchName, savedSearchQuery, searchWithArea, toApiQuery, type RawSearchParams, unreadNumbers } from "@/lib/search";
 
 describe("toApiQuery", () => {
   it("forwards known search keys", () => {
@@ -50,6 +50,23 @@ describe("toApiQuery", () => {
     expect(toApiQuery({ availableBy: day }).get("availableBy")).toBe(day);
     expect(new URLSearchParams(savedSearchQuery({ availableBy: day })).get("availableBy")).toBe(day);
     for (const wrong of ["0002-07-15", "2026-02-30", "غداً", "9999-01-01"]) expect(toApiQuery({ availableBy: wrong }).has("availableBy")).toBe(false);
+  });
+
+  it("looks in Damascus and its countryside at once (ADR-0239)", () => {
+    const params = { propertyCategory: "Apartment", governorate: "DamascusAndRif" };
+    const both = ["Damascus", "RifDimashq"];
+    expect(toApiQuery(params).getAll("governorate")).toEqual(both);
+    expect(describeSearch(params)).toBe("شقق في دمشق وريفها");
+    expect(chosenPlace(params)).toBe("DamascusAndRif");
+    // A saved search holds both, in the API's own order.
+    const saved = savedSearchQuery(params);
+    expect(new URLSearchParams(saved).getAll("governorate")).toEqual(both);
+    expect(savedSearchHref("governorate=RifDimashq&governorate=Damascus")).toBe("/search?governorate=DamascusAndRif");
+    for (const href of [savedSearchHref(saved), pageHref(params, 2), searchWithArea(toApiQuery(params).toString(), null)])
+      expect(new URL(href, "https://x").searchParams.getAll("governorate")).toEqual(["DamascusAndRif"]);
+    expect(chosenPlace({ governorate: "Aleppo" })).toBe("Aleppo");
+    expect(chosenPlace({})).toBe("");
+    expect(describeSearch({ governorate: ["Homs", "Hama"] })).toBe("عقارات في حمص وحماة");
   });
 
   it("turns a range round that ends before it starts", () => {

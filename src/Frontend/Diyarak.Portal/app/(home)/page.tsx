@@ -4,7 +4,8 @@ import { ListingCard } from "@/components/ListingCard";
 import { Options } from "@/components/Options";
 import { SearchHistory } from "@/components/SearchHistory";
 import { ApiUnavailableError, searchListings } from "@/lib/api";
-import { categoryLabels, governorateLabels } from "@/lib/labels";
+import { categoryLabels } from "@/lib/labels";
+import { searchPlaces } from "@/lib/search";
 import { featuredCount, homeQuery, latestBeside, latestCount } from "@/lib/home";
 import { organizationStructuredData, websiteStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
@@ -58,7 +59,7 @@ export default async function HomePage() {
             <label className="field">
               المحافظة
               <select name="governorate" defaultValue="">
-                <Options labels={governorateLabels} placeholder="كل المحافظات" />
+                <Options labels={searchPlaces} placeholder="كل المحافظات" />
               </select>
             </label>
             <label className="field">
