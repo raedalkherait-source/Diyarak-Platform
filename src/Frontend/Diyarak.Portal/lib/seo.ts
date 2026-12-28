@@ -134,6 +134,7 @@ export function listingStructuredData(listing: PublicListing): Record<string, un
     "@type": "RealEstateListing",
     name: listing.headline,
     ...(listing.description ? { description: listing.description } : {}),
+    ...(listing.publishedAt ? { datePosted: listing.publishedAt } : {}),
     url,
     image: listing.photos.map((photo) => `${siteUrl()}${photoSrc(listing.listingId, photo.photoId)}`),
     contentLocation: {
