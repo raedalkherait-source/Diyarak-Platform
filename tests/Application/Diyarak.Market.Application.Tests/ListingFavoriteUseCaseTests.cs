@@ -26,6 +26,7 @@ public sealed class ListingFavoriteUseCaseTests
         Assert.True((await useCase.ExecuteAsync(listing.Id, User)).IsSuccess);
 
         Assert.Single(store.Items);
+        Assert.Equal(listing.Price, store.LastPrice);
         Assert.Equal(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero), store.Items.Single().SavedAt);
     }
 
@@ -168,15 +169,18 @@ public sealed class ListingFavoriteUseCaseTests
 
         public (int Skip, int Take)? LastWindow { get; private set; }
 
+        public ListingPrice? LastPrice { get; private set; }
+
         public HashSet<Guid> NotPublished { get; } = [];
 
         public IReadOnlyList<EndedFavorite> Ended { get; init; } = [];
 
         public (Guid UserId, DateTimeOffset ClosedAfter, int Take)? LastEndedQuery { get; private set; }
 
-        public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default)
+        public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default)
         {
             Items.Add((userId, listingId, savedAt));
+            LastPrice = price;
             return Task.FromResult(true);
         }
 

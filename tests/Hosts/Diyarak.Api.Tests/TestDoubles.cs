@@ -323,7 +323,7 @@ internal sealed class EmptyReviewReportRepository : IReviewReportRepository
 
 internal sealed class NullFavoriteStore : IListingFavoriteStore
 {
-    public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
+    public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
     public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default) =>

@@ -920,11 +920,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 context.PublishingRole.ToString(),
                 context.TransactionIntent.ToString()),
             headline.Value,
-            new PublicMarketListingPriceResponse(
-                price.IsOnRequest,
-                price.Amount?.Amount,
-                price.Amount?.Currency.Code,
-                price.RentPeriod?.ToString()),
+            ToPriceResponse(price),
             ToPropertyResponse(property),
             listing.AvailableFromDate?.Value,
             [.. projection.Photos
@@ -936,6 +932,9 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             agency is null ? null : new PublicListingAgencyResponse(agency.Id, agency.Name, agency.IsVerified),
             projection.IsFeatured);
     }
+
+    internal static PublicMarketListingPriceResponse ToPriceResponse(Diyarak.Market.Listing.ListingPrice price) =>
+        new(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code, price.RentPeriod?.ToString());
 
     private static PublicMarketListingPropertyResponse ToPropertyResponse(
         MarketProperty property)
@@ -1035,6 +1034,10 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         /// <summary>When it was last confirmed, edited or made public again (ADR-0110).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTimeOffset? UpdatedAt { get; init; }
+
+        /// <summary>In the list of saved listings, the price when it was saved if it is another one now (ADR-0226).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PublicMarketListingPriceResponse? SavedPrice { get; init; }
     }
 
     /// <summary>What stays public of a sold or rented listing (ADR-0113).</summary>

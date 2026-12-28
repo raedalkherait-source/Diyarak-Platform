@@ -25,5 +25,8 @@ internal sealed class MarketListingFavoriteRecordConfiguration
         builder.Property(record => record.UserId).HasColumnName("user_id").HasColumnType("uuid");
         builder.Property(record => record.ListingId).HasColumnName("listing_id").HasColumnType("uuid");
         builder.Property(record => record.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
+        builder.Property(record => record.SavedPriceAmount).HasColumnName("saved_price_amount").HasColumnType("numeric");
+        builder.Property(record => record.SavedPriceCurrency).HasColumnName("saved_price_currency").HasColumnType("text");
+        builder.Property(record => record.SavedPricePeriod).HasColumnName("saved_price_period").HasColumnType("integer");
     }
 }

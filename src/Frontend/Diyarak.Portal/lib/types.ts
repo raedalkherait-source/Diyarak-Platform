@@ -58,6 +58,8 @@ export interface PublicListing {
   /** Which contact channels exist. The number itself is fetched on demand. */
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   agency: { agencyId: string; name: string; verified: boolean } | null;
+  /** Only among saved listings: the price when it was saved, if it is another one now (ADR-0226). */
+  savedPrice?: ListingPrice;
   /** A paid featured period is running (ADR-0071). Absent on single-listing responses. */
   featured?: boolean;
 }

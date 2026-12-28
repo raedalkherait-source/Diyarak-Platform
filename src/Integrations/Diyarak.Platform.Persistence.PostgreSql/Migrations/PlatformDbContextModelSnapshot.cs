@@ -666,6 +666,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<decimal?>("SavedPriceAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("saved_price_amount");
+
+                    b.Property<string>("SavedPriceCurrency")
+                        .HasColumnType("text")
+                        .HasColumnName("saved_price_currency");
+
+                    b.Property<int?>("SavedPricePeriod")
+                        .HasColumnType("integer")
+                        .HasColumnName("saved_price_period");
+
                     b.HasKey("UserId", "ListingId")
                         .HasName("pk_market_listing_favorites");
 

@@ -8,10 +8,12 @@ namespace Diyarak.Market.Application.Favorites;
 /// <summary>Stores which Listings a user has saved.</summary>
 public interface IListingFavoriteStore
 {
+    /// <summary>Saves the Listing with its price at this time, to tell the user when it changes (ADR-0226).</summary>
     /// <returns><c>false</c> when the Listing was already saved.</returns>
     public Task<bool> AddAsync(
         Guid userId,
         Guid listingId,
+        ListingPrice? price,
         DateTimeOffset savedAt,
         CancellationToken cancellationToken = default);
 
@@ -121,7 +123,7 @@ public sealed class AddListingFavoriteUseCase(
                 if (await favorites.CountPublishedAsync(actorUserId, token) >= ListingFavoriteErrors.MaximumFavorites)
                     return Result.Failure(ListingFavoriteErrors.LimitReached);
 
-                await favorites.AddAsync(actorUserId, listingId, timeProvider.GetUtcNow(), token);
+                await favorites.AddAsync(actorUserId, listingId, listing.Price, timeProvider.GetUtcNow(), token);
                 return Result.Success();
             },
             cancellationToken);

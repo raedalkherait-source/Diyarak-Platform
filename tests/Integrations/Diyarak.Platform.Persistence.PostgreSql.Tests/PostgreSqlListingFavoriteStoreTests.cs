@@ -1,6 +1,7 @@
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Listing;
+using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Listing;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,22 @@ public sealed class PostgreSqlListingFavoriteStoreTests
 
         Assert.Equal([later, earlier], published.Select(item => item.Listing.Id));
         Assert.Equal(2, await store.CountPublishedAsync(User));
+    }
+
+    [Fact]
+    public async Task The_price_is_kept_as_it_was_when_the_listing_was_saved()
+    {
+        await using PlatformDbContext context = Create();
+        Guid rent = Save(context, savedDaysAgo: 1, user: Guid.NewGuid());
+        Guid onRequest = Save(context, savedDaysAgo: 1, user: Guid.NewGuid());
+        await context.SaveChangesAsync();
+        var store = new PostgreSqlListingFavoriteStore(context);
+        var price = ListingPrice.Known(new Money(2_400, Currency.Create("USD")), RentPeriod.Year);
+
+        await store.AddAsync(User, rent, price, Now);
+        await store.AddAsync(User, onRequest, ListingPrice.OnRequest(), Now.AddMinutes(-1));
+
+        Assert.Equal([price, null], (await store.ListPublishedAsync(User, 0, 10)).Select(item => item.SavedPrice));
     }
 
     [Fact]

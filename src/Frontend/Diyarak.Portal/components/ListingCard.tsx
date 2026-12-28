@@ -4,6 +4,7 @@ import { ConvertedPrice } from "@/components/ExchangeRate";
 import { formatArea, formatFloor, formatLocation, formatPrice, photoSrc } from "@/lib/format";
 import { categoryLabels, commercialSubtypeLabels, label, transactionIntentLabels } from "@/lib/labels";
 import { cardPhotoSizes } from "@/lib/photoPreview";
+import { priceChange } from "@/lib/priceChange";
 import type { PublicListing } from "@/lib/types";
 
 interface ListingCardProps {
@@ -16,6 +17,7 @@ interface ListingCardProps {
 export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes }: ListingCardProps) {
   const cover = listing.photos[0];
   const property = listing.property;
+  const change = listing.savedPrice ? priceChange(listing.savedPrice, listing.price) : null;
   const facts = [
     label(commercialSubtypeLabels, property.commercialSubtype) || label(categoryLabels, property.category),
     formatArea(property.livingArea),
@@ -46,6 +48,7 @@ export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes 
       <div className="card-body">
         <div className="price">{formatPrice(listing.price)}</div>
         <ConvertedPrice price={listing.price} />
+        {change ? <p className={change.lower ? "price-change lower" : "price-change"}>{change.text}</p> : null}
         <h3 className="card-title">
           <Link href={`/listings/${listing.listingId}`}>{listing.headline}</Link>
         </h3>

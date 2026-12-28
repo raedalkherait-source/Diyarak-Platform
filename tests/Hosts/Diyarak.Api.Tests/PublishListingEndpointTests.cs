@@ -1955,7 +1955,7 @@ public sealed class PublishListingEndpointTests
     {
         public HashSet<(Guid UserId, Guid ListingId)> Items { get; } = [];
 
-        public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
+        public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default) =>
             Task.FromResult(Items.Add((userId, listingId)));
 
         public Task RemoveAsync(Guid userId, Guid listingId, CancellationToken cancellationToken = default)

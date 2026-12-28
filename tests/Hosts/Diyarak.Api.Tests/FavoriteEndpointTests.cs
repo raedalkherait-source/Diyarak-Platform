@@ -3,11 +3,14 @@ using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Favorites;
 using Diyarak.Market.Listing;
+using Diyarak.Market.Property;
+using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Listing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
+using MarketProperty = Diyarak.Market.Property.Property;
 
 namespace Diyarak.Api.Tests;
 
@@ -138,6 +141,30 @@ public sealed class FavoriteEndpointTests
     }
 
     [Fact]
+    public async Task A_saved_listing_tells_its_earlier_price_only_when_it_has_changed()
+    {
+        using var factory = new TestApiFactory();
+        var earlier = ListingPrice.Known(new Money(50_000, Currency.Create("USD")));
+        foreach (ListingPrice? saved in new[] { earlier, ListingPrice.OnRequest(), null })
+        {
+            MarketListing listing = factory.AddPublishedListing();
+            factory.Favorites.Published.Add(new PublishedListingProjection(
+                listing,
+                new MarketProperty(listing.SubjectReference.SubjectId, PropertyCategory.Apartment, new PropertyAddress(null, null, null, "دمشق")))
+            {
+                SavedPrice = saved,
+            });
+        }
+
+        using HttpClient client = factory.ClientFor(UserId);
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/favorites"));
+
+        JsonElement[] items = [.. body.RootElement.GetProperty("items").EnumerateArray()];
+        Assert.Equal(50_000, items[0].GetProperty("savedPrice").GetProperty("amount").GetDecimal());
+        Assert.All(items[1..], item => Assert.False(item.TryGetProperty("savedPrice", out _)));
+    }
+
+    [Fact]
     public async Task Ended_favorites_say_what_happened_and_are_never_cached()
     {
         var savedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -212,7 +239,7 @@ public sealed class FavoriteEndpointTests
     {
         public Dictionary<(Guid UserId, Guid ListingId), DateTimeOffset> Store { get; } = [];
 
-        public Task<bool> AddAsync(Guid userId, Guid listingId, DateTimeOffset savedAt, CancellationToken cancellationToken = default)
+        public Task<bool> AddAsync(Guid userId, Guid listingId, Diyarak.Market.Listing.ListingPrice? price, DateTimeOffset savedAt, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Store.TryAdd((userId, listingId), savedAt));
         }
@@ -233,7 +260,9 @@ public sealed class FavoriteEndpointTests
             Task.FromResult(Store.Keys.Count(k => k.ListingId == listingId));
 
         public Task<IReadOnlyList<PublishedListingProjection>> ListPublishedAsync(Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<PublishedListingProjection>>([]);
+            Task.FromResult<IReadOnlyList<PublishedListingProjection>>(Published);
+
+        public List<PublishedListingProjection> Published { get; } = [];
 
         public List<EndedFavorite> Ended { get; } = [];
 
