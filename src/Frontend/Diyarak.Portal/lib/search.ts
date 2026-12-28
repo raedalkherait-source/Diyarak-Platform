@@ -1,4 +1,5 @@
 import { areaUnitNames } from "./labels";
+import { hasFeature, hasField } from "./propertyKinds";
 import { typedNumber } from "./typedNumber";
 
 /** Query parameters the portal forwards to the public listing API. Anything else is dropped. */
@@ -47,6 +48,14 @@ const numberFields: Record<string, string> = {
   constructionYearMin: "سنة البناء",
 };
 
+/** The filters that do not fit every kind of property, with the field of the listing form that they are about. */
+const fieldFilters: Record<string, string> = {
+  bedroomCountMin: "bedroomCount",
+  bathroomCountMin: "bathroomCount",
+  constructionYearMin: "constructionYear",
+  finishingLevel: "finishingLevel",
+};
+
 export const defaultPageSize = 12;
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -74,6 +83,16 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
 
   // Left over from before another kind of property was chosen: no flat is a shop.
   if (query.has("propertyCategory") && !query.getAll("propertyCategory").includes("CommercialProperty")) query.delete("commercialSubtype");
+
+  // Nor has land bedrooms: such a filter would find nothing, and is hidden (ADR-0233).
+  const categories = query.getAll("propertyCategory");
+  if (categories.length > 0) {
+    for (const [key, field] of Object.entries(fieldFilters))
+      if (!categories.some((category) => hasField(category, field))) query.delete(key);
+    const features = query.getAll("propertyFeature");
+    query.delete("propertyFeature");
+    for (const feature of features) if (categories.some((category) => hasFeature(category, feature))) query.append("propertyFeature", feature);
+  }
 
   // A currency only makes sense together with a price bound.
   if (!query.has("priceMin") && !query.has("priceMax")) query.delete("priceCurrency");
@@ -112,6 +131,9 @@ export function priceOrderNote(params: RawSearchParams): string | null {
 export function unreadNumbers(params: RawSearchParams): string[] {
   return Object.entries(numberFields)
     .filter(([key]) => {
+      const field = fieldFilters[key];
+      const category = firstValue(params.propertyCategory);
+      if (field && !hasField(category, field)) return false;
       const typed = firstValue(params[key]).trim();
       return typed !== "" && searchNumber(typed) === null;
     })

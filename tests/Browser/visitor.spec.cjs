@@ -397,3 +397,27 @@ test("a listing is saved although the visitor leaves the page at once", async ({
     await expect(page.locator(".card")).toHaveCount(1, { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
 });
+
+test("the filters fit the kind of property, and those left from another kind hide no land", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أرض بعد بحث عن شقة", "73737");
+  await page.selectOption("[name=category]", "Plot");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto("/search?propertyCategory=Apartment&priceMin=73737&priceMax=73737&bedroomCountMin=3&constructionYearMin=2010");
+  await page.locator(".filters-disclosure > summary").click();
+  const filters = page.locator("form.filters");
+  await expect(filters.locator("[name=bedroomCountMin]")).toBeVisible();
+  await filters.locator("[name=propertyCategory]").selectOption("Plot");
+  for (const name of ["bedroomCountMin", "bathroomCountMin", "constructionYearMin", "finishingLevel"])
+    await expect(filters.locator(`[name=${name}]`)).toBeHidden();
+  await expect(filters.locator("[name=legalTitleType]")).toBeVisible();
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**propertyCategory=Plot**");
+  await expect(page.getByRole("link", { name: "أرض بعد بحث عن شقة" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^بلا «/ })).toHaveCount(0);
+});

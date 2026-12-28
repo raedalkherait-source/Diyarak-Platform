@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { featureLabels } from "@/lib/labels";
 import { managedPropertyKeys, parseListingForm } from "@/lib/listingForm";
-import { hasFeature, hasField } from "@/lib/propertyKinds";
+import { hasFeature, hasField, kindsWithout } from "@/lib/propertyKinds";
+import { toApiQuery, unreadNumbers } from "@/lib/search";
 
 function parsed(category: string) {
   const form = new FormData();
@@ -34,6 +35,24 @@ describe("what a kind of property is asked (ADR-0231)", () => {
       expect(managedPropertyKeys.every((name) => hasField(category, name))).toBe(true);
       expect(Object.keys(featureLabels).every((feature) => hasFeature(category, feature))).toBe(true);
     }
+  });
+
+  it("leaves out of a search what no chosen kind has (ADR-0233)", () => {
+    const typed = { bedroomCountMin: "3", bathroomCountMin: "x", constructionYearMin: "2010", finishingLevel: "Deluxe", propertyFeature: ["Elevator", "WaterWell"], livingAreaMin: "100" };
+    const keys = (propertyCategory: string | string[]) => [...toApiQuery({ ...typed, propertyCategory })].filter(([key]) => key in typed).map(([, value]) => value);
+    expect(keys("Plot")).toEqual(["100", "WaterWell"]);
+    expect(keys("GarageOrParkingSpace")).toEqual(["100", "2010", "Deluxe", "Elevator"]);
+    expect(keys(["Plot", "House"])).toEqual(["100", "3", "2010", "Deluxe", "Elevator", "WaterWell"]);
+    expect(unreadNumbers({ ...typed, propertyCategory: "Plot" })).toEqual([]);
+    expect(unreadNumbers(typed)).toEqual(["الحمامات"]);
+  });
+
+  it("has a style for each kind that hides filters", () => {
+    const css = readFileSync(join(__dirname, "../app/globals.css"), "utf8");
+    const kinds = kindsWithout("bedroomCount")!.split(" ");
+    expect(kinds).toEqual(["Plot", "GarageOrParkingSpace"]);
+    for (const kind of kinds) expect(css).toContain(`.filters:has(option[value="${kind}"]:checked) [data-without~="${kind}"] { display: none; }`);
+    expect(kindsWithout("livingArea")).toBeUndefined();
   });
 
   it("names only fields and features that exist", () => {
