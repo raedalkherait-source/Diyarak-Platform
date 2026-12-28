@@ -37,6 +37,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(status)
         if location:
             self.send_header("Location", location)
+        # Without the length some versions of curl take the end of the answer for a lost connection.
+        self.send_header("Content-Length", str(len(body.encode())))
         self.end_headers()
         self.wfile.write(body.encode())
 
