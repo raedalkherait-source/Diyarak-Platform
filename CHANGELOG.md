@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix reviews that their authors could not delete, older reviews that could not be opened, and the ids of authors in the public list (ADR-0255)
 - Add a way to sign in where too many numbers were asked for and where agencies and contractors are reviewed (ADR-0254)
 - Fix SMS alerts for saved searches being offered where the server does not send them (ADR-0253)
 - Fix signing in to lead back to the page, also after the session was ended on another device (ADR-0252)
