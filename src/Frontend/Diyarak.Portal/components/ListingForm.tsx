@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createListing, savedHeadline, type CreateListingState } from "@/app/my/actions";
 import { AvailableFromField } from "@/components/AvailableFromField";
@@ -15,15 +15,21 @@ import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { newPoundHint } from "@/lib/format";
 import { useFormAction } from "@/lib/formAction";
-import { isRent, readValues } from "@/lib/listingForm";
+import { isRent, readValues, type FormValues } from "@/lib/listingForm";
 import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered, type UnsentListing } from "@/lib/unsentListing";
 import { useChoice } from "@/lib/useChoice";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
 const newListingIds = () => ({ propertyId: newId(), listingId: newId() });
 
+/** A listing of the same publisher that the new one starts from (ADR-0241). */
+export interface LikeListing {
+  headline: string;
+  values: FormValues;
+}
+
 /** The form for a new listing. What was typed comes back after a reload or a new sign-in (ADR-0142). */
-export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner: string }) {
+export function ListingForm({ mapConfig, owner, like }: { mapConfig: MapConfig; owner: string; like: LikeListing | null }) {
   const [start, setStart] = useState<{ round: number; unsent: UnsentListing | null }>({ round: 0, unsent: null });
   const [saved, setSaved] = useState<{ id: string; headline: string } | null>(null);
   const [checking, setChecking] = useState(false);
@@ -66,17 +72,21 @@ export function ListingForm({ mapConfig, owner }: { mapConfig: MapConfig; owner:
       {checking ? <p className="panel" role="status">نتحقق هل حُفظ إعلانك السابق…</p> : start.unsent ? (
         <div className="panel toolbar" role="status">
           <span>أعدنا ما كتبته في هذا النموذج ولم يُحفظ بعد.</span>
-          <button type="button" className="button secondary" onClick={startOver}>ابدأ من جديد</button>
+          <button type="button" className="button secondary" onClick={startOver}>{like ? `ابدأ من بيانات «${like.headline}»` : "ابدأ من جديد"}</button>
         </div>
+      ) : like ? (
+        <p className="panel" role="status">
+          نسخنا بيانات إعلانك «{like.headline}» من دون صوره. اكتب عنواناً جديداً، وعدّل ما يختلف، كالسعر والطابق والوصف.
+        </p>
       ) : null}
       <div inert={checking}>
-        <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} />
+        <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} like={like} />
       </div>
     </>
   );
 }
 
-function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; owner: string; unsent: UnsentListing | null }) {
+function NewListingForm({ mapConfig, owner, unsent, like }: { mapConfig: MapConfig; owner: string; unsent: UnsentListing | null; like: LikeListing | null }) {
   const [ids] = useState(() => unsent?.ids ?? newListingIds());
   const send = async (previous: CreateListingState, form: FormData) => {
     keepUnsent({ owner, ids, values: readValues(form) }, true);
@@ -88,10 +98,17 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
   };
   const [state, action, pending] = useFormAction<CreateListingState>(send, (formError, { values }) => ({ formError, values }));
   const form = useShownAnswer(state);
+  // Copied is not typed: only with a change does it come back in the next empty form.
+  const copied = useRef("");
+  useEffect(() => {
+    if (like && !unsent && form.current) copied.current = JSON.stringify(readValues(new FormData(form.current)));
+  }, [like, unsent, form]);
   const keep = () => {
-    if (form.current) keepUnsent({ owner, ids, values: readValues(new FormData(form.current)) });
+    if (!form.current) return;
+    const typed = readValues(new FormData(form.current));
+    if (JSON.stringify(typed) !== copied.current) keepUnsent({ owner, ids, values: typed });
   };
-  const given = state.values ?? unsent?.values;
+  const given = state.values ?? unsent?.values ?? like?.values;
   const values = given ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
   const { chosen: category, field: categoryField } = useChoice(value("category"));

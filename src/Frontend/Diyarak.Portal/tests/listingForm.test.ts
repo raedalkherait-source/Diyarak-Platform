@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseListingForm, type ParseResult } from "@/lib/listingForm";
+import { likeListingValues, parseListingForm, type ManagementProperty, type ParseResult } from "@/lib/listingForm";
 
 function buildForm(fields: Record<string, string | string[]>): FormData {
   const form = new FormData();
@@ -108,5 +108,34 @@ describe("parseListingForm", () => {
     const result = parseListingForm(buildForm({ ...validFields, publishingRole: "Invalid" }));
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.publishingRole).toBeTruthy();
+  });
+});
+
+describe("likeListingValues", () => {
+  const now = new Date("2027-03-10T08:00:00Z");
+  const property = {
+    propertyId: "p", version: 3, category: "Apartment",
+    address: { street: null, houseNumber: null, postalCode: null, city: "دمشق", location: { latitude: 33.5, longitude: 36.2 }, governorate: "Damascus", district: "المزة" },
+    livingArea: { value: 120, unit: "SquareMeter" }, totalRooms: 4, bedroomCount: 2, bathroomCount: 1, floorNumber: 3, buildingFloorCount: 5,
+    legalTitleType: "GreenTitleDeed", finishingLevel: null, commercialSubtype: null, features: ["Elevator"],
+  } as ManagementProperty;
+  const listing = {
+    context: { publishingRole: "Agent", transactionIntent: "Rent" }, headline: "شقة في المزة", description: "قرب الحديقة",
+    availableFromDate: "2027-06-01", price: { isOnRequest: false, amount: 300, currency: "USD", rentPeriod: "Month" },
+    contact: { allowCalls: true, allowWhatsApp: false },
+  } as Parameters<typeof likeListingValues>[0];
+
+  it("takes over everything but the headline (ADR-0241)", () => {
+    const values = likeListingValues(listing, property, now);
+    expect(values).toMatchObject({
+      headline: "", category: "Apartment", city: "دمشق", district: "المزة", floorNumber: "3", livingArea: "120", features: ["Elevator"],
+      transactionIntent: "Rent", publishingRole: "Agent", description: "قرب الحديقة", priceMode: "known", priceAmount: "300", rentPeriod: "Month",
+      availableFromDate: "2027-06-01", allowCalls: "on", allowWhatsApp: "",
+    });
+  });
+
+  it("leaves out a day that has come, and asks for a price that was never given", () => {
+    expect(likeListingValues({ ...listing, availableFromDate: "2027-03-10" }, property, now).availableFromDate).toBe("");
+    expect(likeListingValues({ ...listing, price: null }, property, now)).toMatchObject({ priceMode: "known", priceAmount: "" });
   });
 });

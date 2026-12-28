@@ -134,6 +134,9 @@ export default async function ManageListingPage({ params, searchParams }: Props)
             <ShareButtons url={`${siteUrl()}/listings/${id}`} title={value.headline ?? ""} />
           </>
         ) : null}
+        {value.status === "Suspended" ? null : (
+          <p><Link className="button secondary" href={`/my/new?like=${id}`} prefetch={false}>إعلان جديد بهذه البيانات</Link></p>
+        )}
       </div>
 
       {value.status === "Closed" ? (
