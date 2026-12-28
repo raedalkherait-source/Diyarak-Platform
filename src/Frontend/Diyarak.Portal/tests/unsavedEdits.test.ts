@@ -52,10 +52,10 @@ describe("a listing's form that nobody touched", () => {
   it("counts as unchanged with a price and without one", () => {
     const sent = { ...context, headline: "شقة", description: "مع مصعد\r\nوشرفة", availableFromDate: "2027-03-01", allowCalls: "on" };
     const listing = { context, headline: "شقة", description: "مع مصعد\nوشرفة", availableFromDate: "2027-03-01", contact: { allowCalls: true, allowWhatsApp: false } };
-    const priced = listingEditValues({ ...listing, price: { isOnRequest: false, amount: 45000, currency: "USD" } });
+    const priced = listingEditValues({ ...listing, price: { isOnRequest: false, amount: 45000, currency: "USD", rentPeriod: null } });
     expect(differs(priced, form({ ...sent, priceMode: "known", priceAmount: "45000", priceCurrency: "USD" }))).toBe(false);
     expect(differs(priced, form({ ...sent, priceMode: "onRequest" }))).toBe(true);
-    const onRequest = listingEditValues({ ...listing, price: { isOnRequest: true, amount: null, currency: null } });
+    const onRequest = listingEditValues({ ...listing, price: { isOnRequest: true, amount: null, currency: null, rentPeriod: null } });
     expect(differs(onRequest, form({ ...sent, priceMode: "onRequest" }))).toBe(false);
   });
 });

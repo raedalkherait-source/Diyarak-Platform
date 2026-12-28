@@ -61,6 +61,13 @@ export const transactionIntentLabels: Record<string, string> = {
   RentForLimitedPeriod: "إيجار مؤقت",
 };
 
+/** What a rent is paid for, as the forms and the import file offer it (ADR-0224). */
+export const rentPeriodLabels: Record<string, string> = {
+  Month: "شهر",
+  Year: "سنة",
+  Day: "يوم",
+};
+
 export const publishingRoleLabels: Record<string, string> = {
   Owner: "المالك",
   Tenant: "المستأجر",

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { nearestForwardedFor } from "./contact";
 import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
 import { getSessionToken } from "./session";
+import type { ListingPrice } from "./types";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
 
@@ -31,7 +32,7 @@ export interface ManagementListing {
   context: { publishingRole: string; transactionIntent: string } | null;
   headline: string | null;
   description: string | null;
-  price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
+  price: ListingPrice | null;
   availableFromDate: string | null;
   contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   closureReason: "Sold" | "Rented" | "Withdrawn" | null;

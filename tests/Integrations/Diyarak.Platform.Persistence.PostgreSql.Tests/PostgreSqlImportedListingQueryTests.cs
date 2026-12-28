@@ -26,7 +26,7 @@ public sealed class PostgreSqlImportedListingQueryTests
         IReadOnlyList<ImportedListing> found = await new PostgreSqlImportedListingQuery(context).ListOpenAsync(Publisher, ["شقة", "أرض"]);
 
         var expected = new ImportedListing(
-            "شقة", PublishingRole.Owner, TransactionIntent.Sell, 85_000m, "USD", PropertyCategory.Apartment, SyrianGovernorate.Aleppo, "حلب", "الفرقان");
+            "شقة", PublishingRole.Owner, TransactionIntent.Sell, 85_000m, "USD", PropertyCategory.Apartment, SyrianGovernorate.Aleppo, "حلب", "الفرقان", RentPeriod: null);
         Assert.Equal([expected, expected], found);
     }
 

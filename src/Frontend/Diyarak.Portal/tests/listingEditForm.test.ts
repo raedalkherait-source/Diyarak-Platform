@@ -28,7 +28,7 @@ describe("parseListingEditForm", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.edit.headline).toBe("شقة للبيع في حلب");
-    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 75000, currency: "USD" });
+    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 75000, currency: "USD", rentPeriod: null });
     expect(result.edit.contact).toEqual({ allowCalls: true, allowWhatsApp: true });
     expect(result.edit.context).toEqual({ publishingRole: "Owner", transactionIntent: "Sell" });
   });
@@ -44,6 +44,14 @@ describe("parseListingEditForm", () => {
     // A line break counts once, as in the field and in the domain.
     expect(of("ش\r\n".repeat(1499) + "شش")).toHaveLength(3000);
     expect(of("ش".repeat(3001))).toContain("3000 حرف");
+  });
+
+  it("asks for the period of a rent that was saved without one (ADR-0224)", () => {
+    const rent = { ...validEdit, transactionIntent: "Rent" };
+    const missing = parseListingEditForm(form(rent));
+    expect(missing.ok || Object.keys(missing.errors)).toEqual(["rentPeriod"]);
+    const given = parseListingEditForm(form({ ...rent, rentPeriod: "Month" }));
+    expect(given.ok && given.edit.price).toMatchObject({ rentPeriod: "Month" });
   });
 
   it("supports on-request pricing", () => {
@@ -115,7 +123,7 @@ describe("parseListingEditForm", () => {
     const result = parseListingEditForm(form({ ...validEdit, priceCurrency: "SYP", priceAmount: "500000000" }));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 500000000, currency: "SYP" });
+    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 500000000, currency: "SYP", rentPeriod: null });
   });
 
   it("collects multiple errors at once", () => {

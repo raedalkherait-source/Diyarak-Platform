@@ -11,13 +11,21 @@ export interface PublicListingArea {
   unit: string;
 }
 
+export interface ListingPrice {
+  isOnRequest: boolean;
+  amount: number | null;
+  currency: string | null;
+  /** What a rent is paid for: Month, Year or Day; null for a sale, and where nobody said (ADR-0224). */
+  rentPeriod: string | null;
+}
+
 export interface PublicListing {
   listingId: string;
   context: { publishingRole: PublishingRole; transactionIntent: TransactionIntent };
   headline: string;
   /** Only in the answer about one listing, and only if the publisher wrote one (ADR-0218). */
   description?: string;
-  price: { isOnRequest: boolean; amount: number | null; currency: string | null };
+  price: ListingPrice;
   property: {
     category: string;
     location: {

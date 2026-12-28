@@ -25,6 +25,7 @@ import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
 import { describeSearch } from "@/lib/widerSearch";
+import { isRent } from "@/lib/listingForm";
 
 type Props = { searchParams: Promise<RawSearchParams> };
 
@@ -114,6 +115,7 @@ export default async function SearchPage({ searchParams }: Props) {
             <input name="priceMax" inputMode="numeric" maxLength={20} aria-label="السعر إلى" defaultValue={value("priceMax")} />
           </label>
         </div>
+        {isRent(value("transactionIntent")) ? <p className="notice">سعر الإيجار هنا عن شهر، ونحوّل إليه السنوي واليومي.</p> : null}
         <label className="field">
           العملة
           <select name="priceCurrency" defaultValue={value("priceCurrency") || "USD"}>

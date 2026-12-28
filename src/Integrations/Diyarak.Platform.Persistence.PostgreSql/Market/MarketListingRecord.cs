@@ -1,3 +1,5 @@
+using Diyarak.Market.Listing;
+
 namespace Diyarak.Platform.Persistence.PostgreSql.Market;
 
 internal sealed class MarketListingRecord
@@ -33,6 +35,24 @@ internal sealed class MarketListingRecord
     public decimal? PriceAmount { get; set; }
 
     public string? PriceCurrency { get; set; }
+
+    /// <summary>What a rent is paid for (ADR-0224).</summary>
+    public int? PricePeriod { get; set; }
+
+    /// <summary>
+    /// The price that listings are compared by: a rent for a month of thirty days. It is stored for the
+    /// database to filter and sort by, and always follows from the price itself.
+    /// </summary>
+    public decimal? PriceCompared
+    {
+        get => (RentPeriod?)PricePeriod switch
+        {
+            RentPeriod.Year => PriceAmount is { } year ? decimal.Round(year / 12, 2) : null,
+            RentPeriod.Day => PriceAmount * 30,
+            _ => PriceAmount,
+        };
+        private set => _ = value;
+    }
 
     public DateOnly? AvailableFromDate { get; set; }
 

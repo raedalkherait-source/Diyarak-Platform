@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertedPrice, readRate, storedRate, storeRate } from "@/lib/currency";
 
-const price = (amount: number | null, currency: string | null, isOnRequest = false) => ({ amount, currency, isOnRequest });
+const price = (amount: number | null, currency: string | null, isOnRequest = false, rentPeriod: string | null = null) => ({ amount, currency, isOnRequest, rentPeriod });
 
 describe("a price in the other currency (ADR-0212)", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -12,6 +12,10 @@ describe("a price in the other currency (ADR-0212)", () => {
     expect(convertedPrice(price(100, "USD"), 118.5)).toBe("≈ 11,850 ل.س جديدة");
     expect(convertedPrice(price(1_500_000, "SYP"), 11_800)).toBe("≈ 127 $");
     expect(convertedPrice(price(10_000, "SYP"), 15_000)).toBe("≈ 0.67 $");
+  });
+
+  it("says what a rent is paid for", () => {
+    expect(convertedPrice(price(300, "USD", false, "Year"), 100)).toBe("≈ 30,000 ل.س جديدة سنوياً");
   });
 
   it("is not shown without a rate, a price or a known currency", () => {

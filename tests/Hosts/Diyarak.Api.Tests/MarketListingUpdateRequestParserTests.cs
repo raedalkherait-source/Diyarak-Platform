@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Diyarak.Api.Market;
 using Diyarak.Market.Application;
+using Diyarak.Market.Listing;
 using Xunit;
 
 namespace Diyarak.Api.Tests;
@@ -56,6 +57,19 @@ public sealed class MarketListingUpdateRequestParserTests
         Assert.False(MarketListingUpdateRequestParser.TryParse(Parse("""{"version":1,"description":5}"""), out _));
         Assert.False(MarketListingUpdateRequestParser.TryParse(
             Parse($$"""{"version":1,"description":"{{new string('a', 3001)}}"}"""), out _));
+    }
+
+    [Theory]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","rentPeriod":"Year"}""", true, RentPeriod.Year)]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","rentPeriod":null}""", true, null)]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","rentPeriod":"Week"}""", false, null)]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","rentPeriod":2}""", false, null)]
+    [InlineData("""{"isOnRequest":true,"rentPeriod":"Month"}""", false, null)]
+    public void Parses_the_period_of_a_rent(string price, bool valid, RentPeriod? expected)
+    {
+        Assert.Equal(valid, MarketListingUpdateRequestParser.TryParse(Parse($$"""{"version":1,"price":{{price}}}"""), out UpdateListingPatch patch));
+        if (valid)
+            Assert.Equal(expected, patch.Price!.RentPeriod);
     }
 
     [Fact]

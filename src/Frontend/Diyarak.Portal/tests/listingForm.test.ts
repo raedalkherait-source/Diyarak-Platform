@@ -34,9 +34,22 @@ describe("parseListingForm", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.draft.listing.headline).toBe("شقة للبيع في دمشق");
-      expect(result.draft.listing.price).toEqual({ isOnRequest: false, amount: 50000, currency: "USD" });
+      expect(result.draft.listing.price).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: null });
       expect(result.draft.listing.contact).toEqual({ allowCalls: true, allowWhatsApp: true });
     }
+  });
+
+  it("asks what a rent is paid for, and drops it for a sale and without a price (ADR-0224)", () => {
+    const of = (fields: Record<string, string>) => {
+      const result = parseListingForm(buildForm({ ...validFields, ...fields }));
+      return result.ok ? result.draft.listing.price : result.errors;
+    };
+    for (const transactionIntent of ["Rent", "RentForLimitedPeriod"]) {
+      expect(of({ transactionIntent, rentPeriod: "Year" })).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: "Year" });
+      for (const rentPeriod of ["", "Week"]) expect(of({ transactionIntent, rentPeriod })).toEqual({ rentPeriod: "اختر عن أي مدة هذا الإيجار." });
+      expect(of({ transactionIntent, priceMode: "onRequest" })).toEqual({ isOnRequest: true });
+    }
+    expect(of({ rentPeriod: "Month" })).toMatchObject({ rentPeriod: null });
   });
 
   it("returns on-request price when priceMode is onRequest", () => {

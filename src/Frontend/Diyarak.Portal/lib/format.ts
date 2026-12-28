@@ -27,6 +27,13 @@ export function formatAmount(amount: number, currency: string | null): string {
   return `${formatNumber(amount)} ${symbol}`.trim();
 }
 
+const rentPeriods: Record<string, string> = { Month: "شهرياً", Year: "سنوياً", Day: "يومياً" };
+
+/** An amount and, for a rent, what it is paid for, e.g. "300 $ شهرياً" (ADR-0224). */
+export function formatRent(amount: number, currency: string | null, rentPeriod: string | null): string {
+  return [formatAmount(amount, currency), rentPeriod && rentPeriods[rentPeriod]].filter(Boolean).join(" ");
+}
+
 /** A number of days, e.g. "7 أيام" or "30 يوماً". */
 export function formatDays(days: number): string {
   if (days === 1) return "يوم واحد";
@@ -36,7 +43,7 @@ export function formatDays(days: number): string {
 
 export function formatPrice(price: PublicListing["price"]): string {
   if (price.isOnRequest || price.amount === null) return "السعر عند الاتصال";
-  return formatAmount(price.amount, price.currency);
+  return formatRent(price.amount, price.currency, price.rentPeriod);
 }
 
 export function formatArea(area: PublicListingArea | null): string {

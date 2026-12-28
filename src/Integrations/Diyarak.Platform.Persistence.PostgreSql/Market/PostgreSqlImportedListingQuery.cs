@@ -53,7 +53,8 @@ internal sealed class PostgreSqlImportedListingQuery : IImportedListingQuery
                     (PropertyCategory)property.Category,
                     (SyrianGovernorate?)property.Governorate,
                     property.City,
-                    property.District))
+                    property.District,
+                    (RentPeriod?)listing.PricePeriod))
             .ToListAsync(cancellationToken);
     }
 }

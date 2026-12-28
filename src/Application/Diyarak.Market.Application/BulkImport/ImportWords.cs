@@ -20,6 +20,7 @@ internal static class ImportWords
         ("transactionIntent", ["transactionIntent", "نوع العرض"]),
         ("price", ["price", "السعر"]),
         ("currency", ["currency", "العملة"]),
+        ("rentPeriod", ["rentPeriod", "الإيجار عن"]),
         ("isOnRequest", ["isOnRequest", "السعر عند الطلب"]),
         ("allowCalls", ["allowCalls", "اتصال"]),
         ("allowWhatsApp", ["allowWhatsApp", "واتساب"]),
@@ -123,6 +124,11 @@ internal static class ImportWords
         ("SYP", ["SYP", "ليرة جديدة", "ليرة سورية جديدة", "ل.س جديدة"]),
         ("EUR", ["EUR", "يورو"]));
 
+    private static readonly Dictionary<string, RentPeriod> RentPeriods = Index<RentPeriod>(
+        (RentPeriod.Month, ["شهر", "شهري", "شهرياً"]),
+        (RentPeriod.Year, ["سنة", "سنوي", "سنوياً"]),
+        (RentPeriod.Day, ["يوم", "يومي", "يومياً"]));
+
     private static readonly Dictionary<string, bool> Answers = Index<bool>(
         (true, ["true", "yes", "1", "نعم"]),
         (false, ["false", "no", "0", "لا"]));
@@ -160,6 +166,8 @@ internal static class ImportWords
             ? (int)floor.Value
             : null;
     }
+
+    public static RentPeriod? Period(string? text) => Find(RentPeriods, text);
 
     public static bool? Answer(string? text) => Find(Answers, text);
 

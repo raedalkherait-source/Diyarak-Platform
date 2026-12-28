@@ -589,6 +589,7 @@ public sealed class GetPublishedListingEndpointTests
                 "isOnRequest",
                 "amount",
                 "currency",
+                "rentPeriod",
             ],
             listing.GetProperty("price").EnumerateObject().Select(property => property.Name).ToArray());
 
