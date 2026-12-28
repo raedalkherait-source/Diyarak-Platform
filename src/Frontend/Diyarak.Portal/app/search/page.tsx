@@ -239,7 +239,7 @@ export default async function SearchPage({ searchParams }: Props) {
             <h2 className="sr-only">نتائج البحث</h2>
             <div className="grid">
               {result.items.map((listing) => (
-                <ListingCard key={listing.listingId} listing={listing} />
+                <ListingCard key={listing.listingId} listing={listing} showMeterPrice={query.get("sort") === "meter_price_asc"} />
               ))}
             </div>
             <nav className="pagination" aria-label="الصفحات">

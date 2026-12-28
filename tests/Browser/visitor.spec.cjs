@@ -344,3 +344,31 @@ test("land is found by its area in dunums", async ({ page }) => {
   await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك.")).toBeVisible();
   await expect(page.getByRole("link", { name: "بلا «المساحة: من 3.6 دونم»" })).toBeVisible();
 });
+
+test("results can be sorted by the price of a square metre", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  // The cheaper one costs more by the square metre.
+  for (const [price, area] of [["71000", "71"], ["72000", "144"]]) {
+    await openNewListing(page);
+    await fillListing(page, `متر ${price}`, price);
+    await page.fill("[name=livingArea]", area);
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+  }
+
+  await page.goto("/search?priceMin=71000&priceMax=72000");
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.locator(".card", { hasText: "سعر المتر:" })).toHaveCount(0);
+  await page.locator(".filters-disclosure > summary").click();
+  await page.selectOption("[name=sort]", "meter_price_asc");
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**sort=meter_price_asc**");
+  const cards = page.locator(".card:not(.featured) .card-body");
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.first()).toContainText("سعر المتر: 500 $");
+  await expect(cards.first()).toContainText("متر 72000");
+  await expect(cards.last()).toContainText("سعر المتر: 1,000 $");
+});

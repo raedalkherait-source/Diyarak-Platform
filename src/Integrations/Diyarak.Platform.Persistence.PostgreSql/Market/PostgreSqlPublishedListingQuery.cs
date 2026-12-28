@@ -108,7 +108,17 @@ internal sealed class PostgreSqlPublishedListingQuery
             _context.MarketProperties.AsNoTracking(),
             listing => listing.SubjectId,
             property => property.Id,
-            (listing, property) => new ListingWithProperty { Listing = listing, Property = property });
+            (listing, property) => new ListingWithProperty
+            {
+                Listing = listing,
+                Property = property,
+                // The factors of Area.ConvertTo, which the database cannot call.
+                SquareMeters = property.LivingAreaValue *
+                    (property.LivingAreaUnit == (int)AreaUnit.SquareFoot ? 0.09290304m
+                        : property.LivingAreaUnit == (int)AreaUnit.Hectare ? 10_000m
+                        : property.LivingAreaUnit == (int)AreaUnit.Dunum ? 1_000m
+                        : 1m),
+            });
 
     private async Task<List<PublishedListingProjection>> LoadPageAsync(
         IQueryable<MarketListingRecord> listings,
@@ -148,15 +158,21 @@ internal sealed class PostgreSqlPublishedListingQuery
                 sorted = ByCurrency(listings).ThenByDescending(pair => pair.Listing.PriceCompared);
                 break;
             case PublishedListingOrder.LargestArea:
-                // The factors of Area.ConvertTo, which the database cannot call.
                 sorted = listings
-                    .OrderBy(pair => pair.Property.LivingAreaValue == null ? 1 : 0)
-                    .ThenByDescending(pair =>
-                        pair.Property.LivingAreaValue *
-                        (pair.Property.LivingAreaUnit == (int)AreaUnit.SquareFoot ? 0.09290304m
-                            : pair.Property.LivingAreaUnit == (int)AreaUnit.Hectare ? 10_000m
-                            : pair.Property.LivingAreaUnit == (int)AreaUnit.Dunum ? 1_000m
-                            : 1m));
+                    .OrderBy(pair => pair.SquareMeters == null ? 1 : 0)
+                    .ThenByDescending(pair => pair.SquareMeters);
+                break;
+            case PublishedListingOrder.SquareMeterPriceAscending:
+                // Smaller areas are most likely mistyped, as in the price report; one of zero could not be divided by.
+                sorted = listings
+                    .OrderBy(pair => pair.Listing.PriceIsOnRequest == false && pair.Listing.PriceAmount != null &&
+                        pair.SquareMeters >= PostgreSqlAreaPriceReportQuery.MinimumSquareMeters
+                        ? (pair.Listing.PriceCurrency == "USD" ? 0 : 1)
+                        : 2)
+                    .ThenBy(pair => pair.Listing.PriceCurrency)
+                    .ThenBy(pair => pair.SquareMeters >= PostgreSqlAreaPriceReportQuery.MinimumSquareMeters
+                        ? pair.Listing.PriceCompared / pair.SquareMeters
+                        : null);
                 break;
             default:
                 return listings.OrderByDescending(pair => pair.Listing.FirstPublishedAt);
@@ -179,6 +195,9 @@ internal sealed class PostgreSqlPublishedListingQuery
         public required MarketListingRecord Listing { get; init; }
 
         public required MarketPropertyRecord Property { get; init; }
+
+        /// <summary>The living area in square metres.</summary>
+        public decimal? SquareMeters { get; init; }
     }
 
     internal IQueryable<MarketListingRecord> BuildQuery(

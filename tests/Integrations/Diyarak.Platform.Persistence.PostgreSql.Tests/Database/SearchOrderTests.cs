@@ -54,6 +54,16 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
         Assert.Equal(1_200, affordable[^1].Listing.Price!.Amount?.Amount);
         publisher = first;
         await AssertOrderAsync(PublishedListingOrder.LargestArea, "featured lira dear cheap-newer unpriced cheap lira-dear");
+        // 45, 215 and 333 dollars, then pounds, then without a price or an area.
+        await AssertOrderAsync(PublishedListingOrder.SquareMeterPriceAscending, "featured dear cheap-newer cheap lira lira-dear unpriced");
+
+        publisher = Guid.NewGuid();
+        Add("mistyped", 100, "USD", 0, AreaUnit.SquareMeter);
+        Add("yearly", 1_200, "USD", 100, AreaUnit.SquareMeter, RentPeriod.Year);
+        Add("monthly", 200, "USD", 100, AreaUnit.SquareMeter, RentPeriod.Month);
+        await context.SaveChangesAsync();
+        await AssertOrderAsync(PublishedListingOrder.SquareMeterPriceAscending, "yearly monthly mistyped");
+        publisher = first;
 
         // An older one is featured too: the list of what is new keeps it in its place (ADR-0213).
         Promote(names.Single(item => item.Value == "cheap").Key);

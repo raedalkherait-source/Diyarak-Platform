@@ -32,6 +32,7 @@ export const sortOptions: Record<string, string> = {
   price_asc: "السعر: من الأقل",
   price_desc: "السعر: من الأعلى",
   area_desc: "المساحة: من الأكبر",
+  meter_price_asc: "سعر المتر: من الأقل",
 };
 
 const repeatableKeys = new Set(["transactionIntent", "propertyCategory", "governorate", "legalTitleType", "finishingLevel", "propertyFeature"]);
@@ -97,8 +98,13 @@ function searchNumber(typed: string): string | null {
 /** What the results sorted by price cannot show: the site knows no exchange rate (ADR-0211). */
 export function priceOrderNote(params: RawSearchParams): string | null {
   const query = toApiQuery(params);
+  const sort = query.get("sort") ?? "";
+  if (sort === "meter_price_asc") {
+    const last = "الإعلانات التي لم يُذكر سعرها أو مساحتها";
+    return query.has("priceCurrency") ? `في الآخر ${last}.` : `سعر المتر بالدولار أولاً، ثم بالليرة السورية، ثم ${last}.`;
+  }
   // With a price from or to, the search is in one currency, and only listings with a price are found.
-  if (!["price_asc", "price_desc"].includes(query.get("sort") ?? "") || query.has("priceCurrency")) return null;
+  if (!["price_asc", "price_desc"].includes(sort) || query.has("priceCurrency")) return null;
   return "الأسعار بالدولار أولاً، ثم بالليرة السورية، ثم الإعلانات التي لم يُذكر سعرها.";
 }
 

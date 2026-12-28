@@ -20,6 +20,8 @@ describe("the order chosen on the search page (ADR-0211)", () => {
     expect(priceOrderNote({ sort: "price_desc", governorate: "Homs" })).toContain("بالدولار أولاً");
     expect(priceOrderNote({ sort: "price_asc", priceMax: "50000" })).toBeNull();
     expect(priceOrderNote({ sort: "area_desc" })).toBeNull();
+    expect(priceOrderNote({ sort: "meter_price_asc" })).toContain("بالدولار أولاً");
+    expect(priceOrderNote({ sort: "meter_price_asc", priceMax: "50000" })).toBe("في الآخر الإعلانات التي لم يُذكر سعرها أو مساحتها.");
     expect(priceOrderNote({})).toBeNull();
   });
 });

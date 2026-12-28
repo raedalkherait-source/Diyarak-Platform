@@ -55,6 +55,12 @@ public enum PublishedListingOrder
 
     /// <summary>By living area in square metres. Listings without one come last.</summary>
     LargestArea = 3,
+
+    /// <summary>
+    /// By the price of a square metre, within a currency as <see cref="PriceAscending"/>. Listings without a stated
+    /// price or a sensible area come last (ADR-0230).
+    /// </summary>
+    SquareMeterPriceAscending = 4,
 }
 
 public sealed record PublishedMapArea(double South, double West, double North, double East)
