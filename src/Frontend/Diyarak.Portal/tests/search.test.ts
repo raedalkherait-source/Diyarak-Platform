@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeSearch } from "@/lib/widerSearch";
-import { savedSearchName, toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox, searchWithArea } from "@/lib/search";
+import { firstValue, formatBbox, pageHref, parseBbox, savedSearchHref, savedSearchName, savedSearchQuery, searchWithArea, toApiQuery, type RawSearchParams, unreadNumbers } from "@/lib/search";
 
 describe("toApiQuery", () => {
   it("forwards known search keys", () => {
@@ -30,6 +30,25 @@ describe("toApiQuery", () => {
     const flats = { ...params, propertyCategory: "Apartment" };
     expect(toApiQuery(flats).has("commercialSubtype")).toBe(false);
     expect(describeSearch(flats)).toBe("شقق في حلب");
+  });
+
+  it("looks for floors and parking spaces, but not of land (ADR-0236)", () => {
+    const params = { floorMin: "0", floorMax: "3", parkingSpaceCountMin: "١" };
+    const found = (more: RawSearchParams) => {
+      const query = toApiQuery({ ...params, ...more });
+      return ["floorMin", "floorMax", "parkingSpaceCountMin"].map((key) => query.get(key));
+    };
+    expect(found({ propertyCategory: "Apartment" })).toEqual(["0", "3", "1"]);
+    expect(found({ floorMin: "-1", floorMax: "" })).toEqual(["-1", null, "1"]);
+    expect(found({ floorMin: "99", floorMax: "أول" })).toEqual([null, null, "1"]);
+    expect(found({ propertyCategory: "Plot" })).toEqual([null, null, null]);
+    expect(unreadNumbers({ parkingSpaceCountMin: "x" })).toEqual(["مواقف السيارات"]);
+  });
+
+  it("turns a range round that ends before it starts", () => {
+    const query = toApiQuery({ priceMin: "90000", priceMax: "50000", livingAreaMin: "150", livingAreaMax: "90", floorMin: "10", floorMax: "2" });
+    expect(["priceMin", "priceMax", "livingAreaMin", "livingAreaMax", "floorMin", "floorMax"].map((key) => query.get(key)))
+      .toEqual(["50000", "90000", "90", "150", "2", "10"]);
   });
 
   it("names the features, and keeps the name of a saved search short enough", () => {

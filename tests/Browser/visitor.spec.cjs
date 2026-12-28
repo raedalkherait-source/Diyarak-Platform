@@ -498,3 +498,31 @@ test("an estimate comes from the district when three listings there are known", 
   await district.selectOption("خان أرنبة");
   await expect(sale.locator(".price")).toHaveText("60,000 $");
 });
+
+test("a flat is found by its floor and its parking space", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  const run = Date.now();
+  const headline = `طابق ثالث مع موقف رقم ${run}`;
+  await fillListing(page, headline, "50000");
+  await page.selectOption("[name=floorNumber]", "3");
+  await page.fill("[name=parkingSpaceCount]", "1");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto(`/search?q=${run}`);
+  await page.locator(".filters-disclosure > summary").click();
+  const filters = page.locator("form.filters");
+  // The wrong way round, as somebody in a hurry chooses them.
+  await filters.locator("[name=floorMin]").selectOption("4");
+  await filters.locator("[name=floorMax]").selectOption("1");
+  await filters.locator("[name=parkingSpaceCountMin]").fill("1");
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**floorMin=4**");
+  await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
+
+  await page.goto(`/search?q=${run}&floorMin=-1&floorMax=0`);
+  await expect(page.getByRole("link", { name: /^بلا «الطابق: من القبو 1 إلى الطابق الأرضي»/ })).toBeVisible();
+});
