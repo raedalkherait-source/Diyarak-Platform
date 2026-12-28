@@ -39,13 +39,18 @@ async function codeFor(phone) {
   return code;
 }
 
-async function signIn(page, phone = newPhone(), next = "/my") {
-  await page.goto(`/login?next=${next}`);
+/** Fills in the sign-in page that is open. */
+async function enter(page, phone = newPhone()) {
   await ready(page.locator("main form"));
   await page.fill("[name=phone]", phone);
   await page.getByRole("button", { name: "إرسال الرمز" }).click();
   await page.fill("[name=code]", await codeFor(phone));
   await page.getByRole("button", { name: "دخول", exact: true }).click();
+}
+
+async function signIn(page, phone = newPhone(), next = "/my") {
+  await page.goto(`/login?next=${next}`);
+  await enter(page, phone);
   await page.waitForURL((url) => url.pathname === next);
   return phone;
 }
@@ -79,4 +84,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, codeFor, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };
+module.exports = { test, mismatch, expect, newPhone, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };

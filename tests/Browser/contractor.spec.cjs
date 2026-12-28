@@ -1,6 +1,6 @@
-const { test, expect, signIn, ready } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready } = require("./helpers.cjs");
 
-test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ page }) => {
+test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ browser, page }) => {
   test.setTimeout(80_000);
   await page.setViewportSize({ width: 390, height: 900 });
   const phone = await signIn(page);
@@ -56,6 +56,22 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await page.waitForURL(`**/contractors/${id}`);
   // The address can change before the page has: opening the next one then would interrupt it.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+
+  // A customer signs in where they want to review, and is back there (ADR-0254).
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const customer = await context.newPage();
+  await customer.goto(`/contractors/${id}`);
+  await customer.getByRole("link", { name: "سجّل الدخول لتقييم هذا المقاول" }).click();
+  await customer.waitForURL((url) => url.pathname === "/login");
+  await enter(customer);
+  await customer.waitForURL(`**/contractors/${id}#reviews`);
+  const review = customer.locator(".review-form");
+  await ready(review);
+  await expect(review).toBeInViewport();
+  await review.getByRole("radio", { name: "4 نجوم" }).check({ force: true });
+  await review.getByRole("button", { name: "أرسل التقييم" }).click();
+  await expect(customer.getByText("تم إرسال تقييمك")).toBeVisible();
+  await context.close();
 
   await page.goto("/my/contractor");
   const hide = page.locator("form", { hasText: "إلغاء النشر" });

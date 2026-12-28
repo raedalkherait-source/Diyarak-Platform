@@ -46,6 +46,7 @@ describe("safeNextPath", () => {
 it("a link to the sign-in page leads back to its page, but not to the start page (ADR-0252)", () => {
   expect(signInHref("/listings/1", "")).toBe("/login?next=%2Flistings%2F1");
   expect(signInHref("/search", "q=a&governorate=Aleppo")).toBe("/login?next=%2Fsearch%3Fq%3Da%26governorate%3DAleppo");
+  expect(signInHref("/agencies/1", "", "reviews")).toBe("/login?next=%2Fagencies%2F1%23reviews");
   expect(signInHref("/", "")).toBe("/login");
   expect(signInHref("/login", "next=/my")).toBe("/login");
 });

@@ -1,4 +1,4 @@
-const { ready, test, expect, newPhone, codeFor, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { ready, test, expect, enter, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -729,17 +729,9 @@ test("what a visitor wanted to save is saved once they have signed in", async ({
 
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const visitor = await context.newPage();
-  const enter = async () => {
-    const phone = newPhone();
-    await ready(visitor.locator("main form"));
-    await visitor.fill("[name=phone]", phone);
-    await visitor.getByRole("button", { name: "إرسال الرمز" }).click();
-    await visitor.fill("[name=code]", await codeFor(phone));
-    await visitor.getByRole("button", { name: "دخول", exact: true }).click();
-  };
   await visitor.goto(listing);
   await visitor.getByRole("link", { name: "احفظ الإعلان" }).click();
-  await enter();
+  await enter(visitor);
   await visitor.waitForURL((url) => url.pathname === listing);
   await expect(visitor.locator("button.favorite-button").first()).toHaveText(/محفوظ في المفضلة/);
 
@@ -754,7 +746,7 @@ test("what a visitor wanted to save is saved once they have signed in", async ({
   await visitor.goto(`/search?governorate=Aleppo&q=${Date.now()}`);
   await expect(visitor.locator(".empty")).toContainText("لتتابع الإعلانات الجديدة");
   await visitor.getByRole("link", { name: "احفظ هذا البحث" }).click();
-  await enter();
+  await enter(visitor);
   await visitor.waitForURL((url) => url.pathname === "/search");
   await expect(visitor.getByText("تم حفظ البحث")).toBeVisible();
   await visitor.getByRole("button", { name: "نبّهني برسالة SMS" }).click();

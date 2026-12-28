@@ -4,6 +4,8 @@ import { keepInput } from "@/lib/keepInput";
 import { useState } from "react";
 import { submitReview, type ReviewFormState } from "@/app/my/actions";
 import { ReportForm } from "@/components/ReportForm";
+import { ScrollToHash } from "@/components/ScrollToHash";
+import { SignInLink } from "@/components/SignInLink";
 import { reviewReportReasonLabels } from "@/lib/moderation";
 import { useFormAction } from "@/lib/formAction";
 
@@ -62,7 +64,8 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
   const [rating, setRating] = useState(0);
 
   return (
-    <section className="reviews-section">
+    <section className="reviews-section" id="reviews" tabIndex={-1}>
+      <ScrollToHash id="reviews" />
       <h2>التقييمات ({count})</h2>
       {count > 0 && (
         <p className="reviews-average">
@@ -70,6 +73,13 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
         </p>
       )}
 
+      {!signedIn && (
+        <p>
+          <SignInLink className="button secondary" section="reviews">
+            {subjectType === "Agency" ? "سجّل الدخول لتقييم هذا المكتب" : "سجّل الدخول لتقييم هذا المقاول"}
+          </SignInLink>
+        </p>
+      )}
       {signedIn && !state.success && (
         <form action={action} onSubmit={keepInput(action)} className="review-form">
           <input type="hidden" name="subjectId" value={subjectId} />

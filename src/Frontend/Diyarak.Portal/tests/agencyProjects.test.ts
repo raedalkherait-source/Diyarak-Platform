@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ getAgency: vi.fn(), listOffPlanProjects: vi.fn(), listReviews: vi.fn(), getSubjectRating: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
-vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/agencies" }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/agencies", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => null }));
 vi.mock("@/lib/api", async () => ({ ...(await import("@/lib/resilience")), ...api }));
 

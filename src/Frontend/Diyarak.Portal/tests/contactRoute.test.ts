@@ -37,6 +37,14 @@ describe("the phone number route", () => {
     expect((await GET(new NextRequest(`http://portal/api/contact/${id}`), { params: Promise.resolve({ id }) })).status).toBe(answer);
   });
 
+  it("says whether signing in would help somebody who asked for too many (ADR-0254)", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 429 }));
+    const ask = async () => (await GET(new NextRequest(`http://portal/api/contact/${id}`), { params: Promise.resolve({ id }) })).json();
+    expect(await ask()).toEqual({ error: "rate_limited", signedIn: false });
+    session.token = "token";
+    expect(await ask()).toEqual({ error: "rate_limited", signedIn: true });
+  });
+
   it("asks for the number of a project where the API keeps it", async () => {
     const api = vi.fn(async (_url: string) => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", api);

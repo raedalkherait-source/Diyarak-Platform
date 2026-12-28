@@ -16,6 +16,7 @@ export function pageOf(request: { method: string; headers: Headers; nextUrl: URL
 }
 
 /** Where a link to the sign-in page leads from a page. The start page has nothing to come back to. */
-export function signInHref(pathname: string, search: string): string {
-  return pathname === "/" || pathname === "/login" ? "/login" : `/login?next=${encodeURIComponent(search ? `${pathname}?${search}` : pathname)}`;
+export function signInHref(pathname: string, search: string, section = ""): string {
+  const page = `${pathname}${search && `?${search}`}${section && `#${section}`}`;
+  return pathname === "/" || pathname === "/login" ? "/login" : `/login?next=${encodeURIComponent(page)}`;
 }
