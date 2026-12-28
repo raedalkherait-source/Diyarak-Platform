@@ -152,7 +152,48 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         }
     }
 
-    private static void Add(
+    [Fact]
+    public async Task Prices_far_from_comparable_ones_are_found_by_district_and_otherwise_by_governorate()
+    {
+        var now = new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero);
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+
+        // The median of the district is 1,000 per square metre, whatever its spelling, and that of the governorate 900.
+        foreach ((string district, decimal price) in new[] { ("المزة", 90_000m), ("المزه", 100_000m), ("حي المزة", 110_000m) })
+            Add(context, SyrianGovernorate.Damascus, district, TransactionIntent.Sell, price, 100m, AreaUnit.SquareMeter, at: now);
+        Guid bait = Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Sell, 20_000m, 100m, AreaUnit.SquareMeter, at: now.AddDays(-1));
+        Guid zeros = Add(context, SyrianGovernorate.Damascus, "كفرسوسة", TransactionIntent.Sell, 9_000_000m, 100m, AreaUnit.SquareMeter, at: now);
+        // Not far enough, too old, without an area, and in a currency that nothing can be compared with.
+        Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Sell, 370_000m, 100m, AreaUnit.SquareMeter, at: now);
+        Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Sell, 1_000m, 100m, AreaUnit.SquareMeter, at: now.AddDays(-31));
+        Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Sell, 1_000m, null, null, at: now);
+        // Rents by the month: one by the year is a twelfth, and one by the day is left out.
+        foreach (decimal rent in new[] { 300m, 300m, 300m })
+            Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Rent, rent, 100m, AreaUnit.SquareMeter, RentPeriod.Month, now);
+        Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Rent, 3_600m, 100m, AreaUnit.SquareMeter, RentPeriod.Year, now);
+        Add(context, SyrianGovernorate.Damascus, "المزة", TransactionIntent.Rent, 60m, 100m, AreaUnit.SquareMeter, RentPeriod.Day, now);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        IReadOnlyList<UnusualPrice> found = await new PostgreSqlUnusualPriceQuery(context).ListAsync(now.AddDays(-30), 10);
+
+        Assert.Equal([zeros, bait], found.Select(item => item.ListingId));
+        Assert.Equal((90_000m, 1_000m, 7, (string?)null), (found[0].PricePerSquareMeter, found[0].MedianPricePerSquareMeter, found[0].ComparedListings, found[0].District));
+        Assert.Equal((200m, 950m, 6, "المزة"), (found[1].PricePerSquareMeter, found[1].MedianPricePerSquareMeter, found[1].ComparedListings, found[1].District));
+        Assert.Equal((20_000m, now.AddDays(-1)), (found[1].Price.Amount!.Value.Amount, found[1].Since));
+        Assert.Equal(zeros, Assert.Single(await new PostgreSqlUnusualPriceQuery(context).ListAsync(now.AddDays(-30), 1)).ListingId);
+    }
+
+    [Theory]
+    [InlineData(400, 100, true)]
+    [InlineData(399, 100, false)]
+    [InlineData(25, 100, true)]
+    [InlineData(26, 100, false)]
+    [InlineData(5, 0, false)]
+    public void Four_times_the_median_and_a_quarter_of_it_are_far_off(int price, int median, bool expected) =>
+        Assert.Equal(expected, ListUnusualPricesUseCase.IsFarOff(price, median));
+
+    private static Guid Add(
         PlatformDbContext context,
         SyrianGovernorate governorate,
         string district,
@@ -160,8 +201,10 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         decimal price,
         decimal? area,
         AreaUnit? unit,
-        RentPeriod? period = null)
+        RentPeriod? period = null,
+        DateTimeOffset? at = null)
     {
+        Guid listingId = Guid.NewGuid();
         Guid propertyId = Guid.NewGuid();
         context.MarketProperties.Add(new MarketPropertyRecord
         {
@@ -177,7 +220,7 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         });
         context.MarketListings.Add(new MarketListingRecord
         {
-            Id = Guid.NewGuid(),
+            Id = listingId,
             PublisherUserId = Guid.NewGuid(),
             SubjectId = propertyId,
             SubjectType = MarketListingSubjectTypes.Property,
@@ -188,7 +231,9 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
             PriceAmount = price,
             PriceCurrency = "USD",
             PricePeriod = (int?)period,
+            ConfirmedAt = at,
         });
+        return listingId;
     }
 
     private static PlatformDbContext Create(string database) =>

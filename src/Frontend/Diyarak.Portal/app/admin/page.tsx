@@ -139,6 +139,7 @@ export default async function AdminPage() {
             <strong> · تنتظر الرد: {messages.value.items.length}{messages.value.hasMore ? "+" : ""}</strong>
           ) : null}
         </Link>
+        <Link className="chip" href="/admin/prices">أسعار غير معتادة</Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
         {access.ok && access.value.administrator ? <Link className="chip" href="/admin/moderators">المشرفون</Link> : null}
       </nav>

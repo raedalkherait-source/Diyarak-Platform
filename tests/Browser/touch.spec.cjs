@@ -2,7 +2,7 @@ const { test, expect, signIn } = require("./helpers.cjs");
 
 test.use({ hasTouch: true, isMobile: true });
 
-const admin = ["/admin", "/admin/log", "/admin/reviews", "/admin/agencies"];
+const admin = ["/admin", "/admin/log", "/admin/reviews", "/admin/agencies", "/admin/prices"];
 const pages = ["/", "/search", "/agencies", "/contractors", "/projects", "/prices", "/tools/estimator", "/tools/mortgage", "/contact", "/my", "/my/new", "/my/import", "/my/agency", "/my/contractor", "/my/projects", "/my/searches", "/my/settings"];
 
 test("fingers hit what they press, and no field makes an iPhone enlarge the page", async ({ page }) => {

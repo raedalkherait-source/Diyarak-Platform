@@ -3,6 +3,7 @@ using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.PriceReports;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Listing;
 using Microsoft.AspNetCore.OutputCaching;
@@ -43,6 +44,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<GetListingForModerationUseCase>();
         services.AddScoped<ListChangedListingsUseCase>();
         services.AddScoped<AcceptListingChangesUseCase>();
+        services.AddScoped<ListUnusualPricesUseCase>();
         services.AddScoped<ModerateListingUseCase>();
         services.AddScoped<RequestListingReviewUseCase>();
         return services;
@@ -84,6 +86,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
         group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
         group.MapGet("/changed", ChangedAsync).WithTags("Moderation").WithSummary("List published listings that changed after publication, longest waiting first").WithName("ListChangedListings");
+        group.MapGet("/unusual-prices", UnusualPricesAsync).WithTags("Moderation").WithSummary("List published listings whose price is far from comparable ones, latest first").WithName("ListUnusualPrices");
         group.MapPost("/listings/{listingId}/accept-changes", AcceptChangesAsync).WithTags("Moderation").WithSummary("Leave a listing as its owner changed it").WithName("AcceptListingChanges");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
         group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
@@ -343,6 +346,26 @@ internal static class ModerationEndpointRouteBuilderExtensions
             [.. listings.Select(item => new ChangedListingResponse(ToListingResponse(item.Listing), ToChangesResponse(item.Changes)))]));
     }
 
+    internal static async Task<IResult> UnusualPricesAsync(ListUnusualPricesUseCase useCase, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<UnusualPrice> prices = await useCase.ExecuteAsync(cancellationToken);
+        return Results.Ok(new UnusualPriceCollectionResponse(
+        [
+            .. prices.Select(item => new UnusualPriceResponse(
+                item.ListingId,
+                item.Headline,
+                item.TransactionIntent.ToString(),
+                new MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse(
+                    false, item.Price.Amount?.Amount, item.Price.Amount?.Currency.Code, item.Price.RentPeriod?.ToString(), item.Price.IsNegotiable),
+                item.Since,
+                item.PricePerSquareMeter,
+                item.MedianPricePerSquareMeter,
+                item.ComparedListings,
+                item.Governorate.ToString(),
+                item.District)),
+        ]));
+    }
+
     internal static async Task<IResult> AcceptChangesAsync(
         string listingId,
         AcceptChangesRequest? request,
@@ -493,6 +516,20 @@ internal static class ModerationEndpointRouteBuilderExtensions
         string? Description);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
+
+    internal sealed record UnusualPriceCollectionResponse(IReadOnlyList<UnusualPriceResponse> Items);
+
+    internal sealed record UnusualPriceResponse(
+        Guid ListingId,
+        string? Headline,
+        string TransactionIntent,
+        MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse Price,
+        DateTimeOffset Since,
+        decimal PricePerSquareMeter,
+        decimal MedianPricePerSquareMeter,
+        int ComparedListings,
+        string Governorate,
+        string? District);
 
     internal sealed record ModerationListingResponse(
         Guid ListingId,

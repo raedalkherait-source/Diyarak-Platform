@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PriceReportEntry } from "@/lib/api";
 import { comparedWithMedian, medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
+import { unusualPriceText } from "@/lib/unusualPrices";
 
 const price = (amount: number | null, rentPeriod: string | null = null, currency = "USD") =>
   ({ isOnRequest: amount === null, amount, currency: amount === null ? null : currency, rentPeriod });
@@ -61,6 +62,20 @@ describe("the owner's price beside the median (ADR-0246)", () => {
     expect(compare(5_000_000)?.text).not.toContain("القديمة");
     expect(compare(5_000_000, "SYP")?.text).toContain("هل كتبت السعر بالليرة القديمة؟");
     expect(compare(500, "SYP")?.text).not.toContain("القديمة");
+  });
+
+  it("tells moderators what may be behind it", () => {
+    const forModerator = (amount: number, currency = "USD") =>
+      comparedWithMedian(price(amount, null, currency), area(100), entries, { place: "Homs", category: "Apartment", transactionIntent: "Sell" }, "حمص", true)?.text;
+    expect(forModerator(51_000)).toBe("سعر المتر في الإعلان قريب من الوسيط في حمص.");
+    expect(forModerator(5_000)).toBe("سعر المتر في الإعلان أقل بكثير من الوسيط في حمص. قد يكون في السعر أو المساحة خطأ، أو لا يكون العرض حقيقياً.");
+    expect(forModerator(5_000_000, "SYP")).toContain("قد يكون السعر بالليرة القديمة.");
+    const item = {
+      listingId: "1", headline: null, transactionIntent: "Rent", price: price(120, "Year"), since: "2026-07-01T00:00:00Z",
+      pricePerSquareMeter: 0.1, medianPricePerSquareMeter: 2, comparedListings: 4, governorate: "Homs", district: null,
+    };
+    expect(unusualPriceText(item)).toBe("أقل بكثير من المعتاد: سعر المتر 0.1 $ شهرياً، والوسيط في حمص 2 $ شهرياً (من 4 إعلانات).");
+    expect(unusualPriceText({ ...item, pricePerSquareMeter: 9, district: "الوعر" })).toContain("أعلى بكثير من المعتاد: سعر المتر 9 $ شهرياً، والوسيط في الوعر");
   });
 
   it("compares rents by the month, and leaves out what cannot be compared", () => {
