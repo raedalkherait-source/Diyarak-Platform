@@ -27,6 +27,7 @@ export async function NoResults({ params, page }: { params: RawSearchParams; pag
     return (
       <div className="empty">
         <p>{filtered ? "لا توجد نتائج مطابقة، ولا إعلانات قريبة من بحثك حالياً." : "لا توجد إعلانات منشورة بعد. كن أول من ينشر."}</p>
+        {filtered ? <SaveIt /> : null}
         {filtered ? <Link className="button secondary" href="/search">كل الإعلانات</Link> : <AddListingLink />}
       </div>
     );
@@ -52,6 +53,7 @@ export async function NoResults({ params, page }: { params: RawSearchParams; pag
             <Link className="button secondary" href={closest.href} rel="nofollow">{closest.text} ({count(closest.result)})</Link>
           </>
         )}
+        <SaveIt />
       </div>
       <h2>{without.length > 0 ? <>إعلانات بلا «{closest.text}»</> : closest.text}</h2>
       <div className="grid">
@@ -61,6 +63,10 @@ export async function NoResults({ params, page }: { params: RawSearchParams; pag
       </div>
     </>
   );
+}
+
+function SaveIt() {
+  return <p>اضغط «احفظ هذا البحث» في أعلى الصفحة لتتابع الإعلانات الجديدة التي تناسبه.</p>;
 }
 
 /** The API says only whether there are more than one page of them. */

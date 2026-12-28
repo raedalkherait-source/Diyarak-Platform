@@ -154,6 +154,7 @@ export async function deleteDraft(listingId: string, version: number): Promise<A
 export interface SaveSearchState {
   status?: "saved" | "error";
   message?: string;
+  searchId?: string;
 }
 
 const saveSearchMessages: Record<string, string> = {
@@ -167,10 +168,10 @@ const saveSearchMessages: Record<string, string> = {
  * can leave it stuck (ADR-0101).
  */
 export async function saveSearch(query: string, name: string, _state: SaveSearchState): Promise<SaveSearchState> {
-  const result = await managementFetch("/api/market/saved-searches", { method: "POST", json: { name: savedSearchName(name), query } });
+  const result = await managementFetch<{ searchId: string }>("/api/market/saved-searches", { method: "POST", json: { name: savedSearchName(name), query } });
   if (!result.ok) return { status: "error", message: saveSearchMessages[result.code ?? ""] ?? errorMessage(result.code, result.status) };
 
-  return { status: "saved", message: "تم حفظ البحث. ستجد عدد الإعلانات الجديدة في «عمليات البحث المحفوظة»." };
+  return { status: "saved", message: "تم حفظ البحث. ستجد عدد الإعلانات الجديدة في «عمليات البحث المحفوظة».", searchId: result.value.searchId };
 }
 
 const savedSearchIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
