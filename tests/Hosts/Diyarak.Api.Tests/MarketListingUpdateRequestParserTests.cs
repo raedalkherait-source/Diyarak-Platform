@@ -72,6 +72,19 @@ public sealed class MarketListingUpdateRequestParserTests
             Assert.Equal(expected, patch.Price!.RentPeriod);
     }
 
+    [Theory]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","isNegotiable":true}""", true, true)]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD"}""", true, false)]
+    [InlineData("""{"isOnRequest":true,"isNegotiable":false}""", true, false)]
+    [InlineData("""{"isOnRequest":true,"isNegotiable":true}""", false, false)]
+    [InlineData("""{"isOnRequest":false,"amount":300,"currency":"USD","isNegotiable":"yes"}""", false, false)]
+    public void Parses_whether_a_price_is_negotiable(string price, bool valid, bool expected)
+    {
+        Assert.Equal(valid, MarketListingUpdateRequestParser.TryParse(Parse($$"""{"version":1,"price":{{price}}}"""), out UpdateListingPatch patch));
+        if (valid)
+            Assert.Equal(expected, patch.Price!.IsNegotiable);
+    }
+
     [Fact]
     public void Parses_on_request_price()
     {

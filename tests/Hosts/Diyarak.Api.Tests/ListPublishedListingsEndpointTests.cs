@@ -1730,6 +1730,7 @@ public sealed class ListPublishedListingsEndpointTests
                 "amount",
                 "currency",
                 "rentPeriod",
+                "isNegotiable",
             ],
             listing.GetProperty("price").EnumerateObject().Select(property => property.Name).ToArray());
 

@@ -89,6 +89,19 @@ public sealed class ExpandedMarketListingRecordMapperTests
         Assert.False(record.PriceIsOnRequest);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Round_trip_preserves_whether_the_price_is_negotiable(bool isNegotiable)
+    {
+        MarketListing original = CreatePublishedListing();
+        original.SetPrice(ListingPrice.Known(new Money(300m, Currency.Create("USD")), RentPeriod.Month, isNegotiable));
+
+        MarketListing restored = MarketListingRecordMapper.ToDomain(MarketListingRecordMapper.FromDomain(original));
+
+        Assert.Equal(original.Price, restored.Price);
+    }
+
     [Fact]
     public void FromDomain_preserves_first_published_at()
     {

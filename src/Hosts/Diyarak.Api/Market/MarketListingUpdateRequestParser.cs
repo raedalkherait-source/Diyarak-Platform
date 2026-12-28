@@ -221,9 +221,18 @@ internal static class MarketListingUpdateRequestParser
                 return false;
         }
 
+        bool isNegotiable = false;
+        if (element.TryGetProperty("isNegotiable", out JsonElement negotiableElement))
+        {
+            if (negotiableElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return false;
+
+            isNegotiable = negotiableElement.GetBoolean();
+        }
+
         if (isOnRequest)
         {
-            if (hasAmount || hasCurrency || rentPeriod is not null)
+            if (hasAmount || hasCurrency || rentPeriod is not null || isNegotiable)
                 return false;
 
             price = ListingPrice.OnRequest();
@@ -245,7 +254,8 @@ internal static class MarketListingUpdateRequestParser
 
         price = ListingPrice.Known(
             new Money(amount, currency),
-            rentPeriod);
+            rentPeriod,
+            isNegotiable);
 
         return true;
     }

@@ -509,7 +509,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
                     price.IsOnRequest,
                     price.Amount?.Amount,
                     price.Amount?.Currency.Code,
-                    price.RentPeriod?.ToString())
+                    price.RentPeriod?.ToString(),
+                    price.IsNegotiable)
                 : null,
             listing.AvailableFromDate?.Value,
             listing.Contact is { } contact
@@ -574,7 +575,8 @@ public static class MarketListingEndpointRouteBuilderExtensions
         bool IsOnRequest,
         decimal? Amount,
         string? Currency,
-        string? RentPeriod);
+        string? RentPeriod,
+        bool IsNegotiable);
 
     internal sealed record MarketListingPageResponse(
         IReadOnlyCollection<MarketListingResponse> Items,

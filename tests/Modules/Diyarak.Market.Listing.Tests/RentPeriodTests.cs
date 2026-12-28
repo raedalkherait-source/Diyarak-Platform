@@ -24,6 +24,17 @@ public sealed class RentPeriodTests
     }
 
     [Fact]
+    public void A_negotiable_rent_stays_negotiable_as_a_sale()
+    {
+        var listing = new Listing(Guid.NewGuid(), Guid.NewGuid(), new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
+        listing.SetPrice(ListingPrice.Known(Amount, RentPeriod.Year, isNegotiable: true));
+        listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
+        Assert.Equal(ListingPrice.Known(Amount, isNegotiable: true), listing.Price);
+        Assert.NotEqual(ListingPrice.Known(Amount), listing.Price);
+        Assert.False(ListingPrice.OnRequest().IsNegotiable);
+    }
+
+    [Fact]
     public void The_period_makes_two_prices_different()
     {
         Assert.NotEqual(ListingPrice.Known(Amount, RentPeriod.Month), ListingPrice.Known(Amount, RentPeriod.Year));

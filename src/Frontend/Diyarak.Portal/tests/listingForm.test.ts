@@ -34,7 +34,7 @@ describe("parseListingForm", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.draft.listing.headline).toBe("شقة للبيع في دمشق");
-      expect(result.draft.listing.price).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: null });
+      expect(result.draft.listing.price).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: null, isNegotiable: false });
       expect(result.draft.listing.contact).toEqual({ allowCalls: true, allowWhatsApp: true });
     }
   });
@@ -45,11 +45,13 @@ describe("parseListingForm", () => {
       return result.ok ? result.draft.listing.price : result.errors;
     };
     for (const transactionIntent of ["Rent", "RentForLimitedPeriod"]) {
-      expect(of({ transactionIntent, rentPeriod: "Year" })).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: "Year" });
+      expect(of({ transactionIntent, rentPeriod: "Year" })).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: "Year", isNegotiable: false });
       for (const rentPeriod of ["", "Week"]) expect(of({ transactionIntent, rentPeriod })).toEqual({ rentPeriod: "اختر عن أي مدة هذا الإيجار." });
       expect(of({ transactionIntent, priceMode: "onRequest" })).toEqual({ isOnRequest: true });
     }
     expect(of({ rentPeriod: "Month" })).toMatchObject({ rentPeriod: null });
+    expect(of({ priceNegotiable: "on" })).toMatchObject({ isNegotiable: true });
+    expect(of({ priceNegotiable: "on", priceMode: "onRequest" })).toEqual({ isOnRequest: true });
   });
 
   it("returns on-request price when priceMode is onRequest", () => {
@@ -121,7 +123,7 @@ describe("likeListingValues", () => {
   } as ManagementProperty;
   const listing = {
     context: { publishingRole: "Agent", transactionIntent: "Rent" }, headline: "شقة في المزة", description: "قرب الحديقة",
-    availableFromDate: "2027-06-01", price: { isOnRequest: false, amount: 300, currency: "USD", rentPeriod: "Month" },
+    availableFromDate: "2027-06-01", price: { isOnRequest: false, amount: 300, currency: "USD", rentPeriod: "Month", isNegotiable: true },
     contact: { allowCalls: true, allowWhatsApp: false },
   } as Parameters<typeof likeListingValues>[0];
 
@@ -129,7 +131,7 @@ describe("likeListingValues", () => {
     const values = likeListingValues(listing, property, now);
     expect(values).toMatchObject({
       headline: "", category: "Apartment", city: "دمشق", district: "المزة", floorNumber: "3", livingArea: "120", features: ["Elevator"],
-      transactionIntent: "Rent", publishingRole: "Agent", description: "قرب الحديقة", priceMode: "known", priceAmount: "300", rentPeriod: "Month",
+      transactionIntent: "Rent", publishingRole: "Agent", description: "قرب الحديقة", priceMode: "known", priceAmount: "300", rentPeriod: "Month", priceNegotiable: "on",
       availableFromDate: "2027-06-01", allowCalls: "on", allowWhatsApp: "",
     });
   });

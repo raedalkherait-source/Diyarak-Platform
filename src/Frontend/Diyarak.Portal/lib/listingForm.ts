@@ -26,7 +26,7 @@ export interface ListingDraft {
     /** In the publisher's own words (ADR-0218). */
     description: string | null;
     availableFromDate: string | null;
-    price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string; rentPeriod: string | null };
+    price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string; rentPeriod: string | null; isNegotiable: boolean };
     contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   };
 }
@@ -39,7 +39,7 @@ const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "livingAreaUnit", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
   "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "availableFromDate", "priceMode", "priceAmount",
-  "priceCurrency", "rentPeriod", "allowCalls", "allowWhatsApp", "latitude", "longitude",
+  "priceCurrency", "rentPeriod", "priceNegotiable", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
 
 /** The longest description, counted as in the listing domain. */
@@ -187,7 +187,7 @@ export function parseListingForm(form: FormData): ParseResult {
     if (!["USD", "SYP"].includes(v("priceCurrency"))) errors.priceCurrency = "اختر العملة.";
     const rentPeriod = isRent(v("transactionIntent")) ? v("rentPeriod") : null;
     if (rentPeriod !== null && !oneOf(rentPeriod, rentPeriodLabels)) errors.rentPeriod = "اختر عن أي مدة هذا الإيجار.";
-    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod };
+    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod, isNegotiable: v("priceNegotiable") === "on" };
   }
 
   const allowCalls = v("allowCalls") === "on";
@@ -324,6 +324,7 @@ export function listingEditValues(listing: Pick<ManagementListing, "context" | "
     priceCurrency: known ? (listing.price?.currency ?? "USD") : "",
     // Nor in the form of a sale.
     rentPeriod: known ? (listing.price?.rentPeriod ?? "") : "",
+    priceNegotiable: known && listing.price?.isNegotiable ? "on" : "",
     allowCalls: listing.contact?.allowCalls ? "on" : "",
     allowWhatsApp: listing.contact?.allowWhatsApp ? "on" : "",
   };
@@ -361,7 +362,7 @@ export function parseListingEditForm(form: FormData): EditParseResult {
     if (!["USD", "SYP"].includes(v("priceCurrency"))) errors.priceCurrency = "اختر العملة.";
     const rentPeriod = isRent(v("transactionIntent")) ? v("rentPeriod") : null;
     if (rentPeriod !== null && !oneOf(rentPeriod, rentPeriodLabels)) errors.rentPeriod = "اختر عن أي مدة هذا الإيجار.";
-    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod };
+    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod, isNegotiable: v("priceNegotiable") === "on" };
   }
 
   const allowCalls = v("allowCalls") === "on";

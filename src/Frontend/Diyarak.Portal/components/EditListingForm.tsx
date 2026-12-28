@@ -93,6 +93,9 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
             {error("priceCurrency")}
           </label>
           {isRent(intent) ? <RentPeriodField value={value("rentPeriod")} error={error("rentPeriod")} /> : null}
+          <label className="checkbox wide">
+            <input type="checkbox" name="priceNegotiable" defaultChecked={value("priceNegotiable") === "on"} /> السعر قابل للتفاوض
+          </label>
           <p className="notice wide">{newPoundHint}</p>
         </div>
       ) : null}

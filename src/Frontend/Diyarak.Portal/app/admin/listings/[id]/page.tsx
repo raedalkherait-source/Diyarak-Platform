@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { moderate } from "../../actions";
 import { isListingId } from "@/lib/contact";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, negotiableText } from "@/lib/format";
 import { featureLabels, label } from "@/lib/labels";
 import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
@@ -60,7 +60,7 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       <span className={`status status-${listing.status.toLowerCase()}`}>{label(listingStatusLabels, listing.status)}</span>
       <h1>{listing.headline ?? "بدون عنوان"}</h1>
       <p className="notice">
-        {listing.price ? formatPrice(listing.price) : "بدون سعر"}
+        {listing.price ? [formatPrice(listing.price), negotiableText(listing.price)].filter(Boolean).join("، ") : "بدون سعر"}
         {listing.status === "Published" ? (
           <> · <Link href={`/listings/${listing.listingId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link></>
         ) : null}

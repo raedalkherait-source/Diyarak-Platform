@@ -133,6 +133,7 @@ public sealed record ExportedProperty(
 /// <param name="PriceAmount">The asking price.</param>
 /// <param name="PriceCurrency">The currency of the asking price.</param>
 /// <param name="RentPeriod">What a rent is paid for.</param>
+/// <param name="PriceIsNegotiable">Whether the publisher would take less (ADR-0242).</param>
 /// <param name="AvailableFromDate">When the property becomes available.</param>
 /// <param name="ClosureReason">Why the listing was closed.</param>
 /// <param name="ModerationNote">The moderators' note to the publisher.</param>
@@ -156,6 +157,7 @@ public sealed record ExportedListing(
     decimal? PriceAmount,
     string? PriceCurrency,
     RentPeriod? RentPeriod,
+    bool PriceIsNegotiable,
     DateOnly? AvailableFromDate,
     ListingClosureReason? ClosureReason,
     string? ModerationNote,

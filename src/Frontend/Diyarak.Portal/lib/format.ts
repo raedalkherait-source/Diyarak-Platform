@@ -46,6 +46,10 @@ export function formatPrice(price: PublicListing["price"]): string {
   return formatRent(price.amount, price.currency, price.rentPeriod);
 }
 
+/** Said beside the price itself (ADR-0242). */
+export const negotiableText = (price: PublicListing["price"]): string =>
+  price.isNegotiable && !price.isOnRequest ? "قابل للتفاوض" : "";
+
 export function formatArea(area: PublicListingArea | null): string {
   if (!area) return "";
   return `${formatNumber(area.value)} ${label(areaUnitLabels, area.unit)}`;

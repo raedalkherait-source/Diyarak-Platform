@@ -6,7 +6,7 @@ import { availableFromText } from "@/lib/availability";
 import { ConvertedPrice, ExchangeRateButton } from "@/components/ExchangeRate";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
-import { formatArea, formatFloor, formatPrice } from "@/lib/format";
+import { formatArea, formatFloor, formatPrice, negotiableText } from "@/lib/format";
 import {
   categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels,
 } from "@/lib/labels";
@@ -80,7 +80,7 @@ export default function ComparePage() {
   }
 
   const rows: Array<{ label: string; values: (listing: ListingDetail) => ReactNode }> = [
-    { label: "السعر", values: (li) => <>{formatPrice(li.price)}<ConvertedPrice price={li.price} /></> },
+    { label: "السعر", values: (li) => <>{formatPrice(li.price)}<ConvertedPrice price={li.price} />{negotiableText(li.price) ? <p className="price-change">{negotiableText(li.price)}</p> : null}</> },
     { label: "نوع العرض", values: (li) => l(li.context.transactionIntent) },
     { label: "نوع العقار", values: (li) => l(li.property.category) },
     { label: "الموقع", values: (li) => [li.property.location.district, l(li.property.location.governorate)].filter(Boolean).join(", ") },
