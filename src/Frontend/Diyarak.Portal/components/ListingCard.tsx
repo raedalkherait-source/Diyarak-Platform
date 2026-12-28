@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ConvertedPrice } from "@/components/ExchangeRate";
-import { formatArea, formatFloor, formatLocation, formatPrice, photoSrc } from "@/lib/format";
+import { formatArea, formatFloor, formatLocation, formatPrice, negotiableText, photoSrc } from "@/lib/format";
 import { categoryLabels, commercialSubtypeLabels, label, transactionIntentLabels } from "@/lib/labels";
 import { cardPhotoSizes } from "@/lib/photoPreview";
 import { priceChange } from "@/lib/priceChange";
@@ -51,6 +51,7 @@ export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes,
       </Link>
       <div className="card-body">
         <div className="price">{formatPrice(listing.price)}</div>
+        {negotiableText(listing.price) ? <p className="price-change">{negotiableText(listing.price)}</p> : null}
         <ConvertedPrice price={listing.price} />
         {meterPrice ? <p className="price-change">سعر المتر: {meterPrice}</p> : null}
         {change ? <p className={change.lower ? "price-change lower" : "price-change"}>{change.text}</p> : null}

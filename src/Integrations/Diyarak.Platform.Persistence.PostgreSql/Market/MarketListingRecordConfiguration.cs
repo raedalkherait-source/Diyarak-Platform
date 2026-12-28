@@ -168,6 +168,12 @@ internal sealed class MarketListingRecordConfiguration
             .HasColumnName("price_period")
             .HasColumnType("integer");
 
+        // The version before knows nothing of it, and still writes while an update runs.
+        builder.Property(record => record.PriceIsNegotiable)
+            .HasColumnName("price_is_negotiable")
+            .HasColumnType("boolean")
+            .HasDefaultValue(false);
+
         builder.Property(record => record.PriceCompared)
             .HasColumnName("price_compared")
             .HasColumnType("numeric");

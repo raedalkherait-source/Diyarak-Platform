@@ -16,7 +16,7 @@ import { PublishButton } from "@/components/PublishButton";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { ShareButtons } from "@/components/ShareButtons";
 import { isListingId } from "@/lib/contact";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, negotiableText } from "@/lib/format";
 import { mapConfig } from "@/lib/map";
 import { propertyFormValues, type ManagementProperty } from "@/lib/listingForm";
 import { label, publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
@@ -123,6 +123,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           {[
             label(transactionIntentLabels, value.context?.transactionIntent),
             value.price ? formatPrice(value.price) : "",
+            value.price ? negotiableText(value.price) : "",
             value.context ? `المعلن: ${label(publishingRoleLabels, value.context.publishingRole)}` : "",
           ]
             .filter(Boolean)

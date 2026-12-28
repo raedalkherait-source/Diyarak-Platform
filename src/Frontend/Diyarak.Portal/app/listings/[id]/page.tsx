@@ -26,7 +26,7 @@ import { medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
 import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata, textStart } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
-import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice } from "@/lib/format";
+import { formatArea, formatFloor, formatLocation, formatNumber, formatPrice, negotiableText } from "@/lib/format";
 import {
   categoryLabels,
   commercialSubtypeLabels,
@@ -251,6 +251,7 @@ function ContactPanel({ listing, docked }: { listing: PublicListing; docked?: bo
     <div className="panel">
       <div className="notice">{label(transactionIntentLabels, listing.context.transactionIntent)}</div>
       <div className="price price-hero">{formatPrice(listing.price)}</div>
+      {negotiableText(listing.price) ? <p className="price-change">{negotiableText(listing.price)}</p> : null}
       <ConvertedPrice price={listing.price} />
       {listing.agency ? (
         <p className="notice">

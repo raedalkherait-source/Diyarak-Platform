@@ -28,7 +28,7 @@ describe("parseListingEditForm", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.edit.headline).toBe("شقة للبيع في حلب");
-    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 75000, currency: "USD", rentPeriod: null });
+    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 75000, currency: "USD", rentPeriod: null, isNegotiable: false });
     expect(result.edit.contact).toEqual({ allowCalls: true, allowWhatsApp: true });
     expect(result.edit.context).toEqual({ publishingRole: "Owner", transactionIntent: "Sell" });
   });
@@ -123,7 +123,7 @@ describe("parseListingEditForm", () => {
     const result = parseListingEditForm(form({ ...validEdit, priceCurrency: "SYP", priceAmount: "500000000" }));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 500000000, currency: "SYP", rentPeriod: null });
+    expect(result.edit.price).toEqual({ isOnRequest: false, amount: 500000000, currency: "SYP", rentPeriod: null, isNegotiable: false });
   });
 
   it("collects multiple errors at once", () => {

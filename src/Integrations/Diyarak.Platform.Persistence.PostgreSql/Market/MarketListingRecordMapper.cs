@@ -37,6 +37,7 @@ internal static class MarketListingRecordMapper
             PriceAmount = knownPrice?.Amount,
             PriceCurrency = knownPrice?.Currency.Code,
             PricePeriod = (int?)listing.Price?.RentPeriod,
+            PriceIsNegotiable = listing.Price?.IsNegotiable == true,
             AvailableFromDate =
                 listing.AvailableFromDate?.Value,
             ClosureReason = listing.ClosureReason is { } closureReason
@@ -265,6 +266,7 @@ internal static class MarketListingRecordMapper
                 new Money(
                     amount.Value,
                     Currency.Create(currency)),
-                (RentPeriod?)record.PricePeriod));
+                (RentPeriod?)record.PricePeriod,
+                record.PriceIsNegotiable));
     }
 }

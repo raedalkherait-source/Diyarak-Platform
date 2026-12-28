@@ -17,6 +17,8 @@ export interface ListingPrice {
   currency: string | null;
   /** What a rent is paid for: Month, Year or Day; null for a sale, and where nobody said (ADR-0224). */
   rentPeriod: string | null;
+  /** Whether the publisher would take less (ADR-0242). */
+  isNegotiable?: boolean;
 }
 
 export interface PublicListing {

@@ -450,7 +450,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             listing.PublisherUserId,
             listing.Headline?.Value,
             listing.Context?.TransactionIntent.ToString(),
-            listing.Price is { } price ? new MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code, price.RentPeriod?.ToString()) : null,
+            listing.Price is { } price ? new MarketListingEndpointRouteBuilderExtensions.MarketListingPriceResponse(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code, price.RentPeriod?.ToString(), price.IsNegotiable) : null,
             listing.ModerationNote,
             listing.ClosureReason?.ToString(),
             listing.ReviewRequestedAt);

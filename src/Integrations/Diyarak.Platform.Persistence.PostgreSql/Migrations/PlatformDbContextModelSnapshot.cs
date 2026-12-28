@@ -851,6 +851,12 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("text")
                         .HasColumnName("price_currency");
 
+                    b.Property<bool>("PriceIsNegotiable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("price_is_negotiable");
+
                     b.Property<bool?>("PriceIsOnRequest")
                         .HasColumnType("boolean")
                         .HasColumnName("price_is_on_request");

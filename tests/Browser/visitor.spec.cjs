@@ -590,3 +590,34 @@ test("a home is looked for in Damascus and its countryside at once", async ({ pa
   await expect(page.locator("form.filters [name=governorate]")).toHaveValue("DamascusAndRif");
   await expect(page.locator("article.card")).toHaveCount(2);
 });
+
+test("a price says that it is negotiable", async ({ page }) => {
+  await signIn(page);
+  const headline = `شقة قابلة للتفاوض ${Date.now()}`;
+  await openNewListing(page);
+  await fillListing(page, headline, "50000");
+  await page.getByLabel("السعر قابل للتفاوض").check();
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await expect(page.locator(".panel").first()).toContainText("50,000 $ · قابل للتفاوض");
+  await expect(page.getByLabel("السعر قابل للتفاوض")).toBeChecked();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  const owner = page.url().split("?")[0];
+
+  const said = page.locator("main").getByText("قابل للتفاوض", { exact: true });
+  await page.goto(`/search?q=${headline.split(" ").pop()}`);
+  await expect(page.locator("article.card")).toHaveCount(1);
+  await expect(said).toBeVisible();
+  await page.goto(owner.replace("/my", ""));
+  await expect(said.locator("visible=true")).toHaveCount(1);
+
+  // Taken back by its owner.
+  await page.goto(owner);
+  const form = page.locator("form.listing-form", { has: page.locator("[name=priceNegotiable]") });
+  await ready(form);
+  await page.getByLabel("السعر قابل للتفاوض").uncheck();
+  await page.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await page.waitForURL("**notice=updated**");
+  await expect(page.locator(".panel").first()).not.toContainText("قابل للتفاوض");
+});

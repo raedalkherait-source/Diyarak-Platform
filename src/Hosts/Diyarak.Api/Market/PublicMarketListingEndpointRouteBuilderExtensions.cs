@@ -955,7 +955,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
     }
 
     internal static PublicMarketListingPriceResponse ToPriceResponse(Diyarak.Market.Listing.ListingPrice price) =>
-        new(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code, price.RentPeriod?.ToString());
+        new(price.IsOnRequest, price.Amount?.Amount, price.Amount?.Currency.Code, price.RentPeriod?.ToString(), price.IsNegotiable);
 
     private static PublicMarketListingPropertyResponse ToPropertyResponse(
         MarketProperty property)
@@ -1089,7 +1089,8 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         bool IsOnRequest,
         decimal? Amount,
         string? Currency,
-        string? RentPeriod);
+        string? RentPeriod,
+        bool IsNegotiable);
 
     internal sealed record PublicMarketListingPropertyResponse(
         string Category,

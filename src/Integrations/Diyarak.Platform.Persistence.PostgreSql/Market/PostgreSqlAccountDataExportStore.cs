@@ -175,6 +175,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             listing.PriceAmount,
             listing.PriceCurrency,
             (RentPeriod?)listing.PricePeriod,
+            listing.PriceIsNegotiable,
             listing.AvailableFromDate,
             (ListingClosureReason?)listing.ClosureReason,
             listing.ModerationNote,

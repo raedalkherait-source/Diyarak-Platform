@@ -39,6 +39,9 @@ internal sealed class MarketListingRecord
     /// <summary>What a rent is paid for (ADR-0224).</summary>
     public int? PricePeriod { get; set; }
 
+    /// <summary>Whether the publisher would take less (ADR-0242).</summary>
+    public bool PriceIsNegotiable { get; set; }
+
     /// <summary>
     /// The price that listings are compared by: a rent for a month of thirty days. It is stored for the
     /// database to filter and sort by, and always follows from the price itself.
