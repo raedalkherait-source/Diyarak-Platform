@@ -546,6 +546,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .dock { position: sticky; bottom: 0; z-index: 100; }
 .contact-bar { background: var(--surface); border-top: 1px solid var(--line); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .contact-bar p { margin: 0 0 8px; }
+.contact-bar .contact-failure .button { display: block; margin-bottom: 8px; text-align: center; }
 .contact-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .contact-bar-row .price { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .contact-bar-row .button { white-space: nowrap; }

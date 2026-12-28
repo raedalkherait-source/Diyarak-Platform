@@ -28,7 +28,8 @@ export async function revealNumber(request: NextRequest, owner: Owner, id: strin
     return NextResponse.json({ error: "unavailable" }, { status: 503, headers: noStore });
   }
 
-  if (response.status === 429) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: noStore });
+  // Signing in helps only whoever has not (ADR-0254).
+  if (response.status === 429) return NextResponse.json({ error: "rate_limited", signedIn: token !== null }, { status: 429, headers: noStore });
   if (response.status === 404) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
   // Not the same as an owner without a number: trying again helps (ADR-0145).
   if (!response.ok) return NextResponse.json({ error: "unavailable" }, { status: 503, headers: noStore });

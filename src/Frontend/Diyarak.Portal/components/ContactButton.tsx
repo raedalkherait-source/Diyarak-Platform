@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EarlyButton } from "@/components/EarlyButton";
+import { SignInLink } from "@/components/SignInLink";
+import { rememberForSignIn, takeAfterSignIn } from "@/lib/afterSignIn";
 import { displayPhone, whatsAppLink } from "@/lib/contact";
 import { dockId } from "@/lib/dock";
 import type { PublicListingContact } from "@/lib/types";
@@ -11,7 +13,7 @@ type State =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "shown"; contact: PublicListingContact }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; signInHelps?: boolean };
 
 /**
  * The number of a listing or of a project, on request. With a price it also stays at the lower edge of a phone while
@@ -64,12 +66,20 @@ export function ContactButton({ subject, headline, dockedPrice }: {
     };
   }, [dockedPrice]);
 
+  useEffect(() => {
+    // The page has two of these, one for phones and one beside the listing. Only the one that shows asks.
+    if (placeRef.current?.offsetParent && takeAfterSignIn(`contact:${address}`)) void reveal();
+  }, [address]);
+
   async function reveal() {
     setState({ kind: "loading" });
     try {
       const response = await fetch(address, { cache: "no-store" });
       if (response.status === 429) {
-        setState({ kind: "error", message: "طُلبت أرقام كثيرة من شبكتك. سجّل الدخول لإظهار الرقم، أو حاول بعد ربع ساعة." });
+        const signedIn = ((await response.json().catch(() => null)) as { signedIn?: boolean } | null)?.signedIn === true;
+        setState(signedIn
+          ? { kind: "error", message: "طلبت أرقاماً كثيرة. حاول بعد ربع ساعة." }
+          : { kind: "error", message: "طُلبت أرقام كثيرة من شبكتك. سجّل الدخول لإظهار الرقم، أو حاول بعد ربع ساعة.", signInHelps: true });
         return;
       }
       if (response.status === 404) {
@@ -116,7 +126,14 @@ export function ContactButton({ subject, headline, dockedPrice }: {
       </>
     );
   };
-  const failure = state.kind === "error" ? <p className="notice" role="alert">{state.message}</p> : null;
+  const failure = state.kind === "error" ? (
+    <div className="contact-failure">
+      <p className="notice" role="alert">{state.message}</p>
+      {state.signInHelps ? (
+        <SignInLink className="button secondary" onClick={() => rememberForSignIn(`contact:${address}`)}>سجّل الدخول لإظهار الرقم</SignInLink>
+      ) : null}
+    </div>
+  ) : null;
 
   return (
     <div ref={placeRef} className="contact-actions">

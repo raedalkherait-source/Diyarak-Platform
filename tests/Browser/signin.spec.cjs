@@ -1,4 +1,4 @@
-const { test, expect, newPhone, ready, codeFor } = require("./helpers.cjs");
+const { test, expect, newPhone, ready, codeFor, enter, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 const send = (page) => page.getByRole("button", { name: "إرسال الرمز", exact: true }).click();
 
@@ -25,15 +25,6 @@ test("somebody who comes back from their messages goes on with the code, also af
   expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("diyarak_code_phone");
 });
 
-/** Fills in the sign-in page that is open. */
-async function enter(page, phone) {
-  await ready(page.locator("main form"));
-  await page.fill("[name=phone]", phone);
-  await send(page);
-  await page.fill("[name=code]", await codeFor(phone));
-  await page.getByRole("button", { name: "دخول", exact: true }).click();
-}
-
 test("signing in leads back to the page, and finishes the save that a session which had ended stopped", async ({ browser, page }) => {
   const search = `/search?governorate=Aleppo&q=${Date.now()}`;
   const isSearch = (url) => url.pathname + url.search === search;
@@ -41,7 +32,7 @@ test("signing in leads back to the page, and finishes the save that a session wh
   await page.goto(search);
   await page.locator(".header-account").getByRole("link", { name: "تسجيل الدخول" }).click();
   await page.waitForURL((url) => url.pathname === "/login");
-  await enter(page, newPhone());
+  await enter(page);
   await page.waitForURL(isSearch);
   await expect(page.getByRole("button", { name: "احفظ هذا البحث" })).toBeVisible();
 
@@ -56,9 +47,38 @@ test("signing in leads back to the page, and finishes the save that a session wh
 
   await page.getByRole("button", { name: "احفظ هذا البحث" }).click();
   await expect(page.getByText("انتهت الجلسة")).toBeVisible();
-  await enter(page, newPhone());
+  await enter(page);
   await page.waitForURL(isSearch);
   await expect(page.getByText("تم حفظ البحث")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "احفظ هذا البحث" })).toBeVisible();
+});
+
+test("a visitor whose network has asked for too many numbers gets this one by signing in", async ({ browser, page }) => {
+  const phone = await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, `شقة برقم ${Date.now()}`);
+  await save(page);
+  await page.waitForURL(/\/my\/listings\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByRole("link", { name: "عرض الصفحة العامة" })).toBeVisible();
+  const listing = `/listings/${page.url().match(/[0-9a-f-]{36}/)[0]}`;
+
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const visitor = await context.newPage();
+  let asked = 0;
+  await visitor.route("**/api/contact/*", async (route) => {
+    asked += 1;
+    const signedIn = (await context.cookies()).some((cookie) => cookie.name === "diyarak_refresh");
+    return signedIn ? route.continue() : route.fulfill({ status: 429, json: { error: "rate_limited", signedIn } });
+  });
+  await visitor.goto(listing);
+  await visitor.getByRole("button", { name: "إظهار رقم التواصل" }).first().click();
+  await visitor.getByRole("link", { name: "سجّل الدخول لإظهار الرقم" }).click();
+  await visitor.waitForURL((url) => url.pathname === "/login");
+  await enter(visitor);
+  await visitor.waitForURL((url) => url.pathname === listing);
+  await expect(visitor.locator(`a[href="tel:${phone}"]:visible`)).toBeVisible();
+  expect(asked).toBe(2);
+  await context.close();
 });
