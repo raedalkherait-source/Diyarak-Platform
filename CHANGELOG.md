@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add to the saved listings how a price has changed since the listing was saved (ADR-0226)
 - Add the days of publication and of the last update to the page of a listing (ADR-0225)
 - Add what a rent is paid for (month, year or day) to prices, forms and the import, and compare rents by the month (ADR-0224)
 - Add the kind of commercial property, the number of bathrooms and the year of construction to the search (ADR-0223)
