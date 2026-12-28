@@ -1,14 +1,9 @@
-import { formatAmount } from "./format";
+import { formatRent } from "./format";
 import { typedNumber } from "./typedNumber";
+import type { ListingPrice } from "./types";
 
 const STORAGE_KEY = "diyarak_usd_syp_rate";
 const CHANGED = "diyarak_exchange_rate_change";
-
-interface Price {
-  isOnRequest: boolean;
-  amount: number | null;
-  currency: string | null;
-}
 
 /** A typed exchange rate in new Syrian pounds for a dollar, or null when it is not one. */
 export function readRate(typed: string): number | null {
@@ -52,10 +47,10 @@ export function watchRate(changed: () => void): () => void {
 }
 
 /** A price in the other currency at the visitor's rate, e.g. "≈ 14,500,000 ل.س جديدة", or null without one. */
-export function convertedPrice(price: Price, rate: number | null): string | null {
+export function convertedPrice(price: ListingPrice, rate: number | null): string | null {
   if (rate === null || price.isOnRequest || price.amount === null) return null;
-  if (price.currency === "USD") return `≈ ${formatAmount(Math.round(price.amount * rate), "SYP")}`;
+  if (price.currency === "USD") return `≈ ${formatRent(Math.round(price.amount * rate), "SYP", price.rentPeriod)}`;
   if (price.currency !== "SYP") return null;
   const dollars = price.amount / rate;
-  return `≈ ${formatAmount(dollars < 10 ? Math.round(dollars * 100) / 100 : Math.round(dollars), "USD")}`;
+  return `≈ ${formatRent(dollars < 10 ? Math.round(dollars * 100) / 100 : Math.round(dollars), "USD", price.rentPeriod)}`;
 }

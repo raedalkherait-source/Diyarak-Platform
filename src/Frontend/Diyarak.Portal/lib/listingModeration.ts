@@ -9,6 +9,7 @@ import {
   transactionIntentLabels,
 } from "./labels";
 import type { ManagementProperty } from "./listingForm";
+import type { ListingPrice } from "./types";
 
 /** One decision from the moderation log, as GET /api/moderation/log returns it. */
 export interface ModerationLogItem {
@@ -28,7 +29,7 @@ export interface ModerationListing {
   publisherUserId: string;
   headline: string | null;
   transactionIntent: string | null;
-  price: { isOnRequest: boolean; amount: number | null; currency: string | null } | null;
+  price: ListingPrice | null;
   moderationNote: string | null;
   closureReason: string | null;
   /** Set while the owner of a suspended listing waits for a review; the API lists these first (ADR-0093). */

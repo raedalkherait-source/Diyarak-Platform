@@ -27,7 +27,8 @@ public sealed record BulkImportRow(
     int Number = 0,
     IReadOnlyList<BulkImportProblem>? Problems = null,
     BulkImportDetails? Details = null,
-    string? Description = null);
+    string? Description = null,
+    string? RentPeriod = null);
 
 /// <summary>What is wrong in a row: its number in the spreadsheet, the column, and the text in it.</summary>
 public sealed record BulkImportProblem(int Row, string Column, string? Value);
@@ -203,8 +204,11 @@ public sealed class BulkImportListingsUseCase(
 
             string? currency = ImportWords.Currency(row.Currency);
             Check(currency is not null, "currency", row.Currency);
+            // 300 for a month and 300 for a year are two offers, so a rent says which. A sale has none.
+            RentPeriod? period = ImportWords.Period(row.RentPeriod);
+            Check(period is not null || intent is null or TransactionIntent.Sell, "rentPeriod", row.RentPeriod);
             if (sensible && currency is not null)
-                price = ListingPrice.Known(new Money(row.Price!.Value, Currency.Create(currency)));
+                price = ListingPrice.Known(new Money(row.Price!.Value, Currency.Create(currency)), period);
         }
 
         if (problems.Count > 0)

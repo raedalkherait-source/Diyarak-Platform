@@ -250,6 +250,23 @@ public sealed class BulkImportTests
         Assert.Equal(floor, Assert.Single(properties.All).FloorNumber);
     }
 
+    [Theory]
+    [InlineData("للإيجار", "سنوياً", RentPeriod.Year, null)]
+    [InlineData("إيجار مؤقت", "يوم", RentPeriod.Day, null)]
+    [InlineData("للإيجار", null, null, "rentPeriod")]
+    [InlineData("للإيجار", "أسبوع", null, "rentPeriod")]
+    [InlineData("للبيع", null, null, null)]
+    [InlineData("للبيع", "شهر", null, null)]
+    public async Task A_rent_says_what_it_is_paid_for(string intent, string? period, RentPeriod? expected, string? wrongColumn)
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
+
+        BulkImportResult result = (await useCase.ExecuteAsync(userId, [MakeRow(transactionIntent: intent) with { RentPeriod = period }])).Value;
+
+        Assert.Equal(wrongColumn, result.Problems.SingleOrDefault()?.Column);
+        Assert.Equal(expected, listings.All.SingleOrDefault()?.Price!.RentPeriod);
+    }
+
     [Fact]
     public async Task A_row_without_contact_becomes_a_draft_without_contact()
     {
@@ -321,7 +338,8 @@ public sealed class BulkImportTests
             row with { Governorate = "Aleppo" },
             row with { District = "المزة" },
             row with { PublishingRole = "ProfessionalOrAgent" },
-            row with { TransactionIntent = "Rent" },
+            row with { TransactionIntent = "Rent", RentPeriod = "Month" },
+            row with { TransactionIntent = "Rent", RentPeriod = "Year" },
         ];
         BulkImportResult result = (await useCase.ExecuteAsync(userId, others)).Value;
 

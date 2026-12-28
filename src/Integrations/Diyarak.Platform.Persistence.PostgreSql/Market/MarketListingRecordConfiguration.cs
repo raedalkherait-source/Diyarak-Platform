@@ -164,6 +164,14 @@ internal sealed class MarketListingRecordConfiguration
             .HasColumnName("price_currency")
             .HasColumnType("text");
 
+        builder.Property(record => record.PricePeriod)
+            .HasColumnName("price_period")
+            .HasColumnType("integer");
+
+        builder.Property(record => record.PriceCompared)
+            .HasColumnName("price_compared")
+            .HasColumnType("numeric");
+
         builder.Property(record => record.AvailableFromDate)
             .HasColumnName("available_from_date")
             .HasColumnType("date");

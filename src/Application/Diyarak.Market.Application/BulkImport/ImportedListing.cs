@@ -15,7 +15,8 @@ public sealed record ImportedListing(
     PropertyCategory Category,
     SyrianGovernorate? Governorate,
     string City,
-    string? District)
+    string? District,
+    RentPeriod? RentPeriod)
 {
     internal static ImportedListing Of(MarketListing listing, MarketProperty property) =>
         new(
@@ -27,7 +28,8 @@ public sealed record ImportedListing(
             property.Category,
             property.Address.Governorate,
             property.Address.City,
-            property.Address.District);
+            property.Address.District,
+            listing.Price.RentPeriod);
 }
 
 public interface IImportedListingQuery

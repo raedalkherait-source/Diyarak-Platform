@@ -206,9 +206,24 @@ internal static class MarketListingUpdateRequestParser
             "currency",
             out JsonElement currencyElement);
 
+        RentPeriod? rentPeriod = null;
+        if (element.TryGetProperty("rentPeriod", out JsonElement periodElement) && periodElement.ValueKind != JsonValueKind.Null)
+        {
+            rentPeriod = periodElement.ValueKind != JsonValueKind.String ? null : periodElement.GetString() switch
+            {
+                nameof(RentPeriod.Month) => RentPeriod.Month,
+                nameof(RentPeriod.Year) => RentPeriod.Year,
+                nameof(RentPeriod.Day) => RentPeriod.Day,
+                _ => null,
+            };
+
+            if (rentPeriod is null)
+                return false;
+        }
+
         if (isOnRequest)
         {
-            if (hasAmount || hasCurrency)
+            if (hasAmount || hasCurrency || rentPeriod is not null)
                 return false;
 
             price = ListingPrice.OnRequest();
@@ -229,7 +244,8 @@ internal static class MarketListingUpdateRequestParser
         }
 
         price = ListingPrice.Known(
-            new Money(amount, currency));
+            new Money(amount, currency),
+            rentPeriod);
 
         return true;
     }

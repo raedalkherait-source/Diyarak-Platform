@@ -2,8 +2,21 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { publicPhotoWidths } from "@/lib/photoPreview";
-import { isIndexableSearch, textStart, breadcrumbStructuredData, linkPreviewPhoto, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
+import { isIndexableSearch, listingStructuredData, textStart, breadcrumbStructuredData, linkPreviewPhoto, websiteStructuredData, organizationStructuredData, faqStructuredData } from "@/lib/seo";
 import type { PublicListing } from "@/lib/types";
+
+describe("the offer of a listing", () => {
+  const offers = (rentPeriod: string | null) => listingStructuredData({
+    listingId: "l", headline: "شقة", photos: [], property: { location: { city: "حلب" } },
+    price: { isOnRequest: false, amount: 1200, currency: "USD", rentPeriod },
+  } as unknown as PublicListing).offers;
+
+  it("does not pass a rent off as the price of the property (ADR-0224)", () => {
+    expect(offers(null)).toMatchObject({ price: 1200, priceCurrency: "USD" });
+    expect(offers("Year")).toMatchObject({ priceSpecification: { price: 1200, priceCurrency: "USD", unitCode: "ANN" } });
+    expect(offers("Year")).not.toHaveProperty("price");
+  });
+});
 
 describe("isIndexableSearch", () => {
   it("allows simple governorate filter", () => {

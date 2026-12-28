@@ -72,9 +72,11 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         string database = Guid.NewGuid().ToString();
         await using (PlatformDbContext context = Create(database))
         {
-            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 300m, 100m, AreaUnit.SquareMeter);
-            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 400m, 120m, AreaUnit.SquareMeter);
-            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 500m, null, null);
+            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 300m, 100m, AreaUnit.SquareMeter, RentPeriod.Month);
+            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 4_800m, 120m, AreaUnit.SquareMeter, RentPeriod.Year);
+            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 20m, null, null, RentPeriod.Day);
+            // It does not say what it is paid for, so it is in no figure (ADR-0224).
+            Add(context, SyrianGovernorate.Aleppo, "الجميلية", TransactionIntent.Rent, 90m, 100m, AreaUnit.SquareMeter);
             await context.SaveChangesAsync();
         }
 
@@ -87,7 +89,7 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         Assert.Equal(2, governorate.AreaListingCount);
         Assert.Null(governorate.AveragePricePerSquareMeter);
         Assert.Null(governorate.MedianPricePerSquareMeter);
-        Assert.Equal(400m, governorate.MedianPrice);
+        Assert.Equal((300m, 400m, 600m), (governorate.MinPrice, governorate.MedianPrice, governorate.MaxPrice));
         Assert.Equal(("الجميلية", "Rent"), (district.Area, district.TransactionIntent));
         Assert.Null(district.AveragePricePerSquareMeter);
     }
@@ -157,7 +159,8 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         TransactionIntent intent,
         decimal price,
         decimal? area,
-        AreaUnit? unit)
+        AreaUnit? unit,
+        RentPeriod? period = null)
     {
         Guid propertyId = Guid.NewGuid();
         context.MarketProperties.Add(new MarketPropertyRecord
@@ -184,6 +187,7 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
             PriceIsOnRequest = false,
             PriceAmount = price,
             PriceCurrency = "USD",
+            PricePeriod = (int?)period,
         });
     }
 

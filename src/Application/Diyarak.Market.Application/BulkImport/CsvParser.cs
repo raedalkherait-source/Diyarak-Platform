@@ -100,7 +100,8 @@ public static class CsvParser
                 Get("constructionYear"),
                 Get("parkingSpaceCount"),
                 Get("features")),
-            Get("description"));
+            Get("description"),
+            Get("rentPeriod"));
     }
 
     private static bool HasContent(IReadOnlyList<string> cells) => cells.Any(cell => cell.Length > 0);

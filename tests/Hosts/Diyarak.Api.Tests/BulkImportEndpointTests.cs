@@ -188,7 +188,7 @@ public sealed class BulkImportEndpointTests
     {
         public Task<IReadOnlyList<ImportedListing>> HoldAndListOpenAsync(Guid publisherUserId, IReadOnlyCollection<string> headlines, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ImportedListing>>(
-                [new("Stored flat", PublishingRole.Owner, TransactionIntent.Sell, null, null, PropertyCategory.Apartment, null, "Damascus", null)]);
+                [new("Stored flat", PublishingRole.Owner, TransactionIntent.Sell, null, null, PropertyCategory.Apartment, null, "Damascus", null, null)]);
     }
 
     private sealed class StubListingRepository : IMarketListingRepository

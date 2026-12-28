@@ -142,10 +142,10 @@ internal sealed class PostgreSqlPublishedListingQuery
         switch (order)
         {
             case PublishedListingOrder.PriceAscending:
-                sorted = ByCurrency(listings).ThenBy(pair => pair.Listing.PriceAmount);
+                sorted = ByCurrency(listings).ThenBy(pair => pair.Listing.PriceCompared);
                 break;
             case PublishedListingOrder.PriceDescending:
-                sorted = ByCurrency(listings).ThenByDescending(pair => pair.Listing.PriceAmount);
+                sorted = ByCurrency(listings).ThenByDescending(pair => pair.Listing.PriceCompared);
                 break;
             case PublishedListingOrder.LargestArea:
                 // The factors of Area.ConvertTo, which the database cannot call.
@@ -261,12 +261,12 @@ internal sealed class PostgreSqlPublishedListingQuery
                 query.Where(
                     listing =>
                         listing.PriceIsOnRequest == false &&
-                        listing.PriceAmount.HasValue &&
+                        listing.PriceCompared.HasValue &&
                         listing.PriceCurrency == currencyCode &&
                         (!minimum.HasValue ||
-                         listing.PriceAmount.Value >= minimum.Value) &&
+                         listing.PriceCompared.Value >= minimum.Value) &&
                         (!maximum.HasValue ||
-                         listing.PriceAmount.Value <= maximum.Value));
+                         listing.PriceCompared.Value <= maximum.Value));
         }
 
         if (criteria?.Property?.Categories is { Count: > 0 } categories)

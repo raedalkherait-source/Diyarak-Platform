@@ -55,6 +55,7 @@ The frontend may display:
 - `price.isOnRequest`
 - `price.amount`
 - `price.currency`
+- `price.rentPeriod`
 - `availableFromDate`
 
 Price behavior:

@@ -6,6 +6,7 @@ import { createListing, savedHeadline, type CreateListingState } from "@/app/my/
 import { AvailableFromField } from "@/components/AvailableFromField";
 import { DescriptionField } from "@/components/DescriptionField";
 import { Options } from "@/components/Options";
+import { RentPeriodField } from "@/components/RentPeriodField";
 import { PropertyFields } from "@/components/PropertyFields";
 import { newId } from "@/lib/newId";
 import { keepInput } from "@/lib/keepInput";
@@ -14,7 +15,7 @@ import type { MapConfig } from "@/lib/map";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { newPoundHint } from "@/lib/format";
 import { useFormAction } from "@/lib/formAction";
-import { readValues } from "@/lib/listingForm";
+import { isRent, readValues } from "@/lib/listingForm";
 import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered, type UnsentListing } from "@/lib/unsentListing";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
@@ -94,6 +95,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
   const [category, setCategory] = useState(value("category"));
   const [priceMode, setPriceMode] = useState(value("priceMode") || "known");
+  const [intent, setIntent] = useState(value("transactionIntent"));
   const selectedFeatures = Array.isArray(values.features) ? values.features : [];
 
   const error = (name: string) =>
@@ -108,7 +110,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
         <div className="form-grid">
           <label className="field">
             نوع العرض *
-            <select name="transactionIntent" defaultValue={value("transactionIntent")} required>
+            <select name="transactionIntent" defaultValue={value("transactionIntent")} onChange={(e) => setIntent(e.target.value)} required>
               <Options labels={transactionIntentLabels} placeholder="اختر" />
             </select>
             {error("transactionIntent")}
@@ -166,6 +168,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
               </select>
               {error("priceCurrency")}
             </label>
+            {isRent(intent) ? <RentPeriodField value={value("rentPeriod")} error={error("rentPeriod")} /> : null}
             <p className="notice wide">{newPoundHint}</p>
           </div>
         ) : null}

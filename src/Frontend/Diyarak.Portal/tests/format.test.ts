@@ -17,23 +17,28 @@ describe("formatNumber", () => {
 
 describe("formatPrice", () => {
   it("formats SYP amount", () => {
-    expect(formatPrice({ amount: 50000000, currency: "SYP", isOnRequest: false })).toBe("50,000,000 ل.س جديدة");
+    expect(formatPrice({ amount: 50000000, currency: "SYP", isOnRequest: false, rentPeriod: null })).toBe("50,000,000 ل.س جديدة");
   });
 
   it("formats USD amount", () => {
-    expect(formatPrice({ amount: 120000, currency: "USD", isOnRequest: false })).toBe("120,000 $");
+    expect(formatPrice({ amount: 120000, currency: "USD", isOnRequest: false, rentPeriod: null })).toBe("120,000 $");
   });
 
   it("returns on-request text when isOnRequest is true", () => {
-    expect(formatPrice({ amount: 100, currency: "SYP", isOnRequest: true })).toBe("السعر عند الاتصال");
+    expect(formatPrice({ amount: 100, currency: "SYP", isOnRequest: true, rentPeriod: null })).toBe("السعر عند الاتصال");
   });
 
   it("returns on-request text when amount is null", () => {
-    expect(formatPrice({ amount: null, currency: "SYP", isOnRequest: false })).toBe("السعر عند الاتصال");
+    expect(formatPrice({ amount: null, currency: "SYP", isOnRequest: false, rentPeriod: null })).toBe("السعر عند الاتصال");
+  });
+
+  it("says what a rent is paid for (ADR-0224)", () => {
+    const rent = (rentPeriod: string) => formatPrice({ amount: 300, currency: "USD", isOnRequest: false, rentPeriod });
+    expect([rent("Month"), rent("Year"), rent("Day")]).toEqual(["300 $ شهرياً", "300 $ سنوياً", "300 $ يومياً"]);
   });
 
   it("uses currency code when no symbol mapping exists", () => {
-    expect(formatPrice({ amount: 1000, currency: "TRY", isOnRequest: false })).toBe("1,000 TRY");
+    expect(formatPrice({ amount: 1000, currency: "TRY", isOnRequest: false, rentPeriod: null })).toBe("1,000 TRY");
   });
 });
 

@@ -10,11 +10,12 @@ import { formatFloor, formatPrice } from "@/lib/format";
 import {
   categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels,
 } from "@/lib/labels";
+import type { ListingPrice } from "@/lib/types";
 
 interface ListingDetail {
   listingId: string;
   headline: string;
-  price: { isOnRequest: boolean; amount: number | null; currency: string | null };
+  price: ListingPrice;
   context: { transactionIntent: string };
   property: {
     category: string;

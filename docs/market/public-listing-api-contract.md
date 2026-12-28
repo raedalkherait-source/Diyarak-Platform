@@ -53,6 +53,9 @@ The public Listing object currently exposes these top-level fields in the API co
 - `isOnRequest`
 - `amount`
 - `currency`
+- `rentPeriod`: `Month`, `Year` or `Day`, what a rent is paid for; `null` for a sale, and for a rent that does not say (ADR-0224)
+
+The price filter and the orders by price compare rents by the month: a yearly one divided by 12, a daily one times 30.
 
 ## Public Property representation
 

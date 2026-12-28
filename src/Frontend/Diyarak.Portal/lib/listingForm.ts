@@ -5,7 +5,7 @@ import {
   finishingLevelLabels,
   governorateLabels,
   legalTitleLabels,
-  publishingRoleLabels,
+  publishingRoleLabels, rentPeriodLabels,
   transactionIntentLabels,
 } from "./labels";
 import { isAvailabilityDate } from "./availability";
@@ -23,7 +23,7 @@ export interface ListingDraft {
     /** In the publisher's own words (ADR-0218). */
     description: string | null;
     availableFromDate: string | null;
-    price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string };
+    price: { isOnRequest: true } | { isOnRequest: false; amount: number; currency: string; rentPeriod: string | null };
     contact: { allowCalls: boolean; allowWhatsApp: boolean } | null;
   };
 }
@@ -36,7 +36,7 @@ const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
   "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "availableFromDate", "priceMode", "priceAmount",
-  "priceCurrency", "allowCalls", "allowWhatsApp", "latitude", "longitude",
+  "priceCurrency", "rentPeriod", "allowCalls", "allowWhatsApp", "latitude", "longitude",
 ] as const;
 
 /** The longest description, counted as in the listing domain. */
@@ -65,6 +65,9 @@ const yearsAhead = 10;
 function oneOf(value: string, allowed: Record<string, string>): boolean {
   return Object.prototype.hasOwnProperty.call(allowed, value);
 }
+
+/** Whether an offer is a rent, which is paid for a month, a year or a day (ADR-0224). */
+export const isRent = (transactionIntent: string): boolean => transactionIntent === "Rent" || transactionIntent === "RentForLimitedPeriod";
 
 function integer(value: string, min: number, max: number): number | null | "invalid" {
   if (value === "") return null;
@@ -171,7 +174,9 @@ export function parseListingForm(form: FormData): ParseResult {
     const amount = decimal(v("priceAmount"), 1, 1e13);
     if (amount === null || amount === "invalid") errors.priceAmount = "أدخل السعر بالأرقام.";
     if (!["USD", "SYP"].includes(v("priceCurrency"))) errors.priceCurrency = "اختر العملة.";
-    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency") };
+    const rentPeriod = isRent(v("transactionIntent")) ? v("rentPeriod") : null;
+    if (rentPeriod !== null && !oneOf(rentPeriod, rentPeriodLabels)) errors.rentPeriod = "اختر عن أي مدة هذا الإيجار.";
+    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod };
   }
 
   const allowCalls = v("allowCalls") === "on";
@@ -305,6 +310,8 @@ export function listingEditValues(listing: Pick<ManagementListing, "context" | "
     // Not in the form while the price is on request.
     priceAmount: known ? String(listing.price?.amount ?? "") : "",
     priceCurrency: known ? (listing.price?.currency ?? "USD") : "",
+    // Nor in the form of a sale.
+    rentPeriod: known ? (listing.price?.rentPeriod ?? "") : "",
     allowCalls: listing.contact?.allowCalls ? "on" : "",
     allowWhatsApp: listing.contact?.allowWhatsApp ? "on" : "",
   };
@@ -340,7 +347,9 @@ export function parseListingEditForm(form: FormData): EditParseResult {
     const amount = decimal(v("priceAmount"), 1, 1e13);
     if (amount === null || amount === "invalid") errors.priceAmount = "أدخل السعر بالأرقام.";
     if (!["USD", "SYP"].includes(v("priceCurrency"))) errors.priceCurrency = "اختر العملة.";
-    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency") };
+    const rentPeriod = isRent(v("transactionIntent")) ? v("rentPeriod") : null;
+    if (rentPeriod !== null && !oneOf(rentPeriod, rentPeriodLabels)) errors.rentPeriod = "اختر عن أي مدة هذا الإيجار.";
+    if (typeof amount === "number") price = { isOnRequest: false, amount, currency: v("priceCurrency"), rentPeriod };
   }
 
   const allowCalls = v("allowCalls") === "on";

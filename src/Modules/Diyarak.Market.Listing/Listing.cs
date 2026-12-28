@@ -147,6 +147,7 @@ public sealed class Listing : AggregateRoot<Guid>
         EnsureEditable();
 
         Context = context;
+        KeepRentPeriodForRents();
     }
 
     public void SetHeadline(ListingHeadline headline)
@@ -171,6 +172,14 @@ public sealed class Listing : AggregateRoot<Guid>
         EnsureEditable();
 
         Price = price;
+        KeepRentPeriodForRents();
+    }
+
+    /// <summary>A sale has no period, also when a listing for rent becomes one for sale.</summary>
+    private void KeepRentPeriodForRents()
+    {
+        if (Context?.TransactionIntent == TransactionIntent.Sell)
+            Price = Price?.WithoutRentPeriod();
     }
 
     public void SetAvailableFromDate(ListingAvailableFromDate availableFromDate)

@@ -1,6 +1,6 @@
 import { importColumns } from "./importFile";
 import {
-  categoryLabels, commercialSubtypeLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels,
+  categoryLabels, commercialSubtypeLabels, finishingLevelLabels, governorateLabels, legalTitleLabels, publishingRoleLabels, rentPeriodLabels,
   transactionIntentLabels,
 } from "./labels";
 import { storedZip } from "./storedZip";
@@ -46,6 +46,7 @@ const columns: Record<string, TemplateColumn> = {
   features: { example: "مصعد، طاقة شمسية", width: 30, length: [1, 500] },
   price: { example: 50000, width: 14, price: true },
   currency: { example: "دولار", width: 18, choices: ["دولار", "ليرة سورية جديدة", "يورو"] },
+  rentPeriod: { width: 14, choices: Object.values(rentPeriodLabels) },
   isOnRequest: { example: "لا", width: 17, choices: yesOrNo },
   allowCalls: { example: "نعم", width: 10, choices: yesOrNo },
   allowWhatsApp: { example: "نعم", width: 10, choices: yesOrNo },

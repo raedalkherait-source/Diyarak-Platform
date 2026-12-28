@@ -5,12 +5,13 @@ import { AvailableFromField } from "@/components/AvailableFromField";
 import { DescriptionField } from "@/components/DescriptionField";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
+import { RentPeriodField } from "@/components/RentPeriodField";
 import { newPoundHint } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
 import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/listingFormStates";
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
-import { listingEditValues } from "@/lib/listingForm";
+import { isRent, listingEditValues } from "@/lib/listingForm";
 import { useSaveFirst } from "@/lib/saveFirst";
 import type { ManagementListing } from "@/lib/managementApi";
 
@@ -34,6 +35,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
   const values = state.values ?? edits.values;
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
   const [priceMode, setPriceMode] = useState(value("priceMode"));
+  const [intent, setIntent] = useState(value("transactionIntent"));
   const error = (name: string) =>
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
@@ -44,7 +46,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
       <div className="form-grid">
         <label className="field">
           نوع العرض
-          <select name="transactionIntent" defaultValue={value("transactionIntent")}>
+          <select name="transactionIntent" defaultValue={value("transactionIntent")} onChange={(e) => setIntent(e.target.value)}>
             <Options labels={transactionIntentLabels} placeholder="اختر" />
           </select>
           {error("transactionIntent")}
@@ -90,6 +92,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
             </select>
             {error("priceCurrency")}
           </label>
+          {isRent(intent) ? <RentPeriodField value={value("rentPeriod")} error={error("rentPeriod")} /> : null}
           <p className="notice wide">{newPoundHint}</p>
         </div>
       ) : null}

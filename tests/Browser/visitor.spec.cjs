@@ -242,3 +242,32 @@ test("a visitor's exchange rate shows prices in the other currency, on every pag
   await page.getByRole("button", { name: "إيقاف التحويل" }).click();
   await expect(page.getByRole("button", { name: "تحويل العملة" })).toBeVisible();
 });
+
+test("a rent says what it is paid for, and is searched for by the month", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  await openNewListing(page);
+  const headline = `إيجار سنوي ${Date.now()}`;
+  await fillListing(page, headline, "2400");
+  const period = page.locator("[name=rentPeriod]");
+  await expect(period).toHaveCount(0);
+  await page.selectOption("[name=transactionIntent]", "Rent");
+  await save(page);
+  await expect(page.getByText("اختر عن أي مدة هذا الإيجار.")).toBeVisible();
+  await period.selectOption("Year");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await expect(period).toHaveValue("Year");
+  await expect(page.getByText("2,400 $ سنوياً").first()).toBeVisible();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  // 2,400 a year are 200 a month.
+  const card = page.getByRole("link", { name: headline }).first();
+  const search = `/search?transactionIntent=Rent&q=${encodeURIComponent(headline)}&priceCurrency=USD`;
+  await page.goto(`${search}&priceMin=190&priceMax=210`);
+  await expect(card).toBeVisible();
+  await expect(page.locator(".price").first()).toHaveText("2,400 $ سنوياً");
+  await page.goto(`${search}&priceMin=2000`);
+  await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك.")).toBeVisible();
+});

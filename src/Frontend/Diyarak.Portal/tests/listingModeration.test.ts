@@ -20,7 +20,7 @@ const listing: ModerationListing = {
   publisherUserId: "10000000-0000-0000-0000-00000000000b",
   headline: "شقة في المزة",
   transactionIntent: "Sell",
-  price: { isOnRequest: false, amount: 90000, currency: "USD" },
+  price: { isOnRequest: false, amount: 90000, currency: "USD", rentPeriod: null },
   moderationNote: "صور مضللة",
   closureReason: null,
   reviewRequestedAt: null,

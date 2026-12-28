@@ -76,7 +76,7 @@ export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
       <div className="calculator-results panel" aria-live="polite">
         <h2>التقدير</h2>
         <EstimateResult title="قيمة البيع" result={estimate(entries, governorate, category, "Sell", area)} />
-        <EstimateResult title="الإيجار" result={estimate(entries, governorate, category, "Rent", area)} />
+        <EstimateResult title="الإيجار الشهري" result={estimate(entries, governorate, category, "Rent", area)} />
         <p className="notice disclaimer">
           تقدير تقريبي من السعر الوسيط للمتر في الإعلانات المنشورة حالياً، وليس تقييماً رسمياً. تعتمد القيمة الفعلية على
           الموقع الدقيق والإكساء والطابق وعوامل أخرى.{" "}

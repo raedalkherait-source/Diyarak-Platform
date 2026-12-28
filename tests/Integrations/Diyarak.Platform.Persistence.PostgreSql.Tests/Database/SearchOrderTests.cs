@@ -18,7 +18,8 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
     {
         await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
         PlatformDbContext context = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-        var publisher = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        Guid publisher = first;
         var names = new Dictionary<Guid, string>();
 
         // From the oldest to the newest.
@@ -36,6 +37,22 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
         await AssertOrderAsync(PublishedListingOrder.Newest, "featured cheap-newer lira-dear lira dear cheap unpriced");
         await AssertOrderAsync(PublishedListingOrder.PriceAscending, "featured cheap-newer cheap dear lira lira-dear unpriced");
         await AssertOrderAsync(PublishedListingOrder.PriceDescending, "featured dear cheap-newer cheap lira-dear lira unpriced");
+
+        // Rents are compared by the month (ADR-0224): 1,200 a year is less than 20 a day, and that less than 700 a month.
+        publisher = Guid.NewGuid();
+        Add("monthly", 700, "USD", null, null, RentPeriod.Month);
+        Add("yearly", 1_200, "USD", null, null, RentPeriod.Year);
+        Add("daily", 20, "USD", null, null, RentPeriod.Day);
+        await context.SaveChangesAsync();
+        await AssertOrderAsync(PublishedListingOrder.PriceAscending, "yearly daily monthly");
+        IReadOnlyList<PublishedListingProjection> affordable = await query.ListPageAsync(0, 20, new PublishedListingSearchCriteria
+        {
+            PublisherUserId = publisher,
+            Price = new PublishedListingPriceSearchCriteria(100, 600, Currency.Create("USD")),
+        });
+        Assert.Equal("daily yearly", Names(affordable));
+        Assert.Equal(1_200, affordable[^1].Listing.Price!.Amount?.Amount);
+        publisher = first;
         await AssertOrderAsync(PublishedListingOrder.LargestArea, "featured lira dear cheap-newer unpriced cheap lira-dear");
 
         // An older one is featured too: the list of what is new keeps it in its place (ADR-0213).
@@ -64,7 +81,7 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
 
         string Names(IEnumerable<PublishedListingProjection> found) => string.Join(' ', found.Select(item => names[item.Listing.Id]));
 
-        Guid Add(string name, decimal? price, string? currency, decimal? area, AreaUnit? unit)
+        Guid Add(string name, decimal? price, string? currency, decimal? area, AreaUnit? unit, RentPeriod? period = null)
         {
             var id = Guid.NewGuid();
             var propertyId = Guid.NewGuid();
@@ -87,11 +104,12 @@ public sealed class SearchOrderTests(PostgreSqlDatabase database)
                 Status = (int)ListingStatus.Published,
                 Version = 1,
                 PublishingRole = (int)PublishingRole.Owner,
-                TransactionIntent = (int)TransactionIntent.Sell,
+                TransactionIntent = (int)(period is null ? TransactionIntent.Sell : TransactionIntent.Rent),
                 Headline = name,
                 PriceIsOnRequest = price is null,
                 PriceAmount = price,
                 PriceCurrency = currency,
+                PricePeriod = (int?)period,
                 FirstPublishedAt = Now.AddMinutes(names.Count - 100),
                 ConfirmedAt = Now,
             });

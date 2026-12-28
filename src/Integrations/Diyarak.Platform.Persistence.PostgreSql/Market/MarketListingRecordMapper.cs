@@ -36,6 +36,7 @@ internal static class MarketListingRecordMapper
             PriceIsOnRequest = listing.Price?.IsOnRequest,
             PriceAmount = knownPrice?.Amount,
             PriceCurrency = knownPrice?.Currency.Code,
+            PricePeriod = (int?)listing.Price?.RentPeriod,
             AvailableFromDate =
                 listing.AvailableFromDate?.Value,
             ClosureReason = listing.ClosureReason is { } closureReason
@@ -263,6 +264,7 @@ internal static class MarketListingRecordMapper
             ListingPrice.Known(
                 new Money(
                     amount.Value,
-                    Currency.Create(currency))));
+                    Currency.Create(currency)),
+                (RentPeriod?)record.PricePeriod));
     }
 }

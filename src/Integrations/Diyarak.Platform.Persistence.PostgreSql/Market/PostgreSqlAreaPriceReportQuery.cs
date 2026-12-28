@@ -70,7 +70,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
                 TransactionIntent = pair.Listing.TransactionIntent!.Value,
                 Category = pair.Property.Category,
                 Currency = pair.Listing.PriceCurrency!,
-                Price = pair.Listing.PriceAmount!.Value,
+                Price = pair.Listing.PriceCompared!.Value,
                 SquareMeters = pair.SquareMeters,
             });
 
@@ -88,7 +88,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
                 TransactionIntent = pair.Listing.TransactionIntent!.Value,
                 Category = pair.Property.Category,
                 Currency = pair.Listing.PriceCurrency!,
-                Price = pair.Listing.PriceAmount!.Value,
+                Price = pair.Listing.PriceCompared!.Value,
                 SquareMeters = pair.SquareMeters,
             });
     }
@@ -159,9 +159,11 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
                 l.Status == (int)ListingStatus.Published &&
                 l.SubjectType == MarketListingSubjectTypes.Property &&
                 l.PriceIsOnRequest == false &&
-                l.PriceAmount.HasValue &&
+                l.PriceCompared.HasValue &&
                 l.PriceCurrency != null &&
-                l.TransactionIntent.HasValue)
+                l.TransactionIntent.HasValue &&
+                // A rent that does not say what it is paid for cannot be compared (ADR-0224).
+                (l.TransactionIntent == (int)TransactionIntent.Sell || l.PricePeriod.HasValue))
             .Join(
                 context.MarketProperties.AsNoTracking()
                     .Where(p => ReportableCategories.Contains(p.Category)),

@@ -121,6 +121,9 @@ export function coverPreview(id: string, photos: { photoId: string }[], owner: P
   return cover ? `${photoSrc(id, cover.photoId, owner)}?w=${linkPreviewPhotoWidth}` : null;
 }
 
+/** The codes of UN/CEFACT for a month, a year and a day. */
+const rentUnits: Record<string, string> = { Month: "MON", Year: "ANN", Day: "DAY" };
+
 /** schema.org RealEstateListing for a public listing page. */
 export function listingStructuredData(listing: PublicListing): Record<string, unknown> {
   const url = `${siteUrl()}/listings/${listing.listingId}`;
@@ -146,10 +149,13 @@ export function listingStructuredData(listing: PublicListing): Record<string, un
   };
 
   if (!listing.price.isOnRequest && listing.price.amount !== null && listing.price.currency) {
+    const rentUnit = listing.price.rentPeriod ? rentUnits[listing.price.rentPeriod] : undefined;
     data.offers = {
       "@type": "Offer",
-      price: listing.price.amount,
-      priceCurrency: listing.price.currency,
+      ...(rentUnit
+        // Without its unit a yearly rent would look like the price of the property (ADR-0224).
+        ? { priceSpecification: { "@type": "UnitPriceSpecification", price: listing.price.amount, priceCurrency: listing.price.currency, unitCode: rentUnit } }
+        : { price: listing.price.amount, priceCurrency: listing.price.currency }),
       availability: "https://schema.org/InStock",
       url,
     };

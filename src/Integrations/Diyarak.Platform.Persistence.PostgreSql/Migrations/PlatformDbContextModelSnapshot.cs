@@ -831,6 +831,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("price_amount");
 
+                    b.Property<decimal?>("PriceCompared")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_compared");
+
                     b.Property<string>("PriceCurrency")
                         .HasColumnType("text")
                         .HasColumnName("price_currency");
@@ -838,6 +842,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.Property<bool?>("PriceIsOnRequest")
                         .HasColumnType("boolean")
                         .HasColumnName("price_is_on_request");
+
+                    b.Property<int?>("PricePeriod")
+                        .HasColumnType("integer")
+                        .HasColumnName("price_period");
 
                     b.Property<Guid>("PublisherUserId")
                         .HasColumnType("uuid")

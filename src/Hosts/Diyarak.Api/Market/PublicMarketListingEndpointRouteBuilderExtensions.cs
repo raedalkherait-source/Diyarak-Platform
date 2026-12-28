@@ -918,7 +918,8 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             new PublicMarketListingPriceResponse(
                 price.IsOnRequest,
                 price.Amount?.Amount,
-                price.Amount?.Currency.Code),
+                price.Amount?.Currency.Code,
+                price.RentPeriod?.ToString()),
             ToPropertyResponse(property),
             listing.AvailableFromDate?.Value,
             [.. projection.Photos
@@ -1050,7 +1051,8 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
     internal sealed record PublicMarketListingPriceResponse(
         bool IsOnRequest,
         decimal? Amount,
-        string? Currency);
+        string? Currency,
+        string? RentPeriod);
 
     internal sealed record PublicMarketListingPropertyResponse(
         string Category,
