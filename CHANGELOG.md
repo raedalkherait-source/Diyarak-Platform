@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the conditions of a search above its results and in the lists of searches (ADR-0244)
+- Fix the unreadable search history on the start page (ADR-0244)
 - Add negotiable prices to the search and to the import (ADR-0243)
 - Add «قابل للتفاوض» to the price of a listing (ADR-0242)
 - Add a new listing that starts from the data of an existing one (ADR-0241)
