@@ -143,6 +143,22 @@ public sealed class PostgreSqlMarketPropertyRepositoryTests
     }
 
     [Fact]
+    public async Task FindByIdsAsync_returns_only_those_that_were_asked_for_and_exist()
+    {
+        await using PlatformDbContext context = CreateContext();
+        var repository = new PostgreSqlMarketPropertyRepository(context);
+        MarketProperty[] stored = [.. Enumerable.Range(0, 3).Select(_ =>
+            new MarketProperty(Guid.NewGuid(), PropertyCategory.Apartment, new PropertyAddress(null, null, null, "حلب")))];
+        foreach (MarketProperty property in stored)
+            await repository.AddAsync(property);
+
+        IReadOnlyList<MarketProperty> found = await repository.FindByIdsAsync([stored[2].Id, Guid.NewGuid(), stored[0].Id]);
+
+        Assert.Equal(new[] { stored[0].Id, stored[2].Id }.Order(), found.Select(property => property.Id).Order());
+        Assert.Empty(await repository.FindByIdsAsync([]));
+    }
+
+    [Fact]
     public async Task FindByIdAsync_returns_null_when_property_does_not_exist()
     {
         await using PlatformDbContext context = CreateContext();

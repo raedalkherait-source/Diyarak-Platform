@@ -61,7 +61,7 @@ export function formatFloor(floor: number | null, buildingFloors: number | null)
   return buildingFloors ? `${name} من ${formatNumber(buildingFloors)}` : name;
 }
 
-export function formatLocation(location: PublicListing["property"]["location"]): string {
+export function formatLocation(location: Pick<PublicListing["property"]["location"], "district" | "city"> & Partial<PublicListing["property"]["location"]>): string {
   return [location.district, location.city].filter(Boolean).join("، ");
 }
 

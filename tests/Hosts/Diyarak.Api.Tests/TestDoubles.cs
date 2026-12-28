@@ -111,6 +111,28 @@ internal sealed class AnyProperty : IMarketPropertyRepository
         Task.FromResult(true);
 }
 
+/// <summary>Flats of 120 square metres in al-Mazzeh, each with its owner.</summary>
+internal sealed class OwnedProperties : IMarketPropertyRepository
+{
+    public Dictionary<Guid, Guid> Owners { get; } = [];
+
+    public Task<MarketProperty?> FindByIdAsync(Guid propertyId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Owners.TryGetValue(propertyId, out Guid owner)
+            ? new MarketProperty(propertyId, Diyarak.Market.Property.PropertyCategory.Apartment,
+                new Diyarak.Market.Property.PropertyAddress(null, null, null, "دمشق", governorate: Diyarak.Market.Property.SyrianGovernorate.Damascus, district: "المزة"),
+                livingArea: new Diyarak.Platform.Domain.Primitives.Area(120m, Diyarak.Platform.Domain.Primitives.AreaUnit.SquareMeter), ownerUserId: owner)
+            : null);
+
+    public Task<IReadOnlyList<MarketProperty>> FindByOwnerUserIdAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<MarketProperty>>([]);
+
+    public Task AddAsync(MarketProperty property, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<bool> TrySaveAsync(MarketProperty property, long expectedVersion, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+}
+
 internal sealed class EmptyListingPhotoRepository : IProjectPhotoRepository, IContractorPhotoRepository
 {
     public Task<IReadOnlyList<ListingPhoto>> ListByListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>

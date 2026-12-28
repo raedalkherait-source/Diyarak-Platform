@@ -18,6 +18,11 @@ const managementFetch = vi.fn(async (path: string) => {
   return replies.get(path) ?? { ok: true, value: { items: [] } };
 });
 
+const getPriceReport = vi.fn(async () => ({
+  entries: [{ area: "Homs", propertyCategory: "Apartment", transactionIntent: "Sell", currency: "USD", medianPricePerSquareMeter: 500, areaListingCount: 5 }],
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", () => ({ getPriceReport, orNull: (answer: Promise<unknown>) => answer }));
 vi.mock("@/lib/managementApi", () => ({ managementFetch }));
 vi.mock("@/app/my/actions", () => ({ logout: async () => {} }));
 
@@ -75,6 +80,27 @@ describe("the account page", () => {
     expect(html).not.toContain("منتهية");
     // Views of listings on other pages count too.
     expect(html).toContain('<span class="dash-stat-number">7</span>');
+  });
+
+  it("says where each listing is, and which prices are far off before drafts are published together", async () => {
+    const priced = (n: number, status: string, amount: number) => ({
+      ...draft(n), status, context: { publishingRole: "Owner", transactionIntent: "Sell" },
+      price: { isOnRequest: false, amount, currency: "USD", rentPeriod: null, isNegotiable: false },
+      property: { category: "Apartment", livingArea: { value: 100, unit: "SquareMeter" }, address: { city: "حمص", governorate: "Homs", district: null } },
+    });
+    const page = (items: unknown[]) => replies.set("/api/market/listings?pageSize=20", {
+      ok: true, value: { items, hasMore: false, total: items.length, statusCounts: { Draft: items.length }, foundCounts: { Draft: items.length } },
+    });
+
+    page([priced(1, "Draft", 5_000), priced(2, "Draft", 50_000), priced(3, "Published", 900_000), priced(4, "Closed", 1_000)]);
+    const html = await render();
+    expect(html).toContain("حمص · 100 م²");
+    expect(html.match(/بكثير من الوسيط في حمص/g)).toHaveLength(2);
+    expect(html).toContain("مسودات في هذه الصفحة سعرها بعيد عن المعتاد: 1.");
+    expect(getPriceReport).toHaveBeenCalledTimes(1);
+
+    page([priced(2, "Draft", 50_000), draft(5)]);
+    expect(await render()).not.toContain("بعيد عن المعتاد");
   });
 
   it("keeps the filter while paging, and says when nothing matches", async () => {

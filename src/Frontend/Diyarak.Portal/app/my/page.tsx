@@ -4,12 +4,13 @@ import Link from "next/link";
 import { logout } from "./actions";
 import { ChooseAll } from "@/components/ChooseAll";
 import { bulkResultText } from "@/lib/bulkListings";
-import { formatPrice } from "@/lib/format";
+import { formatArea, formatLocation, formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { isExpired, needsConfirmationSoon } from "@/lib/listingExpiry";
 import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
+import { farOffPriceText, loadPriceReports } from "@/lib/nearbyPrices";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { MoreMenu } from "@/components/MoreMenu";
 import { NotificationBell, type Notification } from "@/components/NotificationCenter";
@@ -60,6 +61,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
   const isModerator = moderation.ok;
+  // A closed listing keeps the price it had.
+  const priced = listings.flatMap(({ listingId, status, price, context, property }) =>
+    property && status !== "Closed" ? [{ listingId, status, price, transactionIntent: context?.transactionIntent, property }] : []);
+  const priceReports = await loadPriceReports(priced);
+  const farOff = new Map(priced.map((listing) => [listing.listingId, farOffPriceText(listing, priceReports)] as const).filter(([, text]) => text));
+  const farOffDrafts = priced.filter(({ listingId, status }) => status === "Draft" && farOff.has(listingId)).length;
   const notifications: Notification[] = [];
   if (savedSearches.ok) {
     for (const s of savedSearches.value.items) {
@@ -216,6 +223,10 @@ export default async function MyListingsPage({ searchParams }: Props) {
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {listing.property ? (
+                  <p className="notice">{[formatLocation(listing.property.address), formatArea(listing.property.livingArea)].filter(Boolean).join(" · ")}</p>
+                ) : null}
+                {farOff.has(listing.listingId) ? <p className="warning">{farOff.get(listing.listingId)}</p> : null}
                 {needsConfirmationSoon(listing, now) && listing.confirmBy ? (
                   <p className="warning">
                     أكّد أنه ما زال متاحاً قبل <time dateTime={listing.confirmBy}>{dayFormat.format(new Date(listing.confirmBy))}</time> كي لا يتوقف عرضه.
@@ -267,6 +278,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
               {reviewed ? "يراجعها فريق ديارك قبل أن تظهر للزوار. " : "تظهر للزوار فوراً. "}
               ما لا صور له يُنشر بلا صور، ويمكنك إضافتها لاحقاً.
             </p>
+            {farOffDrafts > 0 ? <p className="warning">مسودات في هذه الصفحة سعرها بعيد عن المعتاد: {farOffDrafts}. راجع التنبيه عند كل منها قبل أن تنشرها.</p> : null}
             <div className="toolbar">
               <ChooseAll name="draft">اختر كل مسودات الصفحة ({drafts})</ChooseAll>
               <button className="button" type="submit" name="action" value="publish">{reviewed ? "أرسلها للمراجعة" : "انشرها"}</button>
