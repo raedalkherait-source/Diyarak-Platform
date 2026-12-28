@@ -671,6 +671,11 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             availableBy = day;
         }
 
+        // There is no search for prices that are not negotiable: a publisher who said nothing may still take less.
+        bool onlyNegotiable = query.TryGetValue("negotiable", out var negotiableValues);
+        if (onlyNegotiable && negotiableValues != "true")
+            return Fail(out criteria);
+
         PublishedListingOrder order = PublishedListingOrder.Newest;
         if (query.TryGetValue("sort", out var sortValues) &&
             (sortValues.Count != 1 || sortValues[0] is not { } sort || !Orders.TryGetValue(sort, out order)))
@@ -699,6 +704,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             mapArea is null &&
             text is null &&
             availableBy is null &&
+            !onlyNegotiable &&
             transactionIntents is null &&
             categories is null &&
             commercialSubtypes is null &&
@@ -770,6 +776,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 MapArea = mapArea,
                 Text = text,
                 AvailableBy = availableBy,
+                OnlyNegotiable = onlyNegotiable,
                 Order = order,
                 Featured = featured,
             };

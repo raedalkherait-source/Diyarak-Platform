@@ -609,6 +609,11 @@ test("a price says that it is negotiable", async ({ page }) => {
   await page.goto(`/search?q=${headline.split(" ").pop()}`);
   await expect(page.locator("article.card")).toHaveCount(1);
   await expect(said).toBeVisible();
+  await page.locator(".filters-disclosure > summary").click();
+  await page.locator("form.filters [name=negotiable]").check();
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**negotiable=true**");
+  await expect(page.locator("article.card")).toHaveCount(1);
   await page.goto(owner.replace("/my", ""));
   await expect(said.locator("visible=true")).toHaveCount(1);
 
@@ -620,4 +625,9 @@ test("a price says that it is negotiable", async ({ page }) => {
   await page.getByRole("button", { name: "حفظ التعديلات" }).click();
   await page.waitForURL("**notice=updated**");
   await expect(page.locator(".panel").first()).not.toContainText("قابل للتفاوض");
+  // Not found any more: the page offers the search without this condition. The API keeps an answer for a minute.
+  const search = `/search?priceMin=1&q=${encodeURIComponent(headline)}`;
+  await page.goto(`${search}&negotiable=true`);
+  await expect(page.locator(".results-count")).toHaveCount(0);
+  await expect(page.locator("main a", { hasText: "السعر قابل للتفاوض" })).toHaveAttribute("href", /^(?!.*negotiable)/);
 });

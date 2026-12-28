@@ -36,6 +36,7 @@ export const importColumns: Record<string, { label: string; required?: boolean; 
   currency: { label: "العملة", hint: "دولار، ليرة سورية جديدة (احذف صفرين من السعر القديم)، يورو" },
   rentPeriod: { label: "الإيجار عن", hint: "للإيجار فقط، وهو مطلوب مع السعر: شهر أو سنة أو يوم" },
   isOnRequest: { label: "السعر عند الطلب", hint: "نعم أو لا. إن كتبت نعم، فاترك السعر والعملة فارغين" },
+  isNegotiable: { label: "قابل للتفاوض", hint: "نعم أو لا" },
   allowCalls: { label: "اتصال", hint: "نعم أو لا" },
   allowWhatsApp: { label: "واتساب", hint: "نعم أو لا" },
   description: { label: "وصف الإعلان", hint: "حتى 3000 حرف، بدون رقم هاتف" },

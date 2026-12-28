@@ -535,6 +535,22 @@ public sealed class PostgreSqlPublishedListingQueryTests
     }
 
     [Fact]
+    public async Task Only_negotiable_leaves_out_every_other_price()
+    {
+        await using PlatformDbContext context = CreateContext();
+        MarketListingRecord[] records = [.. Enumerable.Range(0, 2).Select(_ => MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: true)))];
+        records[1].PriceIsNegotiable = true;
+        AddListingsWithDefaultProperties(context, records);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        IReadOnlyList<PublishedListingProjection> found =
+            await new PostgreSqlPublishedListingQuery(context).ListPageAsync(skip: 0, take: 10, criteria: new PublishedListingSearchCriteria { OnlyNegotiable = true });
+
+        Assert.Equal(records[1].Id, Assert.Single(found).Listing.Id);
+    }
+
+    [Fact]
     public void BuildQuery_district_filter_can_use_the_index_on_place_words()
     {
         using var context = new PlatformDbContext(

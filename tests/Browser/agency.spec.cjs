@@ -43,6 +43,9 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await expect(page.locator("[name=constructionYear]")).toHaveValue("2015");
   await expect(page.locator("[name=parkingSpaceCount]")).toHaveValue("1");
   await expect(page.locator("[name=features]:checked")).toHaveCount(2);
+  await expect(page.locator("[name=priceNegotiable]")).not.toBeChecked();
+  // From the last column, whose name has two letters.
+  await expect(page.locator("textarea[name=description]")).toHaveValue(/^مثال: البناء حديث/);
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.MODERATOR_PHONE);

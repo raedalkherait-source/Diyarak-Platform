@@ -43,6 +43,13 @@ public sealed class SavedSearchQueryTests
     }
 
     [Fact]
+    public void Only_negotiable_prices_is_kept()
+    {
+        Assert.Equal("negotiable=true", MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("negotiable=true&page=2"));
+        Assert.True(MarketSavedSearchEndpointRouteBuilderExtensions.Parse("negotiable=true")!.OnlyNegotiable);
+    }
+
+    [Fact]
     public void The_day_a_property_has_to_be_free_is_kept()
     {
         string? canonical = MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("availableBy=2026-07-15&page=2");

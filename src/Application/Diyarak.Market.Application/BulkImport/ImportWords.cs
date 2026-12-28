@@ -22,6 +22,7 @@ internal static class ImportWords
         ("currency", ["currency", "العملة"]),
         ("rentPeriod", ["rentPeriod", "الإيجار عن"]),
         ("isOnRequest", ["isOnRequest", "السعر عند الطلب"]),
+        ("isNegotiable", ["isNegotiable", "قابل للتفاوض", "السعر قابل للتفاوض"]),
         ("allowCalls", ["allowCalls", "اتصال"]),
         ("allowWhatsApp", ["allowWhatsApp", "واتساب"]),
         ("livingArea", ["livingArea", "المساحة (م²)", "المساحة"]),

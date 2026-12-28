@@ -295,6 +295,16 @@ public sealed class BulkImportTests
     }
 
     [Fact]
+    public async Task A_price_can_be_negotiable_but_not_one_on_request()
+    {
+        (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
+
+        await useCase.ExecuteAsync(userId, [MakeRow() with { IsNegotiable = true }, MakeRow() with { Headline = "بيت بلا سعر", IsNegotiable = true, IsOnRequest = true }]);
+
+        Assert.Equal([true, false], listings.All.OrderBy(listing => listing.Price!.IsOnRequest).Select(listing => listing.Price!.IsNegotiable));
+    }
+
+    [Fact]
     public async Task A_row_without_contact_becomes_a_draft_without_contact()
     {
         (BulkImportListingsUseCase useCase, Guid userId, _, InMemoryListingRepo listings) = CreateUseCaseWithAgency();
