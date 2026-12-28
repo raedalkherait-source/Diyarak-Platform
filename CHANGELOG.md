@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add negotiable prices to the search and to the import (ADR-0243)
 - Add «قابل للتفاوض» to the price of a listing (ADR-0242)
 - Add a new listing that starts from the data of an existing one (ADR-0241)
 - Fix slow searches with many filters among many listings (ADR-0240)
