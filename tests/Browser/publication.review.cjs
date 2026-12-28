@@ -124,3 +124,83 @@ test("the profile of a contractor and the name of an agency wait too", async ({ 
   await moderator.context().close();
   await visitor.context().close();
 });
+
+test("a project waits too, is refused, corrected, approved, and changed later", async ({ page, browser }) => {
+  test.setTimeout(100_000);
+  const phone = await signIn(page);
+  const digits = phone.slice(-7);
+  await page.goto("/my/agency");
+  const agency = page.locator("form", { has: page.locator("[name=city]") });
+  await ready(agency);
+  await agency.locator("[name=name]").fill(`مطوّر ${digits}`);
+  await agency.locator("[name=city]").fill("حلب");
+  await agency.locator("button[type=submit]").click();
+  await expect(page.getByText("تم حفظ", { exact: false })).toBeVisible();
+
+  await page.goto("/my/projects");
+  const form = page.locator(".new-project form");
+  await ready(form);
+  await form.locator("[name=name]").fill(`أبراج ${digits}`);
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=district]").fill("الفرقان");
+  await form.locator("[name=totalUnits]").fill("12");
+  await form.locator("button[type=submit]").click();
+  const own = page.locator(".my-list > li", { hasText: `أبراج ${digits}` });
+  const send = own.getByRole("button", { name: "إرسال للمراجعة" });
+  const withdraw = own.getByRole("button", { name: "سحب من المراجعة" });
+  await send.click();
+  await expect(withdraw).toBeVisible();
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.THIRD_MODERATOR_PHONE, "/admin/agencies/reports");
+  const office = moderator.locator("li.moderation-item", { hasText: `مطوّر ${digits}` });
+  await ready(office.locator("form").first());
+  await office.getByRole("button", { name: "الموافقة على الاسم" }).click();
+  await expect(office.getByRole("button", { name: "الموافقة على الاسم" })).toHaveCount(0);
+  await moderator.goto("/admin/projects");
+  const item = moderator.locator("li.moderation-item", { hasText: `أبراج ${digits}` });
+  const refuse = item.locator("form", { hasText: "رفض النشر" });
+  await ready(refuse);
+  await refuse.locator("[name=note]").fill("أضف وصفاً للمشروع");
+  await refuse.getByRole("button").click();
+  await expect(item).toHaveCount(0);
+
+  await page.goto("/my/projects");
+  await expect(own.getByText("السبب: أضف وصفاً للمشروع")).toBeVisible();
+  const edit = own.locator("form", { has: page.locator("[name=description]") });
+  const describe = async (text) => {
+    await own.getByText("تعديل المشروع", { exact: true }).click();
+    await ready(edit);
+    await edit.locator("[name=description]").fill(text);
+    await edit.locator("button[type=submit]").click();
+    await expect(edit.getByText("تم حفظ التعديلات")).toBeVisible();
+  };
+  await describe("برجان قرب الحديقة العامة.");
+  await send.click();
+  await expect(withdraw).toBeVisible();
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/projects");
+  await expect(visitor.locator(".project-card", { hasText: digits })).toHaveCount(0);
+
+  await moderator.reload();
+  await expect(item).toContainText("برجان قرب الحديقة العامة.");
+  await ready(item.locator("form").first());
+  await item.getByRole("button", { name: "الموافقة والنشر" }).click();
+  await expect(item.getByRole("button", { name: "إيقاف المشروع" })).toBeVisible();
+  await visitor.reload();
+  await visitor.locator("a.project-card", { hasText: digits }).first().click();
+  await expect(visitor.getByRole("heading", { level: 1, name: `أبراج ${digits}` })).toBeVisible();
+
+  // What changes afterwards is public at once, and a moderator sees it (ADR-0208).
+  await page.goto("/my/projects");
+  await describe("ثلاثة أبراج.");
+  await visitor.reload();
+  await expect(visitor.getByText("ثلاثة أبراج.")).toBeVisible();
+  await moderator.reload();
+  const accept = item.getByRole("button", { name: "قبول التعديلات" });
+  await ready(item.locator("form", { hasText: "قبول التعديلات" }));
+  await accept.click();
+  await expect(accept).toHaveCount(0);
+  await moderator.context().close();
+  await visitor.context().close();
+});

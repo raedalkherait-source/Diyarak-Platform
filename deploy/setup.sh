@@ -95,6 +95,22 @@ while IFS= read -r key; do
 done < <(grep -oE '^Moderation__ModeratorPhoneNumbers__[0-9]+' "$api" | sort -u)
 [ "$moderators" -gt 0 ] || error "لا يوجد رقم مشرف في $api، فلن يستطيع أحد فتح /admin."
 
+# The values as the API reads them (ReviewBeforePublicationSetting), which does not start with another one.
+review=$(value "$api" Moderation__ReviewBeforePublication)
+case "${review,,}" in
+  newpublishers | all) ;;
+  off | "") warning "كل إعلان يُنشر فوراً دون أن يراه مشرف. الموصى به عند الإطلاق: Moderation__ReviewBeforePublication=NewPublishers في $api، فيراجع المشرف أول إعلان لكل ناشر جديد." ;;
+  *) error "Moderation__ReviewBeforePublication في $api قيمته غير معروفة، ولن تعمل المنصة بها. اكتب NewPublishers أو All أو Off." ;;
+esac
+
+# The prices of the example are real numbers, so only the owner knows whether they are meant.
+while IFS= read -r line; do
+  key=${line%%=*}
+  if [ "$(value "$api" "$key")" = "$(value "$api.example" "$key")" ]; then
+    warning "$key في $api ما زال سعر المثال: $(value "$api" "$key"). إن كان هذا سعرك فلا تغيّر شيئاً."
+  fi
+done < <(grep -E '^Payments__Products__[A-Za-z0-9]+__Amount=' "$api")
+
 # What is still as in the example. People would be told to pay to an account that does not exist.
 while IFS= read -r key; do
   case "$key" in Moderation__ModeratorPhoneNumbers__*) continue ;; esac
