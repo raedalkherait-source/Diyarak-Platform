@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix SMS alerts for saved searches being offered where the server does not send them (ADR-0253)
 - Fix signing in to lead back to the page, also after the session was ended on another device (ADR-0252)
 - Add saving a listing or search right after signing in for a visitor who pressed save, and a button for SMS alerts after saving a search (ADR-0251)
 - Fix pages that opened again for whoever went back at once from a pressed link (ADR-0251)
