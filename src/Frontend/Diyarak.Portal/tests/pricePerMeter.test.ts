@@ -23,16 +23,16 @@ describe("the price of a square metre (ADR-0227)", () => {
   });
 });
 
-describe("the median in the governorate", () => {
+describe("the median in a place", () => {
   const entry = {
     area: "Damascus", propertyCategory: "Apartment", transactionIntent: "Sell", currency: "USD", medianPricePerSquareMeter: 1166.67, areaListingCount: 8,
   } as PriceReportEntry;
-  const listing = { governorate: "Damascus", category: "Apartment", transactionIntent: "Sell", currency: "USD" };
+  const listing = { place: "Damascus", category: "Apartment", transactionIntent: "Sell", currency: "USD" };
 
   it("comes from listings that can be compared", () => {
     expect(medianPerMeterText([entry], listing)).toBe("1,167 $ (من 8 إعلانات)");
     expect(medianPerMeterText([{ ...entry, areaListingCount: 12 }], listing)).toBe("1,167 $ (من 12 إعلاناً)");
-    for (const other of [{ governorate: "Homs" }, { governorate: null }, { category: "House" }, { transactionIntent: "Rent" }, { currency: "SYP" }])
+    for (const other of [{ place: "Homs" }, { place: null }, { category: "House" }, { transactionIntent: "Rent" }, { currency: "SYP" }])
       expect(medianPerMeterText([entry], { ...listing, ...other })).toBe("");
     expect(medianPerMeterText([{ ...entry, medianPricePerSquareMeter: null }], listing)).toBe("");
   });

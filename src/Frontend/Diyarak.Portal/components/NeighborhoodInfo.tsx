@@ -26,7 +26,7 @@ export function NeighborhoodInfo({ governorate, district, transactionIntent, pro
   if (!governorate) return null;
   const kinds = label(categoryPluralLabels, propertyCategory) || "إعلانات";
   const govLabel = label(governorateLabels, governorate);
-  const estimator = estimatorHref(governorate, propertyCategory, area);
+  const estimator = estimatorHref(governorate, district, propertyCategory, area);
   const search = (place: Record<string, string>) => `/search?${new URLSearchParams({ transactionIntent, propertyCategory, ...place })}`;
   const description = textFor(governorateDescriptions, governorate);
 

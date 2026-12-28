@@ -24,15 +24,15 @@ export function pricePerMeterText(price: ListingPrice, area: PublicListingArea |
 }
 
 /**
- * The median price of a square metre among the published listings of the governorate for the same kind, offer and
+ * The median price of a square metre among the published listings of a governorate or a district for the same kind, offer and
  * currency, e.g. "1,167 $ (من 8 إعلانات)"; empty when the report has none. Rents are reported by the month (ADR-0224).
  */
 export function medianPerMeterText(
   entries: PriceReportEntry[],
-  listing: { governorate: string | null; category: string; transactionIntent: string; currency: string | null },
+  listing: { place: string | null; category: string; transactionIntent: string; currency: string | null },
 ): string {
   const entry = entries.find((candidate) =>
-    candidate.area === listing.governorate && candidate.propertyCategory === listing.category &&
+    candidate.area === listing.place && candidate.propertyCategory === listing.category &&
     candidate.transactionIntent === listing.transactionIntent && candidate.currency === listing.currency);
   if (!entry?.medianPricePerSquareMeter) return "";
   const amount = formatRent(rounded(entry.medianPricePerSquareMeter), entry.currency, listing.transactionIntent === "Sell" ? null : "Month");

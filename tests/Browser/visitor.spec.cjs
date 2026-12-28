@@ -437,8 +437,44 @@ test("the estimator opens with the property of the listing", async ({ page }) =>
   await page.goto(`/listings/${id}`);
   await expect(page.getByRole("link", { name: "أراضٍ أخرى في حلب" })).toHaveAttribute("href", /propertyCategory=Plot/);
   await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في حلب" }).click();
-  await expect(page.getByLabel("المحافظة")).toHaveValue("Aleppo");
+  await expect(page.locator(".calculator-inputs select").first()).toHaveValue("Aleppo");
   await expect(page.getByLabel("نوع العقار")).toHaveValue("Plot");
   await expect(page.locator(".calculator-inputs input")).toHaveValue("2.5");
   await expect(page.getByText("= 2,500 م²")).toBeVisible();
+});
+
+test("an estimate comes from the district when three listings there are known", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  let id;
+  // No other test uses this governorate, whose prices are kept for a minute.
+  for (const [district, price] of [["خان أرنبة", "50000"], ["خان ارنبه", "60000"], ["خان أرنبة", "90000"]]) {
+    await openNewListing(page);
+    await fillListing(page, `شقة في خان أرنبة بسعر ${price}`, price);
+    await page.selectOption("[name=governorate]", "Quneitra");
+    await page.fill("[name=city]", "القنيطرة");
+    await page.fill("[name=district]", district);
+    await page.fill("[name=livingArea]", "100");
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    id ??= new URL(page.url()).pathname.split("/").pop();
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+  }
+  await page.goto(`/listings/${id}`);
+  await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $");
+  await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في القنيطرة" }).click();
+  const district = page.getByLabel("الحي أو المدينة");
+  await expect(district).toHaveValue("خان أرنبة");
+  const sale = page.locator(".estimate-result").first();
+  await expect(sale.locator(".price")).toHaveText("60,000 $");
+  await expect(sale).toContainText("من إعلاناتخان أرنبة");
+
+  // Another governorate and back: its districts are fetched.
+  await page.locator(".calculator-inputs select").first().selectOption("Damascus");
+  await expect(sale).not.toContainText("خان أرنبة");
+  await page.locator(".calculator-inputs select").first().selectOption("Quneitra");
+  await expect(district).toBeVisible();
+  await district.selectOption("خان أرنبة");
+  await expect(sale.locator(".price")).toHaveText("60,000 $");
 });
