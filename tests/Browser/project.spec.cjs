@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready } = require("./helpers.cjs");
+const { test, expect, signIn, ready, accessible } = require("./helpers.cjs");
 
 /** The smallest space between two fields that follow each other in a form. */
 const space = (form) => form.evaluate((element) => {
@@ -60,6 +60,7 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await page.locator("a.project-card", { hasText: digits }).first().click();
   await page.waitForURL("**/projects/*");
   const address = new URL(page.url()).pathname;
+  await accessible(page, "a project");
   const report = page.locator("details.report");
   await report.locator("summary").click();
   await report.locator("[name=reason]").selectOption("Abandoned");
@@ -105,6 +106,7 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await page.locator(".facts-table > div", { hasText: "المطور" }).getByRole("link").click();
   await page.waitForURL("**/agencies/*");
   const office = new URL(page.url()).pathname;
+  await accessible(page, "an agency");
   await report.last().locator("summary").click();
   await report.last().locator("[name=reason]").selectOption("Impersonation");
   await report.last().locator("[name=comment]").fill(`هذا اسم مكتبي ${digits}`);

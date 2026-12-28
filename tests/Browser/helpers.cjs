@@ -1,5 +1,6 @@
 const { readFileSync } = require("node:fs");
 const { randomInt } = require("node:crypto");
+const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const { test: base, expect } = require("playwright/test");
 
 /**
@@ -76,6 +77,23 @@ async function fillListing(page, headline, price = "45000") {
 
 const save = (page) => page.getByRole("button", { name: "حفظ كمسودة والمتابعة لإضافة الصور" }).click();
 
+/** Rules that axe leaves open for a person to judge, and that were a fault each time here. */
+const judged = ["aria-prohibited-attr", "aria-valid-attr-value", "aria-required-children"];
+
+/** What is on the page can be read out and told apart, as far as a tool can see (ADR-0264). */
+async function accessible(page, name = new URL(page.url()).pathname) {
+  // Until the content has taken the place of the grey lines.
+  await expect(page.locator("h1").first()).toBeVisible();
+  await page.evaluate(axe);
+  const faults = await page.evaluate(async (judged) => {
+    // The link that skips the menu stands before every part of the page on purpose.
+    const { violations, incomplete } = await window.axe.run({ exclude: [".skip-link"] }, { resultTypes: ["violations", "incomplete"] });
+    return [...violations, ...incomplete.filter((rule) => judged.includes(rule.id))].flatMap((rule) =>
+      rule.nodes.map((node) => `${rule.help}: ${node.html.slice(0, 200)}`));
+  }, judged);
+  expect.soft([...new Set(faults)], `accessibility of ${name}`).toEqual([]);
+}
+
 /** The server does the work, and its answer never arrives. */
 async function loseAnswers(page, url) {
   const lose = async (route) => {
@@ -87,4 +105,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers };
+module.exports = { test, mismatch, expect, newPhone, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible };

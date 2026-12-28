@@ -115,7 +115,7 @@ export function Estimator({ entries, districtEntries, start }: { entries: PriceR
             maxLength={20}
             defaultValue={start.area}
             aria-invalid={area === null}
-            aria-describedby="estimator-area-error"
+            aria-describedby={area === null ? "estimator-area-error" : undefined}
             {...areaField}
           />
           {converted ? <span>{converted}</span> : null}

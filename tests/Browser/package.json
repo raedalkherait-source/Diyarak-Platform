@@ -8,6 +8,7 @@
     "test:review": "REVIEW=NewPublishers playwright test"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright": "1.63.0"
   }
 }

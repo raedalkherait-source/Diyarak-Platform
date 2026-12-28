@@ -69,7 +69,7 @@ export function ListingNotes({ listingId }: { listingId: string }) {
     <section className="panel listing-notes">
       <EarlyButton className="notes-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? "▾" : "▸"} ملاحظاتي الخاصة
-        {!open && note ? <span className="notes-indicator" aria-label="يوجد ملاحظات محفوظة">●</span> : null}
+        {!open && note ? <span className="notes-indicator" role="img" aria-label="يوجد ملاحظات محفوظة">●</span> : null}
       </EarlyButton>
       {open ? (
         <div className="notes-body">

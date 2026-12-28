@@ -90,7 +90,7 @@ export default async function ContractorPage({ params, searchParams }: Props) {
           </p>
           {count > 0 ? (
             <p className="agency-rating">
-              <span className="stars" aria-label={`${average.toFixed(1)} من 5`}>
+              <span className="stars" role="img" aria-label={`${average.toFixed(1)} من 5`}>
                 {Array.from({ length: 5 }, (_, i) => <span key={i} className={i < Math.round(average) ? "star filled" : "star"}>★</span>)}
               </span>
               <span className="rating-text">{average.toFixed(1)} ({count} تقييم)</span>

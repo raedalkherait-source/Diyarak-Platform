@@ -1,4 +1,4 @@
-const { ready, test, expect, signIn, newListing, openNewListing, fillListing, save, loseAnswers } = require("./helpers.cjs");
+const { ready, test, expect, signIn, newListing, openNewListing, fillListing, save, loseAnswers, accessible } = require("./helpers.cjs");
 
 const lost = "انقطع الاتصال قبل أن يصل الرد";
 const restored = "أعدنا ما كتبته في هذا النموذج";
@@ -13,6 +13,8 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await save(page);
   await expect(page.locator("[name=transactionIntent]")).toBeFocused();
   await expect(page.locator("[name=headline]")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("button", { name: "تكبير الخريطة" })).toBeVisible();
+  await accessible(page, "the form with errors");
 
   await fillListing(page, headline);
   await page.fill("textarea[name=description]", "مع مصعد.\n\nقريبة من السوق.");
@@ -35,6 +37,8 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await expect(page.locator(".status-published")).toBeVisible();
   await expect(page.getByRole("link", { name: "واتساب" })).toHaveAttribute("href", new RegExp(`^https://wa\\.me/.*listings%2F${id}$`));
 
+  await accessible(page, "the listing of its owner");
+
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
   await expect(visitor.getByRole("link", { name: headline }).first()).toBeVisible();
@@ -49,6 +53,10 @@ test("somebody signs in, publishes a flat with a photo, and a visitor finds it a
   await expect(visitor.locator("meta[name=description]")).toHaveAttribute("content", /مع مصعد\. قريبة من السوق\.$/);
   await visitor.getByRole("button", { name: "إظهار رقم التواصل" }).first().click();
   await expect(visitor.locator(`a[href="tel:${phone}"]`).first()).toBeVisible();
+  await accessible(visitor, "a listing");
+  await visitor.locator(".gallery-open").click();
+  await expect(visitor.getByRole("dialog")).toBeVisible();
+  await accessible(visitor, "the large photo");
   await visitor.context().close();
 });
 
