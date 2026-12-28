@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add «دمشق وريفها» as one place in the search (ADR-0239)
 - Add a search filter for the day by which a property has to be free (ADR-0237)
 - Fix presses lost to the contact bar on the page of a listing, and the page moving when the favourites button came (ADR-0238)
 - Add search filters for the floor and parking spaces, and turn round ranges typed the wrong way (ADR-0236)
