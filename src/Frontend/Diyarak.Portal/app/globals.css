@@ -508,6 +508,11 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .search-history ul { display: contents; list-style: none; padding: 0; margin: 0; }
 .search-history li { display: contents; }
 .search-history-chip { font-size: 0.8rem; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: var(--text); background: var(--bg); }
+.clear-list { background: none; border: none; padding: 9px 8px; font: inherit; font-size: 0.85rem; color: inherit; text-decoration: underline; cursor: pointer; }
+.list-cleared { margin: 0.75rem 0 0; font-size: 0.9rem; outline: none; }
+.hero .list-cleared { margin: 0.75rem 0 0; font-size: 0.9rem; }
+.recently-viewed-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.recently-viewed-head h2 { margin: 0; }
 .search-history-chip:hover { border-color: var(--brand); }
 
 /* Theme toggle */

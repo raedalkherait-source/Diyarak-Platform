@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
@@ -50,6 +50,22 @@ describe("privacy policy", () => {
     expect(portalFile("app/privacy/page.tsx")).toContain(`يخبر رابطه من يفتحه بذلك ${days} يوماً`);
     expect(portalFile("app/my/listings/[id]/page.tsx")).toContain(`خلال ${days} يوماً أن العقار`);
     expect(portalFile("app/my/favorites/page.tsx")).toContain(`بعد ${days} يوماً من انتهائها`);
+  });
+
+  it("names everything that the browser keeps for longer than a tab (ADR-0245)", () => {
+    const keys = ["app", "components", "lib"]
+      .flatMap((folder) => (readdirSync(new URL(`../${folder}`, import.meta.url), { recursive: true }) as string[]).filter((file) => /\.tsx?$/.test(file)).map((file) => portalFile(`${folder}/${file}`)))
+      .filter((source) => /localStorage|deviceList"/.test(source))
+      .flatMap((source) => [...source.matchAll(/"(diyarak_\w+)"/g)].map(([, key]) => key!))
+      .filter((key) => !key.endsWith("_change"));
+    const words: Record<string, string> = {
+      diyarak_theme: "المظهر", diyarak_compare: "قائمة المقارنة", diyarak_usd_syp_rate: "سعر الصرف", diyarak_search_history: "آخر 8 عمليات بحث",
+      diyarak_recent: "آخر 10 إعلانات", diyarak_notes: "ملاحظاتك الخاصة", diyarak_notifications_read: "الإشعارات التي قرأتها",
+    };
+    expect([...new Set(keys)].sort()).toEqual(Object.keys(words).sort());
+    for (const text of Object.values(words)) expect(portalFile("app/privacy/page.tsx")).toContain(text);
+    expect(portalFile("components/SearchHistory.tsx")).toContain("MAX_ITEMS = 8;");
+    expect(portalFile("components/RecentlyViewed.tsx")).toContain("MAX_ITEMS = 10;");
   });
 
   it("is linked from the footer", () => {

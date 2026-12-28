@@ -643,3 +643,46 @@ test("a price says that it is negotiable", async ({ page }) => {
   await expect(page.locator(".results-count")).toHaveCount(0);
   await expect(page.locator("main a", { hasText: "السعر قابل للتفاوض" })).toHaveAttribute("href", /^(?!.*negotiable)/);
 });
+
+test("the last searches and the listings opened last can be erased from the browser", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  const addresses = [];
+  for (const headline of [`شقة أولى ${Date.now()}`, `شقة ثانية ${Date.now()}`]) {
+    await openNewListing(page);
+    await fillListing(page, headline);
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+    addresses.push(page.url().split("?")[0].replace("/my", ""));
+  }
+
+  await page.goto(addresses[0]);
+  // A page remembers its listing once its scripts run.
+  const remembered = () => page.evaluate(() => JSON.parse(localStorage.getItem("diyarak_recent") ?? "[]").length);
+  await expect.poll(remembered).toBe(1);
+  await page.goto(addresses[1]);
+  const viewed = page.locator(".recently-viewed");
+  await expect(viewed.getByRole("link")).toHaveCount(1);
+  await viewed.getByRole("button", { name: "مسح الإعلانات التي شاهدتها" }).click();
+  await expect(page.getByText("مُسحت الإعلانات التي شاهدتها")).toBeFocused();
+  await expect(viewed).toHaveCount(0);
+  await page.goto(addresses[0]);
+  await expect.poll(remembered).toBe(1);
+  await expect(viewed).toHaveCount(0);
+
+  await page.goto("/search?governorate=Homs&priceMax=70000");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("diyarak_search_history"))).toContain("70,000");
+  await page.goto("/");
+  await expect(page.locator(".search-history").getByRole("link")).toHaveCount(1);
+  await page.getByRole("button", { name: "مسح عمليات البحث الأخيرة" }).click();
+  await expect(page.getByText("مُسحت عمليات بحثك الأخيرة")).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem("diyarak_search_history"))).toBeNull();
+
+  // Something else in its place breaks no page.
+  await page.evaluate(() => localStorage.setItem("diyarak_search_history", "null"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "ابحث", exact: true })).toBeVisible();
+  await expect(page.locator(".search-history")).toHaveCount(0);
+});
