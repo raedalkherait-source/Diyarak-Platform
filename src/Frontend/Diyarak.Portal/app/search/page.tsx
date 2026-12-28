@@ -10,6 +10,7 @@ import { getSessionToken } from "@/lib/session";
 import { mapConfig } from "@/lib/map";
 import { Options } from "@/components/Options";
 import { ApiUnavailableError, orNull, searchListings } from "@/lib/api";
+import { formatFloor } from "@/lib/format";
 import { breadcrumbStructuredData } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
 import {
@@ -22,7 +23,7 @@ import {
 } from "@/lib/labels";
 import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
 import { kindsWithout, kindsWithoutFeature } from "@/lib/propertyKinds";
-import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
+import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, searchFloors, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
@@ -147,6 +148,20 @@ export default async function SearchPage({ searchParams }: Props) {
             <input name="bathroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bathroomCountMin")} />
           </label>
         </div>
+        <div className="row" data-without={kindsWithout("floorNumber")}>
+          <label className="field">
+            الطابق من
+            <FloorChoice name="floorMin" value={value("floorMin")} />
+          </label>
+          <label className="field">
+            إلى
+            <FloorChoice name="floorMax" value={value("floorMax")} label="الطابق إلى" />
+          </label>
+        </div>
+        <label className="field" data-without={kindsWithout("parkingSpaceCount")}>
+          مواقف السيارات من
+          <input name="parkingSpaceCountMin" inputMode="numeric" maxLength={4} defaultValue={value("parkingSpaceCountMin")} />
+        </label>
         <label className="field" data-without={kindsWithout("constructionYear")}>
           سنة البناء من
           <input name="constructionYearMin" inputMode="numeric" maxLength={6} placeholder="مثال: 2010" defaultValue={value("constructionYearMin")} />
@@ -262,6 +277,15 @@ export default async function SearchPage({ searchParams }: Props) {
         )}
       </section>
     </div>
+  );
+}
+
+function FloorChoice({ name, value, label }: { name: string; value: string; label?: string }) {
+  return (
+    <select name={name} defaultValue={value} aria-label={label}>
+      <option value="">الكل</option>
+      {searchFloors.map((floor) => <option key={floor} value={floor}>{formatFloor(floor, null)}</option>)}
+    </select>
   );
 }
 

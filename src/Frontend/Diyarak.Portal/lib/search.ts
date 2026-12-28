@@ -20,6 +20,9 @@ export const forwardedSearchKeys = [
   "bedroomCountMin",
   "bathroomCountMin",
   "constructionYearMin",
+  "floorMin",
+  "floorMax",
+  "parkingSpaceCountMin",
   "legalTitleType",
   "finishingLevel",
   "propertyFeature",
@@ -46,6 +49,7 @@ const numberFields: Record<string, string> = {
   bedroomCountMin: "غرف النوم",
   bathroomCountMin: "الحمامات",
   constructionYearMin: "سنة البناء",
+  parkingSpaceCountMin: "مواقف السيارات",
 };
 
 /** The filters that do not fit every kind of property, with the field of the listing form that they are about. */
@@ -53,8 +57,17 @@ const fieldFilters: Record<string, string> = {
   bedroomCountMin: "bedroomCount",
   bathroomCountMin: "bathroomCount",
   constructionYearMin: "constructionYear",
+  floorMin: "floorNumber",
+  floorMax: "floorNumber",
+  parkingSpaceCountMin: "parkingSpaceCount",
   finishingLevel: "finishingLevel",
 };
+
+/** The floors that the search offers, from the cellar up (ADR-0236). */
+export const searchFloors = Array.from({ length: 12 }, (_, i) => i - 1);
+
+/** The API refuses a range that ends before it starts. */
+const ranges = [["priceMin", "priceMax"], ["livingAreaMin", "livingAreaMax"], ["floorMin", "floorMax"]] as const;
 
 export const defaultPageSize = 12;
 
@@ -76,9 +89,18 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
       const value = key in numberFields || key === "page" ? searchNumber(typed) : typed;
       if (value === null) continue;
       if (key === "bbox" && !parseBbox(value)) continue;
+      if ((key === "floorMin" || key === "floorMax") && !searchFloors.map(String).includes(value)) continue;
       if (key === "sort" && !Object.hasOwn(sortOptions, value)) continue;
       query.append(key, value);
     }
+  }
+
+  // "From 90,000 to 50,000" means what lies between them.
+  for (const [from, to] of ranges) {
+    const [low, high] = [query.get(from), query.get(to)];
+    if (low === null || high === null || Number(low) <= Number(high)) continue;
+    query.set(from, high);
+    query.set(to, low);
   }
 
   // Left over from before another kind of property was chosen: no flat is a shop.
