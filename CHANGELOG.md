@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a page for moderators with published listings whose price is far from comparable ones, and the price comparison on their review page (ADR-0247)
 - Add a comparison of the price with listings nearby for its owner (ADR-0246)
 - Add buttons that erase the last searches and the listings opened last (ADR-0245)
 - Fix the privacy page, which left out lists that the browser keeps (ADR-0245)
