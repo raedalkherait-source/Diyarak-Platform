@@ -45,6 +45,8 @@ tools/
 docker/
 deploy/.env
 deploy/api.env
+# Holds everybody's data (section 6 of the guide).
+diyarak-backup*.tar
 
 # Portal (separate build)
 portal/

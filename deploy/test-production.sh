@@ -69,6 +69,58 @@ settings=$(mktemp -d)
 echo insecure > "$settings/.curlrc"
 CURL_HOME=$settings bash deploy/check-live.sh
 
+# Backups and what the guide says about using them (section 6), with two accounts and a photo (ADR-0262).
+sql() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "$1"; }
+person() { echo "00000000-0000-0000-0000-00000000000$1"; }
+people() { sql "SELECT coalesce(string_agg(phone_number, ' ' ORDER BY phone_number), '') FROM identity.phone_accounts"; }
+photo() { docker run --rm -v diyarak_media:/media postgres:17-alpine sh -c 'cat /media/listings/one.jpg 2> /dev/null || echo none'; }
+migrated() { docker inspect --format '{{.State.StartedAt}}' "$(compose ps --all --quiet migrations)"; }
+# expect <what> <expected> <command...>: also a little later, as the API deletes returned accounts right after its start.
+expect() {
+  local what=$1 expected=$2 actual="" i
+  shift 2
+  for i in $(seq 15); do
+    actual=$("$@")
+    [ "$actual" != "$expected" ] || { echo "ok: $what"; return; }
+    sleep 2
+  done
+  echo "$what: expected '$expected', got '$actual'"
+  return 1
+}
+sql "INSERT INTO identity.phone_accounts VALUES ('+963900000001', '$(person 1)', now()), ('+963900000002', '$(person 2)', now())"
+docker run --rm -v diyarak_media:/media postgres:17-alpine sh -c 'mkdir -p /media/listings && echo photo > /media/listings/one.jpg'
 compose exec -T backup sh /scripts/backup.sh once
-compose exec -T backup ls /backups/db
+dump=$(compose exec -T backup sh -c 'ls /backups/db/*.dump | tail -n 1')
+
+# Somebody leaves and somebody comes after the backup. Then it is restored on the same server.
+sql "DELETE FROM identity.phone_accounts WHERE user_id = '$(person 2)'; INSERT INTO identity.erased_accounts VALUES ('$(person 2)');
+  INSERT INTO identity.phone_accounts VALUES ('+963900000003', '$(person 3)', now())"
+before=$(migrated)
+compose stop api portal
+compose exec -T backup sh /scripts/backup.sh restore "$dump"
+compose up -d
+expect "the backup is back, without the account that was deleted after it" "+963900000001" people
+[ "$(migrated)" != "$before" ] || { echo "The migrations did not run after the restore."; exit 1; }
+visit https://diyarak.localhost/search 200 "</html>"
+
+# The server is lost, and a new one gets the file that was kept elsewhere. Its database has another password.
+sleep 1
+compose exec -T backup sh /scripts/backup.sh once
+backup=$(mktemp)
+docker run --rm -v diyarak_backups:/backups:ro postgres:17-alpine sh -c 'cd /backups && tar -cf - "$(ls -d db/*.dump | tail -n 1)" "$(ls -d media/media-* | tail -n 1)" $(ls erased-accounts 2>/dev/null)' > "$backup"
+compose down --volumes
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" deploy/.env
+compose up -d
+head -c 5000 "$backup" > "$backup.cut"
+! bash deploy/restore-server.sh "$backup.cut" || { echo "A file that was cut off was accepted."; exit 1; }
+expect "a new server knows nobody" "" people
+sql "INSERT INTO identity.phone_accounts VALUES ('+963900000004', '$(person 4)', now())"
+! bash deploy/restore-server.sh "$backup" || { echo "A server with accounts was overwritten."; exit 1; }
+expect "a server with accounts is left alone" "+963900000004" people
+bash deploy/restore-server.sh "$backup" replace
+expect "the accounts are on the new server" "+963900000001" people
+expect "and the photo" photo photo
+visit https://api.diyarak.localhost/health/ready 200 ""
+visit https://diyarak.localhost/search 200 "</html>"
+rm "$backup" "$backup.cut"
 echo "node $(compose exec -T portal node --version), $(compose exec -T postgres postgres --version), caddy $(compose exec -T caddy caddy version)"
