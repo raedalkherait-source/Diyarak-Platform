@@ -156,13 +156,19 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env ps
 - `postgres` و`api` و`portal` في حالة `healthy`.
 - `caddy` و`backup` في حالة `Up`.
 
-اختبر من جهازك:
+ثم افحص الموقع كما يصل إليه الزوار (ADR-0250):
 
 ```bash
-curl -s https://api.diyarak.app/health/ready
+bash deploy/check-live.sh
 ```
 
-ثم افتح `https://diyarak.app`، وسجّل الدخول برقم مشرف، وافتح `/admin`.
+يزور هذا الأمر النطاقات الثلاثة، ويقول عند كل سطر يبدأ بـ`✗` ما الخلل وأين تنظر: نطاق لا يشير إلى الخادم، أو جدار حماية مغلق، أو شهادة أمان لم تصدر بعد، أو جزء من المنصة لا يعمل. لا يغيّر شيئاً. إن فتح الموقع من الخادم ولم يفتح عندك، فشغّله من جهاز آخر عليه نسخة من المستودع، مع كتابة النطاقين:
+
+```bash
+bash deploy/check-live.sh diyarak.app api.diyarak.app
+```
+
+حين ينجح يعدّد ما بقي عليك ولا يراه هو، وأوله أن تدخل برقم مشرف وتفتح `/admin`.
 
 ## 4. نشر تحديث
 
