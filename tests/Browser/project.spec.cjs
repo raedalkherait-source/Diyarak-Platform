@@ -50,7 +50,9 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await expect(page.locator(".contact-actions a[href^='tel:']")).toHaveAttribute("href", new RegExp(`${digits}$`));
   await expect(page.getByRole("link", { name: "مراسلة عبر واتساب" })).toHaveAttribute("href", new RegExp(`${digits}\\?`));
   await facts.filter({ hasText: "المطور" }).getByRole("link").click();
-  await expect(page.locator("#review-comment")).toHaveCSS("border-top-left-radius", "10px");
+  // The owner of the agency does not review it (ADR-0255).
+  await expect(page.getByRole("heading", { name: "التقييمات (0)" })).toBeVisible();
+  await expect(page.locator(".review-form")).toHaveCount(0);
   await page.goto("/projects");
   await expect(page.locator(".project-card", { hasText: digits }).first()).toContainText("1,200 وحدة");
 

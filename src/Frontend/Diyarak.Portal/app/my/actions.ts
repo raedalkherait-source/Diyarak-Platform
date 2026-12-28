@@ -571,15 +571,15 @@ export async function submitReview(
   return { success: true };
 }
 
-export async function deleteReview(reviewId: string): Promise<{ ok: boolean; error?: string }> {
+/** Takes the author's own review back. One that is gone already is what they wanted. */
+export async function deleteReview(reviewId: string): Promise<ActionAnswer> {
+  if (!isListingId(reviewId)) return { error: "حدّث الصفحة وحاول مجدداً." };
   const result = await managementFetch(`/api/market/reviews/${reviewId}`, {
     method: "DELETE",
   });
 
-  if (!result.ok) {
-    return { ok: false, error: "حدث خطأ أثناء حذف التقييم." };
-  }
+  if (!result.ok && result.status !== 404) return { error: "تعذّر حذف التقييم. حاول مجدداً." };
 
   refreshPublicPages();
-  return { ok: true };
+  return {};
 }

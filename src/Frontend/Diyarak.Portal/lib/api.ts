@@ -195,7 +195,6 @@ export function getPriceReport(governorate?: string): Promise<PriceReportRespons
 
 export interface PublicReview {
   id: string;
-  authorUserId: string;
   rating: number;
   comment: string | null;
   createdAt: string;

@@ -114,6 +114,28 @@ public sealed class DeleteReviewUseCase(IReviewRepository reviews)
     }
 }
 
+/// <summary>What somebody signed in has to do with the reviews of a contractor or an agency.</summary>
+/// <param name="IsOwner">Nobody reviews their own profile.</param>
+/// <param name="Review">Their review, when they wrote one.</param>
+public sealed record OwnReview(bool IsOwner, Review? Review);
+
+/// <summary>Finds what the page shows somebody signed in instead of an empty form (ADR-0255).</summary>
+public sealed class FindOwnReviewUseCase(
+    IReviewRepository reviews,
+    IContractorRepository contractors,
+    IAgencyRepository agencies)
+{
+    public async Task<OwnReview> ExecuteAsync(Guid userId, Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        Review? review = await reviews.FindByAuthorAndSubjectAsync(userId, subjectId, cancellationToken);
+        if (review is not null) return new OwnReview(false, review);
+
+        Guid? owner = (await contractors.FindByIdAsync(subjectId, cancellationToken))?.OwnerUserId
+            ?? (await agencies.FindByIdAsync(subjectId, cancellationToken))?.OwnerUserId;
+        return new OwnReview(owner == userId, null);
+    }
+}
+
 public sealed class ListSubjectReviewsUseCase(IReviewRepository reviews)
 {
     private const int PageSize = 20;

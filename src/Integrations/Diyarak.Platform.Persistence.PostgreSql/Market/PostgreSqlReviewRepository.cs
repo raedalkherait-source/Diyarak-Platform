@@ -32,6 +32,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
             .AsNoTracking()
             .Where(r => r.SubjectId == subjectId)
             .OrderByDescending(r => r.CreatedAt)
+            .ThenBy(r => r.Id)
             .Skip(offset)
             .Take(take)
             .ToListAsync(cancellationToken);

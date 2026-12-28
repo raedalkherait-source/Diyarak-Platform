@@ -16,3 +16,9 @@ export async function firstParams<T extends Record<string, string | undefined>>(
 export function textFor<T>(texts: Readonly<Record<string, T>>, word: string | undefined): T | undefined {
   return word !== undefined && Object.hasOwn(texts, word) ? texts[word] : undefined;
 }
+
+/** The page of the reviews in the address of an agency or a contractor. The API shows no more than these. */
+export function reviewsPage(value: string | undefined): number {
+  const page = Number(value ?? "1");
+  return Number.isInteger(page) && page >= 1 && page <= 1000 ? page : 1;
+}

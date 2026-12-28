@@ -9,12 +9,12 @@ import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getAgency, listOffPlanProjects, listReviews, getSubjectRating, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { governorateLabels, label } from "@/lib/labels";
 import { agencyReportReasonLabels } from "@/lib/moderation";
-import { firstParams } from "@/lib/pageParams";
-import { getSessionToken } from "@/lib/session";
+import { firstParams, reviewsPage } from "@/lib/pageParams";
+import { getOwnReview } from "@/lib/ownReview";
 import { breadcrumbStructuredData, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; reviews?: string }> };
 
 function pageNumber(value: string | undefined): number {
   const page = Number(value ?? "1");
@@ -43,19 +43,20 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 export default async function AgencyPage({ params, searchParams }: Props) {
-  const [{ id }, { page }] = await Promise.all([params, firstParams(searchParams)]);
+  const [{ id }, { page, reviews }] = await Promise.all([params, firstParams(searchParams)]);
   const current = pageNumber(page);
+  const reviewPage = reviewsPage(reviews);
   const data = await orUnavailable(getAgency(id, current));
   if (data === unavailable) return <ServiceUnavailable />;
   if (!data) notFound();
 
   const { agency, items, hasMore } = data;
 
-  const [projects, reviewsData, ratingData, token] = await Promise.all([
+  const [projects, reviewsData, ratingData, own] = await Promise.all([
     current === 1 ? orUnavailable(listOffPlanProjects(1, undefined, agency.agencyId)) : null,
-    orNull(listReviews(agency.agencyId)),
+    orNull(listReviews(agency.agencyId, reviewPage)),
     orNull(getSubjectRating(agency.agencyId)),
-    getSessionToken(),
+    getOwnReview(agency.agencyId),
   ]);
 
   const structured = {
@@ -153,11 +154,12 @@ export default async function AgencyPage({ params, searchParams }: Props) {
       <ReviewSection
         subjectId={agency.agencyId}
         subjectType="Agency"
-        reviews={reviewsData?.items ?? []}
+        reviews={reviewsData}
+        page={reviewPage}
+        path={`/agencies/${agency.agencyId}${current > 1 ? `?page=${current}` : ""}`}
         average={ratingData?.average ?? 0}
         count={ratingData?.count ?? 0}
-        hasMore={reviewsData?.hasMore ?? false}
-        signedIn={token !== null}
+        own={own}
       />
 
       <ReportForm url={`/api/agency-report/${agency.agencyId}`} reasons={agencyReportReasonLabels} summary="الإبلاغ عن هذا المكتب" />

@@ -71,6 +71,23 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await review.getByRole("radio", { name: "4 نجوم" }).check({ force: true });
   await review.getByRole("button", { name: "أرسل التقييم" }).click();
   await expect(customer.getByText("تم إرسال تقييمك")).toBeVisible();
+  // It takes the place of the form, and can be taken back there (ADR-0255).
+  await expect(review).toHaveCount(0);
+  await customer.reload();
+  await expect(customer.getByRole("heading", { name: "التقييمات (1)" })).toBeInViewport();
+  const own = customer.locator(".own-review");
+  await expect(own.getByRole("img", { name: "4 من 5 نجوم" })).toBeVisible();
+  await expect(customer.getByText("التقييمات (1)")).toBeVisible();
+  await own.getByText("احذف تقييمك").click();
+  await ready(own.locator("form"));
+  await own.getByRole("button", { name: "نعم، احذفه" }).click();
+  await expect(customer.getByText("حُذف تقييمك.")).toBeVisible();
+  await expect(own).toHaveCount(0);
+  await expect(customer.getByText("التقييمات (0)")).toBeVisible();
+  await expect(review).toBeVisible();
+  await page.goto(`/contractors/${id}`);
+  await expect(page.getByText("لا توجد تقييمات بعد.")).toBeVisible();
+  await expect(page.locator(".review-form")).toHaveCount(0);
   await context.close();
 
   await page.goto("/my/contractor");

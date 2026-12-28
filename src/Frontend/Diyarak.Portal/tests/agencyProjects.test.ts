@@ -29,6 +29,29 @@ beforeEach(() => {
   api.getSubjectRating.mockResolvedValue({ average: 0, count: 0 });
 });
 
+describe("reviews on the page of their subject (ADR-0255)", () => {
+  const review = { id: "r1", rating: 4, comment: "سريع", createdAt: "2026-12-01T10:00:00Z" };
+  const reviewed = async (query: { page?: string; reviews?: string }) => renderToStaticMarkup(await AgencyPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(query) }));
+
+  it("lead to the older ones and back, and keep the page of the listings", async () => {
+    api.listReviews.mockResolvedValue({ items: [review], hasMore: true });
+    const first = await reviewed({});
+    expect(first).toContain(`href="/agencies/${id}?reviews=2#reviews"`);
+    expect(first).not.toContain("تقييمات أحدث");
+    const second = await reviewed({ page: "3", reviews: "2" });
+    expect(api.listReviews).toHaveBeenLastCalledWith(id, 2);
+    expect(second).toContain(`href="/agencies/${id}?page=3#reviews"`);
+    expect(second).toContain(`href="/agencies/${id}?page=3&amp;reviews=3#reviews"`);
+  });
+
+  it("do not say that there are none when they could not be read", async () => {
+    api.listReviews.mockRejectedValue(new ApiUnavailableError("down"));
+    const html = await reviewed({});
+    expect(html).toContain("تعذّر تحميل التقييمات الآن");
+    expect(html).not.toContain("لا توجد تقييمات بعد");
+  });
+});
+
 describe("projects on the page of their agency (ADR-0210)", () => {
   it("shows them instead of saying that there are no listings", async () => {
     api.listOffPlanProjects.mockResolvedValue(projects(2));
