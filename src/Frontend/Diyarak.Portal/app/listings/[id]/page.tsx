@@ -214,6 +214,7 @@ export default async function ListingPage({ params }: Props) {
             district={property.location.district}
             transactionIntent={listing.context.transactionIntent}
             propertyCategory={property.category}
+            area={property.livingArea}
           />
 
           <RelatedListings

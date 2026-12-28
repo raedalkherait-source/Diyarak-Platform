@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import type { PriceReportEntry } from "@/lib/api";
-import { estimate, estimatorCategories, parseArea, type Estimate } from "@/lib/estimator";
+import { dunumsText, maximumDunums, maximumSquareMeters } from "@/lib/area";
+import { estimate, estimatorCategories, parseArea, type Estimate, type EstimatorStart } from "@/lib/estimator";
 import { formatAmount, formatNumber } from "@/lib/format";
-import { categoryLabels, governorateLabels } from "@/lib/labels";
+import { areaUnitNames, categoryLabels, governorateLabels } from "@/lib/labels";
 import { useChoice } from "@/lib/useChoice";
 
 function EstimateResult({ title, result }: { title: string; result: Estimate | null }) {
@@ -34,42 +35,51 @@ function EstimateResult({ title, result }: { title: string; result: Estimate | n
 }
 
 /** The estimator form; `entries` is the governorate price report loaded by the page. */
-export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
-  const { chosen: governorate, field: governorateField } = useChoice("Damascus");
-  const { chosen: category, field: categoryField } = useChoice("Apartment");
-  const { chosen: areaText, field: areaField } = useChoice("100");
-  const area = parseArea(areaText);
+export function Estimator({ entries, start }: { entries: PriceReportEntry[]; start: EstimatorStart }) {
+  const { chosen: governorate, field: governorateField } = useChoice(start.governorate);
+  const { chosen: category, field: categoryField } = useChoice(start.category);
+  const { chosen: areaText, field: areaField } = useChoice(start.area);
+  const { chosen: unit, field: unitField } = useChoice(start.unit);
+  const area = parseArea(areaText, unit);
+  const converted = unit === "Dunum" ? dunumsText(areaText) : "";
 
   return (
     <div className="calculator-layout">
       <div className="calculator-inputs">
         <label className="field">
           المحافظة
-          <select defaultValue="Damascus" {...governorateField}>
+          <select defaultValue={start.governorate} {...governorateField}>
             {Object.entries(governorateLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>
         <label className="field">
           نوع العقار
-          <select defaultValue="Apartment" {...categoryField}>
+          <select defaultValue={start.category} {...categoryField}>
             {estimatorCategories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}
           </select>
         </label>
         <label className="field">
-          المساحة (م²)
+          المساحة
           <input
             type="text"
             inputMode="decimal"
             dir="ltr"
-            maxLength={9}
-            defaultValue="100"
+            maxLength={20}
+            defaultValue={start.area}
             aria-invalid={area === null}
             aria-describedby="estimator-area-error"
             {...areaField}
           />
+          {converted ? <span>{converted}</span> : null}
+        </label>
+        <label className="field">
+          وحدة المساحة
+          <select defaultValue={start.unit} {...unitField}>
+            {Object.entries(areaUnitNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
         </label>
         {area === null ? (
-          <p id="estimator-area-error" className="form-error" role="alert">أدخل مساحة بين 1 و{formatNumber(100_000)} م².</p>
+          <p id="estimator-area-error" className="form-error" role="alert">أدخل مساحة {unit === "Dunum" ? `بين 0.01 و${formatNumber(maximumDunums)} دونم` : `بين 1 و${formatNumber(maximumSquareMeters)} م²`}.</p>
         ) : null}
       </div>
 

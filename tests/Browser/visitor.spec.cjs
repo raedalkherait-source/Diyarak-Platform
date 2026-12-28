@@ -421,3 +421,24 @@ test("the filters fit the kind of property, and those left from another kind hid
   await expect(page.getByRole("link", { name: "أرض بعد بحث عن شقة" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^بلا «/ })).toHaveCount(0);
 });
+
+test("the estimator opens with the property of the listing", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أرض للتقدير", "50000");
+  await page.selectOption("[name=category]", "Plot");
+  await page.fill("[name=livingArea]", "2.5");
+  await page.selectOption("[name=livingAreaUnit]", "Dunum");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  await page.goto(`/listings/${id}`);
+  await expect(page.getByRole("link", { name: "أراضٍ أخرى في حلب" })).toHaveAttribute("href", /propertyCategory=Plot/);
+  await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في حلب" }).click();
+  await expect(page.getByLabel("المحافظة")).toHaveValue("Aleppo");
+  await expect(page.getByLabel("نوع العقار")).toHaveValue("Plot");
+  await expect(page.locator(".calculator-inputs input")).toHaveValue("2.5");
+  await expect(page.getByText("= 2,500 م²")).toBeVisible();
+});

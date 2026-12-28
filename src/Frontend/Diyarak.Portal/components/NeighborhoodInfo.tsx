@@ -1,12 +1,15 @@
 import Link from "next/link";
-import { governorateLabels, label } from "@/lib/labels";
+import { estimatorHref } from "@/lib/estimator";
+import { categoryPluralLabels, governorateLabels, label } from "@/lib/labels";
 import { textFor } from "@/lib/pageParams";
+import type { PublicListingArea } from "@/lib/types";
 
 interface NeighborhoodInfoProps {
   governorate: string | null;
   district: string | null;
   transactionIntent: string;
   propertyCategory: string;
+  area: PublicListingArea | null;
 }
 
 const governorateDescriptions: Record<string, string> = {
@@ -19,9 +22,12 @@ const governorateDescriptions: Record<string, string> = {
   Hama: "مدينة تاريخية — سوق عقاري مستقر بأسعار معقولة.",
 };
 
-export function NeighborhoodInfo({ governorate, district, transactionIntent, propertyCategory }: NeighborhoodInfoProps) {
+export function NeighborhoodInfo({ governorate, district, transactionIntent, propertyCategory, area }: NeighborhoodInfoProps) {
   if (!governorate) return null;
+  const kinds = label(categoryPluralLabels, propertyCategory) || "إعلانات";
   const govLabel = label(governorateLabels, governorate);
+  const estimator = estimatorHref(governorate, propertyCategory, area);
+  const search = (place: Record<string, string>) => `/search?${new URLSearchParams({ transactionIntent, propertyCategory, ...place })}`;
   const description = textFor(governorateDescriptions, governorate);
 
   return (
@@ -29,20 +35,18 @@ export function NeighborhoodInfo({ governorate, district, transactionIntent, pro
       <h2>عن المنطقة</h2>
       {description ? <p>{description}</p> : null}
       <div className="neighborhood-links">
-        <Link href={`/search?governorate=${encodeURIComponent(governorate)}&transactionIntent=${transactionIntent}`}>
-          إعلانات أخرى في {govLabel}
+        <Link href={search({ governorate })}>
+          {kinds} أخرى في {govLabel}
         </Link>
         {district ? (
-          <Link href={`/search?governorate=${encodeURIComponent(governorate)}&district=${encodeURIComponent(district)}&transactionIntent=${transactionIntent}`}>
-            إعلانات في {district}
+          <Link href={search({ governorate, district })}>
+            {kinds} في {district}
           </Link>
         ) : null}
         <Link href={`/prices?governorate=${encodeURIComponent(governorate)}`}>
           أسعار العقارات في {govLabel}
         </Link>
-        <Link href={`/tools/estimator`}>
-          تقدير قيمة عقار في {govLabel}
-        </Link>
+        {estimator ? <Link href={estimator} rel="nofollow">تقدير قيمة عقار كهذا في {govLabel}</Link> : null}
       </div>
     </section>
   );

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PriceReportEntry } from "@/lib/api";
-import { estimate, parseArea } from "@/lib/estimator";
+import { estimate, estimatorHref, estimatorStart, parseArea } from "@/lib/estimator";
 
 function entry(overrides: Partial<PriceReportEntry>): PriceReportEntry {
   return {
@@ -36,6 +36,26 @@ describe("parseArea", () => {
 
   it.each(["", "0", "0.5", "abc", "100m", "-5", "100001"])("rejects %j", (input) => {
     expect(parseArea(input)).toBeNull();
+  });
+});
+
+describe("the estimator for a listing (ADR-0234)", () => {
+  it("starts with the property of the listing", () => {
+    const href = estimatorHref("Aleppo", "Plot", { value: 2.5, unit: "Dunum" })!;
+    const start = estimatorStart(Object.fromEntries(new URL(href, "https://x").searchParams));
+    expect(start).toEqual({ governorate: "Aleppo", category: "Plot", area: "2.5", unit: "Dunum" });
+    expect(parseArea(start.area, start.unit)).toBe(2500);
+    expect(estimatorHref("Homs", "House", null)).toBe("/tools/estimator?governorate=Homs&category=House");
+    expect(estimatorHref("Homs", "House", { value: 2, unit: "Hectare" })).toBe("/tools/estimator?governorate=Homs&category=House");
+    // The price report has no garages.
+    expect(estimatorHref("Homs", "GarageOrParkingSpace", { value: 20, unit: "SquareMeter" })).toBeNull();
+  });
+
+  it("starts as usual with an address that it does not understand", () => {
+    const usual = { governorate: "Damascus", category: "Apartment", area: "100", unit: "SquareMeter" };
+    expect(estimatorStart({})).toEqual(usual);
+    expect(estimatorStart({ governorate: "constructor", category: "Castle", area: "abc", unit: "Dunum" })).toEqual(usual);
+    expect(parseArea("10001", "Dunum")).toBeNull();
   });
 });
 

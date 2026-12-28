@@ -1,11 +1,11 @@
 import type { PriceReportEntry } from "./api";
+import { inSquareMeters, maximumDunums, maximumSquareMeters } from "./area";
+import { areaUnitNames, governorateLabels } from "./labels";
 import { typedNumber } from "./typedNumber";
+import type { PublicListingArea } from "./types";
 
 /** The property kinds the price report covers (PostgreSqlAreaPriceReportQuery). */
 export const estimatorCategories = ["Apartment", "House", "Plot", "CommercialProperty"] as const;
-
-/** The largest area the listing form accepts, in square metres. */
-export const maximumArea = 100_000;
 
 export type EstimateIntent = "Sell" | "Rent";
 
@@ -17,12 +17,45 @@ export interface Estimate {
   listings: number;
 }
 
-/** Reads the area field; null when not usable. */
-export function parseArea(input: string): number | null {
+/** Reads the area field, in square metres; null when not usable. The limits are those of the listing form (ADR-0228). */
+export function parseArea(input: string, unit = "SquareMeter"): number | null {
   const text = typedNumber(input);
   if (text === null) return null;
   const value = Number(text);
-  return value >= 1 && value <= maximumArea ? value : null;
+  const [smallest, largest] = unit === "Dunum" ? [0.01, maximumDunums] : [1, maximumSquareMeters];
+  return value >= smallest && value <= largest ? inSquareMeters({ value, unit }) : null;
+}
+
+/** What the estimator starts with. */
+export interface EstimatorStart {
+  governorate: string;
+  category: string;
+  area: string;
+  unit: string;
+}
+
+/** From the address of the page; what is missing or unknown there gets the usual start (ADR-0234). */
+export function estimatorStart(params: Partial<Record<keyof EstimatorStart, string>>): EstimatorStart {
+  const { governorate = "", category = "", area = "", unit = "" } = params;
+  const known = Object.hasOwn(areaUnitNames, unit) ? unit : "SquareMeter";
+  const usable = area.length <= 20 && parseArea(area, known) !== null;
+  return {
+    governorate: Object.hasOwn(governorateLabels, governorate) ? governorate : "Damascus",
+    category: (estimatorCategories as readonly string[]).includes(category) ? category : "Apartment",
+    area: usable ? area : "100",
+    unit: usable ? known : "SquareMeter",
+  };
+}
+
+/** The estimator for a property like this one; null for kinds that the price report does not cover. */
+export function estimatorHref(governorate: string, category: string, area: PublicListingArea | null): string | null {
+  if (!(estimatorCategories as readonly string[]).includes(category)) return null;
+  const params = new URLSearchParams({ governorate, category });
+  if (area && Object.hasOwn(areaUnitNames, area.unit)) {
+    params.set("area", String(area.value));
+    params.set("unit", area.unit);
+  }
+  return `/tools/estimator?${params}`;
 }
 
 /**
