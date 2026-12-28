@@ -58,6 +58,8 @@ App_Data/
 # Deployment secrets
 deploy/.env
 deploy/api.env
+# Holds everybody's data (section 6 of the guide).
+diyarak-backup*.tar
 
 # Browser tests
 tests/Browser/node_modules/
