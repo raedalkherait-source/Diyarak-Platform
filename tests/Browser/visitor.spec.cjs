@@ -1,4 +1,4 @@
-const { ready, test, expect, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { ready, test, expect, newPhone, codeFor, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -714,4 +714,63 @@ test("the last searches and the listings opened last can be erased from the brow
   await page.reload();
   await expect(page.getByRole("button", { name: "ابحث", exact: true })).toBeVisible();
   await expect(page.locator(".search-history")).toHaveCount(0);
+});
+
+test("what a visitor wanted to save is saved once they have signed in", async ({ browser, page }) => {
+  await signIn(page);
+  const headline = `شقة للحفظ ${Date.now()}`;
+  await openNewListing(page);
+  await fillListing(page, headline);
+  await save(page);
+  await page.waitForURL(/\/my\/listings\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByRole("link", { name: "عرض الصفحة العامة" })).toBeVisible();
+  const listing = `/listings/${page.url().match(/[0-9a-f-]{36}/)[0]}`;
+
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const visitor = await context.newPage();
+  const enter = async () => {
+    const phone = newPhone();
+    await ready(visitor.locator("main form"));
+    await visitor.fill("[name=phone]", phone);
+    await visitor.getByRole("button", { name: "إرسال الرمز" }).click();
+    await visitor.fill("[name=code]", await codeFor(phone));
+    await visitor.getByRole("button", { name: "دخول", exact: true }).click();
+  };
+  await visitor.goto(listing);
+  await visitor.getByRole("link", { name: "احفظ الإعلان" }).click();
+  await enter();
+  await visitor.waitForURL((url) => url.pathname === listing);
+  await expect(visitor.locator("button.favorite-button").first()).toHaveText(/محفوظ في المفضلة/);
+
+  // Taking it back lasts: only the first visit after signing in saves it.
+  await visitor.locator("button.favorite-button").first().click();
+  await expect(visitor.locator("button.favorite-button").first()).toHaveText(/احفظ الإعلان/);
+  await visitor.reload();
+  await expect(visitor.locator("button.favorite-button").first()).toHaveText(/احفظ الإعلان/);
+  await context.clearCookies();
+
+  // A search that finds nothing says that it can be saved. Messages about it are one more press.
+  await visitor.goto(`/search?governorate=Aleppo&q=${Date.now()}`);
+  await expect(visitor.locator(".empty")).toContainText("لتتابع الإعلانات الجديدة");
+  await visitor.getByRole("link", { name: "احفظ هذا البحث" }).click();
+  await enter();
+  await visitor.waitForURL((url) => url.pathname === "/search");
+  await expect(visitor.getByText("تم حفظ البحث")).toBeVisible();
+  await visitor.getByRole("button", { name: "نبّهني برسالة SMS" }).click();
+  await expect(visitor.getByText("فُعّل التنبيه")).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "التنبيه مفعّل" })).toHaveCount(1);
+  await context.close();
+});
+
+test("whoever goes back at once from a pressed link stays there", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/faq");
+  await page.getByRole("navigation", { name: "التنقل الرئيسي" }).getByRole("link", { name: "أسعار" }).click();
+  await page.waitForURL("**/prices");
+  await page.goBack();
+  await page.waitForURL("**/faq");
+  // Longer than the page of a pressed link may take to appear (ADR-0165).
+  await page.waitForTimeout(3_500);
+  expect(new URL(page.url()).pathname).toBe("/faq");
 });

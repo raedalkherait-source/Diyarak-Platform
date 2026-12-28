@@ -37,6 +37,19 @@ describe("a pressed link whose page does not appear", () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith(there);
   });
 
+  it("is not opened again when somebody went back at once (ADR-0251)", () => {
+    guard.pressed(there, now);
+    guard.received(`${there}&_rsc=1`, now + 5);
+    // The page of an earlier press can be noticed only now.
+    guard.moved();
+    location.href = there;
+    guard.moved();
+    location.href = here;
+    guard.moved();
+    vi.advanceTimersByTime(appearsWithinMs);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it("is waited for while its data is on the way, however long that takes", () => {
     guard.pressed(there, now);
     vi.advanceTimersByTime(60_000);
