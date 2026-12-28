@@ -498,6 +498,16 @@ test("an estimate comes from the district when three listings there are known", 
   await save(page);
   await page.waitForURL("**/my/listings/*");
   await expect(nearby.locator(".form-error")).toContainText("أعلى بكثير من الوسيط في خان أرنبة");
+  // The list says so too, before several drafts are published together (ADR-0249).
+  const edit = page.url();
+  await page.goto("/my");
+  const drafted = page.locator(".my-item", { hasText: "شقة بسعر فيه صفر زائد" });
+  await expect(drafted).toContainText("خان أرنبة، حلب · 100 م²");
+  await expect(drafted.locator(".warning")).toContainText("أعلى بكثير من الوسيط في خان أرنبة");
+  await expect(page.locator(".my-item .warning")).toHaveCount(1);
+  await expect(page.locator(".bulk-actions .warning")).toContainText("سعرها بعيد عن المعتاد: 1.");
+  await page.goto(edit);
+  await ready(page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") }));
   await page.fill("[name=priceAmount]", "60000");
   await page.getByRole("button", { name: "حفظ التعديلات" }).click();
   await page.waitForURL("**notice=updated**");

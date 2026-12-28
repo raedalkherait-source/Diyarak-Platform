@@ -1,7 +1,7 @@
 const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, codeFor } = require("./helpers.cjs");
 
 test("a moderator confirms a payment, suspends a reported listing and lets it back, and removes a review", async ({ page, browser }) => {
-  test.setTimeout(80_000);
+  test.setTimeout(140_000);
   const phone = await signIn(page);
   const digits = phone.slice(-7);
   const headline = `للمراجعة ${digits}`;

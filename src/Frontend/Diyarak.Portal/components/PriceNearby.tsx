@@ -1,45 +1,15 @@
-import { getPriceReport, orNull } from "@/lib/api";
-import { governorateLabels, label } from "@/lib/labels";
-import type { ManagementProperty } from "@/lib/listingForm";
-import type { ListingPrice } from "@/lib/types";
-import { reportedDistrict } from "@/lib/placeName";
-import { comparedWithMedian, medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
-
-interface Props {
-  price: ListingPrice | null;
-  transactionIntent: string | null | undefined;
-  property: ManagementProperty;
-  forModerator?: boolean;
-}
+import { comparedNearby, loadPriceReports, type PricedListing } from "@/lib/nearbyPrices";
+import { pricePerMeterText } from "@/lib/pricePerMeter";
 
 /**
  * Tells owners, also before they publish (ADR-0246), and moderators (ADR-0247) how a price compares with the listings
  * nearby. Without a price, an area or enough listings to compare with there is nothing to say.
  */
-export async function PriceNearby({ price, transactionIntent, property, forModerator = false }: Props) {
-  const { governorate, district } = property.address;
-  const perMeter = price ? pricePerMeterText(price, property.livingArea) : "";
-  if (!price || !perMeter || !governorate || !transactionIntent) return null;
-
-  const [all, byDistrict] = await Promise.all([
-    orNull(getPriceReport()),
-    district ? orNull(getPriceReport(governorate)) : null,
-  ]);
-  const governorateName = label(governorateLabels, governorate);
-  // The district first: prices differ widely within a governorate (ADR-0235).
-  const places = [
-    { name: district ?? "", entries: byDistrict?.entries ?? [], place: reportedDistrict(byDistrict?.entries ?? [], district) },
-    { name: governorateName, entries: all?.entries ?? [], place: governorate },
-  ].map(({ name, entries, place }) => {
-    const compared = { place, category: property.category, transactionIntent };
-    return {
-      name,
-      median: medianPerMeterText(entries, { ...compared, currency: price.currency }),
-      comparison: comparedWithMedian(price, property.livingArea, entries, compared, name, forModerator),
-    };
-  }).filter(({ comparison }) => comparison !== null);
+export async function PriceNearby({ forModerator = false, ...listing }: PricedListing & { forModerator?: boolean }) {
+  const places = comparedNearby(listing, await loadPriceReports([listing]), forModerator);
   const nearest = places[0]?.comparison;
-  if (!nearest) return null;
+  const perMeter = listing.price ? pricePerMeterText(listing.price, listing.property.livingArea) : "";
+  if (!nearest || !perMeter) return null;
 
   return (
     <section className="panel">

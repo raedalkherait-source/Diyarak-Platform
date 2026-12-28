@@ -34,6 +34,21 @@ internal sealed class PostgreSqlMarketPropertyRepository
             : MarketPropertyRecordMapper.ToDomain(record);
     }
 
+    public async Task<IReadOnlyList<MarketProperty>> FindByIdsAsync(
+        IReadOnlyCollection<Guid> propertyIds,
+        CancellationToken cancellationToken = default)
+    {
+        List<MarketPropertyRecord> records =
+            await _context.MarketProperties
+                .AsNoTracking()
+                .Where(property => propertyIds.Contains(property.Id))
+                .ToListAsync(cancellationToken);
+
+        return records
+            .Select(MarketPropertyRecordMapper.ToDomain)
+            .ToArray();
+    }
+
     public async Task<IReadOnlyList<MarketProperty>> FindByOwnerUserIdAsync(
         Guid ownerUserId,
         CancellationToken cancellationToken = default)

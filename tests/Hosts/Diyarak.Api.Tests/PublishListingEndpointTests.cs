@@ -351,6 +351,28 @@ public sealed class PublishListingEndpointTests
         Assert.Equal(0, factory.ListingRepository.FindByPublisherCallCount);
     }
 
+    [Fact]
+    public async Task List_says_where_each_property_of_the_owner_is_and_how_large()
+    {
+        MarketListing own = CreateReadyListing();
+        MarketListing other = CreateReadyListing(own.PublisherUserId);
+        using var factory = new TestApiFactory(own.PublisherUserId, own);
+        factory.ListingRepository.AdditionalListings.Add(other);
+        factory.Properties.Owners[own.SubjectReference.SubjectId] = own.PublisherUserId;
+        factory.Properties.Owners[other.SubjectReference.SubjectId] = Guid.NewGuid();
+        using HttpClient client = factory.CreateClient();
+        AddBearerToken(client, CreateToken(subject: "mapped-user"));
+
+        using JsonDocument page = JsonDocument.Parse(await client.GetStringAsync("/api/market/listings"));
+
+        var items = page.RootElement.GetProperty("items").EnumerateArray().ToDictionary(item => item.GetProperty("listingId").GetGuid());
+        JsonElement property = items[own.Id].GetProperty("property");
+        Assert.Equal("Damascus", property.GetProperty("address").GetProperty("governorate").GetString());
+        Assert.Equal("المزة", property.GetProperty("address").GetProperty("district").GetString());
+        Assert.Equal(120, property.GetProperty("livingArea").GetProperty("value").GetDecimal());
+        Assert.False(items[other.Id].TryGetProperty("property", out _));
+    }
+
     [Theory]
     [InlineData("status=Sold")]
     [InlineData("status=1")]
@@ -1817,6 +1839,8 @@ public sealed class PublishListingEndpointTests
 
         public StubPropertyExistenceChecker PropertyChecker { get; }
 
+        public OwnedProperties Properties { get; } = new();
+
         public StubPublicationHistory PublicationHistory { get; } = new();
 
         public StubStaleListingQuery StaleListings { get; } = new();
@@ -1875,6 +1899,8 @@ public sealed class PublishListingEndpointTests
                     services.RemoveAll<IMarketListingRepository>();
                     services.AddSingleton<IMarketListingRepository>(
                         ListingRepository);
+                    services.RemoveAll<IMarketPropertyRepository>();
+                    services.AddSingleton<IMarketPropertyRepository>(Properties);
                     services.RemoveAll<IPropertyExistenceChecker>();
                     services.AddSingleton<IPropertyExistenceChecker>(
                         PropertyChecker);

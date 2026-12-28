@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Diyarak.Api.ListingExpiry;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
@@ -247,6 +248,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
     internal static async Task<IResult> ListOwnedListingsAsync(
         IAuthenticatedActorAccessor actorAccessor,
         ListOwnedListingsUseCase useCase,
+        IMarketPropertyRepository properties,
         ListingExpiryOptions expiry,
         IStaleListingQuery staleListings,
         TimeProvider timeProvider,
@@ -294,8 +296,17 @@ public static class MarketListingEndpointRouteBuilderExtensions
         IReadOnlyDictionary<Guid, DateTimeOffset> confirmBy =
             await ConfirmByAsync(result.Value.Items, expiry, staleListings, timeProvider, cancellationToken);
 
+        // Where each one is, and how large: the owner tells them apart by it, and the portal compares the price (ADR-0249).
+        Dictionary<Guid, MarketPropertyEndpointRouteBuilderExtensions.MarketPropertyResponse> propertyById =
+            (await properties.FindByIdsAsync([.. result.Value.Items.Select(listing => listing.SubjectReference.SubjectId)], cancellationToken))
+                .Where(property => property.OwnerUserId == actorUserId)
+                .ToDictionary(property => property.Id, MarketPropertyEndpointRouteBuilderExtensions.ToResponse);
+
         MarketListingResponse[] items = result.Value.Items
-            .Select(listing => ToResponse(listing, confirmBy))
+            .Select(listing => ToResponse(listing, confirmBy) with
+            {
+                Property = propertyById.GetValueOrDefault(listing.SubjectReference.SubjectId),
+            })
             .ToArray();
 
         return Results.Ok(
@@ -554,7 +565,12 @@ public static class MarketListingEndpointRouteBuilderExtensions
         DateTimeOffset? ExpiredAt,
         DateTimeOffset? ConfirmBy,
         DateTimeOffset? ClosedAt,
-        DateTimeOffset? ClosurePublicUntil);
+        DateTimeOffset? ClosurePublicUntil)
+    {
+        /// <summary>Only in the list of the owner's listings (ADR-0249).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public MarketPropertyEndpointRouteBuilderExtensions.MarketPropertyResponse? Property { get; init; }
+    }
 
     internal sealed record CloseMarketListingRequest(
         string? Reason);

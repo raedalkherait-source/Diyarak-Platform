@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { nearestForwardedFor } from "./contact";
 import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
 import { getSessionToken } from "./session";
+import type { ManagementProperty } from "./listingForm";
 import type { ListingPrice } from "./types";
 
 const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
@@ -56,6 +57,8 @@ export interface ManagementListing {
   expiredAt: string | null;
   /** The time to confirm a Published listing by so it stays shown; null while expiry is off. */
   confirmBy: string | null;
+  /** Only in the list of the owner's listings (ADR-0249). */
+  property?: ManagementProperty;
 }
 
 export interface ManagementPhoto {
