@@ -289,6 +289,8 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await expect(favorite).toBeVisible();
   await favorite.click();
   await expect(favorite).toHaveText(/محفوظ في المفضلة/);
+  // It says so before the server has answered.
+  await expect(favorite).toBeEnabled();
   await page.goto("/my/favorites");
   await expect(page.locator(".card .price")).toHaveText("50,000 $");
   await expect(page.locator(".price-change")).toHaveCount(0);
@@ -371,4 +373,27 @@ test("results can be sorted by the price of a square metre", async ({ page }) =>
   await expect(cards.first()).toContainText("سعر المتر: 500 $");
   await expect(cards.first()).toContainText("متر 72000");
   await expect(cards.last()).toContainText("سعر المتر: 1,000 $");
+});
+
+test("a listing is saved although the visitor leaves the page at once", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "حُفظ عند المغادرة", "50000");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  await page.goto(`/listings/${id}`);
+  const favorite = page.locator("button.favorite-button").first();
+  await expect(favorite).toBeVisible();
+  await favorite.evaluate((button) => {
+    button.click();
+    location.assign("/faq");
+  });
+  await page.waitForURL("**/faq");
+  await expect(async () => {
+    await page.goto("/my/favorites");
+    await expect(page.locator(".card")).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 });

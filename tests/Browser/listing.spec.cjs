@@ -309,3 +309,27 @@ test("land is measured in dunums, also after an edit", async ({ page }) => {
   await expect(page.locator("[name=livingArea]")).toHaveValue("2.5");
   await expect(page.locator("[name=livingAreaUnit]")).toHaveValue("Dunum");
 });
+
+test("land is not asked for rooms, and a wrong choice loses nothing", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أرض بلا غرف", "50000");
+  await page.fill("[name=bedroomCount]", "3");
+  await page.selectOption("[name=category]", "Plot");
+  for (const name of ["totalRooms", "bedroomCount", "bathroomCount", "floorNumber", "constructionYear", "finishingLevel"])
+    await expect(page.locator(`[name=${name}]`)).toBeHidden();
+  await expect(page.getByLabel("مصعد")).toBeHidden();
+  await expect(page.getByLabel("بئر")).toBeVisible();
+  await expect(page.locator("[name=legalTitleType]")).toBeVisible();
+  await page.selectOption("[name=category]", "Apartment");
+  await expect(page.locator("[name=bedroomCount]")).toHaveValue("3");
+  await expect(page.locator("[name=bedroomCount]")).toBeVisible();
+
+  await page.selectOption("[name=category]", "Plot");
+  await page.fill("[name=livingArea]", "500");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await expect(page.locator("[name=livingArea]")).toHaveValue("500");
+  await expect(page.locator("[name=bedroomCount]")).toBeHidden();
+  await expect(page.locator("[name=bedroomCount]")).toHaveValue("");
+});

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AreaFields } from "@/components/AreaFields";
 import { LocationPicker } from "@/components/LocationPicker";
 import { formatFloor } from "@/lib/format";
 import { highestFloor, lowestFloor } from "@/lib/listingForm";
 import type { MapConfig } from "@/lib/map";
+import { hasFeature, hasField } from "@/lib/propertyKinds";
 import { typedNumber } from "@/lib/typedNumber";
+import { useChoice, type ChoiceField } from "@/lib/useChoice";
 import { Options } from "@/components/Options";
 import {
   categoryLabels,
@@ -27,13 +29,16 @@ interface Props {
   selectedFeatures: string[];
   category: string;
   /** When provided the category is selectable (new listing); otherwise it is shown read-only. */
-  onCategoryChange?: (category: string) => void;
+  categoryField?: ChoiceField;
   mapConfig: MapConfig;
 }
 
 /** Location and property fieldsets shared by the new-listing and property-edit forms. */
-export function PropertyFields({ value, error, selectedFeatures, category, onCategoryChange, mapConfig }: Props) {
-  const [governorate, setGovernorate] = useState(value("governorate"));
+export function PropertyFields({ value, error, selectedFeatures, category, categoryField, mapConfig }: Props) {
+  const { chosen: governorate, field: governorateField } = useChoice(value("governorate"));
+  // Hidden and not removed: whoever chose the wrong kind finds what they typed. What is stored for a property stays visible.
+  const isNew = categoryField !== undefined;
+  const asks = (name: string) => hasField(category, name) || (!isNew && value(name) !== "");
   const latitude = value("latitude");
   const longitude = value("longitude");
   const initialPin = latitude && longitude ? { latitude: Number(latitude), longitude: Number(longitude) } : null;
@@ -45,7 +50,7 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
         <div className="form-grid">
           <label className="field">
             المحافظة *
-            <select name="governorate" defaultValue={value("governorate")} onChange={(event) => setGovernorate(event.target.value)} required>
+            <select name="governorate" defaultValue={value("governorate")} {...governorateField} required>
               <Options labels={governorateLabels} placeholder="اختر" />
             </select>
             {error("governorate")}
@@ -67,10 +72,10 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
       <fieldset className="panel">
         <legend>العقار</legend>
         <div className="form-grid">
-          {onCategoryChange ? (
+          {categoryField ? (
             <label className="field">
               نوع العقار *
-              <select name="category" value={category} onChange={(event) => onCategoryChange(event.target.value)} required>
+              <select name="category" defaultValue={value("category")} {...categoryField} required>
                 <Options labels={categoryLabels} placeholder="اختر" />
               </select>
               {error("category")}
@@ -91,22 +96,22 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
             </label>
           ) : null}
           <AreaFields value={value} error={error} />
-          <label className="field">
+          <label className="field" hidden={!asks("totalRooms")}>
             عدد الغرف
             <input name="totalRooms" inputMode="numeric" defaultValue={value("totalRooms")} />
             {error("totalRooms")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("bedroomCount")}>
             غرف النوم
             <input name="bedroomCount" inputMode="numeric" defaultValue={value("bedroomCount")} />
             {error("bedroomCount")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("bathroomCount")}>
             الحمامات
             <input name="bathroomCount" inputMode="numeric" defaultValue={value("bathroomCount")} />
             {error("bathroomCount")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("floorNumber")}>
             الطابق
             <select name="floorNumber" defaultValue={typedNumber(value("floorNumber")) ?? ""}>
               <option value="">غير محدد</option>
@@ -114,17 +119,17 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
             </select>
             {error("floorNumber")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("buildingFloorCount")}>
             عدد طوابق البناء
             <input name="buildingFloorCount" inputMode="numeric" defaultValue={value("buildingFloorCount")} />
             {error("buildingFloorCount")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("constructionYear")}>
             سنة البناء
             <input name="constructionYear" inputMode="numeric" maxLength={10} placeholder="مثال: 2015" defaultValue={value("constructionYear")} />
             {error("constructionYear")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("parkingSpaceCount")}>
             عدد مواقف السيارات
             <input name="parkingSpaceCount" inputMode="numeric" maxLength={10} defaultValue={value("parkingSpaceCount")} />
             {error("parkingSpaceCount")}
@@ -136,7 +141,7 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
             </select>
             {error("legalTitleType")}
           </label>
-          <label className="field">
+          <label className="field" hidden={!asks("finishingLevel")}>
             الإكساء
             <select name="finishingLevel" defaultValue={value("finishingLevel")}>
               <Options labels={finishingLevelLabels} placeholder="غير محدد" />
@@ -146,7 +151,7 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
         </div>
         <div className="checkbox-grid" role="group" aria-label="المزايا">
           {Object.entries(featureLabels).map(([feature, text]) => (
-            <label key={feature} className="checkbox">
+            <label key={feature} className="checkbox" hidden={!hasFeature(category, feature) && (isNew || !selectedFeatures.includes(feature))}>
               <input type="checkbox" name="features" value={feature} defaultChecked={selectedFeatures.includes(feature)} />
               {text}
             </label>

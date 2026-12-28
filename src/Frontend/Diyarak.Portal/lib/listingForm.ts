@@ -12,6 +12,7 @@ import {
 import { maximumDunums, maximumSquareMeters } from "./area";
 import { isAvailabilityDate } from "./availability";
 import { parseCoordinates } from "./geo";
+import { hasFeature, hasField } from "./propertyKinds";
 import type { ManagementListing } from "./managementApi";
 import { typedNumber } from "./typedNumber";
 
@@ -168,7 +169,10 @@ export function parseListingForm(form: FormData): ParseResult {
   const errors: Record<string, string> = {};
 
   if (!oneOf(v("category"), categoryLabels)) errors.category = "اختر نوع العقار.";
-  const property = parsePropertyFields(values, v("category"), errors);
+  // Typed before another kind of property was chosen, and hidden since.
+  const asked: FormValues = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, hasField(v("category"), name) ? value : ""]));
+  asked.features = (values.features as string[]).filter((feature) => hasFeature(v("category"), feature));
+  const property = parsePropertyFields(asked, v("category"), errors);
 
   if (!oneOf(v("transactionIntent"), transactionIntentLabels)) errors.transactionIntent = "اختر نوع العرض.";
   if (!oneOf(v("publishingRole"), publishingRoleLabels)) errors.publishingRole = "اختر صفة المعلن.";

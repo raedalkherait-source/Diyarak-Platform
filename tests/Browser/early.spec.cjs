@@ -138,3 +138,40 @@ test("the text of a page appears before its scripts, also when the browser draws
   arrive();
   await visitor.context().close();
 });
+
+test("the form for a listing follows what was chosen before its scripts arrived", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  for (const [mode, category] of [["عند الاتصال", "Plot"], ["سعر محدد", "Apartment"]]) {
+    const arrive = await openEarly(page, "/my/new");
+    const chosen = page.locator("[name=category]");
+    await page.selectOption("[name=transactionIntent]", "Rent");
+    await chosen.selectOption(category);
+    await page.getByText(mode, { exact: true }).click();
+    arrive();
+    await ready(page.locator("form.listing-form"));
+
+    // Without this React shows the fields for no choice at all.
+    await expect(page.locator("[name=bedroomCount]")).toBeVisible({ visible: category === "Apartment" });
+    await expect(page.locator("[name=rentPeriod]")).toBeVisible({ visible: category === "Apartment" });
+    await expect(page.locator("[name=priceAmount]")).toBeVisible({ visible: category === "Apartment" });
+
+    // Another choice draws the form again, which must not take the early ones back.
+    await page.selectOption("[name=transactionIntent]", "Sell");
+    await expect(chosen).toHaveValue(category);
+    await expect(page.locator("[name=priceMode]:checked")).toHaveValue(category === "Plot" ? "onRequest" : "known");
+    await page.getByRole("button", { name: "حفظ كمسودة والمتابعة لإضافة الصور" }).click();
+    await expect(page.getByText("أدخل المدينة.")).toBeVisible();
+    await expect(page.getByText("اختر نوع العقار.")).toHaveCount(0);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
+
+test("the calculators count with what was typed before their scripts arrived", async ({ page }) => {
+  const arrive = await openEarly(page, "/tools/mortgage");
+  await page.locator("input[inputmode=numeric]").fill("abc");
+  arrive();
+  await expect(page.getByText("أدخل المبلغ بالأرقام، مثل 50000.")).toBeVisible();
+  await page.locator("input[inputmode=numeric]").fill("60000");
+  await expect(page.getByText("أدخل المبلغ بالأرقام، مثل 50000.")).toHaveCount(0);
+});

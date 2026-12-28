@@ -169,6 +169,7 @@ img { max-width: 100%; display: block; }
 .intent-tabs label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+.field[hidden], .checkbox[hidden] { display: none; }
 .field input, .field select {
   font: inherit;
   color: var(--text);
