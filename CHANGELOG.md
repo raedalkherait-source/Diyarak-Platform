@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the file with one's data, which Safari showed instead of downloading, and erase the lists of the browser when an account is deleted (ADR-0261)
 - Add warnings to the setup check for listings published without review and for example prices, and refuse an unknown review setting (ADR-0260)
 - Add browser tests with the setting recommended for the launch, and of the rest of the moderators' panel (ADR-0259)
 - Add changed prices and ended listings to the bell, and fix negotiable prices that were called changed (ADR-0258)
