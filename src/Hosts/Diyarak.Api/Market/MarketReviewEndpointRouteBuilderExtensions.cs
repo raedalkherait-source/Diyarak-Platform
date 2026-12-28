@@ -20,6 +20,7 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         endpoints.MapGet("/api/market/public/reviews/rating", GetRatingAsync).AllowAnonymous().CacheOutput(CachePolicy).WithTags("Reviews").WithSummary("Get average rating for a subject").WithName("GetSubjectRating");
 
         endpoints.MapPost("/api/market/reviews", CreateAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Submit a review").WithName("CreateReview");
+        endpoints.MapGet("/api/market/reviews/mine", FindOwnAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Get the caller's own review of a subject").WithName("GetOwnReview");
         endpoints.MapDelete("/api/market/reviews/{reviewId}", DeleteAsync).RequireMappedUserManagement().WithTags("Reviews").WithSummary("Delete a review").WithName("DeleteReview");
 
         return endpoints;
@@ -86,6 +87,16 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         });
     }
 
+    internal static async Task<IResult> FindOwnAsync(
+        Guid subjectId,
+        IAuthenticatedActorAccessor actorAccessor,
+        FindOwnReviewUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        OwnReview own = await useCase.ExecuteAsync(actorAccessor.GetRequiredUserId(), subjectId, cancellationToken);
+        return Results.Ok(new { isOwner = own.IsOwner, review = own.Review is null ? null : ToReviewResponse(own.Review) });
+    }
+
     internal static async Task<IResult> DeleteAsync(
         Guid reviewId,
         HttpContext httpContext,
@@ -101,10 +112,10 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         return Results.NoContent();
     }
 
+    /// <summary>Without the author: their id is the same in every review, and would tell anybody what else they wrote (ADR-0255).</summary>
     private static object ToReviewResponse(Review r) => new
     {
         id = r.Id,
-        authorUserId = r.AuthorUserId,
         rating = r.Rating,
         comment = r.Comment,
         createdAt = r.CreatedAt,

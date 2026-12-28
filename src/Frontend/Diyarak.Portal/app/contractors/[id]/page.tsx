@@ -10,11 +10,12 @@ import { contractorTelHref, contractorWhatsAppHref } from "@/lib/contact";
 import { photoSrc } from "@/lib/format";
 import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/labels";
 import { contractorReportReasonLabels } from "@/lib/moderation";
-import { getSessionToken } from "@/lib/session";
+import { firstParams, reviewsPage } from "@/lib/pageParams";
+import { getOwnReview } from "@/lib/ownReview";
 import { breadcrumbStructuredData, coverPreview, entityPageMetadata, serviceUnavailableMetadata } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ reviews?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -33,16 +34,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function ContractorPage({ params }: Props) {
-  const { id } = await params;
+export default async function ContractorPage({ params, searchParams }: Props) {
+  const [{ id }, { reviews: shownReviews }] = await Promise.all([params, firstParams(searchParams)]);
+  const reviewPage = reviewsPage(shownReviews);
   const contractor = await orUnavailable(getContractor(id));
   if (contractor === unavailable) return <ServiceUnavailable />;
   if (!contractor) notFound();
 
-  const [reviews, rating, token] = await Promise.all([
-    orNull(listReviews(contractor.id)),
+  const [reviews, rating, own] = await Promise.all([
+    orNull(listReviews(contractor.id, reviewPage)),
     orNull(getSubjectRating(contractor.id)),
-    getSessionToken(),
+    getOwnReview(contractor.id),
   ]);
 
   const specialty = label(contractorSpecialtyLabels, contractor.specialty);
@@ -116,11 +118,12 @@ export default async function ContractorPage({ params }: Props) {
       <ReviewSection
         subjectId={contractor.id}
         subjectType="Contractor"
-        reviews={reviews?.items ?? []}
+        reviews={reviews}
+        page={reviewPage}
+        path={`/contractors/${contractor.id}`}
         average={average}
         count={count}
-        hasMore={reviews?.hasMore ?? false}
-        signedIn={token !== null}
+        own={own}
       />
 
       <ReportForm url={`/api/contractor-report/${contractor.id}`} reasons={contractorReportReasonLabels} summary="الإبلاغ عن هذا المقاول" />

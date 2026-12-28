@@ -95,6 +95,32 @@ public sealed class ReviewEndpointTests
         Assert.Equal(5, body.RootElement.GetProperty("rating").GetInt32());
     }
 
+    /// <summary>ADR-0255.</summary>
+    [Fact]
+    public async Task Somebody_signed_in_finds_their_own_review_and_nobody_learns_who_wrote_it()
+    {
+        using var factory = new TestApiFactory();
+        Guid ownerId = Guid.NewGuid();
+        Contractor contractor = factory.AddPublishedContractor(ownerId);
+        string mine = $"/api/market/reviews/mine?subjectId={contractor.Id}";
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient author = factory.ClientFor(UserId);
+        using HttpClient owner = factory.ClientFor(ownerId);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(mine)).StatusCode);
+        Assert.Equal("""{"isOwner":false,"review":null}""", await author.GetStringAsync(mine));
+        await author.PostAsJsonAsync("/api/market/reviews",
+            new { SubjectId = contractor.Id, SubjectType = "Contractor", Rating = 2, Comment = "Late" });
+
+        using JsonDocument own = JsonDocument.Parse(await author.GetStringAsync(mine));
+        Assert.Equal("Late", own.RootElement.GetProperty("review").GetProperty("comment").GetString());
+        Assert.Equal("""{"isOwner":true,"review":null}""", await owner.GetStringAsync(mine));
+
+        string list = await visitor.GetStringAsync($"/api/market/public/reviews?subjectId={contractor.Id}");
+        Assert.Contains("Late", list, StringComparison.Ordinal);
+        Assert.DoesNotContain(UserId.ToString(), list, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task Create_duplicate_review_returns_409()
     {

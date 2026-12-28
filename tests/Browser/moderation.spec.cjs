@@ -67,19 +67,25 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await visitor.getByRole("radio", { name: "3 نجوم" }).press("Space");
   await visitor.keyboard.press("ArrowDown");
   await expect(visitor.getByRole("radio", { name: "4 نجوم" })).toBeChecked();
+  await expect(review.locator("textarea")).toHaveCSS("border-top-left-radius", "10px");
   await review.locator("textarea").fill(`تعليق ${digits}`);
   await review.locator("button").click();
   await expect(visitor.getByText("تم إرسال تقييمك")).toBeVisible();
   await expect(visitor.locator(".review-card")).toContainText(`تعليق ${digits}`);
   await expect(visitor.locator(".review-card").getByRole("img", { name: "4 من 5 نجوم" })).toBeVisible();
-  const report = async (of, reason) => {
+  const report = async (of, reason, reader = visitor) => {
     await of.locator("summary").click();
     await of.locator("[name=reason]").selectOption(reason);
     await of.locator("[name=comment]").fill(`بلاغ ${digits}`);
     await of.locator("button").click();
-    await expect(visitor.getByText("وصل بلاغك")).toBeFocused();
+    await expect(reader.getByText("وصل بلاغك")).toBeFocused();
   };
-  await report(visitor.locator(".review-card .report"), "Fake");
+  // Nobody reports what they wrote themselves (ADR-0255).
+  await expect(visitor.locator(".review-card .report")).toHaveCount(0);
+  const reader = await (await browser.newContext()).newPage();
+  await reader.goto(contractor);
+  await ready(reader.locator(".review-card .report"));
+  await report(reader.locator(".review-card .report"), "Fake", reader);
   await visitor.reload();
   await report(visitor.locator("details.report").last(), "WrongPhone");
   await visitor.goto(`/listings/${id}`);

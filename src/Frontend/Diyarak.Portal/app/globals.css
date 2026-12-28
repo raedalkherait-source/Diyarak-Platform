@@ -871,7 +871,7 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .project-description, .listing-description { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.8; }
 
 /* Reviews */
-.reviews-section { margin-top: 2rem; }
+.reviews-section { margin-top: 2rem; scroll-margin-top: 80px; }
 .reviews-section h2 { margin-bottom: 0.5rem; }
 .reviews-average { margin-bottom: 1rem; color: var(--muted); }
 .review-form { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; display: flex; flex-direction: column; gap: 0.75rem; }
@@ -881,6 +881,8 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .review-success { font-weight: 600; margin-bottom: 1rem; }
 .reviews-list { display: flex; flex-direction: column; gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
 .review-card { padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
+.own-review { margin-bottom: 1rem; }
+.own-review h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .review-comment { margin-top: 0.25rem; white-space: pre-line; }
 .review-time { font-size: 0.75rem; color: var(--muted); }
 .review-report { margin-top: 6px; }

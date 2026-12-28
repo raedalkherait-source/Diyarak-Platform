@@ -1,13 +1,17 @@
 "use client";
 
 import { keepInput } from "@/lib/keepInput";
+import Link from "next/link";
 import { useState } from "react";
-import { submitReview, type ReviewFormState } from "@/app/my/actions";
+import { deleteReview, submitReview, type ReviewFormState } from "@/app/my/actions";
+import { ActionForm } from "@/components/ActionForm";
 import { ReportForm } from "@/components/ReportForm";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SignInLink } from "@/components/SignInLink";
 import { reviewReportReasonLabels } from "@/lib/moderation";
 import { useFormAction } from "@/lib/formAction";
+import type { PublicReview, PublicReviewsPage } from "@/lib/api";
+import type { OwnReview } from "@/lib/ownReview";
 
 function StarRating({ value }: { value: number }) {
   return (
@@ -41,27 +45,64 @@ function StarChoice({ value, onChange }: { value: number; onChange: (value: numb
   );
 }
 
-interface ReviewItem {
-  id: string;
-  authorUserId: string;
-  rating: number;
-  comment: string | null;
-  createdAt: string;
-}
-
 interface ReviewSectionProps {
   subjectId: string;
   subjectType: "Contractor" | "Agency";
-  reviews: ReviewItem[];
+  /** Null when they could not be read. */
+  reviews: PublicReviewsPage | null;
+  /** The page of the reviews that is shown, and where the others are. */
+  page: number;
+  path: string;
   average: number;
   count: number;
-  hasMore: boolean;
-  signedIn: boolean;
+  own: OwnReview;
 }
 
-export function ReviewSection({ subjectId, subjectType, reviews, average, count, hasMore, signedIn }: ReviewSectionProps) {
-  const [state, action, pending] = useFormAction<ReviewFormState>(submitReview, (formError) => ({ formError }));
+function ReviewForm({ subjectId, subjectType, onSent }: Pick<ReviewSectionProps, "subjectId" | "subjectType"> & { onSent: () => void }) {
+  const [state, action, pending] = useFormAction<ReviewFormState>(async (previous, form) => {
+    const next = await submitReview(previous, form);
+    if (next?.success) onSent();
+    return next;
+  }, (formError) => ({ formError }));
   const [rating, setRating] = useState(0);
+
+  if (state.success) return null;
+  return (
+    <form action={action} onSubmit={keepInput(action)} className="review-form">
+      <input type="hidden" name="subjectId" value={subjectId} />
+      <input type="hidden" name="subjectType" value={subjectType} />
+      <div className="review-field">
+        <span className="review-label">تقييمك:</span>
+        <StarChoice value={rating} onChange={setRating} />
+      </div>
+      <div className="review-field">
+        <label htmlFor="review-comment">تعليق (اختياري):</label>
+        <textarea id="review-comment" name="comment" maxLength={1000} rows={3} />
+      </div>
+      {state.formError && <p className="form-error" role="alert">{state.formError}</p>}
+      <button type="submit" className="button" disabled={pending || rating === 0}>
+        {pending ? "جارٍ الإرسال..." : "أرسل التقييم"}
+      </button>
+    </form>
+  );
+}
+
+function ReviewText({ review }: { review: PublicReview }) {
+  return (
+    <>
+      <StarRating value={review.rating} />
+      {review.comment && <p className="review-comment">{review.comment}</p>}
+      <time className="review-time" dateTime={review.createdAt}>
+        {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
+      </time>
+    </>
+  );
+}
+
+export function ReviewSection({ subjectId, subjectType, reviews, page, path, average, count, own }: ReviewSectionProps) {
+  const [message, setMessage] = useState<string | null>(null);
+  const pageHref = (to: number) => `${path}${to > 1 ? `${path.includes("?") ? "&" : "?"}reviews=${to}` : ""}#reviews`;
+  const others = reviews?.items.filter((review) => review.id !== own.review?.id) ?? [];
 
   return (
     <section className="reviews-section" id="reviews" tabIndex={-1}>
@@ -73,44 +114,38 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
         </p>
       )}
 
-      {!signedIn && (
+      {message && <p className="form-success review-success" role="status">{message}</p>}
+      {!own.signedIn ? (
         <p>
           <SignInLink className="button secondary" section="reviews">
             {subjectType === "Agency" ? "سجّل الدخول لتقييم هذا المكتب" : "سجّل الدخول لتقييم هذا المقاول"}
           </SignInLink>
         </p>
-      )}
-      {signedIn && !state.success && (
-        <form action={action} onSubmit={keepInput(action)} className="review-form">
-          <input type="hidden" name="subjectId" value={subjectId} />
-          <input type="hidden" name="subjectType" value={subjectType} />
-          <div className="review-field">
-            <span className="review-label">تقييمك:</span>
-            <StarChoice value={rating} onChange={setRating} />
-          </div>
-          <div className="review-field">
-            <label htmlFor="review-comment">تعليق (اختياري):</label>
-            <textarea id="review-comment" name="comment" maxLength={1000} rows={3} />
-          </div>
-          {state.formError && <p className="form-error" role="alert">{state.formError}</p>}
-          <button type="submit" className="button" disabled={pending || rating === 0}>
-            {pending ? "جارٍ الإرسال..." : "أرسل التقييم"}
-          </button>
-        </form>
-      )}
-      {state.success && (
-        <p className="form-success review-success" role="status">تم إرسال تقييمك بنجاح!</p>
+      ) : own.review ? (
+        <div className="review-card own-review">
+          <h3>تقييمك</h3>
+          <ReviewText review={own.review} />
+          <details className="close-listing">
+            <summary>احذف تقييمك</summary>
+            <ActionForm action={async () => {
+              const answer = await deleteReview(own.review!.id);
+              if (answer && !answer.error) setMessage("حُذف تقييمك.");
+              return answer;
+            }}>
+              <p className="notice">يُحذف نهائياً، ويمكنك بعدها كتابة تقييم جديد.</p>
+              <button type="submit" className="button secondary danger">نعم، احذفه</button>
+            </ActionForm>
+          </details>
+        </div>
+      ) : own.isOwner ? null : (
+        <ReviewForm subjectId={subjectId} subjectType={subjectType} onSent={() => setMessage("تم إرسال تقييمك بنجاح!")} />
       )}
 
-      {reviews.length > 0 ? (
+      {others.length > 0 ? (
         <ul className="reviews-list" role="list">
-          {reviews.map((review) => (
+          {others.map((review) => (
             <li key={review.id} className="review-card">
-              <StarRating value={review.rating} />
-              {review.comment && <p className="review-comment">{review.comment}</p>}
-              <time className="review-time" dateTime={review.createdAt}>
-                {new Date(review.createdAt).toLocaleDateString("ar-SY-u-nu-latn")}
-              </time>
+              <ReviewText review={review} />
               <ReportForm
                 url={`/api/review-report/${review.id}`}
                 reasons={reviewReportReasonLabels}
@@ -120,9 +155,19 @@ export function ReviewSection({ subjectId, subjectType, reviews, average, count,
             </li>
           ))}
         </ul>
+      ) : !reviews ? (
+        <p className="notice" role="status">تعذّر تحميل التقييمات الآن. حدّث الصفحة بعد قليل.</p>
+      ) : page > 1 || own.review ? (
+        <p className="notice">لا توجد تقييمات أخرى{page > 1 ? " هنا" : " بعد"}.</p>
       ) : (
         <p className="notice">لا توجد تقييمات بعد.</p>
       )}
+      {page > 1 || reviews?.hasMore ? (
+        <nav className="pagination" aria-label="صفحات التقييمات">
+          {page > 1 ? <Link className="button secondary" href={pageHref(page - 1)} prefetch={false}>→ تقييمات أحدث</Link> : null}
+          {reviews?.hasMore ? <Link className="button secondary" href={pageHref(page + 1)} prefetch={false}>تقييمات أقدم ←</Link> : null}
+        </nav>
+      ) : null}
     </section>
   );
 }
