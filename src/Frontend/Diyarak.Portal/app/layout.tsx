@@ -9,6 +9,7 @@ import { CompareBar } from "@/components/CompareListings";
 import { BackToTop } from "@/components/BackToTop";
 import { IncompletePage } from "@/components/IncompletePage";
 import { NavigationGuard } from "@/components/NavigationGuard";
+import { PostDeadline } from "@/components/PostDeadline";
 import { TranslationGuard } from "@/components/TranslationGuard";
 import { KeepFocus } from "@/components/KeepFocus";
 import { MobileNav } from "@/components/MobileNav";
@@ -90,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <NavigationGuard />
+        <PostDeadline />
         <TranslationGuard />
         <ServiceWorkerRegistration />
         <KeepFocus />

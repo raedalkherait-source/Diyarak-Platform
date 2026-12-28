@@ -84,6 +84,28 @@ test("a listing is saved once when the answer is lost, the page is reloaded and 
   await expect(page.locator("[name=headline]")).toHaveValue("");
 });
 
+test("a listing that nobody answers can be sent again", async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "طلب بقي معلقاً");
+  // The first one stands still: it neither arrives nor fails.
+  let sent = 0;
+  await page.route("**/my/new", (route) => {
+    if (route.request().method() !== "POST" || ++sent > 1) return route.fallback();
+  });
+  await save(page);
+  await expect(page.getByRole("button", { name: "جارٍ الحفظ…" })).toBeDisabled();
+  await expect.poll(() => sent).toBe(1);
+  await page.clock.fastForward(91_000);
+  await expect(alertOf(page)).toContainText("طال الانتظار ولم يصل الرد");
+  await expect(page.locator("[name=headline]")).toHaveValue("طلب بقي معلقاً");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.goto("/my");
+  await expect(page.locator(".my-item h2")).toHaveText(["طلب بقي معلقاً"]);
+});
+
 test("the next listing does not replace one that was saved without an answer", async ({ page }) => {
   await signIn(page);
   await openNewListing(page);

@@ -2,6 +2,8 @@ import { useActionState } from "react";
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 
 const connectionLost = "انقطع الاتصال قبل أن يصل الرد. تحقق من الاتصال وحاول مجدداً.";
+/** The request was given up (ADR-0248). It can have arrived all the same. */
+const noAnswer = "طال الانتظار ولم يصل الرد، وقد يكون ما أرسلته قد وصل. تحقق من الاتصال وحاول مجدداً.";
 const siteUpdated = "حدّثنا الموقع بعد أن فتحت هذه الصفحة. انسخ ما كتبته، ثم حدّث الصفحة.";
 
 /**
@@ -17,7 +19,7 @@ export async function answerOrFailure<State>(
   } catch (error) {
     // Redirects are errors too, which Next.js has to see.
     unstable_rethrow(error);
-    return failed(unstable_isUnrecognizedActionError(error) ? siteUpdated : connectionLost);
+    return failed(unstable_isUnrecognizedActionError(error) ? siteUpdated : error instanceof Error && error.name === "AbortError" ? noAnswer : connectionLost);
   }
 }
 
