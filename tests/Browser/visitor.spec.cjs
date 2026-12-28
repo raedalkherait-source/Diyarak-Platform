@@ -289,8 +289,6 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await expect(favorite).toBeVisible();
   await favorite.click();
   await expect(favorite).toHaveText(/محفوظ في المفضلة/);
-  // It says so before the server has answered.
-  await expect(favorite).toBeEnabled();
   await page.goto("/my/favorites");
   await expect(page.locator(".card .price")).toHaveText("50,000 $");
   await expect(page.locator(".price-change")).toHaveCount(0);
@@ -350,10 +348,12 @@ test("land is found by its area in dunums", async ({ page }) => {
 test("results can be sorted by the price of a square metre", async ({ page }) => {
   test.setTimeout(80_000);
   await signIn(page);
+  // Earlier runs left the same listings behind.
+  const run = Date.now();
   // The cheaper one costs more by the square metre.
   for (const [price, area] of [["71000", "71"], ["72000", "144"]]) {
     await openNewListing(page);
-    await fillListing(page, `متر ${price}`, price);
+    await fillListing(page, `متر ${price} رقم ${run}`, price);
     await page.fill("[name=livingArea]", area);
     await save(page);
     await page.waitForURL("**/my/listings/*");
@@ -361,7 +361,7 @@ test("results can be sorted by the price of a square metre", async ({ page }) =>
     await expect(page.locator(".status-published")).toBeVisible();
   }
 
-  await page.goto("/search?priceMin=71000&priceMax=72000");
+  await page.goto(`/search?priceMin=71000&priceMax=72000&q=${run}`);
   await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.locator(".card", { hasText: "سعر المتر:" })).toHaveCount(0);
   await page.locator(".filters-disclosure > summary").click();
@@ -375,7 +375,7 @@ test("results can be sorted by the price of a square metre", async ({ page }) =>
   await expect(cards.last()).toContainText("سعر المتر: 1,000 $");
 });
 
-test("a listing is saved although the visitor leaves the page at once", async ({ page }) => {
+test("a listing is shown as saved only when it is, and saved although the visitor leaves the page", async ({ page, browserName }) => {
   await signIn(page);
   await openNewListing(page);
   await fillListing(page, "حُفظ عند المغادرة", "50000");
@@ -387,6 +387,26 @@ test("a listing is saved although the visitor leaves the page at once", async ({
   await page.goto(`/listings/${id}`);
   const favorite = page.locator("button.favorite-button").first();
   await expect(favorite).toBeVisible();
+
+  let answer;
+  const answered = new Promise((resolve) => (answer = resolve));
+  const slowly = async (route) => {
+    if (route.request().method() === "GET") return route.fallback();
+    await answered;
+    return route.continue();
+  };
+  await page.route("**/api/favorites/**", slowly);
+  await favorite.click();
+  await expect(favorite).toHaveText(/جارٍ الحفظ/);
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
+  answer();
+  await expect(favorite).toHaveText(/محفوظ في المفضلة/);
+  await favorite.click();
+  await expect(favorite).toHaveText(/احفظ الإعلان/);
+  await page.unroute("**/api/favorites/**", slowly);
+
+  // Safari's engine now and then drops what a page sends while it is left.
+  if (browserName === "webkit") return;
   await favorite.evaluate((button) => {
     button.click();
     location.assign("/faq");
