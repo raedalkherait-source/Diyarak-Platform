@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add search filters that fit the kind of property, and leave out those that no land can match (ADR-0233)
 - Add forms that ask only what fits land and garages (ADR-0231)
 - Fix choices in forms being missed on slow lines, and favourites lost when leaving the page at once (ADR-0232)
 - Add an order of the search results by the price of a square metre (ADR-0230)
