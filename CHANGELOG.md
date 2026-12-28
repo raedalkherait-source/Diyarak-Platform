@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add browser tests with the setting recommended for the launch, and of the rest of the moderators' panel (ADR-0259)
 - Add changed prices and ended listings to the bell, and fix negotiable prices that were called changed (ADR-0258)
 - Fix the bell on the account page: it tells of reviews, answers and new listings of saved searches (ADR-0257)
 - Add public answers of agencies and contractors to their reviews (ADR-0256)
