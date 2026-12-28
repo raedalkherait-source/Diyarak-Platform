@@ -46,6 +46,15 @@ export const commercialSubtypeLabels: Record<string, string> = {
   CommercialPlot: "أرض تجارية",
 };
 
+/** For a search, which looks for more than one. */
+export const commercialSubtypePluralLabels: Record<string, string> = {
+  OfficeOrPractice: "مكاتب وعيادات",
+  RestaurantOrHotel: "مطاعم وفنادق",
+  HallOrProduction: "مستودعات وصالات إنتاج",
+  Retail: "محلات تجارية",
+  CommercialPlot: "أراضٍ تجارية",
+};
+
 export const transactionIntentLabels: Record<string, string> = {
   Sell: "للبيع",
   Rent: "للإيجار",

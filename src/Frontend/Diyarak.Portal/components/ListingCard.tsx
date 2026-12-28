@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ConvertedPrice } from "@/components/ExchangeRate";
 import { formatArea, formatFloor, formatLocation, formatPrice, photoSrc } from "@/lib/format";
-import { categoryLabels, label, transactionIntentLabels } from "@/lib/labels";
+import { categoryLabels, commercialSubtypeLabels, label, transactionIntentLabels } from "@/lib/labels";
 import { cardPhotoSizes } from "@/lib/photoPreview";
 import type { PublicListing } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export function ListingCard({ listing, priority = false, sizes = cardPhotoSizes 
   const cover = listing.photos[0];
   const property = listing.property;
   const facts = [
-    label(categoryLabels, property.category),
+    label(commercialSubtypeLabels, property.commercialSubtype) || label(categoryLabels, property.category),
     formatArea(property.livingArea),
     property.bedroomCount !== null ? `${property.bedroomCount} غرف نوم` : "",
     formatFloor(property.floorNumber, null),
