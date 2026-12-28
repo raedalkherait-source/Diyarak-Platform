@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add forms that ask only what fits land and garages (ADR-0231)
+- Fix choices in forms being missed on slow lines, and favourites lost when leaving the page at once (ADR-0232)
 - Add an order of the search results by the price of a square metre (ADR-0230)
 - Add dunums as a unit of area to the search filters (ADR-0229)
 - Add dunums as a unit of area to the listing forms and import files, and keep the unit when a property is edited (ADR-0228)
