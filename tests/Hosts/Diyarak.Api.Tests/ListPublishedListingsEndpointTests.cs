@@ -137,7 +137,7 @@ public sealed class ListPublishedListingsEndpointTests
         HttpResponseMessage response = await client.GetAsync(
             "/api/market/public/listings?governorate=Damascus&governorate=RifDimashq" +
             "&district=Mezzeh&legalTitleType=GreenTitleDeed&finishingLevel=Deluxe" +
-            "&finishingLevel=SuperDeluxe&floorMin=-1&floorMax=4");
+            "&finishingLevel=SuperDeluxe&floorMin=-1&floorMax=4&availableBy=2026-07-15");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -158,6 +158,7 @@ public sealed class ListPublishedListingsEndpointTests
             [FinishingLevel.Deluxe, FinishingLevel.SuperDeluxe],
             property.FinishingLevels!);
         Assert.Equal(new PublishedIntegerRange(-1, 4), property.FloorNumber);
+        Assert.Equal(new DateOnly(2026, 7, 15), criteria.AvailableBy);
     }
 
     [Theory]
@@ -169,6 +170,9 @@ public sealed class ListPublishedListingsEndpointTests
     [InlineData("legalTitleType=Freehold")]
     [InlineData("floorMin=5&floorMax=2")]
     [InlineData("floorMin=abc")]
+    [InlineData("availableBy=2026-02-30")]
+    [InlineData("availableBy=15/07/2026")]
+    [InlineData("availableBy=2026-07-15&availableBy=2026-07-16")]
     public async Task Public_collection_rejects_invalid_syrian_market_filters(string queryString)
     {
         using var factory = new TestApiFactory(

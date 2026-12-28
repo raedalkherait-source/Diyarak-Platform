@@ -503,6 +503,37 @@ public sealed class PostgreSqlPublishedListingQueryTests
         Assert.Equal(expected, found.Order());
     }
 
+    [Theory]
+    [InlineData("2026-06-01", new[] { 0, 1, 2 })]
+    [InlineData("2026-07-14", new[] { 0, 1, 2 })]
+    [InlineData("2026-07-15", new[] { 0, 1, 2, 3 })]
+    [InlineData("2020-01-01", new[] { 0, 1, 2 })]
+    public async Task Available_by_finds_what_is_free_by_that_day_or_today_when_it_has_passed(string day, int[] expected)
+    {
+        await using PlatformDbContext context = CreateContext();
+        // Already the first of June in Damascus.
+        var now = new DateTimeOffset(2026, 5, 31, 21, 30, 0, TimeSpan.Zero);
+        DateOnly?[] dates = [null, new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 1), new DateOnly(2026, 7, 15)];
+        MarketListingRecord[] records =
+        [
+            .. dates.Select(date =>
+            {
+                MarketListingRecord record = MarketListingRecordMapper.FromDomain(CreateListing(Guid.NewGuid(), published: true));
+                record.AvailableFromDate = date;
+                return record;
+            }),
+        ];
+        AddListingsWithDefaultProperties(context, records);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var criteria = new PublishedListingSearchCriteria { AvailableBy = DateOnly.Parse(day, System.Globalization.CultureInfo.InvariantCulture) };
+        IReadOnlyList<PublishedListingProjection> found =
+            await new PostgreSqlPublishedListingQuery(context, new FixedTimeProvider(now)).ListPageAsync(skip: 0, take: 10, criteria: criteria);
+
+        Assert.Equal(expected, found.Select(item => Array.FindIndex(records, record => record.Id == item.Listing.Id)).Order());
+    }
+
     [Fact]
     public void BuildQuery_district_filter_can_use_the_index_on_place_words()
     {

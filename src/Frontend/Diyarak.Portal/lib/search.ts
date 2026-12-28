@@ -1,3 +1,4 @@
+import { isAvailabilityDate } from "./availability";
 import { areaUnitNames } from "./labels";
 import { hasFeature, hasField } from "./propertyKinds";
 import { typedNumber } from "./typedNumber";
@@ -23,6 +24,7 @@ export const forwardedSearchKeys = [
   "floorMin",
   "floorMax",
   "parkingSpaceCountMin",
+  "availableBy",
   "legalTitleType",
   "finishingLevel",
   "propertyFeature",
@@ -90,6 +92,7 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
       if (value === null) continue;
       if (key === "bbox" && !parseBbox(value)) continue;
       if ((key === "floorMin" || key === "floorMax") && !searchFloors.map(String).includes(value)) continue;
+      if (key === "availableBy" && !isAvailabilityDate(value, new Date())) continue;
       if (key === "sort" && !Object.hasOwn(sortOptions, value)) continue;
       query.append(key, value);
     }

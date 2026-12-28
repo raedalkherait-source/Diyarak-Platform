@@ -526,3 +526,28 @@ test("a flat is found by its floor and its parking space", async ({ page }) => {
   await page.goto(`/search?q=${run}&floorMin=-1&floorMax=0`);
   await expect(page.getByRole("link", { name: /^بلا «الطابق: من القبو 1 إلى الطابق الأرضي»/ })).toBeVisible();
 });
+
+test("a home is found when it is free by the day that it is needed", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  const run = Date.now();
+  const headline = `فارغة في آذار رقم ${run}`;
+  await fillListing(page, headline, "50000");
+  const year = new Date().getUTCFullYear() + 1;
+  await page.fill("[name=availableFromDate]", `${year}-03-15`);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto(`/search?q=${run}`);
+  await page.locator(".filters-disclosure > summary").click();
+  await page.locator("form.filters [name=availableBy]").fill(`${year}-03-15`);
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**availableBy=**");
+  await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
+
+  await page.goto(`/search?q=${run}&availableBy=${year}-03-14`);
+  await page.getByRole("link", { name: /^بلا «جاهز للاستلام بتاريخ: / }).click();
+  await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
+});

@@ -24,6 +24,12 @@ public sealed record PublishedListingSearchCriteria(
     /// </summary>
     public PublishedMapArea? MapArea { get; init; }
 
+    /// <summary>
+    /// Only Listings that are free on this day or before it (ADR-0237). Listings that name no day count as free, and a
+    /// day that has passed means today.
+    /// </summary>
+    public DateOnly? AvailableBy { get; init; }
+
     /// <summary>The order of the results (ADR-0211).</summary>
     public PublishedListingOrder Order { get; init; }
 
