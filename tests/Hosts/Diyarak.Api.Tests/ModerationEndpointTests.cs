@@ -4,6 +4,7 @@ using System.Text.Json;
 using Diyarak.Market.Application;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.PriceReports;
 using Diyarak.Market.Application.SupportMessages;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
@@ -454,6 +455,25 @@ public sealed class ModerationEndpointTests
         Assert.False(entry.TryGetProperty("moderatorUserId", out _));
     }
 
+    [Fact]
+    public async Task Unusual_prices_are_for_moderators_only()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        factory.UnusualPrices.Items.Add(new UnusualPrice(
+            Guid.NewGuid(), "شقة", TransactionIntent.Rent, ListingPrice.Known(new Money(1_200m, Currency.Create("USD")), RentPeriod.Year),
+            DateTimeOffset.UnixEpoch, 1m, 8.5m, 4, Diyarak.Market.Property.SyrianGovernorate.Damascus, "المزة"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/unusual-prices")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/unusual-prices")).StatusCode);
+
+        using JsonDocument answer = JsonDocument.Parse(await factory.ClientFor(ModeratorId).GetStringAsync("/api/moderation/unusual-prices"));
+        JsonElement item = Assert.Single(answer.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(1_200m, item.GetProperty("price").GetProperty("amount").GetDecimal());
+        Assert.Equal("Year", item.GetProperty("price").GetProperty("rentPeriod").GetString());
+        Assert.Equal((1m, 8.5m), (item.GetProperty("pricePerSquareMeter").GetDecimal(), item.GetProperty("medianPricePerSquareMeter").GetDecimal()));
+        Assert.Equal(("Damascus", "المزة"), (item.GetProperty("governorate").GetString(), item.GetProperty("district").GetString()));
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("201")]
@@ -523,6 +543,7 @@ public sealed class ModerationEndpointTests
         private readonly InMemoryListings _listings = new();
         public InMemoryChanges Changes { get; } = new();
         public InMemoryMessages Messages { get; } = new();
+        public InMemoryUnusualPrices UnusualPrices { get; } = new();
         private readonly InMemoryReports _reports = new();
         private readonly InMemoryPhotos _photos = new();
 
@@ -598,6 +619,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IListingChangeStore>(Changes);
             services.RemoveAll<ISupportMessageStore>();
             services.AddSingleton<ISupportMessageStore>(Messages);
+            services.RemoveAll<IUnusualPriceQuery>();
+            services.AddSingleton<IUnusualPriceQuery>(UnusualPrices);
             services.RemoveAll<IListingReportRepository>();
             services.AddSingleton<IListingReportRepository>(_reports);
             services.RemoveAll<IListingModerationQuery>();
@@ -680,6 +703,14 @@ public sealed class ModerationEndpointTests
 
         public Task<IReadOnlyList<MarketListing>> ListByStatusAsync(ListingStatus status, int skip, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MarketListing>>([.. Items.Values.Where(item => item.Status == status).Skip(skip).Take(take)]);
+    }
+
+    private sealed class InMemoryUnusualPrices : IUnusualPriceQuery
+    {
+        public List<UnusualPrice> Items { get; } = [];
+
+        public Task<IReadOnlyList<UnusualPrice>> ListAsync(DateTimeOffset since, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UnusualPrice>>(Items);
     }
 
     private sealed class InMemoryMessages : ISupportMessageStore

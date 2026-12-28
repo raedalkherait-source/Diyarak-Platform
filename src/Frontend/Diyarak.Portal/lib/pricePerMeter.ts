@@ -41,24 +41,28 @@ const farOff = 4;
 const likelyOldPounds = 25;
 
 /**
- * How the price of a square metre compares with the median nearby, for its owner (ADR-0246); null when it cannot be
- * compared. A rent by the day cannot: a night costs more than the thirtieth part of a month.
+ * How the price of a square metre compares with the median nearby, for its owner (ADR-0246) or a moderator (ADR-0247);
+ * null when it cannot be compared. A rent by the day cannot: a night costs more than the thirtieth part of a month.
  */
 export function comparedWithMedian(
-  price: ListingPrice, area: PublicListingArea | null, entries: PriceReportEntry[], listing: Omit<ComparedListing, "currency">, placeName: string,
+  price: ListingPrice, area: PublicListingArea | null, entries: PriceReportEntry[], listing: Omit<ComparedListing, "currency">, placeName: string, forModerator = false,
 ): { text: string; farOff: boolean } | null {
   const amount = price.rentPeriod === "Day" ? null : pricePerMeter(price, area);
   const median = comparableEntry(entries, { ...listing, currency: price.currency })?.medianPricePerSquareMeter;
   if (amount === null || !median) return null;
 
+  const here = forModerator ? "في الإعلان" : "في إعلانك";
   const ratio = (price.rentPeriod === "Year" ? amount / 12 : amount) / median;
   if (ratio >= farOff || ratio <= 1 / farOff) {
-    const oldPounds = price.currency === "SYP" && ratio >= likelyOldPounds ? " هل كتبت السعر بالليرة القديمة؟ إن كان كذلك فاحذف منه صفرين." : "";
-    return { text: `سعر المتر في إعلانك ${ratio > 1 ? "أعلى" : "أقل"} بكثير من الوسيط في ${placeName}. تحقق من السعر والعملة والمساحة.${oldPounds}`, farOff: true };
+    const oldPounds = price.currency === "SYP" && ratio >= likelyOldPounds;
+    const advice = forModerator
+      ? oldPounds ? "قد يكون السعر بالليرة القديمة." : ratio > 1 ? "قد يكون في السعر أو المساحة خطأ." : "قد يكون في السعر أو المساحة خطأ، أو لا يكون العرض حقيقياً."
+      : `تحقق من السعر والعملة والمساحة.${oldPounds ? " هل كتبت السعر بالليرة القديمة؟ إن كان كذلك فاحذف منه صفرين." : ""}`;
+    return { text: `سعر المتر ${here} ${ratio > 1 ? "أعلى" : "أقل"} بكثير من الوسيط في ${placeName}. ${advice}`, farOff: true };
   }
   const percent = Math.round(Math.abs(ratio - 1) * 100);
   return {
-    text: percent < 5 ? `سعر المتر في إعلانك قريب من الوسيط في ${placeName}.` : `سعر المتر في إعلانك ${ratio > 1 ? "أعلى" : "أقل"} من الوسيط في ${placeName} بنحو ${percent}%.`,
+    text: percent < 5 ? `سعر المتر ${here} قريب من الوسيط في ${placeName}.` : `سعر المتر ${here} ${ratio > 1 ? "أعلى" : "أقل"} من الوسيط في ${placeName} بنحو ${percent}%.`,
     farOff: false,
   };
 }
@@ -70,7 +74,14 @@ export function comparedWithMedian(
 export function medianPerMeterText(entries: PriceReportEntry[], listing: ComparedListing): string {
   const entry = comparableEntry(entries, listing);
   if (!entry?.medianPricePerSquareMeter) return "";
-  const amount = formatRent(rounded(entry.medianPricePerSquareMeter), entry.currency, listing.transactionIntent === "Sell" ? null : "Month");
-  const count = entry.areaListingCount;
-  return `${amount} (من ${formatNumber(count)} ${count % 100 >= 3 && count % 100 <= 10 ? "إعلانات" : "إعلاناً"})`;
+  return `${meterAmountText(entry.medianPricePerSquareMeter, entry.currency, listing.transactionIntent)} (من ${listingCountText(entry.areaListingCount)})`;
+}
+
+/** A price of a square metre as the reports have it: rents by the month. */
+export function meterAmountText(amount: number, currency: string | null, transactionIntent: string): string {
+  return formatRent(rounded(amount), currency, transactionIntent === "Sell" ? null : "Month");
+}
+
+export function listingCountText(count: number): string {
+  return `${formatNumber(count)} ${count % 100 >= 3 && count % 100 <= 10 ? "إعلانات" : "إعلاناً"}`;
 }

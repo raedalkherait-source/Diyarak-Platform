@@ -151,7 +151,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
-    private IQueryable<ListingWithProperty> BaseQuery()
+    internal IQueryable<ListingWithProperty> BaseQuery()
     {
         return context.MarketListings
             .AsNoTracking()
@@ -207,7 +207,7 @@ internal sealed class PostgreSqlAreaPriceReportQuery(PlatformDbContext context)
         public decimal? SquareMeters { get; init; }
     }
 
-    private sealed class ListingWithProperty
+    internal sealed class ListingWithProperty
     {
         public MarketListingRecord Listing { get; init; } = null!;
         public MarketPropertyRecord Property { get; init; } = null!;

@@ -178,6 +178,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlAreaPriceReportQuery>();
 
         services.AddScoped<
+            IUnusualPriceQuery,
+            PostgreSqlUnusualPriceQuery>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Contractors.IContractorRepository,
             PostgreSqlContractorRepository>();
 

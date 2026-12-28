@@ -273,7 +273,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       <OwnerPhotos id={id} items={photos.ok ? items : null} editable={editable} notice={notice} />
 
       {/* Before publishing, when a mistyped price can still be corrected unseen. */}
-      {property?.ok ? <PriceNearby listing={value} property={property.value} /> : null}
+      {property?.ok ? <PriceNearby price={value.price} transactionIntent={value.context?.transactionIntent} property={property.value} /> : null}
 
       {value.status === "Draft" ? (
         <section className="panel">

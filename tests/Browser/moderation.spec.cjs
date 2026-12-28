@@ -166,3 +166,40 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await moderator.context().close();
   await visitor.context().close();
 });
+
+test("moderators find a price that is far too low, until it is corrected", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const run = Date.now();
+  // No other test has listings in this governorate.
+  for (const price of ["50000", "60000", "70000", "3000"]) {
+    await openNewListing(page);
+    await fillListing(page, `شقة بسعر ${price} رقم ${run}`, price);
+    await page.selectOption("[name=governorate]", "AsSuwayda");
+    await page.fill("[name=city]", "السويداء");
+    await page.fill("[name=livingArea]", "100");
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+  }
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.SEVENTH_MODERATOR_PHONE, "/admin");
+  await moderator.getByRole("link", { name: "أسعار غير معتادة" }).click();
+  await moderator.waitForURL("**/admin/prices");
+  const found = moderator.locator("li.moderation-item", { hasText: `رقم ${run}` });
+  await expect(found).toHaveCount(1);
+  await expect(found).toContainText("أقل بكثير من المعتاد: سعر المتر 30 $، والوسيط في السويداء");
+  await found.getByRole("link").click();
+  await expect(moderator.locator("h1")).toHaveText(`شقة بسعر 3000 رقم ${run}`);
+
+  await ready(page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") }));
+  await page.fill("[name=priceAmount]", "60000");
+  await page.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await page.waitForURL("**notice=updated**");
+  await moderator.goto("/admin/prices");
+  await expect(moderator.getByRole("heading", { name: "أسعار غير معتادة" })).toBeVisible();
+  await expect(found).toHaveCount(0);
+  await moderator.context().close();
+});

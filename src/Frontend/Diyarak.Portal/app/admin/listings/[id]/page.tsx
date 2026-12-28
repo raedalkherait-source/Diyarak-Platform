@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { moderate } from "../../actions";
 import { isListingId } from "@/lib/contact";
+import { PriceNearby } from "@/components/PriceNearby";
 import { formatPrice, negotiableText } from "@/lib/format";
 import { featureLabels, label } from "@/lib/labels";
 import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
@@ -147,6 +148,8 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
           </ul>
         ) : null}
       </section>
+
+      {property ? <PriceNearby price={listing.price} transactionIntent={listing.transactionIntent} property={property} forModerator /> : null}
 
       <section className="panel">
         <h2>البلاغات المفتوحة ({openReports.length})</h2>
