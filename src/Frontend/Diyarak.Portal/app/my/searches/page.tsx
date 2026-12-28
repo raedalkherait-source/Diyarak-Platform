@@ -18,6 +18,8 @@ interface SavedSearch {
   newListingCount: number;
   newListingCountCapped: boolean;
   alertsEnabled: boolean;
+  /** Whether the server sends messages at all; each one costs money (ADR-0253). */
+  alertsAvailable: boolean;
 }
 
 const notices: Record<string, string> = {
@@ -50,7 +52,9 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
         </div>
       ) : (
         <>
-        <p className="notice">يمكنك تفعيل تنبيه برسالة SMS لكل بحث: رسالة واحدة يومياً على الأكثر تخبرك بعدد الإعلانات الجديدة.</p>
+        {items.some((search) => search.alertsAvailable) ? (
+          <p className="notice">يمكنك تفعيل تنبيه برسالة SMS لكل بحث: رسالة واحدة يومياً على الأكثر تخبرك بعدد الإعلانات الجديدة.</p>
+        ) : null}
         <ul className="saved-searches" role="list">
           {items.map((search) => {
             const href = savedSearchHref(search.query);
@@ -73,11 +77,13 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
                   <ActionForm action={openSavedSearch.bind(null, search.searchId, href)}>
                     <button className="button" type="submit">عرض النتائج</button>
                   </ActionForm>
-                  <ActionForm action={setSavedSearchAlerts.bind(null, search.searchId, !search.alertsEnabled)}>
-                    <button className="button secondary" type="submit" aria-pressed={search.alertsEnabled}>
-                      {search.alertsEnabled ? "🔔 التنبيه مفعّل — إيقاف" : "🔕 تفعيل تنبيه SMS"}
-                    </button>
-                  </ActionForm>
+                  {search.alertsAvailable ? (
+                    <ActionForm action={setSavedSearchAlerts.bind(null, search.searchId, !search.alertsEnabled)}>
+                      <button className="button secondary" type="submit" aria-pressed={search.alertsEnabled}>
+                        {search.alertsEnabled ? "🔔 التنبيه مفعّل — إيقاف" : "🔕 تفعيل تنبيه SMS"}
+                      </button>
+                    </ActionForm>
+                  ) : null}
                   <ActionForm action={deleteSavedSearch.bind(null, search.searchId)}>
                     <button className="button secondary danger" type="submit" aria-label={`حذف ${search.name}`}>حذف</button>
                   </ActionForm>

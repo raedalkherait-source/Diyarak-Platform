@@ -68,6 +68,8 @@ module.exports = defineConfig({
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",
+        SavedSearchAlerts__Enabled: "true",
+        SavedSearchAlerts__PortalUrl: portal,
         Moderation__ReviewBeforePublication: "Off",
         Media__FileSystem__RootPath: join(__dirname, "test-results", "media"),
         // All tests come from one address.

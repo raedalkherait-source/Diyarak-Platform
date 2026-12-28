@@ -92,6 +92,11 @@ public static class SavedSearchErrors
         Error.Conflict(
             "market.saved_search.duplicate",
             "This search is already saved.");
+
+    public static Error AlertsUnavailable { get; } =
+        Error.Conflict(
+            "market.saved_search.alerts_unavailable",
+            "This server does not send alerts for saved searches.");
 }
 
 public sealed class CreateSavedSearchUseCase(
