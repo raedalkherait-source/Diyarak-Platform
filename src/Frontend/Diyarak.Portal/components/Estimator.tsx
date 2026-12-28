@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import type { PriceReportEntry } from "@/lib/api";
 import { estimate, estimatorCategories, parseArea, type Estimate } from "@/lib/estimator";
 import { formatAmount, formatNumber } from "@/lib/format";
 import { categoryLabels, governorateLabels } from "@/lib/labels";
+import { useChoice } from "@/lib/useChoice";
 
 function EstimateResult({ title, result }: { title: string; result: Estimate | null }) {
   return (
@@ -35,9 +35,9 @@ function EstimateResult({ title, result }: { title: string; result: Estimate | n
 
 /** The estimator form; `entries` is the governorate price report loaded by the page. */
 export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
-  const [governorate, setGovernorate] = useState("Damascus");
-  const [category, setCategory] = useState<string>("Apartment");
-  const [areaText, setAreaText] = useState("100");
+  const { chosen: governorate, field: governorateField } = useChoice("Damascus");
+  const { chosen: category, field: categoryField } = useChoice("Apartment");
+  const { chosen: areaText, field: areaField } = useChoice("100");
   const area = parseArea(areaText);
 
   return (
@@ -45,13 +45,13 @@ export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
       <div className="calculator-inputs">
         <label className="field">
           المحافظة
-          <select value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
+          <select defaultValue="Damascus" {...governorateField}>
             {Object.entries(governorateLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>
         <label className="field">
           نوع العقار
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select defaultValue="Apartment" {...categoryField}>
             {estimatorCategories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}
           </select>
         </label>
@@ -62,10 +62,10 @@ export function Estimator({ entries }: { entries: PriceReportEntry[] }) {
             inputMode="decimal"
             dir="ltr"
             maxLength={9}
-            value={areaText}
+            defaultValue="100"
             aria-invalid={area === null}
             aria-describedby="estimator-area-error"
-            onChange={(e) => setAreaText(e.target.value)}
+            {...areaField}
           />
         </label>
         {area === null ? (

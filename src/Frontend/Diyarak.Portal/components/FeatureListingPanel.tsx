@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { formatAmount, formatDays } from "@/lib/format";
 import { useFormPost } from "@/lib/formClient";
 import { useShownAnswer } from "@/lib/formErrors";
 import { listingFormUrl, paymentFailed, type PaymentFormState } from "@/lib/listingFormStates";
 import { label, paymentMethodLabels } from "@/lib/labels";
+import { useChoice } from "@/lib/useChoice";
 
 export interface PaymentCatalog {
   products: { product: string; days: number; amount: number; currency: string }[];
@@ -84,7 +84,8 @@ export function FeatureListingPanel({
 }) {
   const { state, pending, onSubmit } = useFormPost<PaymentFormState>(listingFormUrl(listingId, "payment"), paymentFailed);
   const form = useShownAnswer(state);
-  const [method, setMethod] = useState(catalog.methods[0]?.method ?? "");
+  const first = catalog.methods[0]?.method ?? "";
+  const { chosen: method, field: methodField } = useChoice(first);
   const instructions = catalog.methods.find((item) => item.method === method)?.instructions;
 
   return (
@@ -120,7 +121,7 @@ export function FeatureListingPanel({
               </div>
               <label className="field">
                 طريقة الدفع
-                <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
+                <select name="method" defaultValue={first} {...methodField}>
                   {catalog.methods.map((item) => (
                     <option key={item.method} value={item.method}>{label(paymentMethodLabels, item.method)}</option>
                   ))}

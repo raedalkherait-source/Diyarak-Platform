@@ -17,6 +17,7 @@ import { newPoundHint } from "@/lib/format";
 import { useFormAction } from "@/lib/formAction";
 import { isRent, readValues } from "@/lib/listingForm";
 import { forgetUnsent, keepUnsent, mayBeSaved, readUnsent, unsentWasAnswered, type UnsentListing } from "@/lib/unsentListing";
+import { useChoice } from "@/lib/useChoice";
 
 /** The ids of what this form will save, the same however often it is sent (ADR-0140). */
 const newListingIds = () => ({ propertyId: newId(), listingId: newId() });
@@ -93,9 +94,9 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
   const given = state.values ?? unsent?.values;
   const values = given ?? {};
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
-  const [category, setCategory] = useState(value("category"));
-  const [priceMode, setPriceMode] = useState(value("priceMode") || "known");
-  const [intent, setIntent] = useState(value("transactionIntent"));
+  const { chosen: category, field: categoryField } = useChoice(value("category"));
+  const { chosen: priceMode, field: priceModeField } = useChoice(value("priceMode") || "known");
+  const { chosen: intent, field: intentField } = useChoice(value("transactionIntent"));
   const selectedFeatures = Array.isArray(values.features) ? values.features : [];
 
   const error = (name: string) =>
@@ -110,7 +111,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
         <div className="form-grid">
           <label className="field">
             نوع العرض *
-            <select name="transactionIntent" defaultValue={value("transactionIntent")} onChange={(e) => setIntent(e.target.value)} required>
+            <select name="transactionIntent" defaultValue={value("transactionIntent")} {...intentField} required>
               <Options labels={transactionIntentLabels} placeholder="اختر" />
             </select>
             {error("transactionIntent")}
@@ -137,7 +138,7 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
         error={error}
         selectedFeatures={selectedFeatures}
         category={category}
-        onCategoryChange={setCategory}
+        categoryField={categoryField}
         mapConfig={mapConfig}
       />
 
@@ -145,11 +146,11 @@ function NewListingForm({ mapConfig, owner, unsent }: { mapConfig: MapConfig; ow
         <legend>السعر</legend>
         <div className="intent-tabs" role="radiogroup" aria-label="طريقة عرض السعر">
           <label>
-            <input type="radio" name="priceMode" value="known" checked={priceMode === "known"} onChange={() => setPriceMode("known")} />
+            <input type="radio" name="priceMode" value="known" defaultChecked={(value("priceMode") || "known") === "known"} {...priceModeField} />
             <span>سعر محدد</span>
           </label>
           <label>
-            <input type="radio" name="priceMode" value="onRequest" checked={priceMode === "onRequest"} onChange={() => setPriceMode("onRequest")} />
+            <input type="radio" name="priceMode" value="onRequest" defaultChecked={value("priceMode") === "onRequest"} {...priceModeField} />
             <span>عند الاتصال</span>
           </label>
         </div>

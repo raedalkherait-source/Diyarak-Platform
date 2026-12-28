@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AreaFields } from "@/components/AreaFields";
 import { LocationPicker } from "@/components/LocationPicker";
 import { formatFloor } from "@/lib/format";
@@ -8,6 +8,7 @@ import { highestFloor, lowestFloor } from "@/lib/listingForm";
 import type { MapConfig } from "@/lib/map";
 import { hasFeature, hasField } from "@/lib/propertyKinds";
 import { typedNumber } from "@/lib/typedNumber";
+import { useChoice, type ChoiceField } from "@/lib/useChoice";
 import { Options } from "@/components/Options";
 import {
   categoryLabels,
@@ -28,15 +29,15 @@ interface Props {
   selectedFeatures: string[];
   category: string;
   /** When provided the category is selectable (new listing); otherwise it is shown read-only. */
-  onCategoryChange?: (category: string) => void;
+  categoryField?: ChoiceField;
   mapConfig: MapConfig;
 }
 
 /** Location and property fieldsets shared by the new-listing and property-edit forms. */
-export function PropertyFields({ value, error, selectedFeatures, category, onCategoryChange, mapConfig }: Props) {
-  const [governorate, setGovernorate] = useState(value("governorate"));
+export function PropertyFields({ value, error, selectedFeatures, category, categoryField, mapConfig }: Props) {
+  const { chosen: governorate, field: governorateField } = useChoice(value("governorate"));
   // Hidden and not removed: whoever chose the wrong kind finds what they typed. What is stored for a property stays visible.
-  const isNew = onCategoryChange !== undefined;
+  const isNew = categoryField !== undefined;
   const asks = (name: string) => hasField(category, name) || (!isNew && value(name) !== "");
   const latitude = value("latitude");
   const longitude = value("longitude");
@@ -49,7 +50,7 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
         <div className="form-grid">
           <label className="field">
             المحافظة *
-            <select name="governorate" defaultValue={value("governorate")} onChange={(event) => setGovernorate(event.target.value)} required>
+            <select name="governorate" defaultValue={value("governorate")} {...governorateField} required>
               <Options labels={governorateLabels} placeholder="اختر" />
             </select>
             {error("governorate")}
@@ -71,10 +72,10 @@ export function PropertyFields({ value, error, selectedFeatures, category, onCat
       <fieldset className="panel">
         <legend>العقار</legend>
         <div className="form-grid">
-          {onCategoryChange ? (
+          {categoryField ? (
             <label className="field">
               نوع العقار *
-              <select name="category" value={category} onChange={(event) => onCategoryChange(event.target.value)} required>
+              <select name="category" defaultValue={value("category")} {...categoryField} required>
                 <Options labels={categoryLabels} placeholder="اختر" />
               </select>
               {error("category")}

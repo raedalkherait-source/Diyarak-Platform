@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { AvailableFromField } from "@/components/AvailableFromField";
 import { DescriptionField } from "@/components/DescriptionField";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
@@ -13,6 +12,7 @@ import { listingFormFailed, listingFormUrl, type ListingFormState } from "@/lib/
 import { publishingRoleLabels, transactionIntentLabels } from "@/lib/labels";
 import { isRent, listingEditValues } from "@/lib/listingForm";
 import { useSaveFirst } from "@/lib/saveFirst";
+import { useChoice } from "@/lib/useChoice";
 import type { ManagementListing } from "@/lib/managementApi";
 
 /** Edits offer, headline, price and contact of a listing that is not closed. */
@@ -34,8 +34,8 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
 
   const values = state.values ?? edits.values;
   const value = (name: string) => (typeof values[name] === "string" ? (values[name] as string) : "");
-  const [priceMode, setPriceMode] = useState(value("priceMode"));
-  const [intent, setIntent] = useState(value("transactionIntent"));
+  const { chosen: priceMode, field: priceModeField } = useChoice(value("priceMode"));
+  const { chosen: intent, field: intentField } = useChoice(value("transactionIntent"));
   const error = (name: string) =>
     state.errors?.[name] ? <span className="field-error">{state.errors[name]}</span> : null;
 
@@ -46,7 +46,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
       <div className="form-grid">
         <label className="field">
           نوع العرض
-          <select name="transactionIntent" defaultValue={value("transactionIntent")} onChange={(e) => setIntent(e.target.value)}>
+          <select name="transactionIntent" defaultValue={value("transactionIntent")} {...intentField}>
             <Options labels={transactionIntentLabels} placeholder="اختر" />
           </select>
           {error("transactionIntent")}
@@ -69,11 +69,11 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
 
       <div className="intent-tabs" role="radiogroup" aria-label="طريقة عرض السعر">
         <label>
-          <input type="radio" name="priceMode" value="known" checked={priceMode === "known"} onChange={() => setPriceMode("known")} />
+          <input type="radio" name="priceMode" value="known" defaultChecked={value("priceMode") === "known"} {...priceModeField} />
           <span>سعر محدد</span>
         </label>
         <label>
-          <input type="radio" name="priceMode" value="onRequest" checked={priceMode === "onRequest"} onChange={() => setPriceMode("onRequest")} />
+          <input type="radio" name="priceMode" value="onRequest" defaultChecked={value("priceMode") === "onRequest"} {...priceModeField} />
           <span>عند الاتصال</span>
         </label>
       </div>
