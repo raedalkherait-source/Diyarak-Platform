@@ -48,6 +48,7 @@ const columns: Record<string, TemplateColumn> = {
   currency: { example: "دولار", width: 18, choices: ["دولار", "ليرة سورية جديدة", "يورو"] },
   rentPeriod: { width: 14, choices: Object.values(rentPeriodLabels) },
   isOnRequest: { example: "لا", width: 17, choices: yesOrNo },
+  isNegotiable: { example: "لا", width: 14, choices: yesOrNo },
   allowCalls: { example: "نعم", width: 10, choices: yesOrNo },
   allowWhatsApp: { example: "نعم", width: 10, choices: yesOrNo },
   description: { example: "مثال: البناء حديث، مع مصعد وموقف سيارة، وقريب من المدارس.", width: 60, length: [1, 3000] },
@@ -63,9 +64,9 @@ function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Fewer than 27 columns, so one letter is enough. */
+/** A to Z, then AA and so on. */
 function letter(column: number): string {
-  return String.fromCharCode(65 + column);
+  return (column < 26 ? "" : letter(Math.floor(column / 26) - 1)) + String.fromCharCode(65 + (column % 26));
 }
 
 function cell(column: number, row: number, value: string | number, style?: number): string {

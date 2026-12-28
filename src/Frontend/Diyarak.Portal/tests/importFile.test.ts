@@ -35,28 +35,30 @@ describe("import files", () => {
 
   it("the ready file has one example with a cell for each column but those of commercial properties and rents", () => {
     const sheet = part("xl/worksheets/sheet1.xml");
-    const rows = [...sheet.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map(([, row]) => [...row!.matchAll(/<c r="([A-Z]\d)".*?<(?:t|v)>(.+?)</g)].map(([, at, text]) => [at, text]));
+    const rows = [...sheet.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map(([, row]) => [...row!.matchAll(/<c r="([A-Z]+\d)".*?<(?:t|v)>(.+?)</g)].map(([, at, text]) => [at, text]));
     expect(rows).toHaveLength(2);
     expect(rows[0]!.map(([, text]) => text)).toEqual(Object.values(importColumns).map(({ label }) => label));
-    expect(rows[1]!.map(([at]) => at)).toEqual([..."ABCDEFGHIJKLMNOPQSTUWXYZ"].map((column) => `${column}2`));
+    expect(rows[1]!.map(([at]) => at)).toEqual([..."ABCDEFGHIJKLMNOPQSTUWXYZ", "AA"].map((column) => `${column}2`));
   });
 
   it("the ready file offers the words that the API reads, and room for 200 listings", () => {
     const lists = part("xl/worksheets/sheet2.xml");
     const rules = [...part("xl/worksheets/sheet1.xml").matchAll(/<dataValidation .*?<\/dataValidation>/g)].map(([rule]) => rule);
-    expect(rules).toHaveLength(26);
+    expect(rules).toHaveLength(27);
+    expect(rules.at(-2)).toContain('sqref="Z2:');
+    expect(rules.at(-1)).toContain('sqref="AA2:AA');
     const chosen = rules.flatMap((rule) => {
-      const [, column, last] = /<formula1>Lists!\$([A-Z])\$1:\$\1\$(\d+)</.exec(rule) ?? [];
+      const [, column, last] = /<formula1>Lists!\$([A-Z]+)\$1:\$\1\$(\d+)</.exec(rule) ?? [];
       if (!column) return [];
       const all = [...lists.matchAll(new RegExp(`<c r="${column}(\\d+)".*?<t>(.+?)</t>`, "g"))];
       expect(all.map(([, row]) => row)).toEqual(Array.from({ length: Number(last) }, (_, i) => String(i + 1)));
       return [column, ...all.map(([, , word]) => word!)];
     });
-    expect(chosen.filter((word) => /^[A-Z]$/.test(word)).join("")).toBe("ABCEPQRUVWXY");
+    expect(chosen.filter((word) => /^[A-Z]$/.test(word)).join("")).toBe("ABCEPQRUVWXYZ");
     expect(chosen).toEqual(expect.arrayContaining(allLabels.flatMap(Object.values)));
     for (const word of chosen.filter((word) => word.length > 1)) expect(words).toContain(`"${word}"`);
     for (const rule of rules) {
-      expect(rule).toMatch(/sqref="([A-Z])2:(?:\1)202"/);
+      expect(rule).toMatch(/sqref="([A-Z]+)2:(?:\1)202"/);
       // Excel calls the whole file damaged when a text is longer.
       expect(/ prompt="([^"]+)"/.exec(rule)![1]!.length).toBeLessThanOrEqual(255);
       expect(/ error="([^"]+)"/.exec(rule)![1]!.length).toBeLessThanOrEqual(225);

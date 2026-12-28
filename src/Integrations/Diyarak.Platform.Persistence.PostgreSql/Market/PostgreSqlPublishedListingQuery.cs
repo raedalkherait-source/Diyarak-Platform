@@ -253,6 +253,9 @@ internal sealed class PostgreSqlPublishedListingQuery
             query = query.Where(listing => listing.AvailableFromDate == null || listing.AvailableFromDate <= lastDay);
         }
 
+        if (criteria?.OnlyNegotiable == true)
+            query = query.Where(listing => listing.PriceIsNegotiable);
+
         if (criteria?.PublishedAfter is { } publishedAfter)
         {
             query =

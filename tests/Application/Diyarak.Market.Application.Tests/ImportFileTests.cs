@@ -96,6 +96,15 @@ public sealed class ImportFileTests
     }
 
     [Fact]
+    public void A_negotiable_price_is_read_from_its_column()
+    {
+        IReadOnlyList<BulkImportRow> rows = CsvParser.Parse(
+            Header + ",قابل للتفاوض\nPlot,حلب,أرض للبيع,Owner,Sell,5000,USD,,,نعم\nPlot,حلب,أرض للبيع,Owner,Sell,5000,USD\nPlot,حلب,أرض للبيع,Owner,Sell,5000,USD,,,قليلاً").Value;
+        Assert.Equal([true, false, false], rows.Select(row => row.IsNegotiable));
+        Assert.Equal(new BulkImportProblem(4, "isNegotiable", "قليلاً"), Assert.Single(rows[2].Problems!));
+    }
+
+    [Fact]
     public void Rows_keep_the_number_that_the_spreadsheet_shows()
     {
         // An empty row, a row whose last cells are missing, and a price that is no number.

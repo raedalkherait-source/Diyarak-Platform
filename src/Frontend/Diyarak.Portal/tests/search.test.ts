@@ -49,6 +49,8 @@ describe("toApiQuery", () => {
     const day = `${new Date().getUTCFullYear() + 1}-07-15`;
     expect(toApiQuery({ availableBy: day }).get("availableBy")).toBe(day);
     expect(new URLSearchParams(savedSearchQuery({ availableBy: day })).get("availableBy")).toBe(day);
+    expect(new URLSearchParams(savedSearchQuery({ negotiable: "true" })).get("negotiable")).toBe("true");
+    expect(toApiQuery({ negotiable: "false" }).has("negotiable")).toBe(false);
     for (const wrong of ["0002-07-15", "2026-02-30", "غداً", "9999-01-01"]) expect(toApiQuery({ availableBy: wrong }).has("availableBy")).toBe(false);
   });
 

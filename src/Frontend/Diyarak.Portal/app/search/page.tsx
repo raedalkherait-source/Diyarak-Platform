@@ -125,6 +125,9 @@ export default async function SearchPage({ searchParams }: Props) {
             <option value="SYP">ليرة سورية جديدة</option>
           </select>
         </label>
+        <label className="checkbox">
+          <input type="checkbox" name="negotiable" value="true" defaultChecked={query.has("negotiable")} /> السعر قابل للتفاوض
+        </label>
         <label className="field">
           الوضع القانوني
           <select name="legalTitleType" defaultValue={value("legalTitleType")}>

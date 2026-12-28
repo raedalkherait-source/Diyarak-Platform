@@ -30,6 +30,9 @@ public sealed record PublishedListingSearchCriteria(
     /// </summary>
     public DateOnly? AvailableBy { get; init; }
 
+    /// <summary>Only Listings whose price is negotiable (ADR-0243).</summary>
+    public bool OnlyNegotiable { get; init; }
+
     /// <summary>The order of the results (ADR-0211).</summary>
     public PublishedListingOrder Order { get; init; }
 
