@@ -31,6 +31,16 @@ test("on a phone the number stays within reach, and nothing hides the end of the
   const bar = page.locator(".contact-bar");
   await place.scrollIntoViewIfNeeded();
   await expect(bar).toHaveCount(0);
+  // It does not come under a finger that is down.
+  await page.mouse.move(20, 300);
+  await page.mouse.down();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(500);
+  await expect(bar).toHaveCount(0);
+  await page.mouse.up();
+  await expect(bar).toBeVisible();
+  await place.scrollIntoViewIfNeeded();
+  await expect(bar).toHaveCount(0);
   await page.getByRole("heading", { name: "عن المنطقة" }).scrollIntoViewIfNeeded();
   await bar.getByRole("button", { name: "إظهار رقم التواصل" }).click();
   await expect(bar.locator(`a[href="tel:${phone}"]`)).toBeVisible();
