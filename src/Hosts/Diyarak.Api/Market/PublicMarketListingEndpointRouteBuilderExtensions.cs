@@ -19,6 +19,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         ["price_asc"] = PublishedListingOrder.PriceAscending,
         ["price_desc"] = PublishedListingOrder.PriceDescending,
         ["area_desc"] = PublishedListingOrder.LargestArea,
+        ["meter_price_asc"] = PublishedListingOrder.SquareMeterPriceAscending,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly string[] PublicReadMethods =

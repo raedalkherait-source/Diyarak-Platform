@@ -13,6 +13,7 @@ public sealed class SearchOrderTests
     [InlineData("price_asc", PublishedListingOrder.PriceAscending)]
     [InlineData("price_desc", PublishedListingOrder.PriceDescending)]
     [InlineData("area_desc", PublishedListingOrder.LargestArea)]
+    [InlineData("meter_price_asc", PublishedListingOrder.SquareMeterPriceAscending)]
     public void The_chosen_order_reaches_the_search(string sort, PublishedListingOrder order)
     {
         Assert.True(Parse(sort, out PublishedListingSearchCriteria? criteria));
