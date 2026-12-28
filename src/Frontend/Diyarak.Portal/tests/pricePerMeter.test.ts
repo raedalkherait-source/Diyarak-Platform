@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PriceReportEntry } from "@/lib/api";
-import { medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
+import { comparedWithMedian, medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
 
 const price = (amount: number | null, rentPeriod: string | null = null, currency = "USD") =>
   ({ isOnRequest: amount === null, amount, currency: amount === null ? null : currency, rentPeriod });
@@ -40,5 +40,34 @@ describe("the median in a place", () => {
   it("of rents is by the month", () => {
     expect(medianPerMeterText([{ ...entry, transactionIntent: "Rent", medianPricePerSquareMeter: 3.456 }], { ...listing, transactionIntent: "Rent" }))
       .toBe("3.46 $ شهرياً (من 8 إعلانات)");
+  });
+});
+
+describe("the owner's price beside the median (ADR-0246)", () => {
+  const entry = { area: "Homs", propertyCategory: "Apartment", transactionIntent: "Sell", medianPricePerSquareMeter: 500, areaListingCount: 5 };
+  const entries = [{ ...entry, currency: "USD" }, { ...entry, currency: "SYP" }, { ...entry, transactionIntent: "Rent", currency: "USD", medianPricePerSquareMeter: 2 }] as PriceReportEntry[];
+  const compare = (amount: number | null, currency = "USD", rentPeriod: string | null = null) =>
+    comparedWithMedian(price(amount, rentPeriod, currency), area(100), entries, { place: "Homs", category: "Apartment", transactionIntent: rentPeriod ? "Rent" : "Sell" }, "حمص");
+
+  it("is close, higher or lower", () => {
+    expect(compare(51_000)).toEqual({ text: "سعر المتر في إعلانك قريب من الوسيط في حمص.", farOff: false });
+    expect(compare(60_000)).toEqual({ text: "سعر المتر في إعلانك أعلى من الوسيط في حمص بنحو 20%.", farOff: false });
+    expect(compare(35_000)?.text).toBe("سعر المتر في إعلانك أقل من الوسيط في حمص بنحو 30%.");
+  });
+
+  it("is most likely mistyped when it is far off, and in old pounds when it is a hundred times as high", () => {
+    expect(compare(200_000)).toEqual({ text: "سعر المتر في إعلانك أعلى بكثير من الوسيط في حمص. تحقق من السعر والعملة والمساحة.", farOff: true });
+    expect(compare(12_000)?.farOff).toBe(true);
+    expect(compare(5_000_000)?.text).not.toContain("القديمة");
+    expect(compare(5_000_000, "SYP")?.text).toContain("هل كتبت السعر بالليرة القديمة؟");
+    expect(compare(500, "SYP")?.text).not.toContain("القديمة");
+  });
+
+  it("compares rents by the month, and leaves out what cannot be compared", () => {
+    expect(compare(200, "USD", "Month")?.text).toContain("قريب");
+    expect(compare(2_400, "USD", "Year")?.text).toContain("قريب");
+    expect(compare(20, "USD", "Day")).toBeNull();
+    expect(compare(null)).toBeNull();
+    expect(compare(50_000, "EUR")).toBeNull();
   });
 });

@@ -23,17 +23,52 @@ export function pricePerMeterText(price: ListingPrice, area: PublicListingArea |
   return amount === null || rounded(amount) === 0 ? "" : formatRent(rounded(amount), price.currency, price.rentPeriod);
 }
 
+interface ComparedListing {
+  place: string | null;
+  category: string;
+  transactionIntent: string;
+  currency: string | null;
+}
+
+const comparableEntry = (entries: PriceReportEntry[], listing: ComparedListing) =>
+  entries.find((candidate) =>
+    candidate.area === listing.place && candidate.propertyCategory === listing.category &&
+    candidate.transactionIntent === listing.transactionIntent && candidate.currency === listing.currency);
+
+/** From here on a price or an area is more likely mistyped than meant. */
+const farOff = 4;
+/** A price in old pounds is a hundred times the one in new pounds (ADR-0214). */
+const likelyOldPounds = 25;
+
+/**
+ * How the price of a square metre compares with the median nearby, for its owner (ADR-0246); null when it cannot be
+ * compared. A rent by the day cannot: a night costs more than the thirtieth part of a month.
+ */
+export function comparedWithMedian(
+  price: ListingPrice, area: PublicListingArea | null, entries: PriceReportEntry[], listing: Omit<ComparedListing, "currency">, placeName: string,
+): { text: string; farOff: boolean } | null {
+  const amount = price.rentPeriod === "Day" ? null : pricePerMeter(price, area);
+  const median = comparableEntry(entries, { ...listing, currency: price.currency })?.medianPricePerSquareMeter;
+  if (amount === null || !median) return null;
+
+  const ratio = (price.rentPeriod === "Year" ? amount / 12 : amount) / median;
+  if (ratio >= farOff || ratio <= 1 / farOff) {
+    const oldPounds = price.currency === "SYP" && ratio >= likelyOldPounds ? " هل كتبت السعر بالليرة القديمة؟ إن كان كذلك فاحذف منه صفرين." : "";
+    return { text: `سعر المتر في إعلانك ${ratio > 1 ? "أعلى" : "أقل"} بكثير من الوسيط في ${placeName}. تحقق من السعر والعملة والمساحة.${oldPounds}`, farOff: true };
+  }
+  const percent = Math.round(Math.abs(ratio - 1) * 100);
+  return {
+    text: percent < 5 ? `سعر المتر في إعلانك قريب من الوسيط في ${placeName}.` : `سعر المتر في إعلانك ${ratio > 1 ? "أعلى" : "أقل"} من الوسيط في ${placeName} بنحو ${percent}%.`,
+    farOff: false,
+  };
+}
+
 /**
  * The median price of a square metre among the published listings of a governorate or a district for the same kind, offer and
  * currency, e.g. "1,167 $ (من 8 إعلانات)"; empty when the report has none. Rents are reported by the month (ADR-0224).
  */
-export function medianPerMeterText(
-  entries: PriceReportEntry[],
-  listing: { place: string | null; category: string; transactionIntent: string; currency: string | null },
-): string {
-  const entry = entries.find((candidate) =>
-    candidate.area === listing.place && candidate.propertyCategory === listing.category &&
-    candidate.transactionIntent === listing.transactionIntent && candidate.currency === listing.currency);
+export function medianPerMeterText(entries: PriceReportEntry[], listing: ComparedListing): string {
+  const entry = comparableEntry(entries, listing);
   if (!entry?.medianPricePerSquareMeter) return "";
   const amount = formatRent(rounded(entry.medianPricePerSquareMeter), entry.currency, listing.transactionIntent === "Sell" ? null : "Month");
   const count = entry.areaListingCount;
