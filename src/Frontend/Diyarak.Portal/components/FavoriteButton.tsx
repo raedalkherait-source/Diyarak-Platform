@@ -42,9 +42,10 @@ export function FavoriteButton({ listingId }: { listingId: string }) {
   async function toggle() {
     if (state.status !== "ready" || state.busy) return;
     const next = !state.isFavorite;
-    setState({ status: "ready", isFavorite: next, busy: true });
+    // Not shown as saved before the server says so: whoever leaves now may lose it (ADR-0232).
+    setState({ status: "ready", isFavorite: !next, busy: true });
     try {
-      // The button shows it as saved already: leaving the page now must not cancel it.
+      // Most browsers finish it when the page is left, Safari not always.
       const response = await fetch(`/api/favorites/${listingId}`, { method: next ? "PUT" : "DELETE", keepalive: true });
       const body = (await response.json()) as { signedIn?: boolean; error?: string };
       if (body.signedIn === false) return setState({ status: "signedOut" });
@@ -66,7 +67,7 @@ export function FavoriteButton({ listingId }: { listingId: string }) {
         onClick={toggle}
         disabled={state.busy}
       >
-        <span aria-hidden="true">{state.isFavorite ? "♥" : "♡"}</span> {state.isFavorite ? "محفوظ في المفضلة" : "احفظ الإعلان"}
+        <span aria-hidden="true">{state.isFavorite ? "♥" : "♡"}</span> {state.busy ? (state.isFavorite ? "جارٍ الحذف…" : "جارٍ الحفظ…") : state.isFavorite ? "محفوظ في المفضلة" : "احفظ الإعلان"}
       </button>
       {state.error ? <span className="field-error" role="alert">{state.error}</span> : null}
     </span>

@@ -18,9 +18,10 @@ import { ListingNotes } from "@/components/ListingNotes";
 import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { getListing, getListingClosure, getPriceReport, orNull, orUnavailable, unavailable } from "@/lib/api";
+import { getListing, getListingClosure, getPriceReport, orNull, orUnavailable, unavailable, type PriceReportEntry } from "@/lib/api";
 import { endedListingTitles, endedProperty } from "@/lib/endedListing";
 import { listingAge } from "@/lib/listingAge";
+import { reportedDistrict } from "@/lib/placeName";
 import { medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
 import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata, textStart } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
@@ -105,19 +106,29 @@ export default async function ListingPage({ params }: Props) {
   const age = listingAge(listing);
   const perMeter = pricePerMeterText(listing.price, property.livingArea);
   // To compare with; the page does without it when the report cannot be loaded.
-  const report = perMeter && property.location.governorate ? await orNull(getPriceReport()) : null;
-  const median = medianPerMeterText(report?.entries ?? [], {
-    governorate: property.location.governorate,
-    category: property.category,
-    transactionIntent: listing.context.transactionIntent,
-    currency: listing.price.currency,
-  });
+  const [report, districtReport] = perMeter && property.location.governorate
+    ? await Promise.all([
+        orNull(getPriceReport()),
+        property.location.district ? orNull(getPriceReport(property.location.governorate)) : null,
+      ])
+    : [null, null];
+  const medianIn = (entries: PriceReportEntry[], place: string | null) =>
+    medianPerMeterText(entries, {
+      place,
+      category: property.category,
+      transactionIntent: listing.context.transactionIntent,
+      currency: listing.price.currency,
+    });
+  const median = medianIn(report?.entries ?? [], property.location.governorate);
+  const districtEntries = districtReport?.entries ?? [];
+  const districtMedian = medianIn(districtEntries, reportedDistrict(districtEntries, property.location.district));
 
   const facts: Array<[string, string]> = [
     ["نوع العقار", label(categoryLabels, property.category)],
     ["النوع التجاري", label(commercialSubtypeLabels, property.commercialSubtype)],
     ["المساحة", formatArea(property.livingArea)],
     ["سعر المتر", perMeter],
+    [`السعر الوسيط للمتر في ${property.location.district}`, districtMedian],
     [`السعر الوسيط للمتر في ${governorate}`, median],
     ["عدد الغرف", property.totalRooms !== null ? formatNumber(property.totalRooms) : ""],
     ["غرف النوم", property.bedroomCount !== null ? formatNumber(property.bedroomCount) : ""],
