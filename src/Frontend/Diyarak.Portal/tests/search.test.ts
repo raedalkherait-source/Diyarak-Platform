@@ -45,6 +45,13 @@ describe("toApiQuery", () => {
     expect(unreadNumbers({ parkingSpaceCountMin: "x" })).toEqual(["مواقف السيارات"]);
   });
 
+  it("looks for what is free by a day (ADR-0237)", () => {
+    const day = `${new Date().getUTCFullYear() + 1}-07-15`;
+    expect(toApiQuery({ availableBy: day }).get("availableBy")).toBe(day);
+    expect(new URLSearchParams(savedSearchQuery({ availableBy: day })).get("availableBy")).toBe(day);
+    for (const wrong of ["0002-07-15", "2026-02-30", "غداً", "9999-01-01"]) expect(toApiQuery({ availableBy: wrong }).has("availableBy")).toBe(false);
+  });
+
   it("turns a range round that ends before it starts", () => {
     const query = toApiQuery({ priceMin: "90000", priceMax: "50000", livingAreaMin: "150", livingAreaMax: "90", floorMin: "10", floorMax: "2" });
     expect(["priceMin", "priceMax", "livingAreaMin", "livingAreaMax", "floorMin", "floorMax"].map((key) => query.get(key)))

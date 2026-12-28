@@ -182,6 +182,10 @@ export default async function SearchPage({ searchParams }: Props) {
             {Object.entries(areaUnitNames).map(([unit, name]) => <option key={unit} value={unit}>{name}</option>)}
           </select>
         </label>
+        <label className="field">
+          جاهز للاستلام بتاريخ
+          <input type="date" name="availableBy" defaultValue={query.get("availableBy") ?? ""} />
+        </label>
         <details className="filter-features" open={features.length > 0}>
           <summary>المزايا{features.length > 0 ? ` (${features.length})` : ""}</summary>
           <div className="checkbox-grid" role="group" aria-label="المزايا">

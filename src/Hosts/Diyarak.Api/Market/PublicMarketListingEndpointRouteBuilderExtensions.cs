@@ -653,6 +653,24 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
                 return Fail(out criteria);
         }
 
+        DateOnly? availableBy = null;
+
+        if (query.TryGetValue("availableBy", out var availableByValues))
+        {
+            if (availableByValues.Count != 1 ||
+                !DateOnly.TryParseExact(
+                    availableByValues[0],
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out DateOnly day))
+            {
+                return Fail(out criteria);
+            }
+
+            availableBy = day;
+        }
+
         PublishedListingOrder order = PublishedListingOrder.Newest;
         if (query.TryGetValue("sort", out var sortValues) &&
             (sortValues.Count != 1 || sortValues[0] is not { } sort || !Orders.TryGetValue(sort, out order)))
@@ -680,6 +698,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             featured == PublishedFeaturedListings.First &&
             mapArea is null &&
             text is null &&
+            availableBy is null &&
             transactionIntents is null &&
             categories is null &&
             commercialSubtypes is null &&
@@ -750,6 +769,7 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
             {
                 MapArea = mapArea,
                 Text = text,
+                AvailableBy = availableBy,
                 Order = order,
                 Featured = featured,
             };

@@ -464,10 +464,10 @@ test("the estimator opens with the property of the listing", async ({ page }) =>
 });
 
 test("an estimate comes from the district when three listings there are known", async ({ page }) => {
-  test.setTimeout(80_000);
+  test.setTimeout(180_000);
   await signIn(page);
   let id;
-  // No other test uses this governorate, whose prices are kept for a minute.
+  // No other test has listings in this governorate.
   for (const [district, price] of [["خان أرنبة", "50000"], ["خان ارنبه", "60000"], ["خان أرنبة", "90000"]]) {
     await openNewListing(page);
     await fillListing(page, `شقة في خان أرنبة بسعر ${price}`, price);
@@ -481,8 +481,11 @@ test("an estimate comes from the district when three listings there are known", 
     await page.getByRole("button", { name: "نشر الإعلان" }).click();
     await expect(page.locator(".status-published")).toBeVisible();
   }
-  await page.goto(`/listings/${id}`);
-  await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $");
+  // A page of another test may have asked for its prices before: they are kept for a minute, and half of one more.
+  await expect(async () => {
+    await page.goto(`/listings/${id}`);
+    await expect(page.locator(".facts-table > div", { has: page.getByText("السعر الوسيط للمتر في خان أرنبة") }).locator("dd")).toContainText("600 $", { timeout: 2000 });
+  }).toPass({ timeout: 100_000, intervals: [3000] });
   await page.getByRole("link", { name: "تقدير قيمة عقار كهذا في القنيطرة" }).click();
   const district = page.getByLabel("الحي أو المدينة");
   await expect(district).toHaveValue("خان أرنبة");
@@ -525,4 +528,29 @@ test("a flat is found by its floor and its parking space", async ({ page }) => {
 
   await page.goto(`/search?q=${run}&floorMin=-1&floorMax=0`);
   await expect(page.getByRole("link", { name: /^بلا «الطابق: من القبو 1 إلى الطابق الأرضي»/ })).toBeVisible();
+});
+
+test("a home is found when it is free by the day that it is needed", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  const run = Date.now();
+  const headline = `فارغة في آذار رقم ${run}`;
+  await fillListing(page, headline, "50000");
+  const year = new Date().getUTCFullYear() + 1;
+  await page.fill("[name=availableFromDate]", `${year}-03-15`);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto(`/search?q=${run}`);
+  await page.locator(".filters-disclosure > summary").click();
+  await page.locator("form.filters [name=availableBy]").fill(`${year}-03-15`);
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**availableBy=**");
+  await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
+
+  await page.goto(`/search?q=${run}&availableBy=${year}-03-14`);
+  await page.getByRole("link", { name: /^بلا «جاهز للاستلام بتاريخ: / }).click();
+  await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
 });

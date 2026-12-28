@@ -1,4 +1,5 @@
 using Diyarak.Market.Application;
+using Diyarak.Market.Application.Statistics;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
 using Diyarak.Platform.Domain.Primitives;
@@ -242,6 +243,14 @@ internal sealed class PostgreSqlPublishedListingQuery
             query = words.Length == 0
                 ? query.Where(listing => false)
                 : words.Aggregate(query, (found, word) => found.Where(listing => listing.TextWords.Contains(word)));
+        }
+
+        if (criteria?.AvailableBy is { } availableBy)
+        {
+            // Of a search saved long ago, whose day has passed: what is free by now is still wanted.
+            DateOnly today = StatisticsCalendar.Today(_timeProvider.GetUtcNow());
+            DateOnly lastDay = availableBy > today ? availableBy : today;
+            query = query.Where(listing => listing.AvailableFromDate == null || listing.AvailableFromDate <= lastDay);
         }
 
         if (criteria?.PublishedAfter is { } publishedAfter)

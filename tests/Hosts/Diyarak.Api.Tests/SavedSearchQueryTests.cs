@@ -41,4 +41,12 @@ public sealed class SavedSearchQueryTests
         Assert.Equal(string.Empty, MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("page=1"));
         Assert.NotNull(MarketSavedSearchEndpointRouteBuilderExtensions.Parse(string.Empty));
     }
+
+    [Fact]
+    public void The_day_a_property_has_to_be_free_is_kept()
+    {
+        string? canonical = MarketSavedSearchEndpointRouteBuilderExtensions.Canonicalize("availableBy=2026-07-15&page=2");
+        Assert.Equal("availableBy=2026-07-15", canonical);
+        Assert.Equal(new DateOnly(2026, 7, 15), MarketSavedSearchEndpointRouteBuilderExtensions.Parse(canonical!)!.AvailableBy);
+    }
 }

@@ -1,5 +1,6 @@
 import { formatAmount, formatArea, formatFloor } from "./format";
 import { categoryLabels, categoryPluralLabels, commercialSubtypeLabels, commercialSubtypePluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
+import { dayFormat } from "./projectCompletion";
 import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
 import type { PublicListingPage } from "./types";
 
@@ -34,6 +35,7 @@ const between = (min: string | null, max: string | null) => [min && `من ${min}
 const conditions: Condition[] = [
   named("q", "كلمة في الإعلان"),
   named("propertyFeature", "المزايا", featureLabels),
+  { keys: ["availableBy"], text: (query) => `جاهز للاستلام بتاريخ: ${dayFormat.format(new Date(`${query.get("availableBy")}T00:00:00Z`))}` },
   { keys: ["constructionYearMin"], text: (query) => `سنة البناء: من ${query.get("constructionYearMin")}` },
   { keys: ["parkingSpaceCountMin"], text: (query) => `مواقف السيارات: ${query.get("parkingSpaceCountMin")} على الأقل` },
   { keys: ["bathroomCountMin"], text: (query) => `الحمامات: ${query.get("bathroomCountMin")} على الأقل` },

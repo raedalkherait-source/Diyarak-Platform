@@ -29,11 +29,39 @@ export function ContactButton({ subject, headline, dockedPrice }: {
 
   useEffect(() => {
     if (!dockedPrice || !placeRef.current || typeof IntersectionObserver === "undefined") return;
+    let away = false;
+    let pressed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = () => setDock(away ? document.getElementById(dockId) : null);
     const observer = new IntersectionObserver((entries) => {
-      setDock(entries[entries.length - 1]!.isIntersecting ? null : document.getElementById(dockId));
+      away = !entries[entries.length - 1]!.isIntersecting;
+      if (!pressed) show();
     });
     observer.observe(placeRef.current);
-    return () => observer.disconnect();
+
+    // Never under a finger: what it pressed would not hear of it (ADR-0238).
+    const press = () => {
+      clearTimeout(timer);
+      pressed = true;
+    };
+    const release = () => {
+      clearTimeout(timer);
+      // The click comes a moment after.
+      timer = setTimeout(() => {
+        pressed = false;
+        show();
+      }, 50);
+    };
+    addEventListener("pointerdown", press, true);
+    addEventListener("pointerup", release, true);
+    addEventListener("pointercancel", release, true);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      removeEventListener("pointerdown", press, true);
+      removeEventListener("pointerup", release, true);
+      removeEventListener("pointercancel", release, true);
+    };
   }, [dockedPrice]);
 
   async function reveal() {

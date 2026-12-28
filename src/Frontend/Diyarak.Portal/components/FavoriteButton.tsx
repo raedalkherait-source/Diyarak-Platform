@@ -30,7 +30,12 @@ export function FavoriteButton({ listingId }: { listingId: string }) {
     };
   }, [listingId]);
 
-  if (state.status === "loading") return <span className="favorite-button placeholder" aria-hidden="true" />;
+  if (state.status === "loading") return (
+      // As high as the button, or the page moves when it comes (ADR-0238).
+      <span className="favorite-button placeholder" aria-hidden="true">
+        <span aria-hidden="true">♡</span> احفظ الإعلان
+      </span>
+    );
 
   if (state.status === "signedOut")
     return (
