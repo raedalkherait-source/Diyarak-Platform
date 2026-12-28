@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix forms that waited without end when a request stood still: they give up after 90 seconds and can be sent again (ADR-0248)
 - Add a page for moderators with published listings whose price is far from comparable ones, and the price comparison on their review page (ADR-0247)
 - Add a comparison of the price with listings nearby for its owner (ADR-0246)
 - Add buttons that erase the last searches and the listings opened last (ADR-0245)
