@@ -554,3 +554,39 @@ test("a home is found when it is free by the day that it is needed", async ({ pa
   await page.getByRole("link", { name: /^بلا «جاهز للاستلام بتاريخ: / }).click();
   await expect(page.locator("article.card", { hasText: headline })).toBeVisible();
 });
+
+test("a home is looked for in Damascus and its countryside at once", async ({ page }) => {
+  test.setTimeout(80_000);
+  await signIn(page);
+  const run = Date.now();
+  for (const [governorate, city] of [["Damascus", "دمشق"], ["RifDimashq", "جرمانا"], ["Homs", "حمص"]]) {
+    await openNewListing(page);
+    await fillListing(page, `شقة في ${city} رقم ${run}`, "50000");
+    await page.selectOption("[name=governorate]", governorate);
+    await page.fill("[name=city]", city);
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await page.getByRole("button", { name: "نشر الإعلان" }).click();
+    await expect(page.locator(".status-published")).toBeVisible();
+  }
+
+  await page.goto(`/search?q=${run}`);
+  await expect(page.locator("article.card")).toHaveCount(3);
+  await page.locator(".filters-disclosure > summary").click();
+  await page.locator("form.filters [name=governorate]").selectOption({ label: "دمشق وريفها" });
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**governorate=DamascusAndRif**");
+  await expect(page.locator("h1")).toContainText("دمشق وريفها");
+  await expect(page.locator("article.card")).toHaveCount(2);
+  await expect(page.locator("article.card", { hasText: "حمص" })).toHaveCount(0);
+
+  // The saved search opens the same.
+  await page.getByRole("button", { name: /احفظ/ }).first().click();
+  await expect(page.getByText(/تم حفظ|حُفظ|محفوظ/).first()).toBeVisible();
+  await page.goto("/my/searches");
+  await expect(page.getByRole("heading", { name: /دمشق وريفها/ })).toBeVisible();
+  await page.getByRole("button", { name: "عرض النتائج" }).click();
+  await page.waitForURL("**governorate=DamascusAndRif**");
+  await expect(page.locator("form.filters [name=governorate]")).toHaveValue("DamascusAndRif");
+  await expect(page.locator("article.card")).toHaveCount(2);
+});

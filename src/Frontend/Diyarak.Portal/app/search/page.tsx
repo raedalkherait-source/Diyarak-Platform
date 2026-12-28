@@ -16,14 +16,13 @@ import { jsonForScript } from "@/lib/site";
 import {
   featureLabels,
   finishingLevelLabels,
-  governorateLabels,
   legalTitleLabels,
   transactionIntentLabels,
   areaUnitNames,
 } from "@/lib/labels";
 import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
 import { kindsWithout, kindsWithoutFeature } from "@/lib/propertyKinds";
-import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, searchFloors, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
+import { chosenPlace, firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, searchFloors, searchPlaces, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
 import type { PublicListingPage } from "@/lib/types";
@@ -96,8 +95,8 @@ export default async function SearchPage({ searchParams }: Props) {
         <CategoryFilter category={value("propertyCategory")} subtype={value("commercialSubtype")} />
         <label className="field">
           المحافظة
-          <select name="governorate" defaultValue={value("governorate")}>
-            <Options labels={governorateLabels} placeholder="كل المحافظات" />
+          <select name="governorate" defaultValue={chosenPlace(params)}>
+            <Options labels={searchPlaces} placeholder="كل المحافظات" />
           </select>
         </label>
         <label className="field">

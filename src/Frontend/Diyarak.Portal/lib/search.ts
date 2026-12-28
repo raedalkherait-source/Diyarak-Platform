@@ -1,5 +1,5 @@
 import { isAvailabilityDate } from "./availability";
-import { areaUnitNames } from "./labels";
+import { areaUnitNames, governorateLabels, label } from "./labels";
 import { hasFeature, hasField } from "./propertyKinds";
 import { typedNumber } from "./typedNumber";
 
@@ -40,6 +40,23 @@ export const sortOptions: Record<string, string> = {
   area_desc: "المساحة: من الأكبر",
   meter_price_asc: "سعر المتر: من الأقل",
 };
+
+/** One market in two governorates. The API takes them one by one, an address as one word (ADR-0239). */
+const damascusAndRif = { word: "DamascusAndRif", governorates: ["Damascus", "RifDimashq"], name: "دمشق وريفها" };
+
+/** The places that the search offers. */
+export const searchPlaces: Record<string, string> = { [damascusAndRif.word]: damascusAndRif.name, ...governorateLabels };
+
+const isDamascusAndRif = (query: URLSearchParams): boolean => {
+  const governorates = query.getAll("governorate");
+  return governorates.length === 2 && damascusAndRif.governorates.every((governorate) => governorates.includes(governorate));
+};
+
+/** The governorates of an API query, in words; empty without one. */
+export function placeText(query: URLSearchParams): string {
+  if (isDamascusAndRif(query)) return damascusAndRif.name;
+  return query.getAll("governorate").map((governorate) => label(governorateLabels, governorate)).filter(Boolean).join(" و");
+}
 
 const repeatableKeys = new Set(["transactionIntent", "propertyCategory", "governorate", "legalTitleType", "finishingLevel", "propertyFeature"]);
 /** The number fields of the search form, as the page names them. */
@@ -96,6 +113,11 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
       if (key === "sort" && !Object.hasOwn(sortOptions, value)) continue;
       query.append(key, value);
     }
+  }
+
+  if (query.getAll("governorate").includes(damascusAndRif.word)) {
+    query.delete("governorate");
+    for (const governorate of damascusAndRif.governorates) query.append("governorate", governorate);
   }
 
   // "From 90,000 to 50,000" means what lies between them.
@@ -165,8 +187,12 @@ export function unreadNumbers(params: RawSearchParams): string[] {
     .map(([, name]) => name);
 }
 
-/** Addresses name the unit only when it is not square metres: those shared and saved before stay the same. */
-function leaveOutPresetUnit(query: URLSearchParams): void {
+/**
+ * Makes an address of an API query. It names the unit only when it is not square metres: addresses shared and saved
+ * before stay the same. Damascus with its countryside is one word, as in the form.
+ */
+function asAddress(query: URLSearchParams): void {
+  if (isDamascusAndRif(query)) query.set("governorate", damascusAndRif.word);
   if (query.get("livingAreaUnit") === "SquareMeter") query.delete("livingAreaUnit");
 }
 
@@ -174,13 +200,20 @@ function leaveOutPresetUnit(query: URLSearchParams): void {
 export function pageHref(params: RawSearchParams, page: number): string {
   const query = toApiQuery(params);
   query.delete("pageSize");
-  leaveOutPresetUnit(query);
+  asAddress(query);
   query.set("page", String(page));
   return `/search?${query.toString()}`;
 }
 
 export function firstValue(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+/** What the field for the place shows for a search. */
+export function chosenPlace(params: RawSearchParams): string {
+  const query = toApiQuery(params);
+  asAddress(query);
+  return query.get("governorate") ?? "";
 }
 
 /** The filters of a search, without paging, as stored for a saved search. */
@@ -202,7 +235,7 @@ export function savedSearchName(words: string): string {
 /** Portal URL that reopens a saved search (the portal re-adds derived parameters itself). */
 export function savedSearchHref(query: string): string {
   const params = new URLSearchParams(query);
-  leaveOutPresetUnit(params);
+  asAddress(params);
   const text = params.toString();
   return text ? `/search?${text}` : "/search";
 }
@@ -235,7 +268,7 @@ export function searchWithArea(query: string, bounds: MapBounds | null): string 
   const params = new URLSearchParams(query);
   params.delete("page");
   params.delete("pageSize");
-  leaveOutPresetUnit(params);
+  asAddress(params);
   if (bounds) params.set("bbox", formatBbox(bounds));
   else params.delete("bbox");
   const text = params.toString();
