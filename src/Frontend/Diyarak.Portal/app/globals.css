@@ -250,6 +250,9 @@ img { max-width: 100%; display: block; }
 
 .search-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; padding-top: 24px; padding-bottom: 48px; align-items: start; }
 .filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; position: sticky; top: 80px; }
+/* Filters that do not fit the chosen kind of property, as lib/propertyKinds.ts names them. An older browser shows them; the search leaves them out. */
+.filters:has(option[value="Plot"]:checked) [data-without~="Plot"] { display: none; }
+.filters:has(option[value="GarageOrParkingSpace"]:checked) [data-without~="GarageOrParkingSpace"] { display: none; }
 .filters-actions { display: grid; gap: 8px; }
 /* The path stands above both columns. In one of them it would push the results out of theirs. */
 .search-layout > .breadcrumbs { grid-column: 1 / -1; padding-top: 0; }

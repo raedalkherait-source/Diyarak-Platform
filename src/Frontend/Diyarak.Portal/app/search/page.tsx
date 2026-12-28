@@ -21,6 +21,7 @@ import {
   areaUnitNames,
 } from "@/lib/labels";
 import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
+import { kindsWithout, kindsWithoutFeature } from "@/lib/propertyKinds";
 import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
 import { SearchRecorder } from "@/components/SearchHistory";
 import { ExchangeRateButton } from "@/components/ExchangeRate";
@@ -130,13 +131,13 @@ export default async function SearchPage({ searchParams }: Props) {
             <Options labels={legalTitleLabels} placeholder="الكل" />
           </select>
         </label>
-        <label className="field">
+        <label className="field" data-without={kindsWithout("finishingLevel")}>
           الإكساء
           <select name="finishingLevel" defaultValue={value("finishingLevel")}>
             <Options labels={finishingLevelLabels} placeholder="الكل" />
           </select>
         </label>
-        <div className="row">
+        <div className="row" data-without={kindsWithout("bedroomCount")}>
           <label className="field">
             غرف النوم من
             <input name="bedroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bedroomCountMin")} />
@@ -146,7 +147,7 @@ export default async function SearchPage({ searchParams }: Props) {
             <input name="bathroomCountMin" inputMode="numeric" maxLength={4} defaultValue={value("bathroomCountMin")} />
           </label>
         </div>
-        <label className="field">
+        <label className="field" data-without={kindsWithout("constructionYear")}>
           سنة البناء من
           <input name="constructionYearMin" inputMode="numeric" maxLength={6} placeholder="مثال: 2010" defaultValue={value("constructionYearMin")} />
         </label>
@@ -170,7 +171,7 @@ export default async function SearchPage({ searchParams }: Props) {
           <summary>المزايا{features.length > 0 ? ` (${features.length})` : ""}</summary>
           <div className="checkbox-grid" role="group" aria-label="المزايا">
             {Object.entries(featureLabels).map(([feature, text]) => (
-              <label key={feature} className="checkbox">
+              <label key={feature} className="checkbox" data-without={kindsWithoutFeature(feature)}>
                 <input type="checkbox" name="propertyFeature" value={feature} defaultChecked={features.includes(feature)} />
                 {text}
               </label>
