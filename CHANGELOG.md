@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add buttons that erase the last searches and the listings opened last (ADR-0245)
+- Fix the privacy page, which left out lists that the browser keeps (ADR-0245)
 - Add the conditions of a search above its results and in the lists of searches (ADR-0244)
 - Fix the unreadable search history on the start page (ADR-0244)
 - Add negotiable prices to the search and to the import (ADR-0243)
