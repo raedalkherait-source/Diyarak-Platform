@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add an order of the search results by the price of a square metre (ADR-0230)
 - Add dunums as a unit of area to the search filters (ADR-0229)
 - Add dunums as a unit of area to the listing forms and import files, and keep the unit when a property is edited (ADR-0228)
 - Add the price of a square metre to listings and the comparison, and fix areas in dunums shown as square metres there (ADR-0227)
