@@ -48,6 +48,9 @@ The public Listing object currently exposes these top-level fields in the API co
 - `publishingRole`
 - `transactionIntent`
 
+The answer about one listing also has `description`, `publishedAt` and `updatedAt` where they are known. `updatedAt` is the last time
+the listing was confirmed, edited or made public again (ADR-0225).
+
 `price` exposes:
 
 - `isOnRequest`

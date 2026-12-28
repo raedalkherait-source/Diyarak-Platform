@@ -180,7 +180,12 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         if (HttpMethods.IsHead(httpContext.Request.Method))
             return Results.Ok();
 
-        return Results.Ok(ToResponse(result.Value, agency) with { Description = result.Value.Listing.Description?.Value });
+        return Results.Ok(ToResponse(result.Value, agency) with
+        {
+            Description = result.Value.Listing.Description?.Value,
+            PublishedAt = result.Value.Listing.PublishedAt,
+            UpdatedAt = result.Value.Listing.ConfirmedAt,
+        });
     }
 
     internal static async Task<IResult> GetClosureAsync(
@@ -1022,6 +1027,14 @@ public static class PublicMarketListingEndpointRouteBuilderExtensions
         /// <summary>Only in the answer about one listing, so that lists stay small (ADR-0218).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Description { get; init; }
+
+        /// <summary>When it was published, also only in the answer about one listing (ADR-0225).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? PublishedAt { get; init; }
+
+        /// <summary>When it was last confirmed, edited or made public again (ADR-0110).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? UpdatedAt { get; init; }
     }
 
     /// <summary>What stays public of a sold or rented listing (ADR-0113).</summary>

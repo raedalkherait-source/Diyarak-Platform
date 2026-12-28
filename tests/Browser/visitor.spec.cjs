@@ -141,6 +141,7 @@ test("the features, the year, the parking spaces and the free day of a property 
   await expect(page.locator("h1")).toHaveText(headline);
   await expect(page.getByText("سنة البناء")).toBeVisible();
   await expect(page.getByText("2015", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^نُشر في \d+ /)).toBeVisible();
   await expect(page.getByText(new RegExp(`^1 \\S+ ${year}$`))).toBeVisible();
 
   // The search history of the start page leads back to the same results, with both features.

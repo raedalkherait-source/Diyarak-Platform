@@ -25,6 +25,10 @@ export interface PublicListing {
   headline: string;
   /** Only in the answer about one listing, and only if the publisher wrote one (ADR-0218). */
   description?: string;
+  /** Both only in the answer about one listing (ADR-0225). */
+  publishedAt?: string;
+  /** When it was last confirmed, edited or made public again. */
+  updatedAt?: string;
   price: ListingPrice;
   property: {
     category: string;

@@ -20,6 +20,7 @@ import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getListing, getListingClosure, orUnavailable, unavailable } from "@/lib/api";
 import { endedListingTitles, endedProperty } from "@/lib/endedListing";
+import { listingAge } from "@/lib/listingAge";
 import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata, textStart } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
@@ -100,6 +101,8 @@ export default async function ListingPage({ params }: Props) {
   const property = listing.property;
   const governorate = label(governorateLabels, property.location.governorate);
 
+  const age = listingAge(listing);
+
   const facts: Array<[string, string]> = [
     ["نوع العقار", label(categoryLabels, property.category)],
     ["النوع التجاري", label(commercialSubtypeLabels, property.commercialSubtype)],
@@ -144,6 +147,7 @@ export default async function ListingPage({ params }: Props) {
               .filter(Boolean)
               .join(" — ")}
           </div>
+          {age ? <p className="notice">{age}</p> : null}
           <FavoriteButton listingId={listing.listingId} />
           <CompareToggle id={listing.listingId} headline={listing.headline} price={formatPrice(listing.price)} />
           <ViewBeacon listingId={listing.listingId} />

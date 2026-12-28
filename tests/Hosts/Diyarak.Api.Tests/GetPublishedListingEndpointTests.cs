@@ -203,6 +203,25 @@ public sealed class GetPublishedListingEndpointTests
     }
 
     [Fact]
+    public async Task The_answer_about_one_listing_says_when_it_was_published_and_updated()
+    {
+        DateTimeOffset published = new(2026, 11, 3, 9, 0, 0, TimeSpan.Zero);
+        var listing = new MarketListing(Guid.NewGuid(), Guid.NewGuid(), CreatePublishedListing().SubjectReference);
+        listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
+        listing.SetHeadline(new ListingHeadline("Flat"));
+        listing.SetPrice(ListingPrice.OnRequest());
+        listing.Publish(published);
+        listing.ConfirmAvailable(published.AddDays(20));
+        using var factory = new TestApiFactory(listing, authenticationEnabled: false);
+        using HttpClient client = factory.CreateClient();
+
+        using JsonDocument document = JsonDocument.Parse(await (await SendGetAsync(client, listing.Id)).Content.ReadAsStringAsync());
+
+        Assert.Equal(published, document.RootElement.GetProperty("publishedAt").GetDateTimeOffset());
+        Assert.Equal(published.AddDays(20), document.RootElement.GetProperty("updatedAt").GetDateTimeOffset());
+    }
+
+    [Fact]
     public async Task Published_listing_200_uses_public_no_cache_policy()
     {
         MarketListing listing = CreatePublishedListing();

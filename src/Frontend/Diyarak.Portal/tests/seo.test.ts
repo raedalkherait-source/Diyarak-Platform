@@ -6,10 +6,15 @@ import { isIndexableSearch, listingStructuredData, textStart, breadcrumbStructur
 import type { PublicListing } from "@/lib/types";
 
 describe("the offer of a listing", () => {
-  const offers = (rentPeriod: string | null) => listingStructuredData({
-    listingId: "l", headline: "شقة", photos: [], property: { location: { city: "حلب" } },
+  const offers = (rentPeriod: string | null) => data(rentPeriod).offers;
+  const data = (rentPeriod: string | null) => listingStructuredData({
+    listingId: "l", publishedAt: "2026-11-03T09:00:00+00:00", headline: "شقة", photos: [], property: { location: { city: "حلب" } },
     price: { isOnRequest: false, amount: 1200, currency: "USD", rentPeriod },
-  } as unknown as PublicListing).offers;
+  } as unknown as PublicListing);
+
+  it("comes with the day it was posted (ADR-0225)", () => {
+    expect(data(null)).toMatchObject({ datePosted: "2026-11-03T09:00:00+00:00" });
+  });
 
   it("does not pass a rent off as the price of the property (ADR-0224)", () => {
     expect(offers(null)).toMatchObject({ price: 1200, priceCurrency: "USD" });
