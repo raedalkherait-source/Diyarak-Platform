@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add dunums as a unit of area to the listing forms and import files, and keep the unit when a property is edited (ADR-0228)
 - Add the price of a square metre to listings and the comparison, and fix areas in dunums shown as square metres there (ADR-0227)
 - Add to the saved listings how a price has changed since the listing was saved (ADR-0226)
 - Add the days of publication and of the last update to the page of a listing (ADR-0225)
