@@ -762,3 +762,15 @@ test("what a visitor wanted to save is saved once they have signed in", async ({
   await expect(visitor.getByRole("button", { name: "التنبيه مفعّل" })).toHaveCount(1);
   await context.close();
 });
+
+test("whoever goes back at once from a pressed link stays there", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/faq");
+  await page.getByRole("navigation", { name: "التنقل الرئيسي" }).getByRole("link", { name: "أسعار" }).click();
+  await page.waitForURL("**/prices");
+  await page.goBack();
+  await page.waitForURL("**/faq");
+  // Longer than the page of a pressed link may take to appear (ADR-0165).
+  await page.waitForTimeout(3_500);
+  expect(new URL(page.url()).pathname).toBe("/faq");
+});

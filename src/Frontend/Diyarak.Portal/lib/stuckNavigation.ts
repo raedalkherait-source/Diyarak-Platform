@@ -45,6 +45,11 @@ export function createNavigationGuard(window: NavigationWindow) {
       press = leadsToAnotherPage(from, href) ? { from, to: href, time } : null;
     },
 
+    /** Another page is shown. The press has worked then, also when somebody is soon back where they pressed (ADR-0251). */
+    moved(): void {
+      if (press && window.location.href !== press.from) press = null;
+    },
+
     /** The page has received something. */
     received(address: string, startTime: number): void {
       const waiting = press;
