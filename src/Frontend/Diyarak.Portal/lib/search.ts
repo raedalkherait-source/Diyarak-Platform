@@ -1,3 +1,4 @@
+import { areaUnitNames } from "./labels";
 import { typedNumber } from "./typedNumber";
 
 /** Query parameters the portal forwards to the public listing API. Anything else is dropped. */
@@ -14,6 +15,7 @@ export const forwardedSearchKeys = [
   "priceCurrency",
   "livingAreaMin",
   "livingAreaMax",
+  "livingAreaUnit",
   "bedroomCountMin",
   "bathroomCountMin",
   "constructionYearMin",
@@ -76,7 +78,9 @@ export function toApiQuery(params: RawSearchParams, pageSize: number = defaultPa
   if (!query.has("priceMin") && !query.has("priceMax")) query.delete("priceCurrency");
   else if (!query.has("priceCurrency")) query.set("priceCurrency", "USD");
 
-  if (query.has("livingAreaMin") || query.has("livingAreaMax")) query.set("livingAreaUnit", "SquareMeter");
+  // As with the currency. Square metres are what a search without a unit means (ADR-0229).
+  if (!query.has("livingAreaMin") && !query.has("livingAreaMax")) query.delete("livingAreaUnit");
+  else if (!Object.hasOwn(areaUnitNames, query.get("livingAreaUnit") ?? "")) query.set("livingAreaUnit", "SquareMeter");
 
   const page = Number(query.get("page") ?? "1");
   query.set("page", String(Number.isInteger(page) && page >= 1 ? page : 1));
@@ -108,11 +112,16 @@ export function unreadNumbers(params: RawSearchParams): string[] {
     .map(([, name]) => name);
 }
 
+/** Addresses name the unit only when it is not square metres: those shared and saved before stay the same. */
+function leaveOutPresetUnit(query: URLSearchParams): void {
+  if (query.get("livingAreaUnit") === "SquareMeter") query.delete("livingAreaUnit");
+}
+
 /** Builds a portal search URL for another page while keeping the current filters. */
 export function pageHref(params: RawSearchParams, page: number): string {
   const query = toApiQuery(params);
   query.delete("pageSize");
-  query.delete("livingAreaUnit");
+  leaveOutPresetUnit(query);
   query.set("page", String(page));
   return `/search?${query.toString()}`;
 }
@@ -140,7 +149,7 @@ export function savedSearchName(words: string): string {
 /** Portal URL that reopens a saved search (the portal re-adds derived parameters itself). */
 export function savedSearchHref(query: string): string {
   const params = new URLSearchParams(query);
-  params.delete("livingAreaUnit");
+  leaveOutPresetUnit(params);
   const text = params.toString();
   return text ? `/search?${text}` : "/search";
 }
@@ -173,7 +182,7 @@ export function searchWithArea(query: string, bounds: MapBounds | null): string 
   const params = new URLSearchParams(query);
   params.delete("page");
   params.delete("pageSize");
-  params.delete("livingAreaUnit");
+  leaveOutPresetUnit(params);
   if (bounds) params.set("bbox", formatBbox(bounds));
   else params.delete("bbox");
   const text = params.toString();

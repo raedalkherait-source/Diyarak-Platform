@@ -18,6 +18,7 @@ import {
   governorateLabels,
   legalTitleLabels,
   transactionIntentLabels,
+  areaUnitNames,
 } from "@/lib/labels";
 import { isIndexableSearch, listPageMetadata, searchLandingHref } from "@/lib/seo";
 import { firstValue, pageHref, parseBbox, savedSearchHref, savedSearchQuery, searchWithArea, priceOrderNote, sortOptions, toApiQuery, unreadNumbers, type RawSearchParams } from "@/lib/search";
@@ -151,14 +152,20 @@ export default async function SearchPage({ searchParams }: Props) {
         </label>
         <div className="row">
           <label className="field">
-            المساحة من (م²)
-            <input name="livingAreaMin" inputMode="numeric" maxLength={10} defaultValue={value("livingAreaMin")} />
+            المساحة من
+            <input name="livingAreaMin" inputMode="decimal" maxLength={10} defaultValue={value("livingAreaMin")} />
           </label>
           <label className="field">
             إلى
-            <input name="livingAreaMax" inputMode="numeric" maxLength={10} aria-label="المساحة إلى" defaultValue={value("livingAreaMax")} />
+            <input name="livingAreaMax" inputMode="decimal" maxLength={10} aria-label="المساحة إلى" defaultValue={value("livingAreaMax")} />
           </label>
         </div>
+        <label className="field">
+          وحدة المساحة
+          <select name="livingAreaUnit" defaultValue={value("livingAreaUnit") || "SquareMeter"}>
+            {Object.entries(areaUnitNames).map(([unit, name]) => <option key={unit} value={unit}>{name}</option>)}
+          </select>
+        </label>
         <details className="filter-features" open={features.length > 0}>
           <summary>المزايا{features.length > 0 ? ` (${features.length})` : ""}</summary>
           <div className="checkbox-grid" role="group" aria-label="المزايا">

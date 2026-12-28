@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeSearch } from "@/lib/widerSearch";
-import { savedSearchName, toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox } from "@/lib/search";
+import { savedSearchName, toApiQuery, pageHref, firstValue, savedSearchQuery, savedSearchHref, parseBbox, formatBbox, searchWithArea } from "@/lib/search";
 
 describe("toApiQuery", () => {
   it("forwards known search keys", () => {
@@ -70,6 +70,15 @@ describe("toApiQuery", () => {
   it("adds livingAreaUnit when area bound exists", () => {
     const query = toApiQuery({ livingAreaMin: "50" });
     expect(query.get("livingAreaUnit")).toBe("SquareMeter");
+  });
+
+  it("keeps dunums as the unit of the area, and nothing it does not know (ADR-0229)", () => {
+    expect(toApiQuery({ livingAreaMin: "2.5", livingAreaUnit: "Dunum" }).get("livingAreaUnit")).toBe("Dunum");
+    expect(toApiQuery({ livingAreaMin: "2.5", livingAreaUnit: "Acre" }).getAll("livingAreaUnit")).toEqual(["SquareMeter"]);
+    expect(toApiQuery({ livingAreaUnit: "Dunum" }).has("livingAreaUnit")).toBe(false);
+    const saved = savedSearchQuery({ livingAreaMax: "5", livingAreaUnit: "Dunum" });
+    for (const href of [savedSearchHref(saved), searchWithArea(saved, null), pageHref({ livingAreaMax: "5", livingAreaUnit: "Dunum" }, 2)])
+      expect(href).toContain("livingAreaUnit=Dunum");
   });
 
   it("allows repeatable keys as arrays", () => {
