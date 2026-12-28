@@ -316,3 +316,31 @@ test("a listing says what a square metre costs", async ({ page }) => {
   await page.goto(`/listings/${id}`);
   await expect(page.locator(".facts-table > div", { has: page.getByText("سعر المتر", { exact: true }) }).locator("dd")).toHaveText("750 $");
 });
+
+test("land is found by its area in dunums", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "أرض تُبحث بالدونم", "64321");
+  await page.selectOption("[name=category]", "Plot");
+  await page.fill("[name=livingArea]", "3500");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  await page.goto("/search?propertyCategory=Plot&priceMin=64321&priceMax=64321");
+  const found = page.getByRole("link", { name: "أرض تُبحث بالدونم" }).first();
+  await expect(found).toBeVisible();
+  await page.locator(".filters-disclosure > summary").click();
+  await page.fill("[name=livingAreaMin]", "3.5");
+  await page.selectOption("[name=livingAreaUnit]", "Dunum");
+  await page.getByRole("button", { name: "تطبيق" }).click();
+  await page.waitForURL("**livingAreaUnit=Dunum**");
+  await expect(found).toBeVisible();
+  await expect(page.locator("[name=livingAreaUnit]")).toHaveValue("Dunum");
+
+  // Too large by a little: the page names the area in the unit of the search.
+  await page.goto("/search?propertyCategory=Plot&priceMin=64321&priceMax=64321&livingAreaMin=3.6&livingAreaUnit=Dunum");
+  await expect(page.getByText("لا توجد نتائج مطابقة لكل شروطك.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "بلا «المساحة: من 3.6 دونم»" })).toBeVisible();
+});

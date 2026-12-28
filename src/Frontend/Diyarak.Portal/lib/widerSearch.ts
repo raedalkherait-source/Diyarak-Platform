@@ -1,4 +1,4 @@
-import { formatAmount, formatNumber } from "./format";
+import { formatAmount, formatArea } from "./format";
 import { categoryLabels, categoryPluralLabels, commercialSubtypeLabels, commercialSubtypePluralLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels } from "./labels";
 import { firstValue, parseBbox, savedSearchHref, savedSearchQuery, toApiQuery, type RawSearchParams } from "./search";
 import type { PublicListingPage } from "./types";
@@ -41,7 +41,7 @@ const conditions: Condition[] = [
   {
     keys: ["livingAreaMin", "livingAreaMax", "livingAreaUnit"],
     text: (query) => {
-      const area = (key: string) => (query.has(key) ? `${formatNumber(Number(query.get(key)))} م²` : null);
+      const area = (key: string) => (query.has(key) ? formatArea({ value: Number(query.get(key)), unit: query.get("livingAreaUnit") ?? "SquareMeter" }) : null);
       return `المساحة: ${between(area("livingAreaMin"), area("livingAreaMax"))}`;
     },
   },
