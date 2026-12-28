@@ -6,11 +6,12 @@ import { availableFromText } from "@/lib/availability";
 import { ConvertedPrice, ExchangeRateButton } from "@/components/ExchangeRate";
 import { storedForComparison } from "@/components/CompareListings";
 import { loadCompared, type Compared } from "@/lib/compare";
-import { formatFloor, formatPrice } from "@/lib/format";
+import { formatArea, formatFloor, formatPrice } from "@/lib/format";
 import {
   categoryLabels, featureLabels, finishingLevelLabels, governorateLabels, label, legalTitleLabels, transactionIntentLabels,
 } from "@/lib/labels";
-import type { ListingPrice } from "@/lib/types";
+import { pricePerMeterText } from "@/lib/pricePerMeter";
+import type { ListingPrice, PublicListingArea } from "@/lib/types";
 
 interface ListingDetail {
   listingId: string;
@@ -20,7 +21,7 @@ interface ListingDetail {
   property: {
     category: string;
     location: { city: string; governorate: string | null; district: string | null };
-    livingArea: { value: number; unit: string } | null;
+    livingArea: PublicListingArea | null;
     totalRooms: number | null;
     bedroomCount: number | null;
     bathroomCount: number | null;
@@ -39,8 +40,6 @@ interface ListingDetail {
 const labels: Record<string, string> = {
   ...transactionIntentLabels, ...categoryLabels, ...legalTitleLabels, ...finishingLevelLabels, ...governorateLabels, ...featureLabels,
 };
-
-const fmt = new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 2 });
 
 function l(value: string | null | undefined): string {
   if (!value) return "";
@@ -85,7 +84,8 @@ export default function ComparePage() {
     { label: "نوع العرض", values: (li) => l(li.context.transactionIntent) },
     { label: "نوع العقار", values: (li) => l(li.property.category) },
     { label: "الموقع", values: (li) => [li.property.location.district, l(li.property.location.governorate)].filter(Boolean).join(", ") },
-    { label: "المساحة", values: (li) => li.property.livingArea ? `${fmt.format(li.property.livingArea.value)} م²` : "—" },
+    { label: "المساحة", values: (li) => formatArea(li.property.livingArea) || "—" },
+    { label: "سعر المتر", values: (li) => pricePerMeterText(li.price, li.property.livingArea) || "—" },
     { label: "غرف النوم", values: (li) => li.property.bedroomCount !== null ? String(li.property.bedroomCount) : "—" },
     { label: "الحمامات", values: (li) => li.property.bathroomCount !== null ? String(li.property.bathroomCount) : "—" },
     { label: "عدد الغرف", values: (li) => li.property.totalRooms !== null ? String(li.property.totalRooms) : "—" },
