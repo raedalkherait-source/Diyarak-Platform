@@ -792,6 +792,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .my-search input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .quota-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.quota-bar + .empty { margin-top: 16px; }
 .pagination-place { align-self: center; }
 
 /* Contractor cards */

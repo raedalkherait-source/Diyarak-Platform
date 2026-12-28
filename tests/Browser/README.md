@@ -3,6 +3,9 @@
 They open the built portal in a browser, with the API and PostgreSQL behind it (ADR-0143). `BROWSER=webkit npm test`
 tries it as an iPhone would (ADR-0172); that needs `npx playwright install --with-deps webkit`.
 
+Files named `*.review.cjs` run afterwards, with `Moderation:ReviewBeforePublication` set to `NewPublishers`, which is the
+setting recommended for the launch (ADR-0259). `npm run test:review` runs only those.
+
 ```bash
 export ConnectionStrings__Postgres="Host=localhost;Database=diyarak_browser;Username=postgres;Password=..."
 P=src/Integrations/Diyarak.Platform.Persistence.PostgreSql

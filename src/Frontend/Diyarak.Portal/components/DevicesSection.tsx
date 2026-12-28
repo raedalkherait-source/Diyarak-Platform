@@ -36,7 +36,6 @@ export function DevicesSection({ sessions }: { sessions: MySession[] | null }) {
       )}
       <p className="notice">
         يبقى كل جهاز مسجّلاً حتى 30 يوماً من آخر استخدام. إن رأيت جهازاً لا تعرفه فسجّل الخروج منه، أو اخرج من كل الأجهزة. يتوقف وصول الجهاز إلى حسابك فوراً.
-        قد يبقى الجهاز مفتوحاً بضع دقائق بعد الخروج منه، حتى تنتهي صلاحية دخوله الحالي.
       </p>
       <ActionForm action={logoutEverywhere}>
         <button className="button secondary" type="submit">الخروج من كل الأجهزة</button>
