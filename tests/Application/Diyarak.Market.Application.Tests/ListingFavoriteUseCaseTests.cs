@@ -163,6 +163,9 @@ public sealed class ListingFavoriteUseCaseTests
 
     private sealed class Store : IListingFavoriteStore
     {
+        public Task<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>> ListPriceChangesAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Favorites.FavoritePriceChange>>([]);
+
         public List<(Guid UserId, Guid ListingId, DateTimeOffset SavedAt)> Items { get; } = [];
 
         public IReadOnlyList<PublishedListingProjection> Published { get; init; } = [];

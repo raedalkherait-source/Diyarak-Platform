@@ -278,6 +278,7 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await signIn(page);
   await openNewListing(page);
   await fillListing(page, "سعرها سينخفض", "50000");
+  await page.locator("[name=priceNegotiable]").check();
   await save(page);
   await page.waitForURL("**/my/listings/*");
   const id = new URL(page.url()).pathname.split("/").pop();
@@ -290,8 +291,9 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await favorite.click();
   await expect(favorite).toHaveText(/محفوظ في المفضلة/);
   await page.goto("/my/favorites");
-  await expect(page.locator(".card .price")).toHaveText("50,000 $");
-  await expect(page.locator(".price-change")).toHaveCount(0);
+  await expect(page.locator(".card .price")).toContainText("50,000 $");
+  // The price is negotiable, and that is no other price (ADR-0258).
+  await expect(page.locator(".card .price-change")).toHaveText(["قابل للتفاوض"]);
 
   await page.goto(`/my/listings/${id}`);
   const form = page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") });
@@ -300,7 +302,12 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await form.getByRole("button", { name: "حفظ التعديلات" }).click();
   await expect(page.getByText("45,000 $").first()).toBeVisible();
   await page.goto("/my/favorites");
-  await expect(page.locator(".price-change")).toHaveText("انخفض السعر، وكان 50,000 $ عندما حفظته");
+  await expect(page.locator(".price-change.lower")).toHaveText("انخفض السعر، وكان 50,000 $ عندما حفظته");
+  // The bell says so too (ADR-0258).
+  await page.goto("/my");
+  await page.getByRole("button", { name: "الإشعارات (1 جديدة)" }).click();
+  await page.getByRole("link", { name: "سعرها سينخفض انخفض السعر، وكان 50,000 $ عندما حفظته. السعر الآن: 45,000 $" }).click();
+  await page.waitForURL(`**/listings/${id}`);
 });
 
 test("a listing says what a square metre costs", async ({ page }) => {

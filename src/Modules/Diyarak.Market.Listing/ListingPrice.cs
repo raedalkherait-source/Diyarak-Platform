@@ -35,6 +35,10 @@ public sealed class ListingPrice : ValueObject
 
     public static ListingPrice OnRequest() => new(null, null, false);
 
+    /// <summary>Whether the same is asked for the same period. Being negotiable is not another price (ADR-0258).</summary>
+    public bool AsksTheSameAs(ListingPrice? other) =>
+        other is not null && Equals(Amount, other.Amount) && RentPeriod == other.RentPeriod;
+
     internal ListingPrice WithoutRentPeriod() => RentPeriod is null ? this : new(Amount, null, IsNegotiable);
 
     protected override IEnumerable<object?> GetEqualityComponents()

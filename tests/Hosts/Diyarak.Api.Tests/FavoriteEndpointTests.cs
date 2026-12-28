@@ -164,6 +164,50 @@ public sealed class FavoriteEndpointTests
         Assert.All(items[1..], item => Assert.False(item.TryGetProperty("savedPrice", out _)));
     }
 
+    /// <summary>ADR-0258: the same amount was called a changed price, because the listing says that it is negotiable.</summary>
+    [Fact]
+    public async Task A_saved_listing_with_a_negotiable_price_has_not_changed()
+    {
+        using var factory = new TestApiFactory();
+        MarketListing listing = factory.AddPublishedListing();
+        var amount = new Money(50_000, Currency.Create("USD"));
+        listing.SetPrice(ListingPrice.Known(amount, isNegotiable: true));
+        factory.Favorites.Published.Add(new PublishedListingProjection(
+            listing,
+            new MarketProperty(listing.SubjectReference.SubjectId, PropertyCategory.Apartment, new PropertyAddress(null, null, null, "دمشق")))
+        {
+            SavedPrice = ListingPrice.Known(amount),
+        });
+
+        using HttpClient client = factory.ClientFor(UserId);
+        using JsonDocument body = JsonDocument.Parse(await client.GetStringAsync("/api/market/favorites"));
+
+        Assert.False(Assert.Single(body.RootElement.GetProperty("items").EnumerateArray()).TryGetProperty("savedPrice", out _));
+    }
+
+    [Fact]
+    public async Task News_name_changed_prices_and_what_ended()
+    {
+        using var factory = new TestApiFactory();
+        factory.Favorites.PriceChanges.Add(new FavoritePriceChange(
+            Guid.NewGuid(), "شقة في المزة", ListingPrice.Known(new Money(50_000, Currency.Create("USD"))), ListingPrice.OnRequest()));
+        factory.Favorites.Ended.Add(new EndedFavorite(Guid.NewGuid(), "محل", ListingClosureReason.Rented, DateTimeOffset.UnixEpoch));
+        using HttpClient client = factory.ClientFor(UserId);
+
+        HttpResponseMessage response = await client.GetAsync("/api/market/favorites/news");
+
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement change = Assert.Single(body.RootElement.GetProperty("priceChanges").EnumerateArray());
+        Assert.Equal(["listingId", "headline", "savedPrice", "price"], change.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(50_000, change.GetProperty("savedPrice").GetProperty("amount").GetDecimal());
+        Assert.True(change.GetProperty("price").GetProperty("isOnRequest").GetBoolean());
+        Assert.Equal("Rented", Assert.Single(body.RootElement.GetProperty("ended").EnumerateArray()).GetProperty("reason").GetString());
+
+        using HttpClient visitor = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/market/favorites/news")).StatusCode);
+    }
+
     [Fact]
     public async Task Ended_favorites_say_what_happened_and_are_never_cached()
     {
@@ -265,6 +309,11 @@ public sealed class FavoriteEndpointTests
         public List<PublishedListingProjection> Published { get; } = [];
 
         public List<EndedFavorite> Ended { get; } = [];
+
+        public List<FavoritePriceChange> PriceChanges { get; } = [];
+
+        public Task<IReadOnlyList<FavoritePriceChange>> ListPriceChangesAsync(Guid userId, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<FavoritePriceChange>>(userId == UserId ? PriceChanges : []);
 
         public Task<IReadOnlyList<EndedFavorite>> ListEndedAsync(Guid userId, DateTimeOffset closedAfter, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<EndedFavorite>>(userId == UserId ? Ended : []);

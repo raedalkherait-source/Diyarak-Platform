@@ -42,16 +42,18 @@ beforeEach(() => {
   replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null } });
   replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {}, foundCounts: {} } });
   replies.set("/api/market/reviews/news", { ok: true, value: { received: [], answers: [] } });
+  replies.set("/api/market/favorites/news", { ok: true, value: { priceChanges: [], ended: [] } });
   managementFetch.mockClear();
 });
 
 describe("the account page", () => {
-  it("makes its seven API calls at once", async () => {
+  it("makes its eight API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
 
     await render();
 
     expect(calls.sort()).toEqual([
+      "/api/market/favorites/news",
       "/api/market/listings/review-before-publication",
       "/api/market/listings/statistics?days=30",
       "/api/market/listings?pageSize=20",
@@ -60,7 +62,7 @@ describe("the account page", () => {
       "/api/market/saved-searches",
       "/api/moderation/access",
     ]);
-    expect(mostInFlight).toBe(7);
+    expect(mostInFlight).toBe(8);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
   });
 

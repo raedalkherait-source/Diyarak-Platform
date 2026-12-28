@@ -138,6 +138,42 @@ internal sealed class PostgreSqlListingFavoriteStore
         })];
     }
 
+    public async Task<IReadOnlyList<FavoritePriceChange>> ListPriceChangesAsync(
+        Guid userId,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+
+        // The same rule as ListingPrice.AsksTheSameAs.
+        var rows = await _context.MarketListingFavorites
+            .AsNoTracking()
+            .Where(favorite => favorite.UserId == userId && favorite.SavedPriceAmount != null)
+            .Join(
+                _context.MarketListings.AsNoTracking().Where(listing =>
+                    listing.Status == (int)ListingStatus.Published &&
+                    listing.SubjectType == MarketListingSubjectTypes.Property),
+                favorite => favorite.ListingId,
+                listing => listing.Id,
+                (favorite, listing) => new { Favorite = favorite, listing.Id, listing.Headline, listing.PriceAmount, listing.PriceCurrency, listing.PricePeriod, listing.PriceIsNegotiable })
+            .Where(row =>
+                row.PriceAmount != row.Favorite.SavedPriceAmount ||
+                row.PriceCurrency != row.Favorite.SavedPriceCurrency ||
+                row.PricePeriod != row.Favorite.SavedPricePeriod)
+            .OrderByDescending(row => row.Favorite.CreatedAt)
+            .ThenBy(row => row.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(row => new FavoritePriceChange(
+            row.Id,
+            row.Headline!,
+            SavedPrice(row.Favorite)!,
+            row is { PriceAmount: { } amount, PriceCurrency: { } currency }
+                ? ListingPrice.Known(new Money(amount, Currency.Create(currency)), (RentPeriod?)row.PricePeriod, row.PriceIsNegotiable)
+                : ListingPrice.OnRequest()))];
+    }
+
     private static ListingPrice? SavedPrice(MarketListingFavoriteRecord favorite) =>
         favorite is { SavedPriceAmount: { } amount, SavedPriceCurrency: { } currency }
             ? ListingPrice.Known(new Money(amount, Currency.Create(currency)), (RentPeriod?)favorite.SavedPricePeriod)
