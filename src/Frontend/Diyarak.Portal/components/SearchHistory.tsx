@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ClearDeviceList, DeviceListCleared } from "@/components/ClearDeviceList";
+import { addToDeviceList, readDeviceList } from "@/lib/deviceList";
 
 const STORAGE_KEY = "diyarak_search_history";
 const MAX_ITEMS = 8;
@@ -13,15 +15,7 @@ interface SearchEntry {
 }
 
 export function recordSearch(query: string, label: string) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const items: SearchEntry[] = raw ? JSON.parse(raw) : [];
-    const filtered = items.filter((item) => item.query !== query);
-    filtered.unshift({ query, label, ts: Date.now() });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered.slice(0, MAX_ITEMS)));
-  } catch {
-    // Storage unavailable
-  }
+  addToDeviceList<SearchEntry>(STORAGE_KEY, { query, label, ts: Date.now() }, (other) => other.query === query, MAX_ITEMS);
 }
 
 export function SearchRecorder({ query, label }: { query: string; label: string }) {
@@ -33,16 +27,11 @@ export function SearchRecorder({ query, label }: { query: string; label: string 
 
 export function SearchHistory() {
   const [items, setItems] = useState<SearchEntry[]>([]);
+  const [cleared, setCleared] = useState(false);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setItems(JSON.parse(raw));
-    } catch {
-      // Storage unavailable
-    }
-  }, []);
+  useEffect(() => setItems(readDeviceList<SearchEntry>(STORAGE_KEY)), []);
 
+  if (cleared) return <DeviceListCleared>مُسحت عمليات بحثك الأخيرة من هذا المتصفح.</DeviceListCleared>;
   if (items.length === 0) return null;
 
   return (
@@ -57,6 +46,7 @@ export function SearchHistory() {
           </li>
         ))}
       </ul>
+      <ClearDeviceList storageKey={STORAGE_KEY} label="مسح عمليات البحث الأخيرة" onCleared={() => setCleared(true)} />
     </nav>
   );
 }
