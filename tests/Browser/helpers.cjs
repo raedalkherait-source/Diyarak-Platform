@@ -32,19 +32,22 @@ const newPhone = () => `+96395${randomInt(1_000_000, 9_999_999)}`;
 /** Until React has taken over the form; before that a press would post it as a plain form. */
 const ready = (form) => expect.poll(() => form.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
 
-async function codeFor(phone) {
-  const pattern = new RegExp(`verification code for ${phone.replace("+", "\\+")} is (\\d{6})`, "g");
-  let code;
-  await expect.poll(() => (code = [...readFileSync(process.env.API_LOG, "utf8").matchAll(pattern)].pop()?.[1])).toBeTruthy();
-  return code;
+const codesFor = (phone) =>
+  [...readFileSync(process.env.API_LOG, "utf8").matchAll(new RegExp(`verification code for ${phone.replace("+", "\\+")} is (\\d{6})`, "g"))].map((match) => match[1]);
+
+/** The newest code for a number, once it has got more than `earlier` ones. */
+async function codeFor(phone, earlier = 0) {
+  await expect.poll(() => codesFor(phone).length).toBeGreaterThan(earlier);
+  return codesFor(phone).pop();
 }
 
 /** Fills in the sign-in page that is open. */
 async function enter(page, phone = newPhone()) {
   await ready(page.locator("main form"));
   await page.fill("[name=phone]", phone);
+  const earlier = codesFor(phone).length;
   await page.getByRole("button", { name: "إرسال الرمز" }).click();
-  await page.fill("[name=code]", await codeFor(phone));
+  await page.fill("[name=code]", await codeFor(phone, earlier));
   await page.getByRole("button", { name: "دخول", exact: true }).click();
 }
 

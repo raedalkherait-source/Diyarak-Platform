@@ -12,6 +12,8 @@ process.env.FOURTH_MODERATOR_PHONE ??= `+96391${randomInt(1_000_000, 9_999_999)}
 process.env.FIFTH_MODERATOR_PHONE ??= `+96398${randomInt(1_000_000, 9_999_999)}`;
 process.env.SIXTH_MODERATOR_PHONE ??= `+96395${randomInt(1_000_000, 9_999_999)}`;
 process.env.SEVENTH_MODERATOR_PHONE ??= `+96399${randomInt(1_000_000, 9_999_999)}`;
+process.env.EIGHTH_MODERATOR_PHONE ??= `+96397${randomInt(1_000_000, 9_999_999)}`;
+process.env.NINTH_MODERATOR_PHONE ??= `+96396${randomInt(1_000_000, 9_999_999)}`;
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
 const root = join(__dirname, "../..");
@@ -24,7 +26,8 @@ mkdirSync(join(__dirname, "test-results"), { recursive: true });
 
 module.exports = defineConfig({
   testDir: __dirname,
-  testMatch: "*.spec.cjs",
+  // The second run has the setting that is recommended for the launch (ADR-0259).
+  testMatch: process.env.REVIEW ? "*.review.cjs" : "*.spec.cjs",
   // Its own folder: Playwright empties this one, and the log of the API is beside it.
   outputDir: join(__dirname, "test-results", "failures"),
   fullyParallel: true,
@@ -65,12 +68,14 @@ module.exports = defineConfig({
         Moderation__ModeratorPhoneNumbers__4: process.env.FIFTH_MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__5: process.env.SIXTH_MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__6: process.env.SEVENTH_MODERATOR_PHONE,
+        Moderation__ModeratorPhoneNumbers__7: process.env.EIGHTH_MODERATOR_PHONE,
+        Moderation__ModeratorPhoneNumbers__8: process.env.NINTH_MODERATOR_PHONE,
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",
         SavedSearchAlerts__Enabled: "true",
         SavedSearchAlerts__PortalUrl: portal,
-        Moderation__ReviewBeforePublication: "Off",
+        Moderation__ReviewBeforePublication: process.env.REVIEW ?? "Off",
         Media__FileSystem__RootPath: join(__dirname, "test-results", "media"),
         // All tests come from one address.
         RateLimiting__PermitLimit: "100000",
