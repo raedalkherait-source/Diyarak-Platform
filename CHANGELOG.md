@@ -3,7 +3,9 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix signing in to lead back to the page, also after the session was ended on another device (ADR-0252)
 - Add saving a listing or search right after signing in for a visitor who pressed save, and a button for SMS alerts after saving a search (ADR-0251)
+- Fix pages that opened again for whoever went back at once from a pressed link (ADR-0251)
 - Add `deploy/check-live.sh`, which visits the site after the first start and says what is wrong and where to look (ADR-0250)
 - Add place, area and a hint about prices that are far off to the list of one's listings, before drafts are published together (ADR-0249)
 - Fix forms that waited without end when a request stood still: they give up after 90 seconds and can be sent again (ADR-0248)
