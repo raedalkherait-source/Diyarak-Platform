@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the bell on the account page: it tells of reviews, answers and new listings of saved searches (ADR-0257)
 - Add public answers of agencies and contractors to their reviews (ADR-0256)
 - Fix reviews that their authors could not delete, older reviews that could not be opened, and the ids of authors in the public list (ADR-0255)
 - Add a way to sign in where too many numbers were asked for and where agencies and contractors are reviewed (ADR-0254)
