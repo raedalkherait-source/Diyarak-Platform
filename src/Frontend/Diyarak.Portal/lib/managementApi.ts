@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { nearestForwardedFor } from "./contact";
+import { pageHeader, safeNextPath } from "./redirects";
 import { ApiUnavailableError, fetchWithDeadline, timeoutFrom } from "./resilience";
 import { getSessionToken } from "./session";
 import type { ManagementProperty } from "./listingForm";
@@ -78,13 +79,19 @@ async function forwardedHeaders(): Promise<Record<string, string>> {
   return client ? { "X-Forwarded-For": client } : {};
 }
 
+/** The page the visitor is on, for the address of the sign-in page (ADR-0252). */
+async function comeBack(separator: "?" | "&"): Promise<string> {
+  const page = safeNextPath((await headers()).get(pageHeader), "");
+  return page && `${separator}next=${encodeURIComponent(page)}`;
+}
+
 /** Calls an authenticated management route. Missing or expired sessions redirect to login. */
 export async function managementFetch<T>(
   path: string,
   init: { method?: string; json?: unknown; body?: BodyInit; contentType?: string; allowForbidden?: boolean } = {},
 ): Promise<ApiResult<T>> {
   const token = await getSessionToken();
-  if (!token) redirect("/login");
+  if (!token) redirect(`/login${await comeBack("?")}`);
 
   const requestHeaders: Record<string, string> = {
     Accept: "application/json",
@@ -108,7 +115,8 @@ export async function managementFetch<T>(
   if (!response) return unavailableResult;
 
   if (response.status === 403 && init.allowForbidden) return { ok: false, status: 403, code: null };
-  if (response.status === 401 || response.status === 403) redirect("/login?expired=1");
+  // 403 is a session that was ended on another device. Pages that not every account may open allow it, and say so.
+  if (response.status === 401 || response.status === 403) redirect(`/login?expired=1${await comeBack("&")}`);
 
   if (!response.ok) {
     let code: string | null = null;

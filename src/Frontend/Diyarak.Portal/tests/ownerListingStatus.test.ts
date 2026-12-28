@@ -101,7 +101,7 @@ describe("owner status route", () => {
 
   it("sends signed-out owners and expired sessions to the login page with 303, not a repeated POST", async () => {
     api.token = null;
-    expect((await post({ action: "pause" })).headers.get("location")).toBe("/login");
+    expect((await post({ action: "pause" })).headers.get("location")).toMatch(/^\/login\?next=%2Fmy%2Flistings%2F[0-9a-f-]{36}%2Fstatus$/);
 
     api.token = "expired";
     api.managementFetch.mockRejectedValue(Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/login?expired=1;307;" }));

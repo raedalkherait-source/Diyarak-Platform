@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { AddListingLink } from "@/components/AddListing";
+import { SignInLink } from "@/components/SignInLink";
 import { EarlyButton } from "@/components/EarlyButton";
 import { usePathname } from "next/navigation";
 import { useBackCloses } from "@/lib/useBackCloses";
@@ -92,7 +93,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
             ) : (
               <>
                 <AddListingLink {...link} className="mobile-nav-link mobile-nav-cta" />
-                <Link href="/login" {...link} className="mobile-nav-link">تسجيل الدخول</Link>
+                <SignInLink {...link} className="mobile-nav-link" />
               </>
             )}
           </nav>

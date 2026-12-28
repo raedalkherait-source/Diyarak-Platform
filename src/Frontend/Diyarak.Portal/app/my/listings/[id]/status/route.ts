@@ -18,7 +18,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   if (!isSameSiteFormPost(request)) return new Response(null, { status: 403, headers: noStore });
 
-  if (!(await getSessionToken())) return seeOther("/login");
+  if (!(await getSessionToken())) return seeOther(`/login?next=${encodeURIComponent(request.nextUrl.pathname)}`);
 
   let form: FormData;
   try {

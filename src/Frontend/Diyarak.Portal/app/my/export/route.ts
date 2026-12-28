@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
     return redirectTo("/my/settings?export=failed");
   }
 
-  if (response.status === 401 || response.status === 403) return redirectTo("/login?expired=1");
+  if (response.status === 401 || response.status === 403) return redirectTo("/login?expired=1&next=/my/settings");
   if (!response.ok) return redirectTo("/my/settings?export=failed");
 
   return new Response(body, {

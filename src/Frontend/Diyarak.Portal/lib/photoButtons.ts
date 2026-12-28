@@ -26,7 +26,7 @@ const home = { listings: "/my", projects: "/my/projects", contractors: "/my/cont
 export async function postPhotoButton(owner: PhotoOwner, request: NextRequest, id: string): Promise<Response> {
   if (!isSameSiteFormPost(request)) return new Response(null, { status: 403, headers: noStore });
   if (!isListingId(id)) return seeOther(home[owner]);
-  if (!(await getSessionToken())) return seeOther("/login");
+  if (!(await getSessionToken())) return seeOther(`/login?next=${encodeURIComponent(photosPage(id, null, owner))}`);
 
   let form: FormData;
   try {
