@@ -302,3 +302,17 @@ test("a saved listing says that its price went down", async ({ page }) => {
   await page.goto("/my/favorites");
   await expect(page.locator(".price-change")).toHaveText("انخفض السعر، وكان 50,000 $ عندما حفظته");
 });
+
+test("a listing says what a square metre costs", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "لها سعر للمتر", "90000");
+  await page.fill("[name=livingArea]", "120");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+  await page.goto(`/listings/${id}`);
+  await expect(page.locator(".facts-table > div", { has: page.getByText("سعر المتر", { exact: true }) }).locator("dd")).toHaveText("750 $");
+});

@@ -8,7 +8,7 @@ const listing = (n) => ({
   price: { isOnRequest: false, amount: 65000 * n, currency: "USD" },
   context: { transactionIntent: "Sell" },
   property: {
-    category: "Apartment", location: { city: "دمشق", governorate: "Damascus", district: "المزة" }, livingArea: { value: 120, unit: "SquareMeter" },
+    category: "Apartment", location: { city: "دمشق", governorate: "Damascus", district: "المزة" }, livingArea: n === 2 ? { value: 2, unit: "Dunum" } : { value: 120, unit: "SquareMeter" },
     totalRooms: 4, bedroomCount: 2, bathroomCount: 1, floorNumber: -1, buildingFloorCount: 5, legalTitleType: "GreenTitleDeed",
     finishingLevel: "SuperDeluxe", features: ["Elevator", "BalconyOrTerrace"], constructionYear: 2010, parkingSpaceCount: null,
   },
@@ -36,6 +36,9 @@ test("a phone shows two listings beside each other, and keeps the names of the r
 
   // The features were shown in English until ADR-0222.
   await expect(wrapper.getByRole("row", { name: "المزايا" }).getByRole("cell").first()).toHaveText("مصعد، شرفة / تراس");
+  // The second one's area is in dunums, which was shown as square metres until ADR-0227.
+  await expect(wrapper.getByRole("row", { name: "المساحة" }).getByRole("cell")).toHaveText(["120 م²", "2 دونم"]);
+  await expect(wrapper.getByRole("row", { name: "سعر المتر" }).getByRole("cell")).toHaveText(["542 $", "65 $"]);
   await expect(wrapper.getByRole("row", { name: "متاح من" }).getByRole("cell").first()).toHaveText("الآن");
 
   await compare(4);

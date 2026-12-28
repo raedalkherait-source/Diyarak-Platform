@@ -18,9 +18,10 @@ import { ListingNotes } from "@/components/ListingNotes";
 import { NeighborhoodInfo } from "@/components/NeighborhoodInfo";
 import { RelatedListings } from "@/components/RelatedListings";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
-import { getListing, getListingClosure, orUnavailable, unavailable } from "@/lib/api";
+import { getListing, getListingClosure, getPriceReport, orNull, orUnavailable, unavailable } from "@/lib/api";
 import { endedListingTitles, endedProperty } from "@/lib/endedListing";
 import { listingAge } from "@/lib/listingAge";
+import { medianPerMeterText, pricePerMeterText } from "@/lib/pricePerMeter";
 import { breadcrumbStructuredData, linkPreviewPhoto, listingStructuredData, serviceUnavailableMetadata, textStart } from "@/lib/seo";
 import { jsonForScript, siteUrl } from "@/lib/site";
 import type { PublicListing } from "@/lib/types";
@@ -102,11 +103,22 @@ export default async function ListingPage({ params }: Props) {
   const governorate = label(governorateLabels, property.location.governorate);
 
   const age = listingAge(listing);
+  const perMeter = pricePerMeterText(listing.price, property.livingArea);
+  // To compare with; the page does without it when the report cannot be loaded.
+  const report = perMeter && property.location.governorate ? await orNull(getPriceReport()) : null;
+  const median = medianPerMeterText(report?.entries ?? [], {
+    governorate: property.location.governorate,
+    category: property.category,
+    transactionIntent: listing.context.transactionIntent,
+    currency: listing.price.currency,
+  });
 
   const facts: Array<[string, string]> = [
     ["نوع العقار", label(categoryLabels, property.category)],
     ["النوع التجاري", label(commercialSubtypeLabels, property.commercialSubtype)],
     ["المساحة", formatArea(property.livingArea)],
+    ["سعر المتر", perMeter],
+    [`السعر الوسيط للمتر في ${governorate}`, median],
     ["عدد الغرف", property.totalRooms !== null ? formatNumber(property.totalRooms) : ""],
     ["غرف النوم", property.bedroomCount !== null ? formatNumber(property.bedroomCount) : ""],
     ["الحمامات", property.bathroomCount !== null ? formatNumber(property.bathroomCount) : ""],
