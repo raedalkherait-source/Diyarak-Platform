@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add districts to the estimator, and the median price per square metre of the district to the page of a listing (ADR-0235)
+- Fix the favourites button, which said that a listing was saved before the server had answered (ADR-0232)
 - Fix the link from a listing to the estimator, which opened with a flat in Damascus, and add dunums to the estimator (ADR-0234)
 - Add search filters that fit the kind of property, and leave out those that no land can match (ADR-0233)
 - Add forms that ask only what fits land and garages (ADR-0231)
