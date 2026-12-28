@@ -30,8 +30,11 @@ test("a finger turns the photos, and back closes the large photo instead of leav
   await ready(page.locator(".gallery-open"));
   const place = page.locator(".gallery-nav span");
   // Arabic is read from the right, so the next photo comes in from the left.
-  await swipe(page.locator(".gallery-open"), 120);
-  await expect.soft(place).toHaveText("2 من 3");
+  // The page listens for fingers a moment after `ready`: an effect of React adds the listeners.
+  await expect(async () => {
+    if ((await place.textContent()) === "1 من 3") await swipe(page.locator(".gallery-open"), 120);
+    await expect(place).toHaveText("2 من 3", { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await swipe(page.locator(".gallery-open"), 10);
   await swipe(page.locator(".gallery-open"), -120);
   await expect.soft(place).toHaveText("1 من 3");
