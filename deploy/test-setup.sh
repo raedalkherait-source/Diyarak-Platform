@@ -56,9 +56,16 @@ set_value deploy/api.env Messaging__Sms__Http__ApiKey key-of-the-provider
 set_value deploy/api.env Moderation__ModeratorPhoneNumbers__0 +963900000000
 set_value deploy/api.env Payments__Methods__BankTransfer "حوّل إلى الحساب 12345"
 set_value deploy/api.env Payments__Methods__SyriatelCash "أرسل إلى الرقم 0900000000"
+run
+expect "listings that nobody looks at are only a warning" 0 "! كل إعلان يُنشر فوراً"
+expect "the prices of the example are only a warning" 0 "! Payments__Products__FeaturedListing30Days__Amount"
+set_value deploy/api.env Moderation__ReviewBeforePublication NewPublishers
+set_value deploy/api.env Payments__Products__FeaturedListing7Days__Amount 700
+set_value deploy/api.env Payments__Products__FeaturedListing30Days__Amount 2000
 before=$(cat deploy/.env deploy/api.env | sha256sum)
 run
 expect "a server that is ready" 0 "up -d --build"
+[[ "$output" != *"! "* ]] || { echo "FAILED  a warning on a server that is ready"; echo "$output"; failed=1; }
 [ "$before" = "$(cat deploy/.env deploy/api.env | sha256sum)" ] || { echo "FAILED  it changed files that were there"; failed=1; }
 [[ "$output" != *key-of-the-provider* ]] || { echo "FAILED  the key was printed"; failed=1; }
 
@@ -69,6 +76,7 @@ broken "an issuer of another domain" deploy/api.env Authentication__Phone__Issue
 broken "notices that lead elsewhere" deploy/api.env OwnerNotices__PortalUrl http://diyarak.app "✗ OwnerNotices__PortalUrl"
 broken "reminders that lead elsewhere" deploy/api.env ModeratorReminders__PortalUrl https://other.app "✗ ModeratorReminders__PortalUrl"
 broken "a moderator without the country" deploy/api.env Moderation__ModeratorPhoneNumbers__0 0900000000 "رمز البلد"
+broken "a review the API does not know" deploy/api.env Moderation__ReviewBeforePublication New "✗ Moderation__ReviewBeforePublication"
 broken "an account of Twilio left open" deploy/api.env Messaging__Sms__Http__Parameters__From "<twilio-number>" "Parameters__From"
 
 grep -v Moderation__ deploy/api.env > "$work/none"; cp -p deploy/api.env "$work/kept"; cat "$work/none" > deploy/api.env; run
