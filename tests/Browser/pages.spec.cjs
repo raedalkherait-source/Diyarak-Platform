@@ -1,7 +1,5 @@
 const { test, expect, signIn, mismatch, accessible } = require("./helpers.cjs");
-
-const open = ["/", "/search", "/prices", "/projects", "/agencies", "/contractors", "/tools", "/tools/estimator", "/tools/mortgage", "/compare", "/faq", "/privacy", "/terms", "/contact", "/login"];
-const own = ["/my", "/my/new", "/my/agency", "/my/contractor", "/my/favorites", "/my/import", "/my/projects", "/my/searches", "/my/settings"];
+const { open, own } = require("./paths.cjs");
 
 /** Each page opens without an error, has one title, and is no wider than the screen. */
 async function check(page, paths, width = 320) {

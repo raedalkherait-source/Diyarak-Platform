@@ -42,7 +42,7 @@ export default async function ModeratorsPage({ searchParams }: Props) {
       <section>
         <h2>إضافة مشرف</h2>
         <ActionForm action={addModerator} className="panel toolbar">
-          <label>
+          <label className="field">
             رقم الهاتف{" "}
             <input name="phone" type="tel" inputMode="tel" dir="ltr" required maxLength={20} placeholder="09xxxxxxxx" autoComplete="off" />
           </label>
