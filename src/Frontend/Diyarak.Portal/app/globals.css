@@ -524,7 +524,30 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .theme-toggle:hover { border-color: var(--brand); }
 
 /* Print */
+/* The sheet for the door: black on white in every theme (ADR-0281) */
+.sign-help { margin-bottom: 16px; }
+.sign-price-choice { width: 20px; height: 20px; vertical-align: middle; margin-left: 8px; }
+.sign-price-choice:not(:checked) ~ .sign .sign-price { display: none; }
+.sign { margin-top: 16px; background: #fff; color: #000; border: 1px solid var(--line); border-radius: 12px; padding: 24px 16px; text-align: center; overflow-wrap: anywhere; }
+.sign p, .sign h2 { margin: 0 0 12px; color: #000; }
+.sign .sign-intent { font-size: 3rem; font-weight: 700; line-height: 1.2; }
+.sign h2 { font-size: 1.6rem; }
+.sign .sign-facts { font-size: 1.15rem; }
+.sign .sign-price { font-size: 1.9rem; font-weight: 700; }
+.sign-code { display: block; width: 260px; max-width: 100%; margin: 0 auto 12px; }
+.sign .sign-how { font-size: 1.15rem; font-weight: 700; }
+.sign .sign-site { margin-bottom: 0; }
+
 @media print {
+  .sign-help, .sign-price-choice, .sign-price-label { display: none !important; }
+  .sign { border: 0; margin: 0; padding: 0; break-inside: avoid; }
+  .sign .sign-intent { font-size: 64pt; }
+  .sign h2 { font-size: 28pt; }
+  .sign .sign-facts { font-size: 18pt; }
+  .sign .sign-price { font-size: 32pt; }
+  .sign-code { width: 95mm; }
+  .sign .sign-how { font-size: 18pt; }
+  .sign .sign-site { font-size: 16pt; }
   .site-header, .site-footer, .share-buttons, .search-history, .quick-links,
   .favorite-button, .report-listing, .report, .contact-button, .pagination,
   .breadcrumbs, .mobile-only, .desktop-only aside, .skip-link,
