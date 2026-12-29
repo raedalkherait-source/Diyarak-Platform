@@ -38,8 +38,8 @@ export default async function MyListingsPage({ searchParams }: Props) {
     quotaCall,
     loadNotifications(quotaCall),
     accountId(),
-    // 204 for moderators, 403 for everyone else.
-    managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
+    // For moderators; 403 for everyone else.
+    managementFetch<{ count: number }>("/api/moderation/waiting", { allowForbidden: true }),
     managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication"),
   ]);
   const listings = result.ok ? result.value.items : [];
@@ -61,6 +61,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const totalsById = new Map((totals.ok ? totals.value.items : []).map((item) => [item.listingId, item]));
   const quota = quotaResult.ok ? quotaResult.value : null;
   const isModerator = moderation.ok;
+  const waiting = moderation.ok ? moderation.value.count : 0;
   // A closed listing keeps the price it had.
   const priced = listings.flatMap(({ listingId, status, price, context, property }) =>
     property && status !== "Closed" ? [{ listingId, status, price, transactionIntent: context?.transactionIntent, property }] : []);
@@ -72,12 +73,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
     <div className="container section">
       <div className="section-title my-title">
         <h1>إعلاناتي</h1>
-        <NotificationBell notifications={notifications} account={account} />
+        <NotificationBell notifications={notifications} account={account} waiting={waiting} />
         <div className="toolbar">
           <Link className="button" href="/my/new">+ إعلان جديد</Link>
           <Link className="button secondary" href="/my/favorites">المفضلة</Link>
           <Link className="button secondary" href="/my/searches">عمليات البحث المحفوظة</Link>
-          {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة</Link> : null}
+          {isModerator ? <Link className="button secondary" href="/admin">لوحة المراجعة{waiting > 0 ? ` (${waiting})` : ""}</Link> : null}
           <MoreMenu>
             <Link href="/my/agency">مكتبي العقاري</Link>
             <Link href="/my/import">استيراد من Excel</Link>

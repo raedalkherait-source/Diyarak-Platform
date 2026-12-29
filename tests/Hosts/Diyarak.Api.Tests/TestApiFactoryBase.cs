@@ -163,6 +163,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<Diyarak.Market.Application.Accounts.IReturnedAccountQuery>(new NoReturnedAccounts());
         services.RemoveAll<Diyarak.Market.Application.Payments.IListingPromotionStore>();
         services.AddSingleton<Diyarak.Market.Application.Payments.IListingPromotionStore>(new InMemoryPromotions());
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IWaitingWorkQuery>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IWaitingWorkQuery>(new ThreeThingsWait());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IDecisionNewsQuery>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IDecisionNewsQuery>(new InMemoryDecisionNews());
         services.RemoveAll<IStaleListingQuery>();

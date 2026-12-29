@@ -40,6 +40,7 @@ beforeEach(() => {
   inFlight = 0;
   mostInFlight = 0;
   replies.clear();
+  replies.set("/api/moderation/waiting", { ok: false, status: 403, code: null });
   replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null } });
   replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {}, foundCounts: {} } });
   replies.set("/api/market/reviews/news", { ok: true, value: { received: [], answers: [] } });
@@ -51,7 +52,7 @@ beforeEach(() => {
 
 describe("the account page", () => {
   it("makes its eleven API calls at once", async () => {
-    replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
+    replies.set("/api/moderation/waiting", { ok: false, status: 403, code: null });
 
     await render();
 
@@ -66,10 +67,10 @@ describe("the account page", () => {
       "/api/market/quota",
       "/api/market/reviews/news",
       "/api/market/saved-searches",
-      "/api/moderation/access",
+      "/api/moderation/waiting",
     ]);
     expect(mostInFlight).toBe(11);
-    expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
+    expect(managementFetch).toHaveBeenCalledWith("/api/moderation/waiting", { allowForbidden: true });
   });
 
   it("counts all listings and leads to every page", async () => {
@@ -169,19 +170,19 @@ describe("the account page", () => {
   });
 
   it("links moderators to the review panel", async () => {
-    replies.set("/api/moderation/access", { ok: true, value: null });
+    replies.set("/api/moderation/waiting", { ok: true, value: { count: 4 } });
 
     const html = await render();
 
     expect(html).toContain('href="/admin"');
-    expect(html).toContain("لوحة المراجعة");
+    expect(html).toContain("لوحة المراجعة (4)");
   });
 
   it("shows no link to anyone else, or when the check fails", async () => {
-    replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
+    replies.set("/api/moderation/waiting", { ok: false, status: 403, code: null });
     expect(await render()).not.toContain('href="/admin"');
 
-    replies.set("/api/moderation/access", { ok: false, status: 503, code: null });
+    replies.set("/api/moderation/waiting", { ok: false, status: 503, code: null });
     const html = await render();
     expect(html).not.toContain('href="/admin"');
     expect(html).toContain('href="/my/settings"');
