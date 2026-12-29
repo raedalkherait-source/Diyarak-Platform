@@ -190,6 +190,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlUnusualPriceQuery>();
 
         services.AddScoped<
+            IAcceptedPriceStore,
+            PostgreSqlAcceptedPriceStore>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Contractors.IContractorRepository,
             PostgreSqlContractorRepository>();
 

@@ -7,6 +7,7 @@ using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.PriceReports;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Market.Company;
@@ -15,6 +16,7 @@ using Diyarak.Market.Property;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Identity.Application;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -292,6 +294,14 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         Assert.False(await IsListedAsync());
         Assert.Equal([ModerationLogAction.ListingChangesAccepted, ModerationLogAction.ListingChangesAccepted], await LoggedAsync());
 
+        // The price that a moderator accepts replaces the earlier one, and needs a listing (ADR-0272).
+        foreach (decimal price in new[] { 30m, 12.35m })
+            Assert.True((await AcceptPriceAsync(id, price)).IsSuccess);
+        Assert.Equal(12.35m, await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().MarketAcceptedPrices
+            .Where(accepted => accepted.ListingId == id).Select(accepted => accepted.PricePerSquareMeter).SingleAsync()));
+        Assert.Equal(ModerationErrors.ListingNotFound, (await AcceptPriceAsync(Guid.NewGuid(), 30m)).Error);
+        Assert.Equal(2, (await LoggedAsync()).Count(action => action == ModerationLogAction.UnusualPriceAccepted));
+
         // Taking the listing down is an answer too, and what is corrected then is seen before it is back.
         await RenameAsync("شقة");
         Assert.True((await InScopeAsync(services => new ModerateListingUseCase(
@@ -305,6 +315,12 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         await RenameAsync("شقة في حلب");
         await ChangePropertyAsync("حلب", rooms: 4);
         Assert.Null(await FindAsync());
+
+        Task<Result> AcceptPriceAsync(Guid listingId, decimal price) => InScopeAsync(services => new AcceptUnusualPriceUseCase(
+            services.GetRequiredService<IAcceptedPriceStore>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            TimeProvider.System).ExecuteAsync(listingId, moderator, new AcceptedPrice(TransactionIntent.Sell, Currency.Create("USD"), price)));
 
         Task<ListingChanges?> FindAsync() => InScopeAsync(services => services.GetRequiredService<IListingChangeStore>().FindAsync(id));
 

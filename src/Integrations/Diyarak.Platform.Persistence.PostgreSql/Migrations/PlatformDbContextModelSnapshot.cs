@@ -228,6 +228,35 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketAcceptedPriceRecord", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("PricePerSquareMeter")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_per_square_meter");
+
+                    b.Property<int>("TransactionIntent")
+                        .HasColumnType("integer")
+                        .HasColumnName("transaction_intent");
+
+                    b.HasKey("ListingId")
+                        .HasName("pk_market_accepted_prices");
+
+                    b.ToTable("accepted_prices", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketAgencyPackageRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1074,7 +1103,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 40");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 41");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 9");
                         });
@@ -1827,6 +1856,16 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                             t.HasCheckConstraint("ck_market_support_messages_topic", "topic BETWEEN 1 AND 5");
                         });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketAcceptedPriceRecord", b =>
+                {
+                    b.HasOne("Diyarak.Platform.Persistence.PostgreSql.Market.MarketListingRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Diyarak.Platform.Persistence.PostgreSql.Market.MarketAcceptedPriceRecord", "ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_accepted_prices_listing");
                 });
 
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketListingChangeRecord", b =>

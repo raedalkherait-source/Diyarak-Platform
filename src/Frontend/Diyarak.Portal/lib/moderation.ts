@@ -64,6 +64,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   reviewReplyRemoved: "حذف رد على تقييم",
   moderatorAdded: "إضافة مشرف",
   moderatorRemoved: "إزالة مشرف",
+  unusualPriceAccepted: "قبول سعر غير معتاد",
   accountTransferStarted: "بدء نقل حساب إلى رقم آخر",
   accountTransferStopped: "إيقاف نقل حساب",
   listingApproved: "موافقة على نشر إعلان",

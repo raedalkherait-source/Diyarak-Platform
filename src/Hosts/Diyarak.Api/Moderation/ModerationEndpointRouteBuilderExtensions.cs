@@ -45,6 +45,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<ListChangedListingsUseCase>();
         services.AddScoped<AcceptListingChangesUseCase>();
         services.AddScoped<ListUnusualPricesUseCase>();
+        services.AddScoped<AcceptUnusualPriceUseCase>();
         services.AddScoped<ModerateListingUseCase>();
         services.AddScoped<RequestListingReviewUseCase>();
         return services;
@@ -87,6 +88,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/pending", PendingAsync).WithTags("Moderation").WithSummary("List listings waiting for review before publication, longest waiting first").WithName("ListListingsPendingReview");
         group.MapGet("/changed", ChangedAsync).WithTags("Moderation").WithSummary("List published listings that changed after publication, longest waiting first").WithName("ListChangedListings");
         group.MapGet("/unusual-prices", UnusualPricesAsync).WithTags("Moderation").WithSummary("List published listings whose price is far from comparable ones, latest first").WithName("ListUnusualPrices");
+        group.MapPost("/unusual-prices/{listingId}/accept", AcceptPriceAsync).WithTags("Moderation").WithSummary("Leave an unusual price, so that it is not listed again until it changes").WithName("AcceptUnusualPrice");
         group.MapPost("/listings/{listingId}/accept-changes", AcceptChangesAsync).WithTags("Moderation").WithSummary("Leave a listing as its owner changed it").WithName("AcceptListingChanges");
         group.MapGet("/listings/{listingId}", GetAsync).WithTags("Moderation").WithSummary("Get listing for moderation").WithName("GetListingForModeration");
         group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
@@ -393,6 +395,26 @@ internal static class ModerationEndpointRouteBuilderExtensions
         ]));
     }
 
+    internal static async Task<IResult> AcceptPriceAsync(
+        string listingId,
+        AcceptPriceRequest? request,
+        IAuthenticatedActorAccessor actor,
+        AcceptUnusualPriceUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(listingId, out Guid parsedListingId) ||
+            !Enum.TryParse(request?.TransactionIntent, out TransactionIntent intent) ||
+            !Currency.TryCreate(request?.Currency, out Currency? currency) ||
+            request?.PricePerSquareMeter is not { } price)
+        {
+            return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
+        }
+
+        Result result = await useCase.ExecuteAsync(parsedListingId, actor.GetRequiredUserId(), new AcceptedPrice(intent, currency, price), cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
     internal static async Task<IResult> AcceptChangesAsync(
         string listingId,
         AcceptChangesRequest? request,
@@ -522,6 +544,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ReportResponse(Guid ReportId);
 
     internal sealed record SuspendRequest(string? Note);
+
+    /// <summary>The price as it was shown.</summary>
+    internal sealed record AcceptPriceRequest(string? TransactionIntent, string? Currency, decimal? PricePerSquareMeter);
 
     internal sealed record AcceptChangesRequest(DateTimeOffset? LastAt);
 

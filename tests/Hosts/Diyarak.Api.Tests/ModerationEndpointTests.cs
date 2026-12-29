@@ -492,6 +492,17 @@ public sealed class ModerationEndpointTests
         Assert.Equal("Year", item.GetProperty("price").GetProperty("rentPeriod").GetString());
         Assert.Equal((1m, 8.5m), (item.GetProperty("pricePerSquareMeter").GetDecimal(), item.GetProperty("medianPricePerSquareMeter").GetDecimal()));
         Assert.Equal(("Damascus", "المزة"), (item.GetProperty("governorate").GetString(), item.GetProperty("district").GetString()));
+
+        // A moderator leaves the price as it was shown (ADR-0272).
+        string accept = $"/api/moderation/unusual-prices/{item.GetProperty("listingId").GetGuid()}/accept";
+        var shown = new { transactionIntent = "Rent", currency = "USD", pricePerSquareMeter = 1m };
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).PostAsJsonAsync(accept, shown)).StatusCode);
+        await AssertProblemAsync(await factory.ClientFor(ModeratorId).PostAsJsonAsync(accept, shown with { currency = "?" }), HttpStatusCode.BadRequest, "market.moderation.invalid_request");
+        await AssertProblemAsync(
+            await factory.ClientFor(ModeratorId).PostAsJsonAsync($"/api/moderation/unusual-prices/{Guid.NewGuid()}/accept", shown), HttpStatusCode.NotFound, "market.moderation.listing_not_found");
+        Assert.Equal(HttpStatusCode.NoContent, (await factory.ClientFor(ModeratorId).PostAsJsonAsync(accept, shown)).StatusCode);
+        Assert.Equal(new AcceptedPrice(TransactionIntent.Rent, Currency.Create("USD"), 1m), Assert.Single(factory.UnusualPrices.Accepted));
+        Assert.Equal(ModerationLogAction.UnusualPriceAccepted, Assert.Single(factory.Log.Entries).Action);
     }
 
     [Theory]
@@ -641,6 +652,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<ISupportMessageStore>(Messages);
             services.RemoveAll<IUnusualPriceQuery>();
             services.AddSingleton<IUnusualPriceQuery>(UnusualPrices);
+            services.RemoveAll<IAcceptedPriceStore>();
+            services.AddSingleton<IAcceptedPriceStore>(UnusualPrices);
             services.RemoveAll<IListingReportRepository>();
             services.AddSingleton<IListingReportRepository>(_reports);
             services.RemoveAll<IListingModerationQuery>();
@@ -725,9 +738,20 @@ public sealed class ModerationEndpointTests
             Task.FromResult<IReadOnlyList<MarketListing>>([.. Items.Values.Where(item => item.Status == status).Skip(skip).Take(take)]);
     }
 
-    private sealed class InMemoryUnusualPrices : IUnusualPriceQuery
+    private sealed class InMemoryUnusualPrices : IUnusualPriceQuery, IAcceptedPriceStore
     {
         public List<UnusualPrice> Items { get; } = [];
+
+        public List<AcceptedPrice> Accepted { get; } = [];
+
+        public Task<bool> AcceptAsync(Guid listingId, AcceptedPrice price, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            bool known = Items.Exists(item => item.ListingId == listingId);
+            if (known)
+                Accepted.Add(price);
+
+            return Task.FromResult(known);
+        }
 
         public Task<IReadOnlyList<UnusualPrice>> ListAsync(DateTimeOffset since, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<UnusualPrice>>(Items);

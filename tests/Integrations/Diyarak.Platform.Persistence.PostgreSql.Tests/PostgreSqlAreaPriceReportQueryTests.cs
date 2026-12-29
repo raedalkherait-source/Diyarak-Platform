@@ -182,6 +182,22 @@ public sealed class PostgreSqlAreaPriceReportQueryTests
         Assert.Equal((200m, 950m, 6, "المزة"), (found[1].PricePerSquareMeter, found[1].MedianPricePerSquareMeter, found[1].ComparedListings, found[1].District));
         Assert.Equal((20_000m, now.AddDays(-1)), (found[1].Price.Amount!.Value.Amount, found[1].Since));
         Assert.Equal(zeros, Assert.Single(await new PostgreSqlUnusualPriceQuery(context).ListAsync(now.AddDays(-30), 1)).ListingId);
+
+        // One that a moderator accepted is gone, but still counts for the others (ADR-0272).
+        var accepted = new MarketAcceptedPriceRecord { ListingId = zeros, TransactionIntent = (int)TransactionIntent.Sell, Currency = "USD", PricePerSquareMeter = 90_000m, AcceptedAt = now };
+        context.MarketAcceptedPrices.Add(accepted);
+        await context.SaveChangesAsync();
+        UnusualPrice left = Assert.Single(await new PostgreSqlUnusualPriceQuery(context).ListAsync(now.AddDays(-30), 10));
+        Assert.Equal((bait, 950m, 6), (left.ListingId, left.MedianPricePerSquareMeter, left.ComparedListings));
+
+        // Another price, currency or offer has not been looked at.
+        foreach ((decimal price, string currency, TransactionIntent intent) in new[]
+            { (89_999.99m, "USD", TransactionIntent.Sell), (90_000m, "SYP", TransactionIntent.Sell), (90_000m, "USD", TransactionIntent.Rent) })
+        {
+            (accepted.PricePerSquareMeter, accepted.Currency, accepted.TransactionIntent) = (price, currency, (int)intent);
+            await context.SaveChangesAsync();
+            Assert.Equal([zeros, bait], (await new PostgreSqlUnusualPriceQuery(context).ListAsync(now.AddDays(-30), 10)).Select(item => item.ListingId));
+        }
     }
 
     [Theory]

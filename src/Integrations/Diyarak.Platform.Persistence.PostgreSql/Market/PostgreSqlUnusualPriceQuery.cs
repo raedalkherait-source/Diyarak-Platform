@@ -14,6 +14,8 @@ internal sealed class PostgreSqlUnusualPriceQuery(PlatformDbContext context) : I
         // All of them, as in the report: EF Core cannot translate a median, and the old ones belong to it.
         List<Row> rows = await Rows().ToListAsync(cancellationToken);
 
+        Dictionary<Guid, MarketAcceptedPriceRecord> accepted = await context.MarketAcceptedPrices.AsNoTracking().ToDictionaryAsync(price => price.ListingId, cancellationToken);
+
         var governorates = Medians(rows, row => row.Governorate);
         var districts = Medians(rows.Where(row => row.DistrictKey.Length > 0), row => (row.Governorate, row.DistrictKey));
 
@@ -28,6 +30,8 @@ internal sealed class PostgreSqlUnusualPriceQuery(PlatformDbContext context) : I
                     : null)
                 .OfType<Found>()
                 .Where(item => ListUnusualPricesUseCase.IsFarOff(item.Row.PerSquareMeter, item.Compared.Median))
+                // An accepted price still belongs to the medians.
+                .Where(item => !(accepted.TryGetValue(item.Row.ListingId, out MarketAcceptedPriceRecord? price) && IsStill(price, item.Row)))
                 .OrderByDescending(item => item.Row.Since)
                 .ThenBy(item => item.Row.ListingId)
                 .Take(take),
@@ -56,7 +60,7 @@ internal sealed class PostgreSqlUnusualPriceQuery(PlatformDbContext context) : I
                             (RentPeriod?)listing.PricePeriod,
                             listing.PriceIsNegotiable),
                         item.Row.Since,
-                        decimal.Round(item.Row.PerSquareMeter, 2),
+                        Rounded(item.Row.PerSquareMeter),
                         decimal.Round(item.Compared.Median, 2),
                         item.Compared.Count,
                         (SyrianGovernorate)item.Row.Governorate,
@@ -64,6 +68,13 @@ internal sealed class PostgreSqlUnusualPriceQuery(PlatformDbContext context) : I
                 }),
         ];
     }
+
+    private static decimal Rounded(decimal perSquareMeter) => decimal.Round(perSquareMeter, 2);
+
+    private static bool IsStill(MarketAcceptedPriceRecord accepted, Row row) =>
+        accepted.TransactionIntent == row.TransactionIntent &&
+        string.Equals(accepted.Currency, row.Currency, StringComparison.Ordinal) &&
+        accepted.PricePerSquareMeter == Rounded(row.PerSquareMeter);
 
     internal IQueryable<Row> Rows() =>
         new PostgreSqlAreaPriceReportQuery(context).BaseQuery()
