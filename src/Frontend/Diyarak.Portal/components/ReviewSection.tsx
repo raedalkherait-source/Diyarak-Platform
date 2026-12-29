@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { deleteReview, deleteReviewReply, replyToReview, submitReview, type ReviewFormState } from "@/app/my/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 import { ReportForm } from "@/components/ReportForm";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SignInLink } from "@/components/SignInLink";
 import { reviewReportReasonLabels } from "@/lib/moderation";
 import { useFormAction } from "@/lib/formAction";
+import { readFields } from "@/lib/unsavedEdits";
 import type { PublicReview, PublicReviewsPage } from "@/lib/api";
 import type { OwnReview } from "@/lib/ownReview";
 
@@ -58,13 +60,28 @@ interface ReviewSectionProps {
   own: OwnReview;
 }
 
-function ReviewForm({ subjectId, subjectType, onSent }: Pick<ReviewSectionProps, "subjectId" | "subjectType"> & { onSent: () => void }) {
+interface ReviewFormProps extends Pick<ReviewSectionProps, "subjectId" | "subjectType"> {
+  onSent: () => void;
+}
+
+function ReviewForm({ account, ...props }: ReviewFormProps & { account: string }) {
+  return (
+    <KeepEdits listingId={`${account}.${props.subjectId}`} form="review" saved={{ rating: "", comment: "" }} read={readFields}>
+      {({ values, onSaved }) => <ReviewFields {...props} values={values} onSaved={onSaved} />}
+    </KeepEdits>
+  );
+}
+
+function ReviewFields({ subjectId, subjectType, onSent, values, onSaved }: ReviewFormProps & Pick<EditsHelp, "values" | "onSaved">) {
   const [state, action, pending] = useFormAction<ReviewFormState>(async (previous, form) => {
     const next = await submitReview(previous, form);
-    if (next?.success) onSent();
+    if (next?.success) {
+      onSaved();
+      onSent();
+    }
     return next;
   }, (formError) => ({ formError }));
-  const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(Number(values.rating) || 0);
 
   if (state.success) return null;
   return (
@@ -77,7 +94,7 @@ function ReviewForm({ subjectId, subjectType, onSent }: Pick<ReviewSectionProps,
       </div>
       <div className="review-field">
         <label htmlFor="review-comment">تعليق (اختياري):</label>
-        <textarea id="review-comment" name="comment" maxLength={1000} rows={3} />
+        <textarea id="review-comment" name="comment" maxLength={1000} rows={3} defaultValue={String(values.comment ?? "")} />
       </div>
       {state.formError && <p className="form-error" role="alert">{state.formError}</p>}
       <button type="submit" className="button" disabled={pending || rating === 0}>
@@ -87,23 +104,30 @@ function ReviewForm({ subjectId, subjectType, onSent }: Pick<ReviewSectionProps,
   );
 }
 
-function OwnerReply({ review, onDone }: { review: PublicReview; onDone: (message: string) => void }) {
+function OwnerReply({ review, account, onDone }: { review: PublicReview; account: string; onDone: (message: string) => void }) {
   const field = `reply-${review.id}`;
   return (
     // A new answer closes it again.
     <details className="review-reply-form" key={review.reply?.createdAt ?? ""}>
       <summary>{review.reply ? "عدّل ردك" : "ردّ على هذا التقييم"}</summary>
-      <ActionForm className="review-form" action={async (form) => {
-        const answer = await replyToReview(review.id, form);
-        if (answer && !answer.error) onDone("نُشر ردك.");
-        return answer;
-      }}>
-        <div className="review-field">
-          <label htmlFor={field}>ردك (يراه كل الزوار):</label>
-          <textarea id={field} name="reply" required maxLength={1000} rows={3} defaultValue={review.reply?.text} />
-        </div>
-        <button type="submit" className="button">انشر الرد</button>
-      </ActionForm>
+      <KeepEdits listingId={`${account}.${review.id}`} form="reply" saved={{ reply: review.reply?.text ?? "" }} read={readFields}>
+        {({ values, onSaved }) => (
+          <ActionForm className="review-form" action={async (form) => {
+            const answer = await replyToReview(review.id, form);
+            if (answer && !answer.error) {
+              onSaved();
+              onDone("نُشر ردك.");
+            }
+            return answer;
+          }}>
+            <div className="review-field">
+              <label htmlFor={field}>ردك (يراه كل الزوار):</label>
+              <textarea id={field} name="reply" required maxLength={1000} rows={3} defaultValue={String(values.reply)} />
+            </div>
+            <button type="submit" className="button">انشر الرد</button>
+          </ActionForm>
+        )}
+      </KeepEdits>
       {review.reply ? (
         <ActionForm action={async () => {
           const answer = await deleteReviewReply(review.id);
@@ -177,7 +201,7 @@ export function ReviewSection({ subjectId, subjectType, reviews, page, path, ave
           </details>
         </div>
       ) : own.isOwner ? null : (
-        <ReviewForm subjectId={subjectId} subjectType={subjectType} onSent={() => setMessage("تم إرسال تقييمك بنجاح!")} />
+        <ReviewForm account={own.account} subjectId={subjectId} subjectType={subjectType} onSent={() => setMessage("تم إرسال تقييمك بنجاح!")} />
       )}
 
       {others.length > 0 ? (
@@ -185,7 +209,7 @@ export function ReviewSection({ subjectId, subjectType, reviews, page, path, ave
           {others.map((review) => (
             <li key={review.id} className="review-card">
               <ReviewText review={review} subjectType={subjectType} />
-              {own.isOwner ? <OwnerReply review={review} onDone={setMessage} /> : null}
+              {own.isOwner ? <OwnerReply review={review} account={own.account} onDone={setMessage} /> : null}
               <ReportForm
                 url={`/api/review-report/${review.id}`}
                 reasons={reviewReportReasonLabels}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listingEditValues, readValues } from "@/lib/listingForm";
-import { differs, forgetEdits, keepEdits, offerSave, readEdits, saveEdits } from "@/lib/unsavedEdits";
+import { differs, forgetEdits, keepEdits, offerSave, readEdits, readFields, saveEdits, wasSent } from "@/lib/unsavedEdits";
 
 const store = new Map<string, string>();
 const saved = { city: "حلب", totalRooms: "", features: ["Elevator", "Garden"] };
@@ -32,6 +32,25 @@ describe("edits that are not saved yet", () => {
     keepEdits("l", "property", saved, { ...saved, totalRooms: "4" });
     expect(readEdits("l", "property", { ...saved, city: "حمص" })).toBeNull();
     expect(store.size).toBe(0);
+  });
+
+  it("say whether they were sent, until something else is typed (ADR-0267)", () => {
+    const typed = { ...saved, totalRooms: "4" };
+    keepEdits("l", "review", saved, typed);
+    expect(wasSent("l", "review")).toBe(false);
+    keepEdits("l", "review", saved, typed, true);
+    keepEdits("l", "review", saved, typed);
+    expect(wasSent("l", "review")).toBe(true);
+    keepEdits("l", "review", saved, { ...saved, totalRooms: "5" });
+    expect(wasSent("l", "review")).toBe(false);
+  });
+
+  it("are read from any form, without what React adds to it (ADR-0267)", () => {
+    const form = new FormData();
+    form.set("$ACTION_ID_1", "");
+    form.set("rating", "4");
+    form.set("file", new File([], "a"));
+    expect(readFields(form)).toEqual({ rating: "4" });
   });
 
   it("are forgotten once saved", () => {

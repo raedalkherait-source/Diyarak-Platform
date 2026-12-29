@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/my" }));
 vi.mock("@/lib/managementApi", () => ({ managementFetch: api.managementFetch }));
+vi.mock("@/lib/session", async (original) => ({ ...(await original<object>()), accountId: async () => "a" }));
 
 const { default: MyAgencyPage } = await import("@/app/my/agency/page");
 const { default: ManageListingPage } = await import("@/app/my/listings/[id]/page");

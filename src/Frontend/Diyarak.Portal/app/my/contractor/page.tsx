@@ -7,6 +7,7 @@ import { OwnerPhotos } from "@/components/OwnerPhotos";
 import { errorMessage } from "@/lib/errors";
 import { managementFetch, type ManagementPhoto } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
+import { accountId } from "@/lib/session";
 import { confirmContractorPhone, deleteContractor, requestContractorReview, sendContractorPhoneCode, toggleContractorPublish } from "../actions";
 
 export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
@@ -37,6 +38,7 @@ function profileStatus(contractor: OwnerContractor): [string, string] {
 /** The signed-in user's contractor profile, loaded on the server with the session token (ADR-0087). */
 export default async function ContractorManagementPage({ searchParams }: Props) {
   const { notice, error } = await firstParams(searchParams);
+  const account = await accountId();
   const result = await managementFetch<OwnerContractor>("/api/market/contractor");
   const contractor = result.ok ? result.value : null;
   const photos = contractor ? await managementFetch<{ items: ManagementPhoto[] }>(`/api/market/contractor/${contractor.id}/photos`) : null;
@@ -119,7 +121,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
           ) : null}
           <section className="panel">
             <h2>بيانات الملف</h2>
-            <ContractorForm existing={contractor} />
+            <ContractorForm existing={contractor} account={account} />
           </section>
           <OwnerPhotos owner="contractors" id={contractor.id} items={photos?.ok ? photos.value.items : null} editable notice={notice}>
             <p className="notice">أضف صوراً من أعمال نفّذتها ليرى الزوار جودة عملك.{contractor.isPublished ? " تظهر في صفحتك العامة فور رفعها." : null}</p>
@@ -143,7 +145,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
           <p className="notice">أنشئ ملفك كمقاول أو متعهد، ثم انشره ليظهر في دليل المقاولين.</p>
           <section className="panel">
             <h2>بيانات الملف</h2>
-            <ContractorForm existing={null} />
+            <ContractorForm existing={null} account={account} />
           </section>
         </>
       )}
