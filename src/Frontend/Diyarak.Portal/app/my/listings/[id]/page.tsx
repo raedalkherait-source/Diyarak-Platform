@@ -134,6 +134,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
           <>
             <Link className="button secondary" href={`/listings/${id}`}>عرض الصفحة العامة</Link>
             <ShareButtons url={`${siteUrl()}/listings/${id}`} title={value.headline ?? ""} />
+            <p><Link className="button secondary" href={`/my/listings/${id}/sign`} prefetch={false}>ورقة برمز للتعليق على العقار</Link></p>
           </>
         ) : null}
         {value.status === "Suspended" ? null : (
