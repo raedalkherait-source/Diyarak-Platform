@@ -15,7 +15,7 @@ import { TranslationGuard } from "@/components/TranslationGuard";
 import { KeepFocus } from "@/components/KeepFocus";
 import { MobileNav } from "@/components/MobileNav";
 import { accountId, getSessionToken } from "@/lib/session";
-import { AccountLink } from "@/components/AccountLink";
+import { AccountLink, WaitingWorkLink } from "@/components/AccountLink";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -83,7 +83,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
             <ThemeToggle />
             {signedIn ? (
-              <AccountLink className="button header-cta desktop-only" account={account} />
+              <div className="header-account desktop-only">
+                <WaitingWorkLink account={account} />
+                <AccountLink className="button header-cta" account={account} />
+              </div>
             ) : (
               <div className="header-account desktop-only">
                 <SignInLink />

@@ -9,7 +9,7 @@ const changed = "diyarak_notifications_change";
 /** While somebody goes from page to page, the header asks again after this time at the earliest. */
 export const askAgainMs = 5 * 60_000;
 
-type Current = { account: string; at: number; ids: string[] };
+type Current = { account: string; at: number; ids: string[]; waiting: number };
 
 export function getReadIds(): Set<string> {
   try {
@@ -29,10 +29,10 @@ export function markAllRead(ids: string[]): void {
   window.dispatchEvent(new Event(changed));
 }
 
-/** What the bell of this account has. Until the tab is closed, so that not every page asks. */
-export function rememberNotifications(account: string, ids: string[]): void {
+/** What the bell of this account has, and how much waits for a moderator. Until the tab is closed, so that not every page asks. */
+export function rememberNotifications(account: string, ids: string[], waiting: number): void {
   try {
-    sessionStorage.setItem(currentKey, JSON.stringify({ account, at: Date.now(), ids } satisfies Current));
+    sessionStorage.setItem(currentKey, JSON.stringify({ account, at: Date.now(), ids, waiting } satisfies Current));
   } catch { /* ignore */ }
   window.dispatchEvent(new Event(changed));
 }
@@ -52,6 +52,14 @@ export function unreadCount(account: string): number {
   return (currentNotifications(account)?.ids ?? []).filter((id) => !read.has(id)).length;
 }
 
+/** The next page asks again: what waited may be done now. */
+function forgetNotifications(): void {
+  asked = { account: "", at: 0 };
+  try {
+    sessionStorage.removeItem(currentKey);
+  } catch { /* ignore */ }
+}
+
 // Also after a failure, and in a browser that keeps nothing.
 let asked = { account: "", at: 0 };
 
@@ -62,18 +70,24 @@ async function ask(account: string): Promise<void> {
   asked = { account, at: now };
   try {
     const response = await fetch("/api/notifications", { cache: "no-store" });
-    if (response.ok) rememberNotifications(account, ((await response.json()) as { ids: string[] }).ids);
+    if (!response.ok) return;
+    const { ids, waiting } = (await response.json()) as { ids: string[]; waiting: number };
+    rememberNotifications(account, ids, waiting);
   } catch { /* The next page after a while asks again. */ }
 }
 
-/** How many notifications are new on this device. `account` is empty for a visitor. */
-export function useUnreadNotifications(account: string): number {
-  const [count, setCount] = useState(0);
+const isReviewPage = (path: string) => path === "/admin" || path.startsWith("/admin/");
+
+const none = { unread: 0, waiting: 0 };
+
+/** How many notifications are new on this device, and how much waits for a moderator. `account` is empty for a visitor. */
+export function useNews(account: string): { unread: number; waiting: number } {
+  const [news, setNews] = useState(none);
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!account) { setCount(0); return; }
-    const update = () => setCount(unreadCount(account));
+    if (!account) { setNews(none); return; }
+    const update = () => setNews({ unread: unreadCount(account), waiting: currentNotifications(account)?.waiting ?? 0 });
     update();
     window.addEventListener(changed, update);
     // Read in another tab.
@@ -85,9 +99,12 @@ export function useUnreadNotifications(account: string): number {
   }, [account]);
 
   useEffect(() => {
-    // The bell itself is on this page, and says what it has.
-    if (account && pathname !== "/my") void ask(account);
+    if (!account) return;
+    // A moderator is at work there, and the pages say what waits.
+    if (isReviewPage(pathname)) forgetNotifications();
+    // The bell itself is on the account page, and says what it has.
+    else if (pathname !== "/my") void ask(account);
   }, [account, pathname]);
 
-  return count;
+  return isReviewPage(pathname) ? { ...news, waiting: 0 } : news;
 }

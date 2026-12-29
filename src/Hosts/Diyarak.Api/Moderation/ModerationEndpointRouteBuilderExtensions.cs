@@ -84,6 +84,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
         group.MapGet("/access", Access).WithTags("Moderation").WithSummary("Check that the signed-in user is a moderator, and whether an administrator").WithName("CheckModeratorAccess");
+        group.MapGet("/waiting", WaitingAsync).WithTags("Moderation").WithSummary("Count what waits for a moderator").WithName("CountWaitingWork");
         group.MapGet("/system", SystemAsync).WithTags("Moderation").WithSummary("Show the state of backups, disk space and photo files").WithName("GetSystemStatus");
         group.MapGet("/queue", QueueAsync).WithTags("Moderation").WithSummary("List moderation queue").WithName("ListModerationQueue");
         group.MapGet("/suspended", SuspendedAsync).WithTags("Moderation").WithSummary("List suspended listings").WithName("ListSuspendedListings");
@@ -241,6 +242,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
         httpContext.Response.Headers.CacheControl = "no-store";
         bool administrator = httpContext.Features.Get<ModeratorRoleFeature>()?.IsAdministrator ?? false;
         return Results.Ok(new ModeratorAccessResponse(administrator));
+    }
+
+    /// <summary>As many as the daily SMS to moderators says (ADR-0207, ADR-0279).</summary>
+    internal static async Task<IResult> WaitingAsync(IWaitingWorkQuery work, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new WaitingWorkResponse(await work.CountAsync(cancellationToken)));
     }
 
     /// <summary>Problems on the server that nobody would notice otherwise (ADR-0119).</summary>
@@ -610,6 +618,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ModerationListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items);
 
     internal sealed record ModeratorAccessResponse(bool Administrator);
+
+    internal sealed record WaitingWorkResponse(int Count);
 
     internal sealed record ModerationLogItemResponse(
         Guid Id,

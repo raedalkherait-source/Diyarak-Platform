@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { Notification } from "@/lib/notifications";
 import { getReadIds, markAllRead, rememberNotifications } from "@/lib/unreadNotifications";
 
-export function NotificationBell({ notifications, account }: { notifications: Notification[]; account: string }) {
+export function NotificationBell({ notifications, account, waiting }: { notifications: Notification[]; account: string; waiting: number }) {
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLDivElement>(null);
@@ -17,7 +17,7 @@ export function NotificationBell({ notifications, account }: { notifications: No
   }, [open]);
 
   // For the mark in the header, which then need not ask.
-  useEffect(() => rememberNotifications(account, notifications.map((n) => n.id)), [account, notifications]);
+  useEffect(() => rememberNotifications(account, notifications.map((n) => n.id), waiting), [account, notifications, waiting]);
 
   const close = useCallback(() => {
     setOpen(false);

@@ -113,6 +113,20 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.SECOND_MODERATOR_PHONE);
+  // Every page says that something waits, but not the ones where moderators decide (ADR-0279).
+  await moderator.setViewportSize({ width: 1280, height: 720 });
+  await moderator.goto("/prices");
+  const waiting = moderator.locator(".site-header").getByRole("link", { name: /^للمراجعة: \d+$/ });
+  await expect(waiting).toBeVisible();
+  await moderator.setViewportSize({ width: 390, height: 800 });
+  await moderator.getByRole("button", { name: /^فتح القائمة \(.*للمراجعة: \d+\)$/ }).click();
+  await accessible(moderator);
+  await moderator.setViewportSize({ width: 1280, height: 720 });
+  await moderator.goto("/faq");
+  await waiting.click();
+  await moderator.waitForURL("**/admin");
+  await expect(waiting).toHaveCount(0);
+  await moderator.setViewportSize(page.viewportSize());
   await moderator.goto("/admin");
   const item = (text) => moderator.locator("li.moderation-item, li.my-item", { hasText: text });
   await accessible(moderator);

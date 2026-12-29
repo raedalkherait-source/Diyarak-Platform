@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { AccountLink } from "@/components/AccountLink";
-import { useUnreadNotifications } from "@/lib/unreadNotifications";
+import { AccountLink, WaitingWorkLink } from "@/components/AccountLink";
+import { useNews } from "@/lib/unreadNotifications";
 import { AddListingLink } from "@/components/AddListing";
 import { SignInLink } from "@/components/SignInLink";
 import { EarlyButton } from "@/components/EarlyButton";
@@ -22,7 +22,8 @@ const links = [
 
 export function MobileNav({ signedIn, account }: { signedIn: boolean; account: string }) {
   const [open, setOpen] = useState(false);
-  const unread = useUnreadNotifications(account);
+  const { unread, waiting } = useNews(account);
+  const news = [unread > 0 ? `إشعارات جديدة: ${unread}` : "", waiting > 0 ? `للمراجعة: ${waiting}` : ""].filter(Boolean).join("، ");
   const pathname = usePathname();
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -67,12 +68,12 @@ export function MobileNav({ signedIn, account }: { signedIn: boolean; account: s
         className="mobile-nav-toggle"
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
-        aria-label={open ? "إغلاق القائمة" : unread > 0 ? `فتح القائمة (إشعارات جديدة: ${unread})` : "فتح القائمة"}
+        aria-label={open ? "إغلاق القائمة" : news ? `فتح القائمة (${news})` : "فتح القائمة"}
       >
         <span className="hamburger-line" />
         <span className="hamburger-line" />
         <span className="hamburger-line" />
-        {unread > 0 && !open ? <span className="menu-news" /> : null}
+        {news && !open ? <span className="menu-news" /> : null}
       </EarlyButton>
       {open && (
         <div className="mobile-nav-overlay" onClick={close}>
@@ -93,7 +94,10 @@ export function MobileNav({ signedIn, account }: { signedIn: boolean; account: s
             })}
             <hr className="mobile-nav-divider" />
             {signedIn ? (
-              <AccountLink account={account} {...link} className="mobile-nav-link mobile-nav-cta" />
+              <>
+                <AccountLink account={account} {...link} className="mobile-nav-link mobile-nav-cta" />
+                <WaitingWorkLink account={account} {...link} className="mobile-nav-link" />
+              </>
             ) : (
               <>
                 <AddListingLink {...link} className="mobile-nav-link mobile-nav-cta" />

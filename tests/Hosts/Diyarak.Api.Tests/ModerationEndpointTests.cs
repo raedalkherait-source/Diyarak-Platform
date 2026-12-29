@@ -54,6 +54,16 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Moderators_alone_read_how_much_waits()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/waiting")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/waiting")).StatusCode);
+        Assert.Equal("""{"count":3}""", await factory.ClientFor(ModeratorId).GetStringAsync("/api/moderation/waiting"));
+    }
+
+    [Fact]
     public async Task Access_answers_moderators_only_and_tells_administrators_apart()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);
