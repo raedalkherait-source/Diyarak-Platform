@@ -151,6 +151,8 @@ jobs:
         run: bash deploy/test-new-server.sh
       - name: Test the setup of a server
         run: bash deploy/test-setup.sh
+      - name: Test the questions that fill in the settings
+        run: bash deploy/test-configure.sh
       - name: Test the update and the backup file
         run: bash deploy/test-update.sh
       - name: Test the check of the live site
