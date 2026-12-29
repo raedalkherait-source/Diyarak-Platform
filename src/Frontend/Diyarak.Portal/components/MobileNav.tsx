@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { AccountLink } from "@/components/AccountLink";
+import { useUnreadNotifications } from "@/lib/unreadNotifications";
 import { AddListingLink } from "@/components/AddListing";
 import { SignInLink } from "@/components/SignInLink";
 import { EarlyButton } from "@/components/EarlyButton";
@@ -18,8 +20,9 @@ const links = [
   { href: "/contractors", label: "مقاولون" },
 ];
 
-export function MobileNav({ signedIn }: { signedIn: boolean }) {
+export function MobileNav({ signedIn, account }: { signedIn: boolean; account: string }) {
   const [open, setOpen] = useState(false);
+  const unread = useUnreadNotifications(account);
   const pathname = usePathname();
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -64,11 +67,12 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
         className="mobile-nav-toggle"
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
-        aria-label={open ? "إغلاق القائمة" : "فتح القائمة"}
+        aria-label={open ? "إغلاق القائمة" : unread > 0 ? `فتح القائمة (إشعارات جديدة: ${unread})` : "فتح القائمة"}
       >
         <span className="hamburger-line" />
         <span className="hamburger-line" />
         <span className="hamburger-line" />
+        {unread > 0 && !open ? <span className="menu-news" /> : null}
       </EarlyButton>
       {open && (
         <div className="mobile-nav-overlay" onClick={close}>
@@ -89,7 +93,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
             })}
             <hr className="mobile-nav-divider" />
             {signedIn ? (
-              <Link href="/my" {...link} className="mobile-nav-link mobile-nav-cta">إعلاناتي</Link>
+              <AccountLink account={account} {...link} className="mobile-nav-link mobile-nav-cta" />
             ) : (
               <>
                 <AddListingLink {...link} className="mobile-nav-link mobile-nav-cta" />

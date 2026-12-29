@@ -57,7 +57,8 @@ describe("privacy policy", () => {
       .flatMap((folder) => (readdirSync(new URL(`../${folder}`, import.meta.url), { recursive: true }) as string[]).filter((file) => /\.tsx?$/.test(file)).map((file) => portalFile(`${folder}/${file}`)))
       .filter((source) => /localStorage|deviceList"/.test(source))
       .flatMap((source) => [...source.matchAll(/"(diyarak_\w+)"/g)].map(([, key]) => key!))
-      .filter((key) => !key.endsWith("_change"));
+      // The last is in sessionStorage, beside a key that is not (ADR-0277).
+      .filter((key) => !key.endsWith("_change") && key !== "diyarak_notifications");
     const words: Record<string, string> = {
       diyarak_theme: "المظهر", diyarak_compare: "قائمة المقارنة", diyarak_usd_syp_rate: "سعر الصرف", diyarak_search_history: "آخر 8 عمليات بحث",
       diyarak_recent: "آخر 10 إعلانات", diyarak_notes: "ملاحظاتك الخاصة", diyarak_notifications_read: "الإشعارات التي قرأتها",

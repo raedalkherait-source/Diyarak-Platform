@@ -3,28 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import type { Notification } from "@/lib/notifications";
+import { getReadIds, markAllRead, rememberNotifications } from "@/lib/unreadNotifications";
 
-const STORAGE_KEY = "diyarak_notifications_read";
-
-function getReadIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? new Set(JSON.parse(raw)) : new Set();
-  } catch {
-    return new Set();
-  }
-}
-
-function markAllRead(ids: string[]) {
-  try {
-    const current = getReadIds();
-    for (const id of ids) current.add(id);
-    const arr = [...current].slice(-100);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
-  } catch { /* ignore */ }
-}
-
-export function NotificationBell({ notifications }: { notifications: Notification[] }) {
+export function NotificationBell({ notifications, account }: { notifications: Notification[]; account: string }) {
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLDivElement>(null);
@@ -34,6 +15,9 @@ export function NotificationBell({ notifications }: { notifications: Notificatio
   useEffect(() => {
     if (!open) setReadIds(getReadIds());
   }, [open]);
+
+  // For the mark in the header, which then need not ask.
+  useEffect(() => rememberNotifications(account, notifications.map((n) => n.id)), [account, notifications]);
 
   const close = useCallback(() => {
     setOpen(false);

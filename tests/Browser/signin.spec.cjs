@@ -1,4 +1,4 @@
-const { test, expect, newPhone, ready, codeFor, enter, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { test, expect, newPhone, ready, codeFor, enter, signIn, openNewListing, fillListing, save, accessible } = require("./helpers.cjs");
 
 const send = (page) => page.getByRole("button", { name: "إرسال الرمز", exact: true }).click();
 
@@ -69,8 +69,27 @@ test("the bell tells of new listings of a saved search until they are seen", asy
   await page.waitForURL("**/my/listings/*");
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+  // Every page says so in its header, also behind the button of a phone's menu (ADR-0277).
+  await page.evaluate(() => sessionStorage.removeItem("diyarak_notifications"));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/prices");
+  await expect(page.locator(".site-header").getByRole("link", { name: "إعلاناتي (إشعارات جديدة: 1)" })).toBeVisible();
+  // The pages after it know already.
+  const asked = [];
+  page.on("request", (request) => { if (request.url().endsWith("/api/notifications")) asked.push(request.url()); });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: "فتح القائمة (إشعارات جديدة: 1)" }).click();
+  await accessible(page);
+  await page.getByRole("link", { name: "مكاتب", exact: true }).click();
+  await page.waitForURL("**/agencies");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goto("/faq");
+  await expect(page.getByRole("button", { name: "فتح القائمة (إشعارات جديدة: 1)" })).toBeVisible();
+  expect(asked).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/my");
   await page.getByRole("button", { name: "الإشعارات (1 جديدة)" }).click();
+  await expect(page.locator(".site-header").getByRole("link", { name: "إعلاناتي", exact: true })).toBeVisible();
   // On a phone the list stays on the screen.
   await page.setViewportSize({ width: 320, height: 700 });
   const list = page.getByRole("region", { name: "الإشعارات" });

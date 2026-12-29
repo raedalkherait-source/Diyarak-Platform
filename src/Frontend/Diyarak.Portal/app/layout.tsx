@@ -14,7 +14,8 @@ import { PostDeadline } from "@/components/PostDeadline";
 import { TranslationGuard } from "@/components/TranslationGuard";
 import { KeepFocus } from "@/components/KeepFocus";
 import { MobileNav } from "@/components/MobileNav";
-import { getSessionToken } from "@/lib/session";
+import { accountId, getSessionToken } from "@/lib/session";
+import { AccountLink } from "@/components/AccountLink";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -53,7 +54,8 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const signedIn = (await getSessionToken()) !== null;
+  const [token, account] = await Promise.all([getSessionToken(), accountId()]);
+  const signedIn = token !== null;
 
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
@@ -81,14 +83,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
             <ThemeToggle />
             {signedIn ? (
-              <Link className="button header-cta desktop-only" href="/my">إعلاناتي</Link>
+              <AccountLink className="button header-cta desktop-only" account={account} />
             ) : (
               <div className="header-account desktop-only">
                 <SignInLink />
                 <AddListingLink className="button header-cta" />
               </div>
             )}
-            <MobileNav signedIn={signedIn} />
+            <MobileNav signedIn={signedIn} account={account} />
           </div>
         </header>
         <NavigationGuard />
