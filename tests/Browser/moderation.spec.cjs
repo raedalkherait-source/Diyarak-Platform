@@ -218,9 +218,13 @@ test("moderators find a price that is far too low, until it is accepted or corre
     await expect(page.locator(".status-published")).toBeVisible();
   }
 
+  const edit = page.url();
+
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.SEVENTH_MODERATOR_PHONE, "/admin");
-  await moderator.getByRole("link", { name: "أسعار غير معتادة" }).click();
+  const chip = moderator.getByRole("link", { name: "أسعار غير معتادة" });
+  await expect(chip).toContainText(/للنظر فيها: \d+/);
+  await chip.click();
   await moderator.waitForURL("**/admin/prices");
   const found = moderator.locator("li.moderation-item", { hasText: `رقم ${run}` });
   await expect(found).toHaveCount(2);
@@ -232,15 +236,25 @@ test("moderators find a price that is far too low, until it is accepted or corre
   await moderator.reload();
   await expect(found).toHaveCount(1);
   await expect(found).toContainText("أقل بكثير من المعتاد: سعر المتر 30 $، والوسيط في السويداء");
+  // The same on the page of a listing (ADR-0273).
   await found.getByRole("link").click();
   await expect(moderator.locator("h1")).toHaveText(`شقة بسعر 3000 رقم ${run}`);
+  const accept = moderator.getByRole("button", { name: "السعر صحيح" });
+  await ready(moderator.locator("form", { has: accept }));
+  await accept.click();
+  await expect(accept).toHaveCount(0);
+  await expect(moderator.locator("section", { has: moderator.getByRole("heading", { name: "سجل القرارات" }) })).toContainText("قبول سعر غير معتاد");
 
-  await ready(page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") }));
-  await page.fill("[name=priceAmount]", "60000");
-  await page.getByRole("button", { name: "حفظ التعديلات" }).click();
-  await page.waitForURL("**notice=updated**");
-  await moderator.goto("/admin/prices");
-  await expect(moderator.getByRole("heading", { name: "أسعار غير معتادة" })).toBeVisible();
-  await expect(found).toHaveCount(0);
+  // Another price has not been looked at, and one like the others needs no look.
+  for (const [price, count] of [["2900", 1], ["60000", 0]]) {
+    await page.goto(edit);
+    await ready(page.locator("form.listing-form", { has: page.locator("[name=priceAmount]") }));
+    await page.fill("[name=priceAmount]", price);
+    await page.getByRole("button", { name: "حفظ التعديلات" }).click();
+    await page.waitForURL("**notice=updated**");
+    await moderator.goto("/admin/prices");
+    await expect(moderator.getByRole("heading", { name: "أسعار غير معتادة" })).toBeVisible();
+    await expect(found).toHaveCount(count);
+  }
   await moderator.context().close();
 });

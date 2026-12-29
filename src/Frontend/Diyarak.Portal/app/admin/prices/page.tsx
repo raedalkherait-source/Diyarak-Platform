@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { acceptPrice } from "@/app/admin/actions";
-import { ActionForm } from "@/components/ActionForm";
+import { AcceptPrice } from "@/components/AcceptPrice";
 import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { moderationListingHref } from "@/lib/listingModeration";
@@ -48,11 +47,7 @@ export default async function UnusualPricesPage() {
                   <time dateTime={item.since}>{dateFormat.format(new Date(item.since))}</time>
                 </p>
               </div>
-              {item.price.currency ? (
-                <ActionForm action={acceptPrice.bind(null, item.listingId, item.transactionIntent, item.price.currency, item.pricePerSquareMeter)}>
-                  <button className="button secondary" type="submit">السعر صحيح</button>
-                </ActionForm>
-              ) : null}
+              <AcceptPrice item={item} />
             </li>
           ))}
         </ul>
