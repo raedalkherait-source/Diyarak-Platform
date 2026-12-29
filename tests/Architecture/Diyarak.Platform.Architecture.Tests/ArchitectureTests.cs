@@ -428,6 +428,8 @@ public sealed class ArchitectureTests
         // Those with a point before the first slash name their registry; "diyarak-" are built on the spot.
         Assert.DoesNotContain(names, name => !name.Split('/')[0].Contains('.') && !name.StartsWith("diyarak-", StringComparison.Ordinal));
         Assert.DoesNotContain(names, name => name.StartsWith("docker.io/", StringComparison.Ordinal));
+        // A service of a job comes from one registry only, and any of them may refuse (ADR-0282).
+        Assert.DoesNotContain(files, file => file.EndsWith(".yml", StringComparison.Ordinal) && File.ReadAllText(file).Contains("\n    services:", StringComparison.Ordinal));
     }
 
     private static bool IsUnder(string path, string directoryName) =>
