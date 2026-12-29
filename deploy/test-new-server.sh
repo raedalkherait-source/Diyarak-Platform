@@ -31,6 +31,7 @@ check "what setup.sh needs is there" "command -v git && command -v openssl && co
 check "fixes are installed by themselves" 'apt-config dump | grep -q "APT::Periodic::Unattended-Upgrade \"1\"" && apt-config dump | grep -q "Automatic-Reboot \"true\"" && command -v unattended-upgrade'
 check "the memory on the disk comes back after a restart, and nobody else reads it" 'grep -c "^/swapfile " /etc/fstab | grep -qx 1 && [ "$(stat -c %a /swapfile)" = 600 ]'
 
+[ "$failed" = 0 ] || { echo "$output"; on "$server" sh -c "ls -l /swapfile; cat /etc/fstab; df -h /"; }
 run "$server"
 ok "a second time it succeeds" "$status"
 check "and changes nothing" 'grep -c "^/swapfile " /etc/fstab | grep -qx 1'
