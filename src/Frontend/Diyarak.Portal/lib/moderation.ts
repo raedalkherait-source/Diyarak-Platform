@@ -1,4 +1,4 @@
-import { formatAmount, formatDays } from "@/lib/format";
+import { formatAmount, formatDays, formatHours } from "@/lib/format";
 import { label } from "./labels";
 import { textFor } from "./pageParams";
 
@@ -117,6 +117,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
 
 const detailLabels: Record<string, string> = {
   resolvedReports: "بلاغات أُغلقت",
+  featuredHoursReturned: "ما أُعيد من مدة التمييز",
   packageId: "الباقة",
   listingQuota: "حد الإعلانات",
   durationDays: "المدة بالأيام",
@@ -136,6 +137,7 @@ const detailValueLabels: Record<string, Record<string, string>> = {
 function detailValue(key: string, value: string): string {
   const days = key === "product" ? /^FeaturedListing(\d+)Days$/.exec(value) : null;
   if (days) return `تمييز ${formatDays(Number(days[1]))}`;
+  if (key === "featuredHoursReturned") return formatHours(Number(value));
   const amount = key === "amount" ? /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(value) : null;
   if (amount) return formatAmount(Number(amount[1]), amount[2]!);
   return label(textFor(detailValueLabels, key) ?? {}, value);

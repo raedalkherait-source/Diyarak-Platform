@@ -106,4 +106,30 @@ internal sealed class PostgreSqlListingPromotionStore(PlatformDbContext context)
             context.Entry(record).State = EntityState.Detached;
         }
     }
+
+    public async Task<TimeSpan> FindPassedAsync(Guid listingId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+    {
+        var periods = await context.MarketListingPromotions.AsNoTracking()
+            .Where(promotion => promotion.ListingId == listingId && promotion.StartsAt < to && promotion.EndsAt > from)
+            .Select(promotion => new { promotion.StartsAt, promotion.EndsAt })
+            .ToListAsync(cancellationToken);
+        return TimeSpan.FromTicks(periods.Sum(period =>
+            Math.Min(period.EndsAt.UtcTicks, to.UtcTicks) - Math.Max(period.StartsAt.UtcTicks, from.UtcTicks)));
+    }
+
+    public async Task GiveBackAsync(Guid listingId, TimeSpan time, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var latest = await context.MarketListingPromotions.AsNoTracking()
+            .Where(promotion => promotion.ListingId == listingId)
+            .OrderByDescending(promotion => promotion.EndsAt)
+            .Select(promotion => new { promotion.Id, promotion.EndsAt })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latest is null)
+            return;
+
+        DateTimeOffset endsAt = (latest.EndsAt > now ? latest.EndsAt : now) + time;
+        await context.MarketListingPromotions
+            .Where(promotion => promotion.Id == latest.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(promotion => promotion.EndsAt, endsAt), cancellationToken);
+    }
 }

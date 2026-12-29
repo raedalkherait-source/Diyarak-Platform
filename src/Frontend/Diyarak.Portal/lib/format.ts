@@ -41,6 +41,14 @@ export function formatDays(days: number): string {
   return `${formatNumber(days)} ${days >= 3 && days <= 10 ? "أيام" : "يوماً"}`;
 }
 
+/** From two days up in whole days, as "at least that much"; below in hours. */
+export function formatHours(hours: number): string {
+  if (hours >= 48) return formatDays(Math.floor(hours / 24));
+  if (hours === 1) return "ساعة واحدة";
+  if (hours === 2) return "ساعتان";
+  return `${formatNumber(hours)} ${hours >= 3 && hours <= 10 ? "ساعات" : "ساعة"}`;
+}
+
 export function formatPrice(price: PublicListing["price"]): string {
   if (price.isOnRequest || price.amount === null) return "السعر عند الاتصال";
   return formatRent(price.amount, price.currency, price.rentPeriod);

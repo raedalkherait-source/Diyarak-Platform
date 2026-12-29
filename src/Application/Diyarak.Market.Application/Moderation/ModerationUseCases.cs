@@ -1,4 +1,5 @@
 using System.Globalization;
+using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -20,6 +21,9 @@ public static class ModerationErrors
 
     public static Error ConcurrentModification { get; } =
         Error.Conflict("market.moderation.concurrent_modification", "The Listing changed while the action was being applied.");
+
+    public static Error FeaturedTimeUndecided { get; } =
+        Error.Conflict("market.moderation.featured_time_undecided", "Paid featured time passed during the suspension; say whether it is given back.");
 
     public static Error TooManyReports { get; } =
         Error.Conflict("market.moderation.too_many_reports", "This Listing has already been reported many times recently.");
@@ -110,13 +114,15 @@ public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery que
 /// <param name="OpenReports">Reports not yet resolved.</param>
 /// <param name="History">The latest moderator decisions about it, newest first.</param>
 /// <param name="Changes">What its owner changed after publication and nobody has looked at (ADR-0204), or null.</param>
+/// <param name="FeaturedTimePassed">Paid featured time that passed while it has been suspended (ADR-0274), or zero.</param>
 public sealed record ModerationListingDetail(
     MarketListing Listing,
     MarketProperty? Property,
     IReadOnlyList<ListingPhoto> Photos,
     IReadOnlyList<ListingReport> OpenReports,
     IReadOnlyList<ModerationLogItem> History,
-    ListingChanges? Changes);
+    ListingChanges? Changes,
+    TimeSpan FeaturedTimePassed);
 
 public sealed class GetListingForModerationUseCase(
     IMarketListingRepository listings,
@@ -124,7 +130,9 @@ public sealed class GetListingForModerationUseCase(
     IMarketPropertyRepository properties,
     IListingPhotoRepository photos,
     IModerationLog log,
-    IListingChangeStore changes)
+    IListingChangeStore changes,
+    IListingPromotionStore promotions,
+    TimeProvider timeProvider)
 {
     public const int HistoryLimit = 20;
 
@@ -143,7 +151,10 @@ public sealed class GetListingForModerationUseCase(
             [.. listingPhotos.OrderBy(photo => photo.Position)],
             await reports.ListOpenByListingAsync(listingId, cancellationToken),
             await log.ListForSubjectAsync(ModerationLogSubject.Listing, listingId, HistoryLimit, cancellationToken),
-            await changes.FindAsync(listingId, cancellationToken)));
+            await changes.FindAsync(listingId, cancellationToken),
+            listing.Status == ListingStatus.Suspended
+                ? await FeaturedTime.FindPassedAsync(log, promotions, listingId, timeProvider.GetUtcNow(), cancellationToken)
+                : TimeSpan.Zero));
     }
 }
 
@@ -171,13 +182,25 @@ public sealed class ModerateListingUseCase(
     IModerationLog log,
     IOwnerNoticeOutbox notices,
     TimeProvider timeProvider,
-    IListingChangeStore changes)
+    IListingChangeStore changes,
+    IListingPromotionStore promotions)
 {
+    /// <summary>Applies the decision.</summary>
+    /// <param name="listingId">The listing.</param>
+    /// <param name="moderatorUserId">Who decides.</param>
+    /// <param name="action">The decision.</param>
+    /// <param name="note">The reason, where the decision needs one.</param>
+    /// <param name="returnFeaturedTime">
+    /// For reinstating: whether the paid featured time that passed during the suspension is given back, because the suspension
+    /// was a mistake (ADR-0274). When such time passed, it has to be said.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the work.</param>
     public async Task<Result> ExecuteAsync(
         Guid listingId,
         Guid moderatorUserId,
         ModerationAction action,
         string? note = null,
+        bool? returnFeaturedTime = null,
         CancellationToken cancellationToken = default)
     {
         if (listingId == Guid.Empty ||
@@ -211,6 +234,13 @@ public sealed class ModerateListingUseCase(
                     return Result.Success();
                 }
 
+                TimeSpan passed = action == ModerationAction.Reinstate && listing.Status == ListingStatus.Suspended
+                    ? await FeaturedTime.FindPassedAsync(log, promotions, listingId, now, token)
+                    : TimeSpan.Zero;
+                if (passed > TimeSpan.Zero && returnFeaturedTime is null)
+                    return Result.Failure(ModerationErrors.FeaturedTimeUndecided);
+
+                bool givesBack = passed > TimeSpan.Zero && returnFeaturedTime == true;
                 long expectedVersion = listing.Version;
 
                 try
@@ -255,9 +285,12 @@ public sealed class ModerateListingUseCase(
                 }
                 else
                 {
+                    if (givesBack)
+                        await promotions.GiveBackAsync(listingId, passed, now, token);
+
                     // Notes are recorded as the publisher saw them; approving and reinstating have none.
                     await log.AppendAsync(
-                        ModerationLogEntries.Create(now, moderatorUserId, LogActionFor(action), ModerationLogSubject.Listing, listingId, RequiresNote(action) ? note : null),
+                        ModerationLogEntries.Create(now, moderatorUserId, LogActionFor(action), ModerationLogSubject.Listing, listingId, RequiresNote(action) ? note : null, givesBack ? FeaturedHours(passed) : null),
                         token);
                 }
 
@@ -287,6 +320,9 @@ public sealed class ModerateListingUseCase(
         ModerationAction.Reject => OwnerNoticeKind.ListingRejected,
         _ => OwnerNoticeKind.ListingReinstated,
     };
+
+    private static string FeaturedHours(TimeSpan passed) =>
+        string.Create(CultureInfo.InvariantCulture, $"featuredHoursReturned={(int)passed.TotalHours}");
 
     private static string ReportCount(IReadOnlyList<ListingReport> resolved) =>
         string.Create(CultureInfo.InvariantCulture, $"resolvedReports={resolved.Count}");

@@ -72,6 +72,8 @@ export interface ModerationListingDetail {
   history: ModerationLogItem[];
   changes: ListingChanges | null;
   description: string | null;
+  /** Paid featured time that passed while the listing has been suspended (ADR-0274). */
+  featuredHoursPassed: number;
 }
 
 /** How many suspended listings wait for the review their owner asked for. */

@@ -94,8 +94,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapGet("/listings/{listingId}/photos/{photoId}/content", GetPhotoContentAsync).RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.PhotoPolicy).WithTags("Moderation").WithSummary("Get photo content of a listing in any status").WithName("GetPhotoContentForModeration");
         group.MapPost("/listings/{listingId}/suspend", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.Suspend, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Suspend a listing").WithName("SuspendListing");
-        group.MapPost("/listings/{listingId}/reinstate", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
-            ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
+        group.MapPost("/listings/{listingId}/reinstate", (string listingId, ReinstateRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
+            ModerateAsync(listingId, ModerationAction.Reinstate, null, actor, useCase, http, token, request?.ReturnFeaturedTime)).WithTags("Moderation").WithSummary("Reinstate a listing").WithName("ReinstateListing");
         group.MapPost("/listings/{listingId}/keep-suspended", (string listingId, SuspendRequest? request, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
             ModerateAsync(listingId, ModerationAction.KeepSuspended, request?.Note, actor, useCase, http, token)).WithTags("Moderation").WithSummary("Keep a suspended listing hidden with a new note").WithName("KeepListingSuspended");
         group.MapPost("/listings/{listingId}/approve", (string listingId, IAuthenticatedActorAccessor actor, ModerateListingUseCase useCase, HttpContext http, CancellationToken token) =>
@@ -455,7 +455,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 $"/api/moderation/listings/{detail.Listing.Id}/photos/{photo.Id}/content"))],
             [.. detail.History.Select(ToLogItemResponse)],
             detail.Changes is { } changes ? ToChangesResponse(changes) : null,
-            detail.Listing.Description?.Value));
+            detail.Listing.Description?.Value,
+            (int)detail.FeaturedTimePassed.TotalHours));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -494,12 +495,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         ModerateListingUseCase useCase,
         HttpContext httpContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool? returnFeaturedTime = null)
     {
         if (!Guid.TryParse(listingId, out Guid parsedListingId) || actorAccessor.UserId is not { } moderator)
             return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
 
-        Result result = await useCase.ExecuteAsync(parsedListingId, moderator, action, note, cancellationToken);
+        Result result = await useCase.ExecuteAsync(parsedListingId, moderator, action, note, returnFeaturedTime, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -545,6 +547,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal sealed record SuspendRequest(string? Note);
 
+    /// <summary>Whether paid featured time that passed during the suspension is given back (ADR-0274).</summary>
+    internal sealed record ReinstateRequest(bool? ReturnFeaturedTime);
+
     /// <summary>The price as it was shown.</summary>
     internal sealed record AcceptPriceRequest(string? TransactionIntent, string? Currency, decimal? PricePerSquareMeter);
 
@@ -566,7 +571,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         IReadOnlyList<ModerationPhotoResponse> Photos,
         IReadOnlyList<ModerationLogItemResponse> History,
         ListingChangesResponse? Changes,
-        string? Description);
+        string? Description,
+        int FeaturedHoursPassed);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 

@@ -78,6 +78,7 @@ const messages: Record<string, string> = {
   "moderation.moderator.not_found": "لم يعد هذا الحساب مشرفاً. حدّث الصفحة.",
   "market.moderation.invalid_transition": "تغيّرت حالة الإعلان، فلم يعد هذا القرار ممكناً. حدّث الصفحة.",
   "market.moderation.concurrent_modification": "تغيّر الإعلان في اللحظة نفسها. حدّث الصفحة وحاول مجدداً.",
+  "market.moderation.featured_time_undecided": "ضاع من تمييزه المدفوع وقت أثناء الإيقاف. افتح صفحة الإعلان وقرر هل يعود إليه، ثم أعد نشره منها.",
   "market.moderation.listing_not_found": "لم يعد هذا الإعلان موجوداً. حدّث الصفحة.",
   "market.agency.suspended": "أوقفت الإدارة هذا المكتب، فلا يمكن إغلاقه. صحّح بياناته ثم اطلب المراجعة.",
   "market.agency.not_suspended": "لم يعد المكتب موقوفاً. حدّث الصفحة.",

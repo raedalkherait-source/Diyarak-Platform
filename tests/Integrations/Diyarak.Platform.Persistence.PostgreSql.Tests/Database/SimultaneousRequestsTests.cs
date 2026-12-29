@@ -311,7 +311,8 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
             services.GetRequiredService<IModerationLog>(),
             services.GetRequiredService<IOwnerNoticeOutbox>(),
             TimeProvider.System,
-            services.GetRequiredService<IListingChangeStore>()).ExecuteAsync(id, moderator, ModerationAction.Suspend, "إعلان آخر"))).IsSuccess);
+            services.GetRequiredService<IListingChangeStore>(),
+            services.GetRequiredService<IListingPromotionStore>()).ExecuteAsync(id, moderator, ModerationAction.Suspend, "إعلان آخر"))).IsSuccess);
         await RenameAsync("شقة في حلب");
         await ChangePropertyAsync("حلب", rooms: 4);
         Assert.Null(await FindAsync());

@@ -27,7 +27,7 @@ export async function moderate(listingId: string, form: FormData): Promise<Actio
 
   const result = await managementFetch(`/api/moderation/listings/${listingId}/${action}`, {
     method: "POST",
-    json: actionsWithNote.has(action) ? { note } : {},
+    json: actionsWithNote.has(action) ? { note } : form.has("featuredTime") ? { returnFeaturedTime: form.has("returnFeaturedTime") } : {},
     allowForbidden: true,
   });
   if (!result.ok) return failure(result);
