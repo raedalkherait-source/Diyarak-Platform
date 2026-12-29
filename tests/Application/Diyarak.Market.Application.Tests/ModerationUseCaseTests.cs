@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Listing;
@@ -16,6 +17,7 @@ public sealed class ModerationUseCaseTests
     private readonly Reports _reports = new();
     private readonly RecordingModerationLog _log = new();
     private readonly InMemoryOwnerNoticeOutbox _notices = new();
+    private readonly Promotions _promotions = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -236,13 +238,80 @@ public sealed class ModerationUseCaseTests
     public void Review_policy_refuses_an_unknown_mode() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new ReviewBeforePublicationPolicy((ReviewBeforePublicationMode)9, new History(false)));
 
+    [Theory]
+    [InlineData(true, 72)]
+    [InlineData(false, 0)]
+    public async Task Featured_time_that_passed_during_a_suspension_is_decided_on_when_reinstating(bool giveBack, int hours)
+    {
+        MarketListing listing = Add(publish: true);
+        ModerateListingUseCase moderate = CreateModerate();
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "خطأ");
+        DateTimeOffset suspendedAt = _timeProvider.GetUtcNow();
+        _timeProvider.Advance(TimeSpan.FromDays(1));
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.KeepSuspended, "ما زال");
+        _timeProvider.Advance(TimeSpan.FromDays(2));
+        _promotions.Featured = true;
+
+        Assert.Equal(ModerationErrors.FeaturedTimeUndecided, (await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate)).Error);
+        Assert.Equal(ListingStatus.Suspended, listing.Status);
+        Assert.True((await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate, returnFeaturedTime: giveBack)).IsSuccess);
+
+        Assert.Equal(suspendedAt, _promotions.AskedFrom);
+        Assert.Equal(TimeSpan.FromHours(hours), _promotions.GivenBack);
+        Assert.Equal(giveBack ? "featuredHoursReturned=72" : null, _log.Entries[^1].Details);
+        // Nothing can be given back twice.
+        Assert.Equal(ModerationErrors.InvalidTransition, (await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate, returnFeaturedTime: true)).Error);
+        Assert.Equal(TimeSpan.FromHours(hours), _promotions.GivenBack);
+    }
+
+    [Fact]
+    public async Task Minutes_of_featured_time_are_not_asked_about()
+    {
+        MarketListing listing = Add(publish: true);
+        ModerateListingUseCase moderate = CreateModerate();
+        await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Suspend, "خطأ");
+        _promotions.Featured = true;
+        _timeProvider.Advance(TimeSpan.FromMinutes(59));
+
+        Assert.True((await moderate.ExecuteAsync(listing.Id, Moderator, ModerationAction.Reinstate)).IsSuccess);
+        Assert.Equal(TimeSpan.Zero, _promotions.GivenBack);
+    }
+
+    private sealed class Promotions : IListingPromotionStore
+    {
+        /// <summary>Whether the listing is featured the whole time.</summary>
+        public bool Featured { get; set; }
+
+        public DateTimeOffset AskedFrom { get; private set; }
+
+        public TimeSpan GivenBack { get; private set; }
+
+        public Task<DateTimeOffset?> FindActiveUntilAsync(Guid listingId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task AddAsync(Guid listingId, Guid orderId, DateTimeOffset startsAt, DateTimeOffset endsAt, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<TimeSpan> FindPassedAsync(Guid listingId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+        {
+            AskedFrom = from;
+            return Task.FromResult(Featured ? to - from : TimeSpan.Zero);
+        }
+
+        public Task GiveBackAsync(Guid listingId, TimeSpan time, DateTimeOffset now, CancellationToken cancellationToken = default)
+        {
+            GivenBack += time;
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class History(bool publishedBefore) : IPublicationHistory
     {
         public Task<bool> HasPublishedAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
             Task.FromResult(publishedBefore);
     }
 
-    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider, new InMemoryListingChanges());
+    private ModerateListingUseCase CreateModerate() => new(_listings, _reports, new StubMarketTransactionRunner(), _log, _notices, _timeProvider, new InMemoryListingChanges(), _promotions);
 
     private MarketListing Add(bool publish)
     {

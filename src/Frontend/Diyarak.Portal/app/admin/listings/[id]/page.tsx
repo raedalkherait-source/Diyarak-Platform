@@ -7,7 +7,7 @@ import { moderate } from "../../actions";
 import { isListingId } from "@/lib/contact";
 import { AcceptPrice } from "@/components/AcceptPrice";
 import { PriceNearby } from "@/components/PriceNearby";
-import { formatPrice, negotiableText } from "@/lib/format";
+import { formatHours, formatPrice, negotiableText } from "@/lib/format";
 import { featureLabels, label } from "@/lib/labels";
 import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
@@ -212,6 +212,15 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
         {listing.status === "Suspended" ? (
           <ActionForm action={moderate.bind(null, listing.listingId)}>
             <input type="hidden" name="action" value="reinstate" />
+            {detail.featuredHoursPassed > 0 ? (
+              <>
+                <input type="hidden" name="featuredTime" value="shown" />
+                <label className="checkbox-field">
+                  <input type="checkbox" name="returnFeaturedTime" />
+                  كان الإيقاف خطأ منّا: أعد إلى الإعلان ما ضاع من تمييزه المدفوع ({formatHours(detail.featuredHoursPassed)})
+                </label>
+              </>
+            ) : null}
             <button className="button" type="submit">إعادة النشر</button>
           </ActionForm>
         ) : null}

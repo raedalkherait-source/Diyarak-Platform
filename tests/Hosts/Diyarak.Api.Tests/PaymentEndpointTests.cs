@@ -249,7 +249,7 @@ public sealed class PaymentEndpointTests
     {
         private readonly InMemoryListings _listings = new();
         private readonly InMemoryPaymentOrderStore _orders;
-        private readonly InMemoryPromotionStore _promotions = new();
+        private readonly InMemoryPromotions _promotions = new();
 
         public TestApiFactory() => _orders = new InMemoryPaymentOrderStore(_listings);
 
@@ -353,14 +353,5 @@ public sealed class PaymentEndpointTests
 
         public Task<bool> TrySaveDecisionAsync(PaymentOrder order, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
-    }
-
-    private sealed class InMemoryPromotionStore : IListingPromotionStore
-    {
-        public Task<DateTimeOffset?> FindActiveUntilAsync(Guid listingId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
-            Task.FromResult<DateTimeOffset?>(null);
-
-        public Task AddAsync(Guid listingId, Guid orderId, DateTimeOffset startsAt, DateTimeOffset endsAt, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
     }
 }

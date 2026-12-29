@@ -137,6 +137,35 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Featured_time_lost_to_a_suspension_is_shown_and_given_back_when_a_moderator_says_so()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        MarketListing listing = factory.AddListing(publish: true);
+        HttpClient moderator = factory.ClientFor(ModeratorId);
+        var promotions = (InMemoryPromotions)factory.Services.GetRequiredService<Diyarak.Market.Application.Payments.IListingPromotionStore>();
+        promotions.Passed = TimeSpan.FromHours(73.5);
+        string path = $"/api/moderation/listings/{listing.Id}";
+        Assert.Equal(0, await HoursAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"{path}/suspend", new { note = "خطأ" })).StatusCode);
+
+        Assert.Equal(73, await HoursAsync());
+        // Without a body, as the previous release of the portal sends it, and with an empty one.
+        Assert.Equal(HttpStatusCode.Conflict, (await moderator.PostAsync($"{path}/reinstate", null)).StatusCode);
+        HttpResponseMessage undecided = await moderator.PostAsJsonAsync($"{path}/reinstate", new { });
+        Assert.Equal(HttpStatusCode.Conflict, undecided.StatusCode);
+        Assert.Contains("market.moderation.featured_time_undecided", await undecided.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"{path}/reinstate", new { returnFeaturedTime = true })).StatusCode);
+        Assert.Equal(TimeSpan.FromHours(73.5), promotions.GivenBack);
+        Assert.Equal(0, await HoursAsync());
+
+        async Task<int> HoursAsync()
+        {
+            using JsonDocument detail = JsonDocument.Parse(await moderator.GetStringAsync(path));
+            return detail.RootElement.GetProperty("featuredHoursPassed").GetInt32();
+        }
+    }
+
+    [Fact]
     public async Task Moderators_see_what_changed_after_publication_and_accept_what_they_saw()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

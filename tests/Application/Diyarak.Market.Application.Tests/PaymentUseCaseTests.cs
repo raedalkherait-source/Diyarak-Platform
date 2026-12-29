@@ -199,6 +199,12 @@ public sealed class PaymentUseCaseTests
             Periods.Add((startsAt, endsAt));
             return Task.CompletedTask;
         }
+
+        public Task<TimeSpan> FindPassedAsync(Guid listingId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task GiveBackAsync(Guid listingId, TimeSpan time, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class Listings(MarketListing listing) : IMarketListingRepository

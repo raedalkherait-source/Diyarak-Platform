@@ -172,6 +172,12 @@ public interface IListingPromotionStore
     public Task<DateTimeOffset?> FindActiveUntilAsync(Guid listingId, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     public Task AddAsync(Guid listingId, Guid orderId, DateTimeOffset startsAt, DateTimeOffset endsAt, CancellationToken cancellationToken = default);
+
+    /// <summary>How much of the Listing's featured periods lies between the two times (ADR-0274).</summary>
+    public Task<TimeSpan> FindPassedAsync(Guid listingId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+    /// <summary>Lets the latest period end later by <paramref name="time"/>, counted from now when it has ended.</summary>
+    public Task GiveBackAsync(Guid listingId, TimeSpan time, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 public static class PaymentErrors
