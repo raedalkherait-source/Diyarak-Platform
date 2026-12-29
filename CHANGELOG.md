@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add sending backups outside the server, encrypted (ADR-0271)
 - Add giving an account back to somebody who lost its number (ADR-0270)
 - Add moving an account to another phone number (ADR-0269)
 - Run the browser tests in the image that Playwright publishes (ADR-0268)
