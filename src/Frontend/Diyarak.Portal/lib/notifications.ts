@@ -1,4 +1,5 @@
-import { formatPrice } from "./format";
+import { formatHours, formatPrice } from "./format";
+import { textFor } from "./pageParams";
 import { priceChange } from "./priceChange";
 import { closureReasonLabels } from "./status";
 import type { ListingPrice } from "./types";
@@ -47,12 +48,61 @@ export interface FeaturedNews {
   items: { listingId: string; headline: string | null; featuredUntil: string }[];
 }
 
+/** What `/api/market/decisions/news` returns (ADR-0276). */
+export interface DecisionNews {
+  items: { id: string; action: string; pageId: string; name: string | null; featuredHoursReturned: number | null }[];
+}
+
+/** Said under the name of the listing, project, agency or profile. The reasons are on its page. */
+export const decisionTexts: Record<string, string> = {
+  listingSuspended: "أوقفت الإدارة إعلانك. السبب وطلب المراجعة في صفحة الإعلان.",
+  listingKeptSuspended: "راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان.",
+  listingReinstated: "راجعت الإدارة إعلانك وأعادت نشره.",
+  listingApproved: "وافقت الإدارة على إعلانك، ويظهر الآن للزوار.",
+  listingRejected: "لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان.",
+  paymentConfirmed: "أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك.",
+  paymentRejected: "لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان.",
+  projectSuspended: "أوقفت الإدارة مشروعك. السبب وطلب المراجعة في صفحة مشاريعك.",
+  projectKeptSuspended: "راجعت الإدارة مشروعك وأبقته موقوفاً. السبب الجديد في صفحة مشاريعك.",
+  projectReinstated: "راجعت الإدارة مشروعك وأعادت نشره.",
+  projectApproved: "وافقت الإدارة على مشروعك، ويظهر الآن للزوار.",
+  projectRejected: "لم توافق الإدارة على نشر مشروعك. السبب في صفحة مشاريعك.",
+  contractorSuspended: "أوقفت الإدارة ملفك في دليل المقاولين. السبب وطلب المراجعة في صفحة ملفك.",
+  contractorKeptSuspended: "راجعت الإدارة ملفك وأبقته موقوفاً. السبب الجديد في صفحة ملفك.",
+  contractorReinstated: "راجعت الإدارة ملفك وأعادت نشره في دليل المقاولين.",
+  contractorApproved: "وافقت الإدارة على ملفك ونشرته في دليل المقاولين.",
+  contractorRejected: "لم توافق الإدارة على نشر ملفك في دليل المقاولين. السبب في صفحة ملفك.",
+  agencySuspended: "أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك.",
+  agencyKeptSuspended: "راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك.",
+  agencyReinstated: "راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.",
+  agencyApproved: "وافقت الإدارة على اسم مكتبك، ويظهر الآن للزوار.",
+  agencyVerified: "وثّقت الإدارة مكتبك، وتظهر علامة التوثيق على صفحته وإعلاناته.",
+  agencyRejected: "لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة مكتبك.",
+  agencyPackageAssigned: "فعّلت الإدارة باقة جديدة لمكتبك. تفاصيلها في صفحة إعلاناتك.",
+  agencyPackageRevoked: "ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك.",
+};
+
+function decisionHref(action: string, pageId: string): string {
+  if (action.startsWith("agencyPackage")) return "/my";
+  if (action.startsWith("agency")) return "/my/agency";
+  if (action.startsWith("project")) return "/my/projects";
+  if (action.startsWith("contractor")) return "/my/contractor";
+  return `/my/listings/${pageId}${action.startsWith("payment") ? "#feature" : ""}`;
+}
+
 const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Damascus" });
 
 const pageOf = ({ subjectType, subjectId }: ReviewNewsItem) => `/${subjectType === "Agency" ? "agencies" : "contractors"}/${subjectId}#reviews`;
 
-export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews, now: Date): Notification[] {
+export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews, decisions: DecisionNews, now: Date): Notification[] {
   return [
+    // An older portal beside a newer API may not know a decision yet: it says nothing then.
+    ...decisions.items.flatMap(({ id, action, pageId, name, featuredHoursReturned }) => {
+      const text = textFor(decisionTexts, action);
+      if (!text) return [];
+      const returned = featuredHoursReturned ? ` أعدنا إليه ما ضاع من مدة تمييزه: ${formatHours(featuredHoursReturned)}.` : "";
+      return [{ id: `decision-${id}`, title: name ?? "بدون عنوان", message: text + returned, href: decisionHref(action, pageId) }];
+    }),
     ...featured.items.map(({ listingId, headline, featuredUntil }) => {
       const ended = Date.parse(featuredUntil) <= now.getTime();
       return {

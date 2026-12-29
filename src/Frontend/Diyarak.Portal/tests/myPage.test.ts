@@ -44,16 +44,18 @@ beforeEach(() => {
   replies.set("/api/market/reviews/news", { ok: true, value: { received: [], answers: [] } });
   replies.set("/api/market/favorites/news", { ok: true, value: { priceChanges: [], ended: [] } });
   replies.set("/api/market/payments/news", { ok: true, value: { items: [] } });
+  replies.set("/api/market/decisions/news", { ok: true, value: { items: [] } });
   managementFetch.mockClear();
 });
 
 describe("the account page", () => {
-  it("makes its nine API calls at once", async () => {
+  it("makes its ten API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
 
     await render();
 
     expect(calls.sort()).toEqual([
+      "/api/market/decisions/news",
       "/api/market/favorites/news",
       "/api/market/listings/review-before-publication",
       "/api/market/listings/statistics?days=30",
@@ -64,7 +66,7 @@ describe("the account page", () => {
       "/api/market/saved-searches",
       "/api/moderation/access",
     ]);
-    expect(mostInFlight).toBe(9);
+    expect(mostInFlight).toBe(10);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
   });
 

@@ -1,5 +1,6 @@
 using System.Reflection;
 using Diyarak.Market.Application;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
 using Diyarak.Platform.Domain.Primitives;
@@ -90,6 +91,7 @@ public sealed class StoredQueriesTests(PostgreSqlDatabase database)
             _ when type == typeof(PublishedListingSearchCriteria) => Everything,
             _ when type.IsAssignableFrom(typeof(Guid[])) => new[] { Guid.NewGuid(), Guid.NewGuid() },
             _ when type.IsAssignableFrom(typeof(string[])) => new[] { "حلب" },
+            _ when type.IsAssignableFrom(typeof(ModerationLogAction[])) => Enum.GetValues<ModerationLogAction>(),
             _ => throw new NotSupportedException($"Add a sample for {type}."),
         };
     }

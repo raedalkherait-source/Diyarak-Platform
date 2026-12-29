@@ -77,6 +77,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal static IEndpointRouteBuilder MapModerationEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapDecisionNewsEndpoint();
+
         RouteGroupBuilder group = endpoints.MapGroup("/api/moderation");
         group.RequireAuthorization(ModeratorPolicy);
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
