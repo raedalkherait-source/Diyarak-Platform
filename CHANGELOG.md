@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix pages for visitors who set larger letters: fields stayed small, and the bar with the number covered the listing (ADR-0265)
 - Fix ratings, map buttons and turned photos that screen readers left out or misread, and check every page for such faults in CI (ADR-0264)
 - Add `deploy/update.sh` and `deploy/save-backup.sh`, which update the server and put a backup into one file for another place (ADR-0263)
 - Add `deploy/restore-server.sh`, which brings the platform back on a new server from the backup kept elsewhere (ADR-0262)
