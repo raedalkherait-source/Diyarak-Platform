@@ -150,6 +150,7 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<IOtpSender>(new NullOtpSender());
         services.RemoveAll<IPhoneChangeNotifier>();
         services.AddSingleton<IPhoneChangeNotifier>(new NullPhoneChangeNotifier());
+        services.AddAccountTransfers();
         services.RemoveAll<IAccessTokenIssuer>();
         services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
         services.RemoveAll<IPublisherPhoneLookup>();

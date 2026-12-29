@@ -48,6 +48,7 @@ public sealed class SignInDataCleanupTests
             {
                 ("challenges", Now.AddDays(-1), PurgeStaleSignInDataUseCase.BatchSize),
                 ("sessions", Now.AddDays(-1), PurgeStaleSignInDataUseCase.BatchSize),
+                ("transfers", Now.AddDays(-30), PurgeStaleSignInDataUseCase.BatchSize),
             },
             store.Calls);
     }
@@ -86,6 +87,9 @@ public sealed class SignInDataCleanupTests
 
         public Task<int> DeleteSessionsEndedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
             Record("sessions", cutoff, limit);
+
+        public Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
+            Record("transfers", cutoff, limit);
 
         private Task<int> Record(string table, DateTimeOffset cutoff, int limit)
         {

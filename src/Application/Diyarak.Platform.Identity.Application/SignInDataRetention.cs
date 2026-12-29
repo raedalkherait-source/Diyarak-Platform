@@ -13,9 +13,13 @@ public interface ISignInDataRetentionStore
     /// </summary>
     /// <returns>The number deleted.</returns>
     public Task<int> DeleteSessionsEndedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes up to <paramref name="limit"/> transfers to another number requested before <paramref name="cutoff"/> (ADR-0270).</summary>
+    /// <returns>The number deleted.</returns>
+    public Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default);
 }
 
-public sealed record SignInDataPurge(int Challenges, int Sessions);
+public sealed record SignInDataPurge(int Challenges, int Sessions, int Transfers = 0);
 
 /// <summary>
 /// Deletes verification codes and ended sessions a day after they stopped working, so phone numbers
@@ -43,8 +47,10 @@ public sealed class PurgeStaleSignInDataUseCase(ISignInDataRetentionStore store,
             limit => store.DeleteChallengesIssuedBeforeAsync(now - ChallengeRetention, limit, cancellationToken));
         int sessions = await DeleteInBatchesAsync(
             limit => store.DeleteSessionsEndedBeforeAsync(now - EndedSessionRetention, limit, cancellationToken));
+        int transfers = await DeleteInBatchesAsync(
+            limit => store.DeleteTransfersRequestedBeforeAsync(now - PhoneTransfer.Lifetime, limit, cancellationToken));
 
-        return new SignInDataPurge(challenges, sessions);
+        return new SignInDataPurge(challenges, sessions, transfers);
     }
 
     private static async Task<int> DeleteInBatchesAsync(Func<int, Task<int>> deleteBatch)

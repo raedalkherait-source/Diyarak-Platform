@@ -23,6 +23,7 @@ public sealed class ChangePhoneTests
         (Guid user, Guid here) = await SignInAsync(Old);
         (_, Guid other) = await SignInAsync(Old);
 
+        _store.Transfers[user] = new PhoneTransfer(user, PhoneNumber.Create("+963933222119"), _clock.GetUtcNow());
         Assert.True((await Send().ExecuteAsync(user, New)).IsSuccess);
         Assert.Equal(New, _sender.Sent[^1].Phone.Value);
         Assert.True((await Change().ExecuteAsync(user, here, New, _sender.Sent[^1].Code)).IsSuccess);
@@ -31,6 +32,7 @@ public sealed class ChangePhoneTests
         Assert.Null(_store.Sessions[here].RevokedAt);
         Assert.NotNull(_store.Sessions[other].RevokedAt);
         Assert.Equal([Old], _settings.Told);
+        Assert.Empty(_store.Transfers);
 
         // The new number opens the account, and the old one a new account.
         Assert.Equal(user, (await SignInAsync(New)).User);
@@ -112,7 +114,7 @@ public sealed class ChangePhoneTests
 
     private SendPhoneChangeCodeUseCase Send() => new(_store, _settings, Request());
 
-    private ChangePhoneUseCase Change() => new(_store, _store, _store, _settings, _settings, _store, _clock);
+    private ChangePhoneUseCase Change() => new(_store, _store, _store, _settings, _settings, _store, _store, _clock);
 
     private sealed class Settings : IReservedPhoneNumbers, IPhoneChangeNotifier
     {

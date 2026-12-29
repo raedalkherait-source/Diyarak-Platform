@@ -115,6 +115,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapAgencyReportEndpoints();
         group.MapSupportMessageEndpoints();
         endpoints.MapModeratorManagementEndpoints();
+        endpoints.MapAccountTransferEndpoints();
         return endpoints;
     }
 

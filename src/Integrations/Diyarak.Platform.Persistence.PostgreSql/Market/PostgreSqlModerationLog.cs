@@ -92,7 +92,7 @@ internal sealed class PostgreSqlModerationLog
                     .Select(account => account.PhoneNumber)
                     .FirstOrDefault(),
                 // Read here rather than stored, so deleting that account removes the number from the log too.
-                SubjectPhone = record.SubjectType == (int)ModerationLogSubject.Moderator
+                SubjectPhone = record.SubjectType == (int)ModerationLogSubject.Moderator || record.SubjectType == (int)ModerationLogSubject.Account
                     ? _context.PhoneAccounts
                         .Where(account => account.UserId == record.SubjectId)
                         .OrderBy(account => account.CreatedAt)

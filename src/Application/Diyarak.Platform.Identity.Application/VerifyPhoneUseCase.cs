@@ -17,6 +17,7 @@ public sealed class VerifyPhoneUseCase
     private readonly IAccessTokenIssuer _tokenIssuer;
     private readonly TimeProvider _timeProvider;
     private readonly IUserSessionRepository? _sessions;
+    private readonly IPhoneTransferRepository? _transfers;
 
     public VerifyPhoneUseCase(
         IPhoneVerificationChallengeRepository challenges,
@@ -24,9 +25,11 @@ public sealed class VerifyPhoneUseCase
         IIdentityUnitOfWork unitOfWork,
         IAccessTokenIssuer tokenIssuer,
         TimeProvider timeProvider,
-        IUserSessionRepository? sessions = null)
+        IUserSessionRepository? sessions = null,
+        IPhoneTransferRepository? transfers = null)
     {
         _sessions = sessions;
+        _transfers = transfers;
         ArgumentNullException.ThrowIfNull(challenges);
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(unitOfWork);
@@ -53,6 +56,23 @@ public sealed class VerifyPhoneUseCase
 
         PhoneNumber phone = entered.Value;
         PhoneAccount? account = await _accounts.FindAsync(phone, cancellationToken);
+        if (account is not null)
+        {
+            if (_transfers is not null)
+                await _transfers.StopAsync(account.UserId, cancellationToken);
+        }
+        else if (_transfers is not null && await _transfers.FindForNumberAsync(phone, cancellationToken) is { } transfer && now < transfer.ExpiresAt)
+        {
+            if (now < transfer.ReadyAt)
+            {
+                // Signing up would take the number that the account is waiting for.
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                return Result.Failure<PhoneSignInResult>(PhoneAuthenticationErrors.TransferWaiting);
+            }
+
+            account = await TakeOverAsync(transfer, now, cancellationToken);
+        }
+
         bool isNewUser = account is null;
 
         if (account is null)
@@ -84,5 +104,18 @@ public sealed class VerifyPhoneUseCase
                 isNewUser,
                 _tokenIssuer.Issue(account.UserId, session?.SessionId),
                 session?.Token));
+    }
+
+    /// <summary>Stages the move of an account whose transfer nobody stopped, and signs out what is left of its devices.</summary>
+    private async Task<PhoneAccount?> TakeOverAsync(PhoneTransfer transfer, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await _accounts.FindByUserAsync(transfer.UserId, cancellationToken) is not { } account)
+            return null;
+
+        await _accounts.ChangeNumberAsync(account, transfer.NewNumber, cancellationToken);
+        await _transfers!.CompleteAsync(transfer, cancellationToken);
+        if (_sessions is not null)
+            await PhoneChange.EndSessionsAsync(_sessions, account.UserId, except: null, now, cancellationToken);
+        return account.WithNumber(transfer.NewNumber);
     }
 }

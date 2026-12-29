@@ -60,7 +60,8 @@ public sealed class RefreshSessionUseCase(
     IUserSessionRepository sessions,
     IIdentityUnitOfWork unitOfWork,
     IAccessTokenIssuer tokenIssuer,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPhoneTransferRepository? transfers = null)
 {
     public async Task<Result<RefreshedSession>> ExecuteAsync(string? refreshToken, CancellationToken cancellationToken = default)
     {
@@ -101,6 +102,10 @@ public sealed class RefreshSessionUseCase(
         // A concurrent rotation of the same token won; this request lost the race.
         if (!await unitOfWork.SaveChangesAsync(cancellationToken))
             return Result.Failure<RefreshedSession>(SessionErrors.Stale);
+
+        // Somebody uses the account here, so it does not go to another number (ADR-0270).
+        if (transfers is not null)
+            await transfers.StopAsync(session.UserId, cancellationToken);
 
         return Result.Success(
             new RefreshedSession(

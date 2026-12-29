@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Company;
 using Diyarak.Platform.Domain.Primitives;
@@ -84,6 +85,50 @@ public sealed class AccessAndVersionTests(PostgreSqlDatabase database)
         Contractor profile = (await after.ServiceProvider.GetRequiredService<IContractorRepository>().FindByIdAsync(contractor.Id))!;
         Assert.Equal(first.Value, profile.Phone);
         Assert.True(profile.Version > contractor.Version);
+    }
+
+    [PostgreSqlFact]
+    public async Task A_transfer_waits_once_and_does_not_take_place_when_it_was_stopped()
+    {
+        Guid user = Guid.NewGuid(), other = Guid.NewGuid();
+        PhoneNumber old = PhoneNumber.Create("+963933270001"), next = PhoneNumber.Create("+963933270002");
+        DateTimeOffset now = DateTimeOffset.UtcNow, started = now - PhoneTransfer.WaitingPeriod;
+        var account = new PhoneAccount(old, user, now);
+
+        await using (AsyncServiceScope before = database.Services.CreateAsyncScope())
+        {
+            await before.ServiceProvider.GetRequiredService<IPhoneAccountRepository>()
+                .AddAsync(account, new ExternalIdentity("https://auth.diyarak.test", user.ToString("D")));
+            Assert.True(await before.ServiceProvider.GetRequiredService<IIdentityUnitOfWork>().SaveChangesAsync());
+        }
+
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        IPhoneAccountRepository accounts = scope.ServiceProvider.GetRequiredService<IPhoneAccountRepository>();
+        IIdentityUnitOfWork unitOfWork = scope.ServiceProvider.GetRequiredService<IIdentityUnitOfWork>();
+        IAccountTransferRepository administrators = scope.ServiceProvider.GetRequiredService<IAccountTransferRepository>();
+        IPhoneTransferRepository transfers = scope.ServiceProvider.GetRequiredService<IPhoneTransferRepository>();
+        Assert.True(await administrators.TryAddAsync(user, next, started));
+        Assert.False(await administrators.TryAddAsync(user, PhoneNumber.Create("+963933270003"), started));
+        Assert.False(await administrators.TryAddAsync(other, next, started));
+        AccountTransferItem item = Assert.Single(await administrators.ListAsync(now), item => item.UserId == user);
+        Assert.Equal((old.Value, next.Value), (item.OldPhoneNumber, item.NewPhoneNumber));
+        Assert.DoesNotContain(await administrators.ListAsync(started + PhoneTransfer.Lifetime), item => item.UserId == user);
+
+        // Its owner signs in between reading the transfer and completing it.
+        PhoneTransfer transfer = (await transfers.FindForNumberAsync(next))!;
+        await accounts.ChangeNumberAsync(account, next);
+        await transfers.CompleteAsync(transfer);
+        await using (AsyncServiceScope meanwhile = database.Services.CreateAsyncScope())
+            await meanwhile.ServiceProvider.GetRequiredService<IPhoneTransferRepository>().StopAsync(user);
+        Assert.False(await unitOfWork.SaveChangesAsync());
+        Assert.Equal(old, (await accounts.FindByUserAsync(user))?.PhoneNumber);
+
+        Assert.True(await administrators.TryAddAsync(user, next, started));
+        await accounts.ChangeNumberAsync(account, next);
+        await transfers.CompleteAsync((await transfers.FindForNumberAsync(next))!);
+        Assert.True(await unitOfWork.SaveChangesAsync());
+        Assert.Equal(next, (await accounts.FindByUserAsync(user))?.PhoneNumber);
+        Assert.Null(await transfers.FindForNumberAsync(next));
     }
 
     [PostgreSqlFact]

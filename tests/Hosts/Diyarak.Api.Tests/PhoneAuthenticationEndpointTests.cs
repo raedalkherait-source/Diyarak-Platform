@@ -705,6 +705,7 @@ public sealed class PhoneAuthenticationEndpointTests
 
                     services.RemoveAll<IPhoneChangeNotifier>();
                     services.AddSingleton<IPhoneChangeNotifier>(new NullPhoneChangeNotifier());
+                    services.AddAccountTransfers();
                     services.RemoveAll<IPhoneVerificationChallengeRepository>();
                     services.RemoveAll<IPhoneAccountRepository>();
                     services.RemoveAll<IIdentityUnitOfWork>();

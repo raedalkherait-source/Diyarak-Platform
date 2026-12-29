@@ -56,6 +56,14 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlPhoneAccountRepository>();
 
         services.AddScoped<
+            IPhoneTransferRepository,
+            PostgreSqlPhoneTransferRepository>();
+
+        services.AddScoped<
+            Diyarak.Market.Application.Moderation.IAccountTransferRepository,
+            PostgreSqlPhoneTransferRepository>();
+
+        services.AddScoped<
             IIdentityUnitOfWork,
             PostgreSqlIdentityUnitOfWork>();
 
