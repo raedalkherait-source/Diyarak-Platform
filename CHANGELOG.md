@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the number of unusual prices to the review panel (ADR-0273)
 - Add accepting an unusual price that is right (ADR-0272)
 - Add sending backups outside the server, encrypted (ADR-0271)
 - Add giving an account back to somebody who lost its number (ADR-0270)
