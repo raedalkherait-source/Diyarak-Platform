@@ -32,6 +32,17 @@ internal sealed class PostgreSqlSignInDataRetentionStore(PlatformDbContext conte
         return await DeleteAsync(ended, cancellationToken);
     }
 
+    public async Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default)
+    {
+        List<PhoneTransferRecord> stale = await context.PhoneTransfers
+            .Where(transfer => transfer.RequestedAt < cutoff)
+            .OrderBy(transfer => transfer.UserId)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return await DeleteAsync(stale, cancellationToken);
+    }
+
     // Removed through the change tracker, so a batch with a row another request changed meanwhile is left for the next run.
     private async Task<int> DeleteAsync<TRecord>(List<TRecord> records, CancellationToken cancellationToken)
         where TRecord : class

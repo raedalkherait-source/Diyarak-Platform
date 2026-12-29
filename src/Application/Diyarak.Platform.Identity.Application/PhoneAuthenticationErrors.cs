@@ -59,6 +59,11 @@ public static class PhoneAuthenticationErrors
             "identity.phone.reserved_number",
             "The account's phone number is an administrator's in the server's settings. Change it there first.");
 
+    public static Error TransferWaiting { get; } =
+        Error.Conflict(
+            "identity.phone.transfer_waiting",
+            "An account is being moved to this phone number. It opens a week after the move was started.");
+
     public static Error DeliveryFailed { get; } =
         Error.Failure(
             "identity.phone.delivery_failed",

@@ -1,6 +1,7 @@
 using Diyarak.Api.Market;
 using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -54,11 +55,13 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
             // The gateway also sends saved-search alerts (ADR-0070) and owner notices (ADR-0094).
             services.AddSmsGateway(configuration, environment);
             services.AddSingleton<IPhoneChangeNotifier, SmsPhoneChangeNotifier>();
+            services.AddSingleton<IAccountTransferNotifier, SmsPhoneChangeNotifier>();
         }
         else
         {
             services.AddSingleton<IOtpSender, DevelopmentLogOtpSender>();
             services.AddSingleton<IPhoneChangeNotifier, LogPhoneChangeNotifier>();
+            services.AddSingleton<IAccountTransferNotifier, LogPhoneChangeNotifier>();
         }
         services.AddScoped<RequestPhoneVerificationUseCase>();
         services.AddScoped<VerifyPhoneUseCase>();

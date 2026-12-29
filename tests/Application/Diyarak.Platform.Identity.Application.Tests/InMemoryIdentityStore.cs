@@ -46,8 +46,31 @@ internal sealed class InMemoryIdentityStore
       IPhoneAccountRepository,
       IIdentityUnitOfWork,
       IUserSessionRepository,
+      IPhoneTransferRepository,
       ISignInDataRetentionStore
 {
+    public Dictionary<Guid, PhoneTransfer> Transfers { get; } = [];
+
+    private readonly List<PhoneTransfer> _completed = [];
+
+    public Task<PhoneTransfer?> FindForNumberAsync(PhoneNumber newNumber, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Transfers.Values.SingleOrDefault(transfer => transfer.NewNumber == newNumber));
+
+    public Task CompleteAsync(PhoneTransfer transfer, CancellationToken cancellationToken = default)
+    {
+        _completed.Add(transfer);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        Transfers.Remove(userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Transfers.Where(entry => entry.Value.RequestedAt < cutoff).Select(entry => entry.Key).ToArray().Count(Transfers.Remove));
+
     private readonly List<UserSession> _stagedSessions = [];
 
     public Dictionary<Guid, UserSession> Sessions { get; } = [];
@@ -202,6 +225,7 @@ internal sealed class InMemoryIdentityStore
             _stagedChallenges.Clear();
             _stagedAccounts.Clear();
             _stagedNumbers.Clear();
+            _completed.Clear();
             return Task.FromResult(false);
         }
 
@@ -224,6 +248,10 @@ internal sealed class InMemoryIdentityStore
             Accounts[newNumber.Value] = account.WithNumber(newNumber);
         }
 
+        foreach (PhoneTransfer transfer in _completed)
+            Transfers.Remove(transfer.UserId);
+
+        _completed.Clear();
         _stagedNumbers.Clear();
         _stagedChallenges.Clear();
         _stagedAccounts.Clear();

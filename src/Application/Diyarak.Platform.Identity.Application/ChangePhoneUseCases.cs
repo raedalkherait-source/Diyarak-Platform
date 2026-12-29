@@ -38,6 +38,7 @@ public sealed class ChangePhoneUseCase(
     IUserSessionRepository sessions,
     IReservedPhoneNumbers reserved,
     IPhoneChangeNotifier notifier,
+    IPhoneTransferRepository transfers,
     IIdentityUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -67,14 +68,8 @@ public sealed class ChangePhoneUseCase(
         PhoneAccount account = found.Value;
         await accounts.ChangeNumberAsync(account, entered.Value, cancellationToken);
 
-        foreach (UserSession active in await sessions.ListActiveAsync(userId, now, cancellationToken))
-        {
-            if (active.Id == currentSessionId || await sessions.FindAsync(active.Id, cancellationToken) is not { } session)
-                continue;
-
-            session.Revoke(now);
-            await sessions.UpdateAsync(session, cancellationToken);
-        }
+        await transfers.StopAsync(userId, cancellationToken);
+        await PhoneChange.EndSessionsAsync(sessions, userId, currentSessionId, now, cancellationToken);
 
         // Nothing is saved when somebody signed up with the number or a device renewed its session meanwhile.
         if (!await unitOfWork.SaveChangesAsync(cancellationToken))
@@ -87,6 +82,24 @@ public sealed class ChangePhoneUseCase(
 
 internal static class PhoneChange
 {
+    /// <summary>Stages the end of the account's sessions, but for one.</summary>
+    internal static async Task EndSessionsAsync(
+        IUserSessionRepository sessions,
+        Guid userId,
+        Guid? except,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        foreach (UserSession active in await sessions.ListActiveAsync(userId, now, cancellationToken))
+        {
+            if (active.Id == except || await sessions.FindAsync(active.Id, cancellationToken) is not { } session)
+                continue;
+
+            session.Revoke(now);
+            await sessions.UpdateAsync(session, cancellationToken);
+        }
+    }
+
     internal static async Task<Result<PhoneAccount>> FindAccountAsync(
         IPhoneAccountRepository accounts,
         IReservedPhoneNumbers reserved,

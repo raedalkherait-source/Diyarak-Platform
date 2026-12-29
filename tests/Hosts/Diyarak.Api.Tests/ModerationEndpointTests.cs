@@ -426,6 +426,26 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Only_administrators_let_another_number_open_an_account()
+    {
+        const string transfers = "/api/moderation/transfers/";
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        await factory.Moderators.TryAddAsync(new Moderator(AddedModeratorId, DateTimeOffset.UtcNow, ModeratorId));
+        var request = new { oldPhoneNumber = "+963922000222", newPhoneNumber = "+963955270270", reason = "Called back and knew the listings" };
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(transfers)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(AddedModeratorId).PostAsJsonAsync(transfers, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).DeleteAsync($"{transfers}{PublisherId}")).StatusCode);
+
+        HttpClient administrator = factory.ClientFor(ModeratorId);
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.PostAsJsonAsync(transfers, request)).StatusCode);
+        Assert.Contains("+963955270270", await administrator.GetStringAsync(transfers), StringComparison.Ordinal);
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(transfers, request), HttpStatusCode.Conflict, "moderation.transfer.already_started");
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync($"{transfers}{PublisherId}")).StatusCode);
+        await AssertProblemAsync(await administrator.DeleteAsync($"{transfers}{PublisherId}"), HttpStatusCode.NotFound, "moderation.transfer.not_found");
+    }
+
+    [Fact]
     public async Task Decisions_are_recorded_in_the_moderation_log_only_moderators_can_read()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

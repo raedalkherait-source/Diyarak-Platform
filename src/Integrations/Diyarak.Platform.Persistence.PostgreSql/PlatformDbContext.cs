@@ -98,6 +98,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketModerationLogRecord> MarketModerationLog =>
         Set<MarketModerationLogRecord>();
 
+    internal DbSet<PhoneTransferRecord> PhoneTransfers =>
+        Set<PhoneTransferRecord>();
+
     internal DbSet<MarketModeratorRecord> MarketModerators =>
         Set<MarketModeratorRecord>();
 
@@ -120,6 +123,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new PhoneAccountRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new PhoneTransferRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new UserSessionRecordConfiguration());

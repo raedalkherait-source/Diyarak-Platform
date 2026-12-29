@@ -21,13 +21,13 @@ describe("moderation log labels", () => {
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
-      "reviewReportsDismissed", "reviewReplyRemoved", "moderatorAdded", "moderatorRemoved", "listingApproved", "listingRejected",
+      "reviewReportsDismissed", "reviewReplyRemoved", "moderatorAdded", "moderatorRemoved", "accountTransferStarted", "accountTransferStopped", "listingApproved", "listingRejected",
       "supportMessageClosed", "projectChangesAccepted", "contractorChangesAccepted", "agencyApproved", "listingChangesAccepted", "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
       "contractorApproved", "contractorRejected", "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
       "projectSuspended", "projectApproved", "projectRejected", "projectKeptSuspended", "projectReinstated", "projectReportsDismissed",
     ];
     expect(Object.keys(moderationLogActionLabels).sort()).toEqual([...actions].sort());
-    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["agency", "contractor", "listing", "moderator", "paymentOrder", "project", "review", "supportMessage"]);
+    expect(Object.keys(moderationLogSubjectLabels).sort()).toEqual(["account", "agency", "contractor", "listing", "moderator", "paymentOrder", "project", "review", "supportMessage"]);
     for (const value of [...Object.values(moderationLogActionLabels), ...Object.values(moderationLogSubjectLabels)])
       expect(value.trim().length).toBeGreaterThan(0);
   });

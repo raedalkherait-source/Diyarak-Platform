@@ -45,8 +45,8 @@ internal sealed partial class SignInDataCleanupWorker(
                 .GetRequiredService<PurgeStaleSignInDataUseCase>()
                 .ExecuteAsync(cancellationToken);
 
-            if (purge.Challenges + purge.Sessions > 0)
-                LogPurge(logger, purge.Challenges, purge.Sessions);
+            if (purge.Challenges + purge.Sessions + purge.Transfers > 0)
+                LogPurge(logger, purge.Challenges, purge.Sessions, purge.Transfers);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -55,8 +55,8 @@ internal sealed partial class SignInDataCleanupWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sign-in data cleanup: {Challenges} verification codes and {Sessions} ended sessions deleted.")]
-    private static partial void LogPurge(ILogger logger, int challenges, int sessions);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sign-in data cleanup: {Challenges} verification codes, {Sessions} ended sessions and {Transfers} unused account transfers deleted.")]
+    private static partial void LogPurge(ILogger logger, int challenges, int sessions, int transfers);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Sign-in data cleanup failed.")]
     private static partial void LogFailure(ILogger logger, Exception exception);

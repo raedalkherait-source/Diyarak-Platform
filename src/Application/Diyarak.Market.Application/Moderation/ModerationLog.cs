@@ -53,6 +53,10 @@ public enum ModerationLogAction
     ProjectChangesAccepted = 36,
     ContractorChangesAccepted = 37,
     ReviewReplyRemoved = 38,
+
+    /// <summary>An account is to open with another number (ADR-0270).</summary>
+    AccountTransferStarted = 39,
+    AccountTransferStopped = 40,
 }
 
 public enum ModerationLogSubject
@@ -71,6 +75,9 @@ public enum ModerationLogSubject
 
     /// <summary>A message from the contact page; it is gone once it is closed (ADR-0206).</summary>
     SupportMessage = 8,
+
+    /// <summary>Somebody's account; the subject id is their user id (ADR-0270).</summary>
+    Account = 9,
 }
 
 /// <summary>One moderator decision, recorded in the same transaction as the decision itself.</summary>
@@ -104,7 +111,7 @@ public sealed record ModerationLogEntry(
 /// <param name="Entry">The recorded decision.</param>
 /// <param name="ModeratorPhoneNumber">The moderator's phone number, or null once their account is deleted.</param>
 /// <param name="SubjectPhoneNumber">
-/// For a <see cref="ModerationLogSubject.Moderator"/> subject, that moderator's phone number, or null
+/// For a <see cref="ModerationLogSubject.Moderator"/> or <see cref="ModerationLogSubject.Account"/> subject, their phone number, or null
 /// once their account is deleted. Read when listing, never stored in the entry.
 /// </param>
 public sealed record ModerationLogItem(

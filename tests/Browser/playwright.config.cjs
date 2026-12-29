@@ -14,6 +14,7 @@ process.env.SIXTH_MODERATOR_PHONE ??= `+96395${randomInt(1_000_000, 9_999_999)}`
 process.env.SEVENTH_MODERATOR_PHONE ??= `+96399${randomInt(1_000_000, 9_999_999)}`;
 process.env.EIGHTH_MODERATOR_PHONE ??= `+96397${randomInt(1_000_000, 9_999_999)}`;
 process.env.NINTH_MODERATOR_PHONE ??= `+96396${randomInt(1_000_000, 9_999_999)}`;
+process.env.TENTH_MODERATOR_PHONE ??= `+96390${randomInt(1_000_000, 9_999_999)}`;
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
 const root = join(__dirname, "../..");
@@ -70,6 +71,7 @@ module.exports = defineConfig({
         Moderation__ModeratorPhoneNumbers__6: process.env.SEVENTH_MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__7: process.env.EIGHTH_MODERATOR_PHONE,
         Moderation__ModeratorPhoneNumbers__8: process.env.NINTH_MODERATOR_PHONE,
+        Moderation__ModeratorPhoneNumbers__9: process.env.TENTH_MODERATOR_PHONE,
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",

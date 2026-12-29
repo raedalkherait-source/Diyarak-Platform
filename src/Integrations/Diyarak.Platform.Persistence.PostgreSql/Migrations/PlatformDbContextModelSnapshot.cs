@@ -87,6 +87,31 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.PhoneTransferRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("NewPhoneNumber")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_phone_number");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_phone_transfers");
+
+                    b.HasIndex("NewPhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_phone_transfers_new_phone_number");
+
+                    b.ToTable("phone_transfers", "identity");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.PhoneVerificationChallengeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1049,9 +1074,9 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 38");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 40");
 
-                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 8");
+                            t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 9");
                         });
                 });
 

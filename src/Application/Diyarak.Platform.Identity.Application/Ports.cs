@@ -101,6 +101,18 @@ public interface IPhoneAccountRepository
     public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Accounts that wait to be opened with another number (ADR-0270).</summary>
+public interface IPhoneTransferRepository
+{
+    public Task<PhoneTransfer?> FindForNumberAsync(PhoneNumber newNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>Stages the end of a transfer that takes place; the commit fails when it was stopped meanwhile.</summary>
+    public Task CompleteAsync(PhoneTransfer transfer, CancellationToken cancellationToken = default);
+
+    /// <summary>Ends the transfer of an account that is in use, at once.</summary>
+    public Task StopAsync(Guid userId, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Numbers that the server's settings give a role to, which a change here would leave behind (ADR-0269).</summary>
 public interface IReservedPhoneNumbers
 {

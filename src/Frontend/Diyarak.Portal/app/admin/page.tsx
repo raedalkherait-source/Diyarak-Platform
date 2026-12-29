@@ -141,7 +141,7 @@ export default async function AdminPage() {
         </Link>
         <Link className="chip" href="/admin/prices">أسعار غير معتادة</Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
-        {access.ok && access.value.administrator ? <Link className="chip" href="/admin/moderators">المشرفون</Link> : null}
+        {access.ok && access.value.administrator ? <><Link className="chip" href="/admin/moderators">المشرفون</Link><Link className="chip" href="/admin/transfers">نقل الحسابات</Link></> : null}
       </nav>
       {/* The queues follow each other, so the last ones are far down (ADR-0185). */}
       {waiting.length > 0 ? (
