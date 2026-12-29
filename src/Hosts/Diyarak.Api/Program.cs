@@ -4,6 +4,7 @@ using Diyarak.Api;
 using Diyarak.Api.Authentication.Phone;
 using Diyarak.Api.ListingExpiry;
 using Diyarak.Api.Market;
+using Diyarak.Api.Messaging;
 using Diyarak.Api.Moderation;
 using Diyarak.Api.ModeratorReminders;
 using Diyarak.Api.OwnerNotices;
@@ -23,6 +24,13 @@ using Microsoft.Extensions.FileProviders;
 const string CorsPolicy = "frontend";
 
 var builder = WebApplication.CreateBuilder(args);
+
+// deploy/test-sms.sh: sends one message, says what the provider answered, and ends (ADR-0266).
+if (args is [SmsTrial.Command, ..])
+{
+    Environment.ExitCode = await SmsTrial.RunAsync(args.ElementAtOrDefault(1), builder.Configuration, Console.Out);
+    return;
+}
 
 builder.Host.ConfigureHostOptions(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
 builder.WebHost.ConfigureKestrel(options =>

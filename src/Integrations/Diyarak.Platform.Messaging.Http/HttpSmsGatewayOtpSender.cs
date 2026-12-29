@@ -50,17 +50,49 @@ public sealed class HttpSmsGatewayOtpSender : IOtpSender
         return SendCoreAsync(BuildRequest(phoneNumber, string.Empty, text), cancellationToken);
     }
 
+    /// <summary>
+    /// Sends a code like <see cref="SendAsync"/>, and returns what the provider answered, whatever that was. For somebody who
+    /// sets the gateway up (ADR-0266): the body can hold the number, the code and the credential, so it never goes to a log.
+    /// </summary>
+    public async Task<SmsGatewayAnswer> TryAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(phoneNumber);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+
+        using HttpRequestMessage request = BuildRequest(phoneNumber, code);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+        using HttpResponseMessage response = await ExchangeAsync(request, timeout.Token, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(timeout.Token);
+        return new SmsGatewayAnswer((int)response.StatusCode, body, response.IsSuccessStatusCode && Confirms(body));
+    }
+
+    private bool Confirms(string body) =>
+        string.IsNullOrEmpty(_options.SuccessBodyContains) || body.Contains(_options.SuccessBodyContains, StringComparison.Ordinal);
+
     private async Task SendCoreAsync(HttpRequestMessage builtRequest, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = builtRequest;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
 
-        HttpResponseMessage response;
+        using HttpResponseMessage response = await ExchangeAsync(request, timeout.Token, cancellationToken);
 
+        if (!response.IsSuccessStatusCode)
+            throw new OtpDeliveryException($"The SMS gateway rejected the request with HTTP {(int)response.StatusCode}.");
+
+        if (!string.IsNullOrEmpty(_options.SuccessBodyContains) && !Confirms(await response.Content.ReadAsStringAsync(timeout.Token)))
+            throw new OtpDeliveryException("The SMS gateway response did not confirm delivery.");
+    }
+
+    private async Task<HttpResponseMessage> ExchangeAsync(
+        HttpRequestMessage request,
+        CancellationToken timeout,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            response = await _httpClient.SendAsync(request, timeout.Token);
+            return await _httpClient.SendAsync(request, timeout);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -70,19 +102,6 @@ public sealed class HttpSmsGatewayOtpSender : IOtpSender
         {
             // The inner exception may describe the endpoint but never the code or credential.
             throw new OtpDeliveryException("The SMS gateway could not be reached.", exception);
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-                throw new OtpDeliveryException($"The SMS gateway rejected the request with HTTP {(int)response.StatusCode}.");
-
-            if (!string.IsNullOrEmpty(_options.SuccessBodyContains))
-            {
-                string body = await response.Content.ReadAsStringAsync(timeout.Token);
-                if (!body.Contains(_options.SuccessBodyContains, StringComparison.Ordinal))
-                    throw new OtpDeliveryException("The SMS gateway response did not confirm delivery.");
-            }
         }
     }
 

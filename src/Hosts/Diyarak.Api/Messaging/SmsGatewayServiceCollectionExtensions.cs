@@ -45,7 +45,7 @@ internal static class SmsGatewayServiceCollectionExtensions
         return services;
     }
 
-    private static SmsProvider Load(IConfiguration configuration, string section, bool allowInsecureHttp)
+    internal static SmsProvider Load(IConfiguration configuration, string section, bool allowInsecureHttp)
     {
         HttpSmsGatewayOptions options =
             configuration.GetSection(section).Get<HttpSmsGatewayOptions>() ?? new HttpSmsGatewayOptions();
