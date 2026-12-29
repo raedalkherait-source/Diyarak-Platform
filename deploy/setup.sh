@@ -70,6 +70,18 @@ elif [[ ! "$password" =~ ^[A-Za-z0-9+/=_.-]+$ ]]; then
   error "POSTGRES_PASSWORD في $env فيها رمز يفسد عنوان قاعدة البيانات. أنشئها بالأمر: openssl rand -base64 32"
 fi
 
+offsite=$(value "$env" OFFSITE_REPOSITORY)
+if [ -n "$offsite" ] || [ "$(value "$env" COMPOSE_PROFILES)" = offsite ]; then
+  [[ "$offsite" =~ ^s3:https://[^/]+/.+ ]] || error "OFFSITE_REPOSITORY في $env: اكتبه هكذا: s3:https://<عنوان-مزوّد-التخزين>/<اسم-الحاوية>."
+  for key in OFFSITE_ACCESS_KEY OFFSITE_SECRET_KEY; do
+    [ -n "$(value "$env" "$key")" ] || error "$key في $env فارغ. خذه من مزوّد التخزين."
+  done
+  offsite=$(value "$env" OFFSITE_PASSWORD)
+  [ "${#offsite}" -ge 16 ] || error "OFFSITE_PASSWORD في $env قصيرة أو فارغة. أنشئها بالأمر: openssl rand -base64 32"
+  [ "$(value "$env" COMPOSE_PROFILES)" = offsite ] || error "النسخ إلى خارج الخادم معدّ ولا يعمل. اكتب في $env: COMPOSE_PROFILES=offsite"
+  warning "احفظ OFFSITE_PASSWORD خارج الخادم أيضاً. دونها لا يفتح أحد النسخ، ولا أنت."
+fi
+
 # --- deploy/api.env ---
 address() {
   [ -z "$2" ] || [ "$(value "$api" "$1")" = "https://$2" ] || error "$1 في $api يجب أن يكون https://$2، كما في $env."

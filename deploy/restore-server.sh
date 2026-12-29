@@ -33,6 +33,9 @@ docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro "$image" 
 trap - EXIT
 # The migrations run first, for a backup of an earlier release.
 compose up -d portal
+# The newest backup is still the one of the empty server. Copies outside the server go on from here (ADR-0271).
+compose exec -T backup sh /scripts/backup.sh once || echo "! لم تنجح النسخة الاحتياطية الجديدة. يعيدها الخادم بنفسه خلال يوم."
+compose exec -T backup touch /backups/.offsite-ours
 
 people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.phone_accounts")
 listings=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM market.listings")

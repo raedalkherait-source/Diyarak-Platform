@@ -123,6 +123,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # Whether backups should also leave the server, for the review panel.
+      OFFSITE_REPOSITORY: ${OFFSITE_REPOSITORY:-}
     volumes:
       # The folder, not the file: git pull replaces the file, and the container would keep the old one.
       - ./backup:/scripts:ro
@@ -138,3 +140,23 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Sends every backup, encrypted, to a place outside the server. Only with COMPOSE_PROFILES=offsite in deploy/.env (ADR-0271).
+  offsite:
+    <<: *service
+    profiles: [offsite]
+    image: restic/restic:0.18.1
+    entrypoint: ["/bin/sh"]
+    command: ["/scripts/offsite.sh"]
+    environment:
+      RESTIC_REPOSITORY: ${OFFSITE_REPOSITORY:-}
+      RESTIC_PASSWORD: ${OFFSITE_PASSWORD:-}
+      RESTIC_CACHE_DIR: /tmp/restic
+      AWS_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_KEY:-}
+      AWS_DEFAULT_REGION: ${OFFSITE_REGION:-}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./backup:/scripts:ro
+      - backups:/backups
+    networks: [internal]

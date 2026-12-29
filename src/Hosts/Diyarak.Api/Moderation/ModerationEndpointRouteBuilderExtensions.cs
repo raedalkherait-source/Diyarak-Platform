@@ -253,7 +253,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             status.StuckPhotoFiles,
             status.SignInCodes.FailedPhones,
             status.SignInCodes.UnusedPhones,
-            status.SignInCodes.UnusedNewNumberCodes));
+            status.SignInCodes.UnusedNewNumberCodes,
+            status.OutsideCopyAt));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -513,7 +514,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int StuckPhotoFiles,
         int FailedCodePhones,
         int UnusedCodePhones,
-        int UnusedNewNumberCodes);
+        int UnusedNewNumberCodes,
+        DateTimeOffset? OutsideCopyAt);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 

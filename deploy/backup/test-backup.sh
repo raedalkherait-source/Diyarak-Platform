@@ -64,6 +64,17 @@ expect "the dump is recorded for the review panel" current "$(state db)"
 expect "and the photos" current "$(state media)"
 expect "the next one is due after the interval and two hours" "1 day 02:00:00" "$(sql "select due_at - succeeded_at from market.backup_states where kind = 'db'")"
 
+outside() { sql "select extract(epoch from succeeded_at)::bigint || case when due_at > now() then ' current' else ' late' end from market.backup_states where kind = 'offsite'"; }
+once() { docker exec --env "OFFSITE_REPOSITORY=$1" "$runner" sh /scripts/backup.sh once >/dev/null 2>&1; }
+expect "nothing is said about copies outside the server that nobody set up" "" "$(outside)"
+once s3:https://storage.example/copies
+expect "the first one may take a while" "0 current" "$(outside)"
+run touch -d @1700000000 /backups/.offsite-sent
+once s3:https://storage.example/copies
+expect "then its time is recorded" "1700000000 late" "$(outside)"
+once ""
+expect "until they are turned off" "" "$(outside)"
+
 seed $((15 * day)) $((16 * day))
 expect "a failed dump fails the run" error "$(result docker exec --env PGPASSWORD=wrong "$runner" sh /scripts/backup.sh once)"
 expect "the last good dump stays while dumps fail" 1 "$(count db '*.dump')"

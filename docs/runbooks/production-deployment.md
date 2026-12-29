@@ -259,6 +259,61 @@ bash deploy/save-backup.sh
 ssh root@<عنوان-الخادم> bash Diyarak-Platform/deploy/save-backup.sh - > diyarak-backup.tar
 ```
 
+### نسخة مشفّرة تخرج من الخادم وحدها
+
+بدل نقل الملف بيدك يمكن للخادم أن يرسل كل نسخة إلى مزوّد تخزين متوافق مع S3، مشفّرة قبل أن تخرج (ADR-0271). الميزة متوقفة حتى تعدّها:
+
+1. أنشئ عند المزوّد حاوية تخزين (bucket) خاصة، ومفتاحاً يصل إلى هذه الحاوية وحدها. اختر مزوّداً غير الذي عنده خادمك.
+2. أنشئ كلمة التشفير:
+
+```bash
+openssl rand -base64 32
+```
+
+3. **احفظ كلمة التشفير خارج الخادم**، مع نسختك من `deploy/.env`. دونها لا يفتح أحد النسخ، ولا أنت.
+4. املأ هذه الأسطر في `deploy/.env`، وأضفها إن لم تكن فيه:
+
+```text
+OFFSITE_REPOSITORY=s3:https://<عنوان-المزوّد>/<اسم-الحاوية>
+OFFSITE_ACCESS_KEY=<المفتاح>
+OFFSITE_SECRET_KEY=<المفتاح-السري>
+OFFSITE_REGION=
+OFFSITE_PASSWORD=<كلمة-التشفير>
+COMPOSE_PROFILES=offsite
+```
+
+5. افحص القيم ثم شغّلها:
+
+```bash
+bash deploy/setup.sh
+```
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d
+```
+
+ترسل الخدمة آخر نسخة خلال دقائق، ثم كل نسخة جديدة، وتحذف عند المزوّد ما مضى عليه 14 يوماً. تعرض `/admin` وقت آخر نسخة وصلت، وتنبّه إن توقف الوصول. وهذا سجلها:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs --tail 50 offsite
+```
+
+عرض النسخ الموجودة عند المزوّد:
+
+```bash
+bash deploy/fetch-backup.sh list
+```
+
+جلب أحدثها في ملف `diyarak-backup.tar`. جرّبه مرة بعد الإعداد، ثم كل شهر:
+
+```bash
+bash deploy/fetch-backup.sh
+```
+
+من يستولي على الخادم يملك المفتاح ويستطيع حذف هذه النسخ. إن كان مزوّدك يتيح الاحتفاظ بالملفات المحذوفة مدة (versioning أو object lock) ففعّله لأيام قليلة.
+
+### حالة النسخ على الخادم
+
 عرض النسخ الموجودة:
 
 ```bash
@@ -332,7 +387,7 @@ docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:
 
 ### إن تعطّل الخادم: العودة على خادم جديد
 
-تحتاج إلى ملف `diyarak-backup.tar` الذي حفظته خارج الخادم، وإلى نسختك من `deploy/.env` و`deploy/api.env`.
+تحتاج إلى ملف `diyarak-backup.tar` الذي حفظته خارج الخادم، وإلى نسختك من `deploy/.env` و`deploy/api.env`. إن كانت النسخ تُرسل إلى مزوّد تخزين فلا تحتاج إلى الملف: بعد الخطوة 2 نفّذ `bash deploy/fetch-backup.sh` على الخادم الجديد بدل نقل الملف في الخطوة 3 (ADR-0271).
 
 1. جهّز خادماً جديداً، وغيّر سجلات النطاق الثلاثة إلى عنوانه (القسمان 1 و2).
 2. ثبّت المنصة كما في القسم 3 حتى تعمل. بعد أمر `git clone` ضع نسختك من الملفين في المجلد `deploy`. إن ضاعا ينشئ `setup.sh` ملفين جديدين تملؤهما من جديد، ويدخل الجميع كما كانوا.

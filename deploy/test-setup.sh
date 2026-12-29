@@ -79,6 +79,17 @@ broken "a moderator without the country" deploy/api.env Moderation__ModeratorPho
 broken "a review the API does not know" deploy/api.env Moderation__ReviewBeforePublication New "✗ Moderation__ReviewBeforePublication"
 broken "an account of Twilio left open" deploy/api.env Messaging__Sms__Http__Parameters__From "<twilio-number>" "Parameters__From"
 
+offsite() { set_value deploy/.env OFFSITE_REPOSITORY s3:https://storage.example/copies; set_value deploy/.env OFFSITE_ACCESS_KEY id
+  set_value deploy/.env OFFSITE_SECRET_KEY key-of-the-storage; set_value deploy/.env OFFSITE_PASSWORD "$password"; set_value deploy/.env COMPOSE_PROFILES offsite; }
+cp -p deploy/.env "$work/without"
+offsite; run; expect "copies outside the server come with a word about their password" 0 "! احفظ OFFSITE_PASSWORD"
+[[ "$output" != *"$password"* && "$output" != *key-of-the-storage* ]] || { echo "FAILED  a secret of the copies was printed"; failed=1; }
+broken "copies that go nowhere" deploy/.env OFFSITE_REPOSITORY storage.example "✗ OFFSITE_REPOSITORY"
+broken "copies without a key" deploy/.env OFFSITE_SECRET_KEY "" "✗ OFFSITE_SECRET_KEY"
+broken "copies with a short password" deploy/.env OFFSITE_PASSWORD short "✗ OFFSITE_PASSWORD"
+broken "copies that were not turned on" deploy/.env COMPOSE_PROFILES "" "COMPOSE_PROFILES=offsite"
+cp -p "$work/without" deploy/.env
+
 grep -v Moderation__ deploy/api.env > "$work/none"; cp -p deploy/api.env "$work/kept"; cat "$work/none" > deploy/api.env; run
 expect "no moderator at all" 1 "لا يوجد رقم مشرف"; cp -p "$work/kept" deploy/api.env
 

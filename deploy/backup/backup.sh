@@ -155,7 +155,23 @@ record_state() {
       VALUES ('$kind', to_timestamp($time), to_timestamp($((time + (BACKUP_INTERVAL_HOURS + 2) * 3600))))
       ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at" || return 1
   done
+  record_offsite || return 1
   share_erased "$PGDATABASE"
+}
+
+# The same for the copies outside the server (ADR-0271). Until the first one has arrived, its time is the epoch.
+record_offsite() {
+  if [ -z "${OFFSITE_REPOSITORY:-}" ]; then
+    sql "$PGDATABASE" "DELETE FROM market.backup_states WHERE kind = 'offsite'"
+  elif [ -e "$BACKUP_DIR/.offsite-sent" ]; then
+    time=$(stat -c %Y "$BACKUP_DIR/.offsite-sent")
+    sql "$PGDATABASE" "INSERT INTO market.backup_states (kind, succeeded_at, due_at)
+      VALUES ('offsite', to_timestamp($time), to_timestamp($((time + (BACKUP_INTERVAL_HOURS + 6) * 3600))))
+      ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at"
+  else
+    sql "$PGDATABASE" "INSERT INTO market.backup_states (kind, succeeded_at, due_at)
+      VALUES ('offsite', to_timestamp(0), now() + interval '6 hours') ON CONFLICT (kind) DO NOTHING"
+  fi
 }
 
 wait_minutes() {

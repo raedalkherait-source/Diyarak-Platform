@@ -148,6 +148,8 @@ jobs:
           done
       - name: Test the backup script
         run: sh deploy/backup/test-backup.sh
+      - name: Test the copies outside the server
+        run: sh deploy/backup/test-offsite.sh
       - name: Test the setup of a server
         run: bash deploy/test-setup.sh
       - name: Test the update and the backup file
