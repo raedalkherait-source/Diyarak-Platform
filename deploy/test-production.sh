@@ -64,6 +64,11 @@ visit https://diyarak.localhost/ 200 "ديارك"
 visit https://diyarak.localhost/search 200 "</html>"
 visit https://www.diyarak.localhost/faq 301 ""
 
+# The message that the owner tries first (ADR-0266). The provider of the example does not exist.
+! trial=$(bash deploy/test-sms.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
+[[ "$trial" == *"لا يوجد خادم بالاسم sms-provider.example"* ]] || { echo "$trial"; exit 1; }
+echo "ok: a message that cannot be sent says why"
+
 # The owner's own check, with the names from deploy/.env. Nobody trusts the certificates of Caddy here (ADR-0250).
 settings=$(mktemp -d)
 echo insecure > "$settings/.curlrc"
