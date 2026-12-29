@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add the number of unread notifications to the header of every page (ADR-0277)
 - Add the decisions of moderators to the bell of owners (ADR-0276)
 - Add news in the bell about the end of a featured period (ADR-0275)
 - Add giving back paid days that a mistaken suspension took (ADR-0274)
