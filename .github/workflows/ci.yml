@@ -76,13 +76,6 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ci-only
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       ConnectionStrings__Postgres: Host=localhost;Database=diyarak;Username=postgres;Password=ci-only
       NEXT_TELEMETRY_DISABLED: '1'
@@ -90,6 +83,8 @@ jobs:
       BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
+      - name: Start PostgreSQL
+        run: bash .github/start-postgres.sh
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -132,6 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Fetch the images that the others stand on
+        run: bash deploy/get-images.sh
       - name: Build API image
         run: docker build -f deploy/Dockerfile.api --target api -t diyarak-api:ci .
       - name: Build migrations image
@@ -164,17 +161,12 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     # The tests in Database/ run only here (ADR-0134). The version is the one in deploy/compose.production.yaml.
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ci-only
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       DIYARAK_TEST_POSTGRES: Host=localhost;Username=postgres;Password=ci-only
     steps:
       - uses: actions/checkout@v7
+      - name: Start PostgreSQL
+        run: bash .github/start-postgres.sh
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json

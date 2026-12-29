@@ -150,6 +150,12 @@ bash deploy/setup.sh
 docker compose -f deploy/compose.production.yaml --env-file deploy/.env up -d --build
 ```
 
+إن توقف التشغيل لأن مصدراً رفض تنزيل صورة (مثل `Data limit exceeded` أو `Request blocked`)، فهذا الأمر يطلب PostgreSQL وCaddy وNode.js من مصادر أخرى تحمل النسخ نفسها (ADR-0282). أعد بعده أمر التشغيل:
+
+```bash
+bash deploy/get-images.sh
+```
+
 تحقق من الحالة:
 
 ```bash
