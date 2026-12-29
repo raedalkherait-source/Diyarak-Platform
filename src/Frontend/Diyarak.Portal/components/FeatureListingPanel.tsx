@@ -35,7 +35,7 @@ export function FeaturedPaymentStatus({ closed, featuredUntil, order }: { closed
   if (!running && order?.status !== "Pending" && order?.status !== "Rejected") return null;
 
   return (
-    <section className="panel feature-panel">
+    <section className="panel feature-panel" id="feature">
       <h2>تمييز الإعلان</h2>
       {running ? (
         <p className="notice">
@@ -89,7 +89,7 @@ export function FeatureListingPanel({
   const instructions = catalog.methods.find((item) => item.method === method)?.instructions;
 
   return (
-    <section className="panel feature-panel">
+    <section className="panel feature-panel" id="feature">
       <h2>ميّز إعلانك</h2>
       {featuredUntil ? (
         <p className="success" role="status">★ إعلانك مميز ويظهر أولاً في نتائج البحث حتى <time dateTime={featuredUntil}>{dateFormat.format(new Date(featuredUntil))}</time>.</p>

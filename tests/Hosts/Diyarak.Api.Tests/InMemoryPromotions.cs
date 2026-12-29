@@ -23,4 +23,11 @@ internal sealed class InMemoryPromotions : IListingPromotionStore
         GivenBack += time;
         return Task.CompletedTask;
     }
+
+    /// <summary>Who has a featured period, and when it ends.</summary>
+    public (Guid Publisher, FeaturedPeriodEnd End)? Ending { get; set; }
+
+    public Task<IReadOnlyList<FeaturedPeriodEnd>> ListEndsAsync(Guid publisherUserId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FeaturedPeriodEnd>>(
+            Ending is { } ending && ending.Publisher == publisherUserId && ending.End.EndsAt > from && ending.End.EndsAt <= to ? [ending.End] : []);
 }

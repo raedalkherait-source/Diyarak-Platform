@@ -178,6 +178,27 @@ public interface IListingPromotionStore
 
     /// <summary>Lets the latest period end later by <paramref name="time"/>, counted from now when it has ended.</summary>
     public Task GiveBackAsync(Guid listingId, TimeSpan time, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The publisher's published Listings whose last featured period ends between the two times, latest first. Without those
+    /// that have a payment waiting (ADR-0275).
+    /// </summary>
+    public Task<IReadOnlyList<FeaturedPeriodEnd>> ListEndsAsync(Guid publisherUserId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken cancellationToken = default);
+}
+
+/// <summary>When a Listing stops being featured, or did.</summary>
+public sealed record FeaturedPeriodEnd(Guid ListingId, string? Headline, DateTimeOffset EndsAt);
+
+/// <summary>Featured periods that end within three days or ended in the last week (ADR-0275).</summary>
+public sealed class ListFeaturedPeriodEndsUseCase(IListingPromotionStore promotions, TimeProvider timeProvider)
+{
+    public const int Maximum = 10;
+
+    public Task<IReadOnlyList<FeaturedPeriodEnd>> ExecuteAsync(Guid publisherUserId, CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        return promotions.ListEndsAsync(publisherUserId, now.AddDays(-7), now.AddDays(3), Maximum, cancellationToken);
+    }
 }
 
 public static class PaymentErrors

@@ -1,6 +1,10 @@
+using Diyarak.Market.Application;
 using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Listing;
+using Diyarak.Platform.Listing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Platform.Persistence.PostgreSql.Tests.Database;
 
@@ -33,5 +37,37 @@ public sealed class FeaturedTimeTests(PostgreSqlDatabase database)
         Assert.Equal(Start.AddDays(31), await promotions.FindActiveUntilAsync(listing, Start.AddDays(30)));
         Assert.Equal(Start.AddDays(7), await promotions.FindActiveUntilAsync(other, Start));
         await promotions.GiveBackAsync(Guid.NewGuid(), TimeSpan.FromDays(1), Start);
+    }
+
+    [PostgreSqlFact]
+    public async Task Ends_are_listed_for_published_listings_without_a_waiting_payment()
+    {
+        await using AsyncServiceScope scope = database.Services.CreateAsyncScope();
+        IListingPromotionStore promotions = scope.ServiceProvider.GetRequiredService<IListingPromotionStore>();
+        Guid owner = Guid.NewGuid();
+        MarketListing ending = await AddAsync(owner), extended = await AddAsync(owner), paused = await AddAsync(owner, listing => listing.Pause()),
+            paid = await AddAsync(owner), another = await AddAsync(Guid.NewGuid());
+        await AddAsync(owner); // Never featured.
+        foreach (MarketListing listing in new[] { ending, extended, paused, paid, another })
+            await promotions.AddAsync(listing.Id, Guid.NewGuid(), Start, Start.AddDays(7));
+        await promotions.AddAsync(extended.Id, Guid.NewGuid(), Start.AddDays(7), Start.AddDays(37));
+        Assert.True(await scope.ServiceProvider.GetRequiredService<IPaymentOrderStore>().TryAddAsync(PaymentOrder.Create(
+            Guid.NewGuid(), owner, PaymentProduct.FeaturedListing7Days, paid.Id, new PaymentPrice(500m, "SYP"), PaymentMethod.BankTransfer, "REF1", Start)));
+
+        FeaturedPeriodEnd found = Assert.Single(await promotions.ListEndsAsync(owner, Start.AddDays(6), Start.AddDays(8), 10));
+        Assert.Equal((ending.Id, "شقة", Start.AddDays(7)), (found.ListingId, found.Headline, found.EndsAt));
+        Assert.Empty(await promotions.ListEndsAsync(owner, Start.AddDays(7), Start.AddDays(8), 10));
+
+        async Task<MarketListing> AddAsync(Guid publisher, Action<MarketListing>? change = null)
+        {
+            var listing = new MarketListing(Guid.NewGuid(), publisher, new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
+            listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
+            listing.SetHeadline(new ListingHeadline("شقة"));
+            listing.SetPrice(ListingPrice.OnRequest());
+            listing.Publish(Start);
+            change?.Invoke(listing);
+            await scope.ServiceProvider.GetRequiredService<IMarketListingRepository>().AddAsync(listing);
+            return listing;
+        }
     }
 }

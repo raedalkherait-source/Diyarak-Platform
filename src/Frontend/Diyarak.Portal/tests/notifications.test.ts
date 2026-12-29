@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { notificationsFrom, type SearchNews } from "@/lib/notifications";
+import { notificationsFrom as from, type FavoriteNews, type FeaturedNews, type ReviewNews, type SearchNews } from "@/lib/notifications";
 
 const none = { received: [], answers: [] };
 const noFavorites = { priceChanges: [], ended: [] };
+const now = new Date("2026-12-29T10:00:00Z");
+const notificationsFrom = (searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews = { items: [] }) => from(searches, reviews, favorites, featured, now);
 const search: SearchNews = { searchId: "s1", name: "شقق حلب", lastSeenAt: "2026-12-01T10:00:00Z", newListingCount: 3, newListingCountCapped: false };
 
 describe("the bell (ADR-0257)", () => {
@@ -32,5 +34,17 @@ describe("the bell (ADR-0257)", () => {
     expect(change(null).message).toContain("تغيّر السعر");
     const [sold] = notificationsFrom([], none, { priceChanges: [], ended: [{ listingId: "l2", headline: "محل", reason: "Sold" }] });
     expect(sold).toMatchObject({ title: "محل", message: "إعلان حفظته: تم البيع", href: "/listings/l2" });
+  });
+
+  it("tells of the end of a featured period before and after it (ADR-0275)", () => {
+    const of = (featuredUntil: string) => notificationsFrom([], none, noFavorites, { items: [{ listingId: "l1", headline: "شقة", featuredUntil }] })[0]!;
+    const ending = of("2026-12-31T21:30:00Z");
+    // The day in Damascus, where it is past midnight.
+    expect(ending).toMatchObject({ title: "شقة", href: "/my/listings/l1#feature" });
+    expect(ending.message).toMatch(/^تنتهي مدة تمييزه الجمعة، 1 كانون الثاني\./);
+    const ended = of("2026-12-29T10:00:00Z");
+    expect(ended.message).toContain("انتهت مدة تمييزه");
+    expect(ended.id).toMatch(/-ended$/);
+    expect(ending.id).toMatch(/-ending$/);
   });
 });
