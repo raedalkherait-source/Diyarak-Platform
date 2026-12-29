@@ -33,7 +33,8 @@ module.exports = defineConfig({
   outputDir: join(__dirname, "test-results", "failures"),
   fullyParallel: true,
   workers: 3,
-  timeout: 40_000,
+  // WebKit takes about twice as long, and longer still on a busy machine.
+  timeout: browserName === "webkit" ? 80_000 : 40_000,
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,
   reporter: "list",
