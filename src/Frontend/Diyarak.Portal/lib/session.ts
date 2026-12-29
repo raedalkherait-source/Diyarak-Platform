@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { accountDeletedCookie } from "./accountDeleted";
-import { accessCookie, cookieOptions, refreshCookie, tokenExpiryMs, type SessionTokens } from "./sessionCookies";
+import { accessCookie, cookieOptions, refreshCookie, tokenExpiryMs, tokenSubject, type SessionTokens } from "./sessionCookies";
 
 export const sessionCookie = accessCookie;
 
@@ -10,6 +10,12 @@ export async function getSessionToken(): Promise<string | null> {
   if (!token) return null;
   const expiry = tokenExpiryMs(token);
   return expiry && expiry > Date.now() ? token : null;
+}
+
+/** The id of the account that is signed in. The browser keeps what somebody types under it, away from the next person (ADR-0267). */
+export async function accountId(): Promise<string> {
+  const token = await getSessionToken();
+  return (token && tokenSubject(token)) ?? "";
 }
 
 export async function getRefreshToken(): Promise<string | null> {

@@ -9,6 +9,7 @@ import { projectCompletion } from "@/lib/projectCompletion";
 import { constructionStatusLabels, governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
+import { accountId } from "@/lib/session";
 import { deleteOffPlanProject, requestProjectReview, toggleOffPlanPublish } from "../actions";
 
 export const metadata: Metadata = { title: "مشاريعي على المخطط", robots: { index: false } };
@@ -45,6 +46,7 @@ function priceRange(project: ManagedOffPlanProject): string | null {
 /** An agency's off-plan projects, loaded on the server with the session token (ADR-0087). */
 export default async function MyProjectsPage({ searchParams }: Props) {
   const { notice, error } = await firstParams(searchParams);
+  const account = await accountId();
   const result = await managementFetch<{ items: ManagedOffPlanProject[] }>("/api/market/offplan");
 
   if (!result.ok && result.code === "market.offplan.not_an_agency") {
@@ -76,7 +78,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
           <details className="panel new-project" open={projects.length === 0}>
             <summary>مشروع جديد</summary>
             {/* A new form after each project, so that the last one is not sent twice. */}
-            <OffPlanProjectForm key={projects[0]?.id ?? "first"} />
+            <OffPlanProjectForm key={projects[0]?.id ?? "first"} account={account} projectIds={projects.map((project) => project.id)} />
           </details>
 
           {projects.length === 0 ? (
@@ -152,7 +154,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                     </p>
                     <details className="manage-disclosure">
                       <summary>تعديل المشروع</summary>
-                      <OffPlanProjectForm project={project} />
+                      <OffPlanProjectForm account={account} project={project} />
                     </details>
                     {project.isPublished || project.suspensionReason ? null : (
                       <details className="close-listing">

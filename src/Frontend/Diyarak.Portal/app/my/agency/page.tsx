@@ -8,6 +8,7 @@ import { awaitsApproval, verificationStatusLabels, type OwnerAgency } from "@/li
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
+import { accountId } from "@/lib/session";
 import { requestAgencyReview } from "../actions";
 
 export const metadata: Metadata = { title: "مكتبي العقاري", robots: { index: false } };
@@ -27,6 +28,7 @@ type QuotaInfo = { activePackage: { listingQuota: number; expiresAt: string } | 
 
 export default async function MyAgencyPage({ searchParams }: Props) {
   const { notice, error } = await firstParams(searchParams);
+  const account = await accountId();
   const result = await managementFetch<OwnerAgency>("/api/market/agency");
   const agency = result.ok ? result.value : null;
   // Only the API can say that there is no agency yet; any other failure says nothing about it (ADR-0201).
@@ -91,7 +93,7 @@ export default async function MyAgencyPage({ searchParams }: Props) {
       {unavailable ? null : (
         <section className="panel">
           <h2>بيانات المكتب</h2>
-          <AgencyProfileForm agency={agency} />
+          <AgencyProfileForm agency={agency} account={account} />
         </section>
       )}
 

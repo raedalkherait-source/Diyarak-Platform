@@ -5,6 +5,8 @@ import { keepInput } from "@/lib/keepInput";
 import { createContractor, updateContractor, type ContractorFormState } from "@/app/my/actions";
 import { contractorSpecialtyLabels, governorateLabels } from "@/lib/labels";
 import { useFormAction } from "@/lib/formAction";
+import { readFields } from "@/lib/unsavedEdits";
+import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 
 /** The signed-in user's contractor profile (GET /api/market/contractor). */
 export interface OwnerContractor {
@@ -31,8 +33,25 @@ export interface OwnerContractor {
 }
 
 /** Creates the profile, or edits it when `existing` is given. */
-export function ContractorForm({ existing }: { existing: OwnerContractor | null }) {
-  const action = existing ? updateContractor.bind(null, existing.id) : createContractor;
+export function ContractorForm({ existing, account }: { existing: OwnerContractor | null; account: string }) {
+  const saved = {
+    ...Object.fromEntries((["name", "description", "governorate", "district", "phone"] as const).map((name) => [name, existing?.[name] ?? ""])),
+    specialty: existing?.specialty ?? "GeneralConstruction",
+  };
+  return (
+    <KeepEdits listingId={account} form="contractor" saved={saved} read={readFields}>
+      {({ values, onSaved }) => <ProfileFields existing={existing} values={values} onSaved={onSaved} />}
+    </KeepEdits>
+  );
+}
+
+function ProfileFields({ existing, values, onSaved }: { existing: OwnerContractor | null } & Pick<EditsHelp, "values" | "onSaved">) {
+  const value = (name: string) => String(values[name] ?? "");
+  const action = async (previous: ContractorFormState, form: FormData) => {
+    const answer = await (existing ? updateContractor(existing.id, previous, form) : createContractor(previous, form));
+    if (answer?.status === "saved") onSaved();
+    return answer;
+  };
   const [state, formAction, pending] = useFormAction<ContractorFormState>(action, (message) => ({ status: "error", message }));
   const form = useShownAnswer(state);
 
@@ -44,17 +63,17 @@ export function ContractorForm({ existing }: { existing: OwnerContractor | null 
 
       <label className="field">
         الاسم *
-        <input name="name" autoComplete="organization" required minLength={2} maxLength={100} defaultValue={existing?.name ?? ""} />
+        <input name="name" autoComplete="organization" required minLength={2} maxLength={100} defaultValue={value("name")} />
       </label>
 
       <label className="field">
         الوصف
-        <textarea name="description" maxLength={2000} rows={3} defaultValue={existing?.description ?? ""} />
+        <textarea name="description" maxLength={2000} rows={3} defaultValue={value("description")} />
       </label>
 
       <label className="field">
         المحافظة *
-        <select name="governorate" required defaultValue={existing?.governorate ?? ""}>
+        <select name="governorate" required defaultValue={value("governorate")}>
           <option value="">اختر</option>
           {Object.entries(governorateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
@@ -62,19 +81,19 @@ export function ContractorForm({ existing }: { existing: OwnerContractor | null 
 
       <label className="field">
         المنطقة
-        <input name="district" maxLength={100} defaultValue={existing?.district ?? ""} />
+        <input name="district" maxLength={100} defaultValue={value("district")} />
       </label>
 
       <label className="field">
         التخصص *
-        <select name="specialty" required defaultValue={existing?.specialty ?? "GeneralConstruction"}>
+        <select name="specialty" required defaultValue={value("specialty")}>
           {Object.entries(contractorSpecialtyLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </label>
 
       <label className="field">
         رقم الجوال *
-        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={existing?.phone ?? ""} dir="ltr" aria-describedby="contractor-phone-help" />
+        <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={value("phone")} dir="ltr" aria-describedby="contractor-phone-help" />
       </label>
       <p id="contractor-phone-help" className="notice">رقم حسابك يظهر دون تأكيد. أي رقم آخر نرسل إليه رمزاً لتأكيده قبل نشر الملف.</p>
 

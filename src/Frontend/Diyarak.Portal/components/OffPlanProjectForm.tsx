@@ -6,6 +6,8 @@ import { keepInput } from "@/lib/keepInput";
 import { createOffPlanProject, updateOffPlanProject, type OffPlanProjectFormState } from "@/app/my/actions";
 import { constructionStatusLabels, governorateLabels } from "@/lib/labels";
 import { useFormAction } from "@/lib/formAction";
+import { readFields } from "@/lib/unsavedEdits";
+import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 
 /** An off-plan project as its agency sees it (GET /api/market/offplan). */
 export interface ManagedOffPlanProject {
@@ -34,28 +36,53 @@ export interface ManagedOffPlanProject {
   createdAt: string;
 }
 
+const fields = ["name", "description", "governorate", "district", "totalUnits", "minPriceUsd", "maxPriceUsd", "expectedCompletion"] as const;
+
 /** Creates a project, or edits one when `project` is given. */
-export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProject }) {
-  // The same id each time this form is sent, so that a project is added once (ADR-0147).
-  const [newId] = useState(createId);
-  const action = project ? updateOffPlanProject.bind(null, project.id) : createOffPlanProject.bind(null, newId);
+export function OffPlanProjectForm({ account, project, projectIds = [] }: { account: string; project?: ManagedOffPlanProject; projectIds?: string[] }) {
+  const saved = {
+    ...Object.fromEntries(fields.map((name) => [name, String(project?.[name] ?? "")])),
+    constructionStatus: project?.constructionStatus ?? "Planned",
+  };
+  return (
+    <KeepEdits
+      listingId={`${account}.${project?.id ?? "new"}`}
+      form="project"
+      saved={saved}
+      read={readFields}
+      isSaved={(values) => !project && projectIds.includes(String(values.projectId))}
+    >
+      {({ values, onSaved }) => <ProjectFields project={project} values={values} onSaved={onSaved} />}
+    </KeepEdits>
+  );
+}
+
+function ProjectFields({ project, values, onSaved }: { project?: ManagedOffPlanProject } & Pick<EditsHelp, "values" | "onSaved">) {
+  const value = (name: string) => String(values[name] ?? "");
+  // The same id each time this form is sent, so that a project is added once (ADR-0147), also when it was typed before the page was loaded again.
+  const [newId] = useState(() => value("projectId") || createId());
+  const action = async (previous: OffPlanProjectFormState, form: FormData) => {
+    const answer = await (project ? updateOffPlanProject(project.id, previous, form) : createOffPlanProject(newId, previous, form));
+    if (answer?.status === "saved") onSaved();
+    return answer;
+  };
   const [state, formAction, pending] = useFormAction<OffPlanProjectFormState>(action, (message) => ({ status: "error", message }));
   const idPrefix = project ? `project-${project.id}` : "project-new";
 
   return (
     <form action={formAction} onSubmit={keepInput(formAction)} className="listing-form" aria-describedby={`${idPrefix}-status`}>
-      {project ? <input type="hidden" name="version" value={project.version} /> : null}
+      {project ? <input type="hidden" name="version" value={project.version} /> : <input type="hidden" name="projectId" value={newId} suppressHydrationWarning />}
       <label className="field">
         اسم المشروع *
-        <input type="text" name="name" required minLength={3} maxLength={120} defaultValue={project?.name ?? ""} />
+        <input type="text" name="name" required minLength={3} maxLength={120} defaultValue={value("name")} />
       </label>
       <label className="field">
         الوصف
-        <textarea name="description" rows={4} maxLength={4000} defaultValue={project?.description ?? ""} />
+        <textarea name="description" rows={4} maxLength={4000} defaultValue={value("description")} />
       </label>
       <label className="field">
         المحافظة *
-        <select name="governorate" required defaultValue={project?.governorate ?? ""}>
+        <select name="governorate" required defaultValue={value("governorate")}>
           <option value="">اختر المحافظة</option>
           {Object.entries(governorateLabels).map(([key, label]) => (
             <option key={key} value={key}>{label}</option>
@@ -64,11 +91,11 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
       </label>
       <label className="field">
         المنطقة / الحي *
-        <input type="text" name="district" required maxLength={100} defaultValue={project?.district ?? ""} />
+        <input type="text" name="district" required maxLength={100} defaultValue={value("district")} />
       </label>
       <label className="field">
         حالة البناء *
-        <select name="constructionStatus" required defaultValue={project?.constructionStatus ?? "Planned"}>
+        <select name="constructionStatus" required defaultValue={value("constructionStatus")}>
           {Object.entries(constructionStatusLabels).map(([key, label]) => (
             <option key={key} value={key}>{label}</option>
           ))}
@@ -76,19 +103,19 @@ export function OffPlanProjectForm({ project }: { project?: ManagedOffPlanProjec
       </label>
       <label className="field">
         عدد الوحدات *
-        <input name="totalUnits" inputMode="numeric" maxLength={6} required dir="ltr" defaultValue={project?.totalUnits ?? ""} />
+        <input name="totalUnits" inputMode="numeric" maxLength={6} required dir="ltr" defaultValue={value("totalUnits")} />
       </label>
       <label className="field">
         الحد الأدنى للسعر (USD)
-        <input name="minPriceUsd" inputMode="decimal" maxLength={20} dir="ltr" defaultValue={project?.minPriceUsd ?? ""} />
+        <input name="minPriceUsd" inputMode="decimal" maxLength={20} dir="ltr" defaultValue={value("minPriceUsd")} />
       </label>
       <label className="field">
         الحد الأعلى للسعر (USD)
-        <input name="maxPriceUsd" inputMode="decimal" maxLength={20} dir="ltr" defaultValue={project?.maxPriceUsd ?? ""} />
+        <input name="maxPriceUsd" inputMode="decimal" maxLength={20} dir="ltr" defaultValue={value("maxPriceUsd")} />
       </label>
       <label className="field">
         تاريخ التسليم المتوقع
-        <input type="date" name="expectedCompletion" defaultValue={project?.expectedCompletion ?? ""} />
+        <input type="date" name="expectedCompletion" defaultValue={value("expectedCompletion")} />
       </label>
       <p className="notice">عند نشر المشروع يظهر رقم هاتف حسابك لمن يطلبه من الزوار، للاتصال وواتساب.</p>
       <button className="button" type="submit" disabled={pending}>

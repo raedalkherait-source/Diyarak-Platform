@@ -1,21 +1,32 @@
 "use client";
 
 import { requestAgencyVerification, saveAgency, type AgencyFormState } from "@/app/my/actions";
+import { KeepEdits } from "@/components/KeepEdits";
 import { Options } from "@/components/Options";
 import type { OwnerAgency } from "@/lib/agency";
 import { keepInput } from "@/lib/keepInput";
 import { useShownAnswer } from "@/lib/formErrors";
 import { governorateLabels } from "@/lib/labels";
+import type { FormValues } from "@/lib/listingForm";
+import { readFields } from "@/lib/unsavedEdits";
 import { useFormAction } from "@/lib/formAction";
 
-export function AgencyProfileForm({ agency }: { agency: OwnerAgency | null }) {
+export function AgencyProfileForm({ agency, account }: { agency: OwnerAgency | null; account: string }) {
+  const saved = Object.fromEntries((["name", "governorate", "city", "description"] as const).map((name) => [name, agency?.[name] ?? ""]));
+  return (
+    <KeepEdits listingId={account} form="agency" saved={saved} read={readFields}>
+      {({ values }) => <ProfileFields agency={agency} values={values} />}
+    </KeepEdits>
+  );
+}
+
+function ProfileFields({ agency, values }: { agency: OwnerAgency | null; values: FormValues }) {
   const [state, action, pending] = useFormAction<AgencyFormState>(
     (previous, form) => saveAgency(agency?.version ?? null, previous, form),
     (message) => ({ status: "error", message }),
   );
   const answered = useShownAnswer(state);
-  const value = (name: keyof OwnerAgency & string) =>
-    state.values?.[name] ?? (agency ? String(agency[name] ?? "") : "");
+  const value = (name: string) => state.values?.[name] ?? String(values[name] ?? "");
 
   return (
     <form ref={answered} action={action} onSubmit={keepInput(action)} className="listing-form" noValidate>
