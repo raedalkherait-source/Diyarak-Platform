@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add news in the bell about the end of a featured period (ADR-0275)
 - Add giving back paid days that a mistaken suspension took (ADR-0274)
 - Fix backups that started within the same second (ADR-0271)
 - Add the number of unusual prices to the review panel (ADR-0273)
