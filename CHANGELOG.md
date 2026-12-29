@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add listings to confirm and ending packages to the bell (ADR-0278)
 - Add the number of unread notifications to the header of every page (ADR-0277)
 - Add the decisions of moderators to the bell of owners (ADR-0276)
 - Add news in the bell about the end of a featured period (ADR-0275)
