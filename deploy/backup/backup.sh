@@ -93,6 +93,11 @@ backup_once() {
     flock 9
     rm -rf "$BACKUP_DIR"/db/*.tmp "$BACKUP_DIR"/media/*.tmp
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    # A name for each run: a folder moved to one that exists would end up inside it.
+    while [ -e "$BACKUP_DIR/db/diyarak-$stamp.dump" ] || [ -e "$BACKUP_DIR/media/media-$stamp" ]; do
+      sleep 1
+      stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    done
     status=0
     backup_database "$stamp" || status=1
     backup_media "$stamp" || status=1

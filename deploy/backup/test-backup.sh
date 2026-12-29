@@ -75,6 +75,10 @@ expect "then its time is recorded" "1700000000 late" "$(outside)"
 once ""
 expect "until they are turned off" "" "$(outside)"
 
+seed
+run sh -c 'for i in 1 2 3; do sh /scripts/backup.sh once; done' >/dev/null 2>&1 || true
+expect "backups right after one another each have their own" "3 3 0" "$(count db '*.dump') $(count media '*') $(run find /backups/media -mindepth 2 -type d | wc -l)"
+
 seed $((15 * day)) $((16 * day))
 expect "a failed dump fails the run" error "$(result docker exec --env PGPASSWORD=wrong "$runner" sh /scripts/backup.sh once)"
 expect "the last good dump stays while dumps fail" 1 "$(count db '*.dump')"
