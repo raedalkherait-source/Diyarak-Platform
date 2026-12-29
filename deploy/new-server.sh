@@ -37,8 +37,7 @@ CONF
 echo "4/4 ذاكرة احتياطية على القرص…"
 if [ -n "$(swapon --show --noheadings)" ]; then echo "  موجودة من قبل."
 elif [ -e /swapfile ]; then echo "! يوجد ملف /swapfile غير مستخدم، فلم يُغيَّر شيء."
-# Written out where the disk cannot set space aside.
-elif (umask 077; fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none) && mkswap /swapfile > /dev/null && swapon /swapfile; then
+elif (umask 077; fallocate -l 2G /swapfile) && mkswap /swapfile > /dev/null && swapon /swapfile; then
   echo "/swapfile none swap sw 0 0" >> /etc/fstab
 else
   rm -f /swapfile

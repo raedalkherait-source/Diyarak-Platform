@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests deploy/new-server.sh in an empty Ubuntu, with the real packages. A container has no memory on the disk, so swapon is a stand-in.
+# Tests deploy/new-server.sh in an empty Ubuntu, with the real packages. A container sees the
+# memory on the disk of its host, which on GitHub is /swapfile too, so swapon and mkswap are stand-ins.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +20,7 @@ run --user nobody "$server"
 on "$server" sh -c 'cp /etc/os-release /tmp/kept && rm /etc/os-release && printf "ID=debian\nVERSION_ID=\"13\"\nPRETTY_NAME=Debian\n" > /etc/os-release'
 run "$server"
 [ "$status" = 1 ] && said "another system is refused" "Debian"
-on "$server" sh -c 'cp /tmp/kept /etc/os-release; printf "%s\n" "#!/bin/sh" "case \$1 in --show) cat /tmp/swap 2> /dev/null || true ;; *) echo \$1 > /tmp/swap ;; esac" > /usr/local/bin/swapon; chmod +x /usr/local/bin/swapon; useradd admin'
+on "$server" sh -c 'cp /tmp/kept /etc/os-release; printf "%s\n" "#!/bin/sh" "case \$1 in --show) cat /tmp/swap 2> /dev/null || true ;; *) echo \$1 > /tmp/swap ;; esac" > /usr/local/bin/swapon; chmod +x /usr/local/bin/swapon; ln -s /bin/true /usr/local/bin/mkswap; useradd admin'
 
 run --env SUDO_USER=admin "$server"
 ok "an empty server is prepared" "$status"
