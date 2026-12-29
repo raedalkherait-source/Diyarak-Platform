@@ -11,7 +11,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: public.ecr.aws/docker/library/postgres:17-alpine
     ports: ["5432:5432"]
     environment:
       POSTGRES_DB: diyarak

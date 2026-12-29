@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Build context: repository root.
 
 # Pinned to the SDK in global.json so container builds match CI exactly.
