@@ -84,6 +84,8 @@ const judged = ["aria-prohibited-attr", "aria-valid-attr-value", "aria-required-
 async function accessible(page, name = new URL(page.url()).pathname) {
   // Until the content has taken the place of the grey lines.
   await expect(page.locator("h1").first()).toBeVisible();
+  // React takes the title away for a moment when an action renews the page.
+  await expect(page).toHaveTitle(/./);
   await page.evaluate(axe);
   const faults = await page.evaluate(async (judged) => {
     // The link that skips the menu stands before every part of the page on purpose.

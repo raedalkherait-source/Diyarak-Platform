@@ -425,6 +425,11 @@ internal sealed class NullOtpSender : IOtpSender
         Task.CompletedTask;
 }
 
+internal sealed class NullPhoneChangeNotifier : IPhoneChangeNotifier
+{
+    public Task NotifyAsync(PhoneNumber oldNumber) => Task.CompletedTask;
+}
+
 internal sealed class NullAccessTokenIssuer : IAccessTokenIssuer
 {
     public string Issuer => "test";

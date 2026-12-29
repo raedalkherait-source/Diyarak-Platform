@@ -33,6 +33,7 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
 
         // The use cases are registered either way.
         services.AddSingleton(new SignInCodeBudget(settings.UnusedNewNumberCodesPerHour));
+        services.AddSingleton<IReservedPhoneNumbers, AdministratorPhoneNumbers>();
 
         if (!settings.Enabled)
         {
@@ -52,14 +53,19 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
         {
             // The gateway also sends saved-search alerts (ADR-0070) and owner notices (ADR-0094).
             services.AddSmsGateway(configuration, environment);
+            services.AddSingleton<IPhoneChangeNotifier, SmsPhoneChangeNotifier>();
         }
         else
         {
             services.AddSingleton<IOtpSender, DevelopmentLogOtpSender>();
+            services.AddSingleton<IPhoneChangeNotifier, LogPhoneChangeNotifier>();
         }
         services.AddScoped<RequestPhoneVerificationUseCase>();
         services.AddScoped<VerifyPhoneUseCase>();
         services.AddScoped<ConfirmPhoneUseCase>();
+        services.AddScoped<GetMyPhoneUseCase>();
+        services.AddScoped<SendPhoneChangeCodeUseCase>();
+        services.AddScoped<ChangePhoneUseCase>();
         services.AddScoped<RefreshSessionUseCase>();
         services.AddScoped<RevokeSessionUseCase>();
         services.AddScoped<RevokeAllSessionsUseCase>();

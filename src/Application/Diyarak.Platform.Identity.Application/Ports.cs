@@ -91,6 +91,27 @@ public interface IPhoneAccountRepository
         PhoneAccount account,
         ExternalIdentity tokenIdentity,
         CancellationToken cancellationToken = default);
+
+    public Task<PhoneAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stages another number for the account, also where the user shows the old one as the account's
+    /// number to visitors (ADR-0269).
+    /// </summary>
+    public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Numbers that the server's settings give a role to, which a change here would leave behind (ADR-0269).</summary>
+public interface IReservedPhoneNumbers
+{
+    public bool Contains(PhoneNumber phoneNumber);
+}
+
+/// <summary>Tells whoever holds an account's old number that it changed.</summary>
+public interface IPhoneChangeNotifier
+{
+    /// <summary>Does not fail: the number has changed already.</summary>
+    public Task NotifyAsync(PhoneNumber oldNumber);
 }
 
 /// <summary>Commits staged identity changes atomically.</summary>
