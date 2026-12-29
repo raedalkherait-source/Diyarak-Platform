@@ -1,4 +1,6 @@
 import { formatHours, formatPrice } from "./format";
+import { isExpired, needsConfirmationSoon } from "./listingExpiry";
+import type { ManagementListing } from "./managementApi";
 import { textFor } from "./pageParams";
 import { priceChange } from "./priceChange";
 import { closureReasonLabels } from "./status";
@@ -53,6 +55,49 @@ export interface DecisionNews {
   items: { id: string; action: string; pageId: string; name: string | null; featuredHoursReturned: number | null }[];
 }
 
+/** What `/api/market/listings?status=AwaitingConfirmation` returns (ADR-0163). */
+export interface WaitingListings {
+  items: Pick<ManagementListing, "listingId" | "status" | "headline" | "confirmedAt" | "confirmBy" | "expiredAt">[];
+  total: number;
+}
+
+/** What `/api/market/quota` returns. */
+export interface QuotaInfo {
+  quota: number;
+  activeListings: number;
+  remaining: number;
+  activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null;
+}
+
+/** Said when the package ends within a week; its owner gets an SMS then too (ADR-0163). */
+export function packageEndsSoon(quota: QuotaInfo | null, now: Date): boolean {
+  return quota?.activePackage ? Date.parse(quota.activePackage.expiresAt) - now.getTime() <= 7 * 86_400_000 : false;
+}
+
+/** One listing by its name, more of them by their number, as in the SMS (ADR-0278). */
+function waitingFrom({ items, total }: WaitingListings, now: Date): Notification[] {
+  const waiting = items.filter((listing) => isExpired(listing) || needsConfirmationSoon(listing, now));
+  // Not when to confirm by, which can move with each day.
+  const since = ({ expiredAt, confirmedAt }: WaitingListings["items"][number]) => expiredAt ?? confirmedAt ?? "";
+  if (waiting.length === 0) return [];
+  if (waiting.length > 1) return [{
+    id: `waiting-${waiting.map(since).sort().at(-1)}`,
+    title: "إعلانات تنتظر تأكيدك",
+    // What does not wait on this page of the list does not wait on the next either: expiry is off.
+    message: `عددها: ${waiting.length === items.length ? total : waiting.length}. أكّد أنها ما زالت متاحة ليراها الزوار.`,
+    href: "/my?status=AwaitingConfirmation#list",
+  }];
+  const listing = waiting[0]!;
+  return [{
+    id: `waiting-${listing.listingId}-${since(listing)}`,
+    title: listing.headline ?? "بدون عنوان",
+    message: isExpired(listing)
+      ? "أوقفنا عرضه مؤقتاً لأنك لم تؤكد أنه ما زال متاحاً. أعد تفعيله إن كان متاحاً."
+      : `هل ما زال متاحاً؟ أكّد ذلك قبل ${dayFormat.format(new Date(listing.confirmBy!))}، وإلا أوقفنا عرضه مؤقتاً.`,
+    href: `/my/listings/${listing.listingId}`,
+  }];
+}
+
 /** Said under the name of the listing, project, agency or profile. The reasons are on its page. */
 export const decisionTexts: Record<string, string> = {
   listingSuspended: "أوقفت الإدارة إعلانك. السبب وطلب المراجعة في صفحة الإعلان.",
@@ -94,8 +139,16 @@ const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { weekday: "long", 
 
 const pageOf = ({ subjectType, subjectId }: ReviewNewsItem) => `/${subjectType === "Agency" ? "agencies" : "contractors"}/${subjectId}#reviews`;
 
-export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews, decisions: DecisionNews, now: Date): Notification[] {
+export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews, decisions: DecisionNews, waiting: WaitingListings, quota: QuotaInfo | null, now: Date): Notification[] {
   return [
+    // First what waits for the owner.
+    ...waitingFrom(waiting, now),
+    ...(quota?.activePackage && packageEndsSoon(quota, now) ? [{
+      id: `package-${quota.activePackage.packageId}-${quota.activePackage.expiresAt}`,
+      title: "باقة مكتبك تنتهي قريباً",
+      message: `تنتهي ${dayFormat.format(new Date(quota.activePackage.expiresAt))}. لتجديدها تواصل معنا قبل ذلك.`,
+      href: "/contact",
+    }] : []),
     // An older portal beside a newer API may not know a decision yet: it says nothing then.
     ...decisions.items.flatMap(({ id, action, pageId, name, featuredHoursReturned }) => {
       const text = textFor(decisionTexts, action);
