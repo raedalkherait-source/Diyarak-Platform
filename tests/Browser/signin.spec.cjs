@@ -80,7 +80,9 @@ test("the bell tells of new listings of a saved search until they are seen", asy
   await page.setViewportSize({ width: 390, height: 800 });
   await page.getByRole("button", { name: "فتح القائمة (إشعارات جديدة: 1)" }).click();
   await accessible(page);
-  await page.getByRole("link", { name: "أسعار", exact: true }).last().click();
+  await page.getByRole("link", { name: "مكاتب", exact: true }).click();
+  await page.waitForURL("**/agencies");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.goto("/faq");
   await expect(page.getByRole("button", { name: "فتح القائمة (إشعارات جديدة: 1)" })).toBeVisible();
   expect(asked).toEqual([]);
