@@ -11,6 +11,7 @@ import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
 import { farOffPriceText, loadPriceReports } from "@/lib/nearbyPrices";
+import { packageEndsSoon, type QuotaInfo } from "@/lib/notifications";
 import { loadNotifications } from "@/lib/loadNotifications";
 import { accountId } from "@/lib/session";
 import { ownerListingStatusLabel } from "@/lib/status";
@@ -21,25 +22,21 @@ export const metadata: Metadata = { title: "إعلاناتي", robots: { index: 
 
 const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Damascus" });
 
-/** When the page starts saying that the package ends; its owner gets an SMS then too (ADR-0163). */
-const packageReminderMs = 7 * 86_400_000;
-
 type Props = { searchParams: Promise<RawSearchParams> };
 
 type MyListingsPage = { items: ManagementListing[]; hasMore: boolean; total: number; statusCounts: Record<string, number>; foundCounts: Record<string, number>; awaitingConfirmation: number };
-
-type QuotaInfo = { quota: number; activeListings: number; remaining: number; activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null };
 
 export default async function MyListingsPage({ searchParams }: Props) {
   const params = await searchParams;
   const notice = firstValue(params.notice);
   const view = parseMyListingsView(params);
+  const quotaCall = managementFetch<QuotaInfo>("/api/market/quota");
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
   const [result, totals, quotaResult, notifications, account, moderation, review] = await Promise.all([
     managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
-    managementFetch<QuotaInfo>("/api/market/quota"),
-    loadNotifications(),
+    quotaCall,
+    loadNotifications(quotaCall),
     accountId(),
     // 204 for moderators, 403 for everyone else.
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
@@ -117,7 +114,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
           ) : (
             <span className="notice">الباقة المجانية ({quota.quota} إعلانات)</span>
           )}
-          {quota.activePackage && Date.parse(quota.activePackage.expiresAt) - now.getTime() <= packageReminderMs ? (
+          {packageEndsSoon(quota, now) ? (
             <p className="warning">
               تنتهي باقتك قريباً. لتجديدها <Link href="/contact">تواصل معنا</Link> قبل انتهائها.
             </p>

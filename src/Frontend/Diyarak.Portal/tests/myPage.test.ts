@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("the account page", () => {
-  it("makes its ten API calls at once", async () => {
+  it("makes its eleven API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: false, status: 403, code: null });
 
     await render();
@@ -61,13 +61,14 @@ describe("the account page", () => {
       "/api/market/listings/review-before-publication",
       "/api/market/listings/statistics?days=30",
       "/api/market/listings?pageSize=20",
+      "/api/market/listings?status=AwaitingConfirmation&pageSize=20",
       "/api/market/payments/news",
       "/api/market/quota",
       "/api/market/reviews/news",
       "/api/market/saved-searches",
       "/api/moderation/access",
     ]);
-    expect(mostInFlight).toBe(10);
+    expect(mostInFlight).toBe(11);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/access", { allowForbidden: true });
   });
 
