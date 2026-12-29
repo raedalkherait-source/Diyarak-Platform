@@ -67,7 +67,8 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    # Takes about six minutes. A download of the browser once hung, and GitHub would have waited for six hours.
+    # Takes about six minutes. A download once hung, and GitHub would have waited for six hours. Another time the packages that a
+    # browser needs took longer than this, so they come in one image (ADR-0268).
     timeout-minutes: 25
     # The portal in a browser, with the API and the database behind it (ADR-0143). WebKit is what every
     # browser of an iPhone uses (ADR-0172).
@@ -116,8 +117,7 @@ jobs:
         working-directory: tests/Browser
         run: |
           npm ci
-          npx playwright install --with-deps --only-shell ${{ matrix.browser }}
-          npm test
+          bash in-container.sh
       - name: Show what was on the page
         if: failure()
         run: find tests/Browser/test-results -name error-context.md -exec cat {} +
