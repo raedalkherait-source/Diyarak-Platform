@@ -28,8 +28,7 @@ var builder = WebApplication.CreateBuilder(args);
 // deploy/test-sms.sh: sends one message, says what the provider answered, and ends (ADR-0266).
 if (args is [SmsTrial.Command, ..])
 {
-    using var client = new HttpClient();
-    Environment.ExitCode = await SmsTrial.RunAsync(args.ElementAtOrDefault(1), builder.Configuration, client, Console.Out);
+    Environment.ExitCode = await SmsTrial.RunAsync(args.ElementAtOrDefault(1), builder.Configuration, Console.Out);
     return;
 }
 

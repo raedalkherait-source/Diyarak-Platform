@@ -15,6 +15,14 @@ internal static class SmsTrial
     internal const string Code = "000000";
     private const int ShownCharacters = 600;
 
+    /// <summary>Without the rest of the API, which would start its workers and need the database.</summary>
+    internal static async Task<int> RunAsync(string? phone, IConfiguration configuration, TextWriter output)
+    {
+        await using ServiceProvider services = new ServiceCollection().AddHttpClient().BuildServiceProvider();
+        using HttpClient client = services.GetRequiredService<IHttpClientFactory>().CreateClient();
+        return await RunAsync(phone, configuration, client, output);
+    }
+
     /// <summary>Returns 0 when every provider took the message.</summary>
     internal static async Task<int> RunAsync(string? phone, IConfiguration configuration, HttpClient client, TextWriter output)
     {
