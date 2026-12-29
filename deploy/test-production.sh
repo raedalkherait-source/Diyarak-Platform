@@ -79,6 +79,10 @@ clone=$(mktemp -d)
 git clone -q --bare . "$clone/github"
 git -C "$clone/github" branch -f main HEAD
 git clone -q --branch main "$clone/github" "$clone/server"
+# The ports as above. Committed, since an update refuses files that were changed.
+sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|' "$clone/server/deploy/compose.production.yaml"
+git -C "$clone/server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
+git -C "$clone/server" push -q origin main
 cp deploy/.env deploy/api.env "$clone/server/deploy/"
 bash "$clone/server/deploy/update.sh"
 visit https://diyarak.localhost/search 200 "</html>"
