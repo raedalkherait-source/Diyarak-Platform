@@ -1,5 +1,8 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Market.Property;
+using Diyarak.Platform.BuildingBlocks;
+using Diyarak.Platform.Domain.Primitives;
 
 namespace Diyarak.Market.Application.PriceReports;
 
@@ -22,8 +25,54 @@ public sealed record UnusualPrice(
 
 public interface IUnusualPriceQuery
 {
-    /// <summary>Those published, edited or confirmed since a time, the latest first.</summary>
+    /// <summary>Those published, edited or confirmed since a time, the latest first, without the prices that were accepted.</summary>
     public Task<IReadOnlyList<UnusualPrice>> ListAsync(DateTimeOffset since, int take, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The price of a listing that a moderator found right although it is unusual (ADR-0272). Another offer, currency or price per
+/// square metre is another price.
+/// </summary>
+public sealed record AcceptedPrice(TransactionIntent TransactionIntent, Currency Currency, decimal PricePerSquareMeter);
+
+public interface IAcceptedPriceStore
+{
+    /// <summary>Takes the place of what was accepted before for this listing.</summary>
+    /// <returns>Whether the listing exists.</returns>
+    public Task<bool> AcceptAsync(Guid listingId, AcceptedPrice price, DateTimeOffset at, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A moderator has looked at an unusual price and leaves it, so it is not listed again until it changes (ADR-0272).</summary>
+public sealed class AcceptUnusualPriceUseCase(
+    IAcceptedPriceStore store,
+    IMarketTransactionRunner transactionRunner,
+    IModerationLog log,
+    TimeProvider timeProvider)
+{
+    /// <param name="listingId">The listing.</param>
+    /// <param name="moderatorUserId">Who decides.</param>
+    /// <param name="shown">The price that the moderator was shown. If it has changed since, the listing stays on the list.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    public async Task<Result> ExecuteAsync(Guid listingId, Guid moderatorUserId, AcceptedPrice shown, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (listingId == Guid.Empty || moderatorUserId == Guid.Empty || !Enum.IsDefined(shown.TransactionIntent) || shown.PricePerSquareMeter < 0)
+            return Result.Failure(ModerationErrors.InvalidRequest);
+
+        return await transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                DateTimeOffset now = timeProvider.GetUtcNow();
+                if (!await store.AcceptAsync(listingId, shown, now, token))
+                    return Result.Failure(ModerationErrors.ListingNotFound);
+
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.UnusualPriceAccepted, ModerationLogSubject.Listing, listingId),
+                    token);
+                return Result.Success();
+            },
+            cancellationToken);
+    }
 }
 
 /// <summary>
@@ -36,7 +85,7 @@ public sealed class ListUnusualPricesUseCase(IUnusualPriceQuery query, TimeProvi
 
     public const int Maximum = 100;
 
-    /// <summary>Nobody marks a price as looked at, so it leaves the list by itself.</summary>
+    /// <summary>A price that nobody looked at leaves the list by itself.</summary>
     public static readonly TimeSpan Period = TimeSpan.FromDays(30);
 
     public static bool IsFarOff(decimal pricePerSquareMeter, decimal median) =>

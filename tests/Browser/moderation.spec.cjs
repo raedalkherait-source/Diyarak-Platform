@@ -201,12 +201,12 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await visitor.context().close();
 });
 
-test("moderators find a price that is far too low, until it is corrected", async ({ page, browser }) => {
+test("moderators find a price that is far too low, until it is accepted or corrected", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await signIn(page);
   const run = Date.now();
   // No other test has listings in this governorate.
-  for (const price of ["50000", "60000", "70000", "3000"]) {
+  for (const price of ["50000", "60000", "70000", "2000", "3000"]) {
     await openNewListing(page);
     await fillListing(page, `شقة بسعر ${price} رقم ${run}`, price);
     await page.selectOption("[name=governorate]", "AsSuwayda");
@@ -223,6 +223,13 @@ test("moderators find a price that is far too low, until it is corrected", async
   await moderator.getByRole("link", { name: "أسعار غير معتادة" }).click();
   await moderator.waitForURL("**/admin/prices");
   const found = moderator.locator("li.moderation-item", { hasText: `رقم ${run}` });
+  await expect(found).toHaveCount(2);
+  // One is right: it goes, and does not come back (ADR-0272).
+  const right = found.filter({ hasText: "شقة بسعر 2000" });
+  await ready(right.locator("form"));
+  await right.getByRole("button", { name: "السعر صحيح" }).click();
+  await expect(found).toHaveCount(1);
+  await moderator.reload();
   await expect(found).toHaveCount(1);
   await expect(found).toContainText("أقل بكثير من المعتاد: سعر المتر 30 $، والوسيط في السويداء");
   await found.getByRole("link").click();

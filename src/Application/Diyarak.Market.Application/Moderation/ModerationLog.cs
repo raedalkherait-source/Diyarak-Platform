@@ -57,6 +57,9 @@ public enum ModerationLogAction
     /// <summary>An account is to open with another number (ADR-0270).</summary>
     AccountTransferStarted = 39,
     AccountTransferStopped = 40,
+
+    /// <summary>A price is right although it is far from comparable ones (ADR-0272).</summary>
+    UnusualPriceAccepted = 41,
 }
 
 public enum ModerationLogSubject

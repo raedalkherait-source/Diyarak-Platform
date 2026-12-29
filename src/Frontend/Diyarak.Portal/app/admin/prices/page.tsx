@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { acceptPrice } from "@/app/admin/actions";
+import { ActionForm } from "@/components/ActionForm";
 import { formatPrice } from "@/lib/format";
 import { label, transactionIntentLabels } from "@/lib/labels";
 import { moderationListingHref } from "@/lib/listingModeration";
@@ -29,6 +31,7 @@ export default async function UnusualPricesPage() {
       <p className="notice">
         إعلانات منشورة سعر المتر فيها أربعة أضعاف الوسيط أو أكثر، أو ربعه أو أقل، ونُشرت أو عُدّلت أو أكّدها المعلن خلال آخر 30 يوماً.
         السعر المنخفض جداً قد يكون طُعماً، والمرتفع جداً خطأ في الكتابة غالباً. وقد يكون السعر صحيحاً، فافتح الإعلان قبل أن تقرر.
+        إن وجدته صحيحاً فاضغط «السعر صحيح»، فلا يظهر هنا من جديد ما لم يتغير سعر المتر.
       </p>
 
       {!prices.ok ? <div className="form-error" role="alert">تعذّر تحميل الأسعار. حاول مرة أخرى بعد قليل.</div> : null}
@@ -45,6 +48,11 @@ export default async function UnusualPricesPage() {
                   <time dateTime={item.since}>{dateFormat.format(new Date(item.since))}</time>
                 </p>
               </div>
+              {item.price.currency ? (
+                <ActionForm action={acceptPrice.bind(null, item.listingId, item.transactionIntent, item.price.currency, item.pricePerSquareMeter)}>
+                  <button className="button secondary" type="submit">السعر صحيح</button>
+                </ActionForm>
+              ) : null}
             </li>
           ))}
         </ul>

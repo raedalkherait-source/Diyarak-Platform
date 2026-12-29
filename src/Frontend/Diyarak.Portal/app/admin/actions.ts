@@ -53,6 +53,19 @@ export async function acceptChanges(listingId: string, lastAt: string): Promise<
   return {};
 }
 
+/** Leaves an unusual price as the moderator was shown it, until it changes (ADR-0272). */
+export async function acceptPrice(listingId: string, transactionIntent: string, currency: string, pricePerSquareMeter: number): Promise<ActionAnswer> {
+  if (!isListingId(listingId) || typeof pricePerSquareMeter !== "number") return outdated;
+  const result = await managementFetch(`/api/moderation/unusual-prices/${listingId}/accept`, {
+    method: "POST",
+    json: { transactionIntent, currency, pricePerSquareMeter },
+    allowForbidden: true,
+  });
+  if (!result.ok) return failure(result);
+  revalidatePath("/admin/prices");
+  return {};
+}
+
 /** Closes a message from the contact page, which deletes it (ADR-0206). */
 export async function closeMessage(messageId: string): Promise<ActionAnswer> {
   if (!isListingId(messageId)) return outdated;

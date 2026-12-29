@@ -50,6 +50,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketListingChangeRecord> MarketListingChanges =>
         Set<MarketListingChangeRecord>();
 
+    internal DbSet<MarketAcceptedPriceRecord> MarketAcceptedPrices =>
+        Set<MarketAcceptedPriceRecord>();
+
     internal DbSet<MarketListingReportRecord> MarketListingReports =>
         Set<MarketListingReportRecord>();
 
@@ -159,6 +162,8 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketListingChangeRecordConfiguration());
+        modelBuilder.ApplyConfiguration(
+            new MarketAcceptedPriceRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketSupportMessageRecordConfiguration());
