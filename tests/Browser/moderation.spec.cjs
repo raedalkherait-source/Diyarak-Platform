@@ -140,6 +140,13 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   expect((await visitor.goto(`/listings/${id}`)).status()).toBe(200);
   await visitor.goto(`/search?q=${encodeURIComponent(headline)}`);
   await expect(visitor.locator(".featured-badge")).toBeVisible();
+  // The bell tells the owner of the payment and of the last decision about the listing (ADR-0276).
+  await page.goto("/my");
+  await page.getByRole("button", { name: "الإشعارات (2 جديدة)" }).click();
+  await expect(page.getByRole("link", { name: "أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "أوقفت الإدارة إعلانك" })).toHaveCount(0);
+  await page.getByRole("link", { name: "راجعت الإدارة إعلانك وأعادت نشره" }).click();
+  await page.waitForURL(`**${manage}`);
 
   await moderator.goto("/admin/reviews");
   await accessible(moderator);

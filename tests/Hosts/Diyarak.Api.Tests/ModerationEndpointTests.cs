@@ -166,6 +166,37 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task Owners_read_the_latest_decision_about_each_of_their_things()
+    {
+        using var factory = new TestApiFactory([ModeratorPhone]);
+        var owner = Guid.NewGuid();
+        Guid listing = Guid.NewGuid(), agency = Guid.NewGuid();
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        var news = (InMemoryDecisionNews)factory.Services.GetRequiredService<IDecisionNewsQuery>();
+        news.ByOwner[owner] =
+        [
+            Item(ModerationLogAction.ListingReinstated, listing, "featuredHoursReturned=73"),
+            Item(ModerationLogAction.ListingSuspended, listing, "resolvedReports=1"),
+            Item(ModerationLogAction.AgencyPackageAssigned, agency, "packageId=x; listingQuota=20"),
+            Item(ModerationLogAction.AgencyVerified, agency, null),
+            Item(ModerationLogAction.AgencyRejected, agency, null),
+        ];
+
+        using JsonDocument body = JsonDocument.Parse(await factory.ClientFor(owner).GetStringAsync("/api/market/decisions/news"));
+        JsonElement[] items = [.. body.RootElement.GetProperty("items").EnumerateArray()];
+        Assert.Equal(["listingReinstated", "agencyPackageAssigned", "agencyVerified"], items.Select(item => item.GetProperty("action").GetString()!));
+        Assert.Equal(73, items[0].GetProperty("featuredHoursReturned").GetInt32());
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("featuredHoursReturned").ValueKind);
+        Assert.Equal(["id", "action", "pageId", "name", "at", "featuredHoursReturned"], items[0].EnumerateObject().Select(property => property.Name));
+
+        Assert.Equal("""{"items":[]}""", await factory.ClientFor(Guid.NewGuid()).GetStringAsync("/api/market/decisions/news"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/market/decisions/news")).StatusCode);
+
+        DecisionNewsItem Item(ModerationLogAction action, Guid subject, string? details) =>
+            new(Guid.NewGuid(), action, subject, subject, "شقة", now, details);
+    }
+
+    [Fact]
     public async Task Moderators_see_what_changed_after_publication_and_accept_what_they_saw()
     {
         using var factory = new TestApiFactory([ModeratorPhone]);

@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { notificationsFrom as from, type FavoriteNews, type FeaturedNews, type ReviewNews, type SearchNews } from "@/lib/notifications";
+import { decisionTexts, notificationsFrom as from, type DecisionNews, type FavoriteNews, type FeaturedNews, type ReviewNews, type SearchNews } from "@/lib/notifications";
 
 const none = { received: [], answers: [] };
 const noFavorites = { priceChanges: [], ended: [] };
 const now = new Date("2026-12-29T10:00:00Z");
-const notificationsFrom = (searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews = { items: [] }) => from(searches, reviews, favorites, featured, now);
+const notificationsFrom = (searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews = { items: [] }, decisions: DecisionNews = { items: [] }) => from(searches, reviews, favorites, featured, decisions, now);
 const search: SearchNews = { searchId: "s1", name: "شقق حلب", lastSeenAt: "2026-12-01T10:00:00Z", newListingCount: 3, newListingCountCapped: false };
 
 describe("the bell (ADR-0257)", () => {
@@ -46,5 +47,22 @@ describe("the bell (ADR-0257)", () => {
     expect(ended.message).toContain("انتهت مدة تمييزه");
     expect(ended.id).toMatch(/-ended$/);
     expect(ending.id).toMatch(/-ending$/);
+  });
+
+  it("tells of the decisions of moderators, each once (ADR-0276)", () => {
+    const of = (action: string, featuredHoursReturned: number | null = null) =>
+      notificationsFrom([], none, noFavorites, undefined, { items: [{ id: "d1", action, pageId: "p1", name: "شقة", featuredHoursReturned }] })[0];
+    expect(of("listingSuspended")).toMatchObject({ id: "decision-d1", title: "شقة", href: "/my/listings/p1" });
+    expect(of("listingReinstated", 73)!.message).toBe("راجعت الإدارة إعلانك وأعادت نشره. أعدنا إليه ما ضاع من مدة تمييزه: 3 أيام.");
+    expect(["paymentRejected", "projectApproved", "contractorRejected", "agencySuspended", "agencyPackageRevoked"].map((action) => of(action)!.href))
+      .toEqual(["/my/listings/p1#feature", "/my/projects", "/my/contractor", "/my/agency", "/my"]);
+    expect(of("somethingNew")).toBeUndefined();
+  });
+
+  it("has words for every decision that the API tells", () => {
+    const source = readFileSync("../../Application/Diyarak.Market.Application/Moderation/DecisionNews.cs", "utf8");
+    const told = [...source.slice(source.indexOf("Told ="), source.indexOf("];")).matchAll(/ModerationLogAction\.(\w+)/g)].map(([, name]) => name![0]!.toLowerCase() + name!.slice(1));
+    expect(told.length).toBeGreaterThan(20);
+    expect(Object.keys(decisionTexts).sort()).toEqual(told.sort());
   });
 });
