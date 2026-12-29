@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add giving an account back to somebody who lost its number (ADR-0270)
 - Add moving an account to another phone number (ADR-0269)
 - Run the browser tests in the image that Playwright publishes (ADR-0268)
 - Keep what is typed in profiles, projects and reviews when a session ends or the page is loaded again (ADR-0267)
