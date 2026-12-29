@@ -376,13 +376,13 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec bac
 تعيد هذه الخطوة ملفات الصور من النسخة ولا تحذف الصور الأحدث منها:
 
 ```bash
-docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:17-alpine cp -a /backups/media/media-<التاريخ>/. /media/
+docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro public.ecr.aws/docker/library/postgres:17-alpine cp -a /backups/media/media-<التاريخ>/. /media/
 ```
 
 النسخ المأخوذة قبل ADR-0118 ملفات تنتهي بـ`.tar.gz`، وتُستعاد هكذا:
 
 ```bash
-docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro postgres:17-alpine tar -xzf /backups/media/media-<التاريخ>.tar.gz -C /media
+docker run --rm -v diyarak_media:/media -v diyarak_backups:/backups:ro public.ecr.aws/docker/library/postgres:17-alpine tar -xzf /backups/media/media-<التاريخ>.tar.gz -C /media
 ```
 
 ### إن تعطّل الخادم: العودة على خادم جديد

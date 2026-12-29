@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 file=${1:?اكتب اسم ملف النسخة: bash deploy/restore-server.sh diyarak-backup.tar}
-image=postgres:17-alpine
+image=public.ecr.aws/docker/library/postgres:17-alpine
 compose() { docker compose -f deploy/compose.production.yaml --env-file deploy/.env "$@"; }
 stop() { echo "✗ $1"; exit 1; }
 

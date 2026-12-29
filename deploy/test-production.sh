@@ -93,7 +93,7 @@ rm -rf "$clone"
 sql() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "$1"; }
 person() { echo "00000000-0000-0000-0000-00000000000$1"; }
 people() { sql "SELECT coalesce(string_agg(phone_number, ' ' ORDER BY phone_number), '') FROM identity.phone_accounts"; }
-photo() { docker run --rm -v diyarak_media:/media postgres:17-alpine sh -c 'cat /media/listings/one.jpg 2> /dev/null || echo none'; }
+photo() { docker run --rm -v diyarak_media:/media public.ecr.aws/docker/library/postgres:17-alpine sh -c 'cat /media/listings/one.jpg 2> /dev/null || echo none'; }
 migrated() { docker inspect --format '{{.State.StartedAt}}' "$(compose ps --all --quiet migrations)"; }
 # expect <what> <expected> <command...>: also a little later, as the API deletes returned accounts right after its start.
 expect() {
@@ -108,7 +108,7 @@ expect() {
   return 1
 }
 sql "INSERT INTO identity.phone_accounts VALUES ('+963900000001', '$(person 1)', now()), ('+963900000002', '$(person 2)', now())"
-docker run --rm -v diyarak_media:/media postgres:17-alpine sh -c 'mkdir -p /media/listings && echo photo > /media/listings/one.jpg'
+docker run --rm -v diyarak_media:/media public.ecr.aws/docker/library/postgres:17-alpine sh -c 'mkdir -p /media/listings && echo photo > /media/listings/one.jpg'
 compose exec -T backup sh /scripts/backup.sh once
 dump=$(compose exec -T backup sh -c 'ls /backups/db/*.dump | tail -n 1')
 

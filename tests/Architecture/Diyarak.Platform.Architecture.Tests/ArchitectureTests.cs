@@ -411,6 +411,25 @@ public sealed class ArchitectureTests
         return document.Descendants("ProjectReference").Select(element => element.Attribute("Include")?.Value).Where(value => value is not null).Cast<string>().Select(reference => reference.Replace('\\', '/')).ToArray();
     }
 
+    /// <summary>Docker Hub refused our checks once (ADR-0280). An image without the name of a registry comes from there.</summary>
+    [Fact]
+    public void Checks_and_servers_take_no_image_from_Docker_Hub()
+    {
+        string[] files =
+        [
+            .. Directory.EnumerateFiles(Path.Combine(Root, "deploy"), "*", SearchOption.AllDirectories)
+                .Where(file => Path.GetExtension(file) is ".yaml" or ".yml" or ".sh" || Path.GetFileName(file).StartsWith("Dockerfile", StringComparison.Ordinal)),
+            .. Directory.EnumerateFiles(Path.Combine(Root, ".github", "workflows"), "*.yml"),
+        ];
+        var images = new System.Text.RegularExpressions.Regex(@"^(?:FROM\s+|# syntax=|\s*image:\s*|image=)(?<image>[\w./-]+(?::[\w.-]+)?)", System.Text.RegularExpressions.RegexOptions.Multiline);
+        string[] names = [.. files.SelectMany(file => images.Matches(File.ReadAllText(file))).Select(match => match.Groups["image"].Value)];
+
+        Assert.Contains("public.ecr.aws/docker/library/postgres:17-alpine", names);
+        // Those with a point before the first slash name their registry; "diyarak-" are built on the spot.
+        Assert.DoesNotContain(names, name => !name.Split('/')[0].Contains('.') && !name.StartsWith("diyarak-", StringComparison.Ordinal));
+        Assert.DoesNotContain(names, name => name.StartsWith("docker.io/", StringComparison.Ordinal));
+    }
+
     private static bool IsUnder(string path, string directoryName) =>
         path.Replace('\\', '/').Contains($"/{directoryName}/", StringComparison.Ordinal);
 

@@ -30,7 +30,7 @@ volumes:
 services:
   postgres:
     <<: *service
-    image: postgres:17-alpine
+    image: public.ecr.aws/docker/library/postgres:17-alpine
     environment:
       POSTGRES_DB: diyarak
       POSTGRES_USER: diyarak
@@ -94,7 +94,7 @@ services:
 
   caddy:
     <<: *service
-    image: caddy:2-alpine
+    image: public.ecr.aws/docker/library/caddy:2-alpine
     # --watch takes over a changed Caddyfile without a restart. A faulty one is refused and logged.
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile", "--watch"]
     ports: ["80:80", "443:443", "443:443/udp"]
@@ -114,7 +114,7 @@ services:
 
   backup:
     <<: *service
-    image: postgres:17-alpine
+    image: public.ecr.aws/docker/library/postgres:17-alpine
     entrypoint: ["/bin/sh", "/scripts/backup.sh"]
     environment:
       PGHOST: postgres
@@ -145,7 +145,7 @@ services:
   offsite:
     <<: *service
     profiles: [offsite]
-    image: restic/restic:0.18.1
+    image: ghcr.io/restic/restic:0.18.1
     entrypoint: ["/bin/sh"]
     command: ["/scripts/offsite.sh"]
     environment:
