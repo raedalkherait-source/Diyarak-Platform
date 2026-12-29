@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { moderate } from "../../actions";
 import { isListingId } from "@/lib/contact";
+import { AcceptPrice } from "@/components/AcceptPrice";
 import { PriceNearby } from "@/components/PriceNearby";
 import { formatPrice, negotiableText } from "@/lib/format";
 import { featureLabels, label } from "@/lib/labels";
@@ -12,6 +13,7 @@ import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } fro
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogActionLabels, reportReasonLabels } from "@/lib/moderation";
 import { photoGridSizes, previewSources } from "@/lib/photoPreview";
+import type { UnusualPrice } from "@/lib/unusualPrices";
 import { closureReasonLabels, listingStatusLabels } from "@/lib/status";
 
 export const metadata: Metadata = { title: "مراجعة إعلان", robots: { index: false } };
@@ -29,7 +31,10 @@ export default async function ListingReviewPage({ params }: Props) {
   const { id } = await params;
   if (!isListingId(id)) notFound();
 
-  const result = await managementFetch<ModerationListingDetail>(`/api/moderation/listings/${id}`, { allowForbidden: true });
+  const [result, prices] = await Promise.all([
+    managementFetch<ModerationListingDetail>(`/api/moderation/listings/${id}`, { allowForbidden: true }),
+    managementFetch<{ items: UnusualPrice[] }>("/api/moderation/unusual-prices", { allowForbidden: true }),
+  ]);
   if (!result.ok && result.status === 403) {
     return (
       <div className="container section">
@@ -45,13 +50,13 @@ export default async function ListingReviewPage({ params }: Props) {
       {!result.ok ? (
         <div className="form-error" role="alert">تعذّر تحميل الإعلان. حاول مرة أخرى بعد قليل.</div>
       ) : (
-        <ListingReview detail={result.value} />
+        <ListingReview detail={result.value} unusual={prices.ok ? prices.value.items.find((item) => item.listingId === result.value.listing.listingId) : undefined} />
       )}
     </div>
   );
 }
 
-function ListingReview({ detail }: { detail: ModerationListingDetail }) {
+function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; unusual?: UnusualPrice }) {
   const { listing, property, photos, openReports, history, changes } = detail;
   const facts = moderationFacts(listing, property);
   const canSuspend = listing.status === "Published" || listing.status === "Paused";
@@ -150,6 +155,14 @@ function ListingReview({ detail }: { detail: ModerationListingDetail }) {
       </section>
 
       {property ? <PriceNearby price={listing.price} transactionIntent={listing.transactionIntent} property={property} forModerator /> : null}
+
+      {unusual ? (
+        <section className="panel">
+          <h2>هذا السعر في قائمة الأسعار غير المعتادة</h2>
+          <p className="notice">إن وجدته صحيحاً فاضغط الزر، فيخرج الإعلان من القائمة ما لم يتغير سعر المتر.</p>
+          <AcceptPrice item={unusual} />
+        </section>
+      ) : null}
 
       <section className="panel">
         <h2>البلاغات المفتوحة ({openReports.length})</h2>

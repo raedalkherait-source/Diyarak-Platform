@@ -14,6 +14,7 @@ import { reportReasonLabels } from "@/lib/moderation";
 import { recentPageErrors, timesText } from "@/lib/pageErrors";
 import { reportedCountText } from "@/lib/reviewReports";
 import { listingStatusLabels } from "@/lib/status";
+import { unusualPricesShown } from "@/lib/unusualPrices";
 import { systemHealthyText, systemProblemTexts, type SystemStatus } from "@/lib/systemStatus";
 
 export const metadata: Metadata = { title: "المراجعة", robots: { index: false } };
@@ -27,7 +28,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, messages, system] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, messages, system, prices] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[]; namesakes: Record<string, AgencyNamesake[]> }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -41,6 +42,7 @@ export default async function AdminPage() {
     managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[] }>("/api/moderation/changed", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/messages", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
+    managementFetch<{ items: unknown[] }>("/api/moderation/unusual-prices", { allowForbidden: true }),
   ]);
 
   if (!queue.ok && queue.status === 403) {
@@ -139,7 +141,11 @@ export default async function AdminPage() {
             <strong> · تنتظر الرد: {messages.value.items.length}{messages.value.hasMore ? "+" : ""}</strong>
           ) : null}
         </Link>
-        <Link className="chip" href="/admin/prices">أسعار غير معتادة</Link>
+        <Link className="chip" href="/admin/prices">
+          أسعار غير معتادة
+          {/* Nobody asked for these, so they are not among what waits for a decision (ADR-0273). */}
+          {prices.ok && prices.value.items.length > 0 ? <strong> · للنظر فيها: {prices.value.items.length}{prices.value.items.length >= unusualPricesShown ? "+" : ""}</strong> : null}
+        </Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
         {access.ok && access.value.administrator ? <><Link className="chip" href="/admin/moderators">المشرفون</Link><Link className="chip" href="/admin/transfers">نقل الحسابات</Link></> : null}
       </nav>

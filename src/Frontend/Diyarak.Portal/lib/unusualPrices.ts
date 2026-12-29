@@ -17,6 +17,9 @@ export interface UnusualPrice {
   district: string | null;
 }
 
+/** The API lists no more at once: ListUnusualPricesUseCase.Maximum. */
+export const unusualPricesShown = 100;
+
 export function unusualPriceText(item: UnusualPrice): string {
   const amount = (value: number) => meterAmountText(value, item.price.currency, item.transactionIntent);
   return `${item.pricePerSquareMeter < item.medianPricePerSquareMeter ? "أقل" : "أعلى"} بكثير من المعتاد: سعر المتر ${amount(item.pricePerSquareMeter)}، والوسيط في ${item.district ?? label(governorateLabels, item.governorate)} ${amount(item.medianPricePerSquareMeter)} (من ${listingCountText(item.comparedListings)}).`;

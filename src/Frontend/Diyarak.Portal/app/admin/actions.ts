@@ -63,6 +63,8 @@ export async function acceptPrice(listingId: string, transactionIntent: string, 
   });
   if (!result.ok) return failure(result);
   revalidatePath("/admin/prices");
+  revalidatePath("/admin");
+  revalidatePath(`/admin/listings/${listingId}`);
   return {};
 }
 

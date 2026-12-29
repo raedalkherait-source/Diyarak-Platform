@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,13 +49,13 @@ beforeEach(() => {
 });
 
 describe("the review panel", () => {
-  it("makes its thirteen API calls at once", async () => {
+  it("makes its fourteen API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(13);
-    expect(mostInFlight).toBe(13);
+    expect(calls).toHaveLength(14);
+    expect(mostInFlight).toBe(14);
   });
 
   it("does not say that nothing waits when a list could not be loaded (ADR-0201)", async () => {
@@ -113,6 +114,17 @@ describe("the review panel", () => {
     expect(unknown).toContain("سجل المراجعة");
     expect(unknown).not.toContain('role="alert"');
     expect(unknown).not.toContain("الخادم سليم");
+  });
+
+  it("says how many unusual prices nobody has looked at (ADR-0273)", async () => {
+    expect(await render()).not.toContain("للنظر فيها");
+    replies.set("/api/moderation/unusual-prices", { ok: true, value: { items: [{}, {}] } });
+    const two = await render();
+    expect(two).toContain("للنظر فيها: 2</strong>");
+    expect(two).not.toContain("ينتظر قرارك:");
+    const maximum = Number(readFileSync("../../Application/Diyarak.Market.Application/PriceReports/UnusualPrices.cs", "utf8").match(/Maximum = (\d+);/)![1]);
+    replies.set("/api/moderation/unusual-prices", { ok: true, value: { items: Array(maximum).fill({}) } });
+    expect(await render()).toContain(`للنظر فيها: ${maximum}+</strong>`);
   });
 
   it("offers to confirm a payment only while its listing is shown (ADR-0115)", async () => {
