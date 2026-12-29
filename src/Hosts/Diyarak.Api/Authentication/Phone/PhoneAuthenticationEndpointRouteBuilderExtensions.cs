@@ -54,7 +54,74 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
             .RequireMappedUserManagement()
             .WithTags("Authentication").WithSummary("Sign out one of my devices").WithName("RevokeSession");
 
+        endpoints
+            .MapGet(MyPhonePath, GetMyPhoneAsync)
+            .RequireMappedUserManagement()
+            .WithTags("Authentication").WithSummary("Get my account's phone number").WithName("GetMyPhone");
+
+        endpoints
+            .MapPost(MyPhonePath + "/change-code", SendChangeCodeAsync)
+            .RequireMappedUserManagement()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpPolicy)
+            .WithTags("Authentication").WithSummary("Send a code to my account's new phone number").WithName("SendPhoneChangeCode");
+
+        endpoints
+            .MapPost(MyPhonePath + "/change", ChangePhoneAsync)
+            .RequireMappedUserManagement()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.OtpVerifyPolicy)
+            .WithTags("Authentication").WithSummary("Move my account to a new phone number").WithName("ChangePhone");
+
         return endpoints;
+    }
+
+    internal const string MyPhonePath = "/api/auth/phone";
+
+    /// <summary>The number is null for an account of an external provider.</summary>
+    internal static async Task<IResult> GetMyPhoneAsync(
+        IAuthenticatedActorAccessor actorAccessor,
+        GetMyPhoneUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        PhoneNumber? phone = await useCase.ExecuteAsync(RequireUserId(actorAccessor), cancellationToken);
+        return Results.Ok(new MyPhoneResponse(phone?.Value));
+    }
+
+    internal static async Task<IResult> SendChangeCodeAsync(
+        JsonElement request,
+        IAuthenticatedActorAccessor actorAccessor,
+        SendPhoneChangeCodeUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        Result<DateTimeOffset> result = await useCase.ExecuteAsync(
+            RequireUserId(actorAccessor),
+            ReadString(request, "phoneNumber"),
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Results.Accepted(value: new PhoneCodeRequestedResponse(result.Value))
+            : ToProblem(result.Error, httpContext);
+    }
+
+    /// <summary>The device that asks stays signed in; the others are signed out (ADR-0269).</summary>
+    internal static async Task<IResult> ChangePhoneAsync(
+        JsonElement request,
+        IAuthenticatedActorAccessor actorAccessor,
+        ChangePhoneUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(
+            RequireUserId(actorAccessor),
+            httpContext.User.FindSessionId(),
+            ReadString(request, "phoneNumber"),
+            ReadString(request, "code"),
+            cancellationToken);
+
+        return result.IsSuccess ? Results.NoContent() : ToProblem(result.Error, httpContext);
     }
 
     internal const string SessionsPath = "/api/auth/sessions";
@@ -215,6 +282,8 @@ internal static class PhoneAuthenticationEndpointRouteBuilderExtensions
 
         return ErrorResultMapper.ToProblemResult(error, httpContext, statusCodeOverride);
     }
+
+    internal sealed record MyPhoneResponse(string? PhoneNumber);
 
     internal sealed record PhoneCodeRequestedResponse(
         DateTimeOffset ExpiresAt);

@@ -44,6 +44,49 @@ public sealed class AccessAndVersionTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task An_account_and_its_contractor_profile_move_to_another_number_once()
+    {
+        Guid user = Guid.NewGuid(), here = Guid.NewGuid(), lost = Guid.NewGuid();
+        PhoneNumber old = PhoneNumber.Create("+963933269001"), first = PhoneNumber.Create("+963933269002"), second = PhoneNumber.Create("+963933269003");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var account = new PhoneAccount(old, user, now);
+        var identity = new ExternalIdentity("https://auth.diyarak.test", user.ToString("D"));
+        var contractor = Contractor.Create(Guid.NewGuid(), user, "مقاول ينتقل", null, "Aleppo", null, ContractorSpecialty.Painting, old.Value, now);
+
+        await using (AsyncServiceScope scope = database.Services.CreateAsyncScope())
+        {
+            IUserSessionRepository sessions = scope.ServiceProvider.GetRequiredService<IUserSessionRepository>();
+            await scope.ServiceProvider.GetRequiredService<IPhoneAccountRepository>().AddAsync(account, identity);
+            await sessions.AddAsync(UserSession.Start(here, user, new string('a', 64), now));
+            await sessions.AddAsync(UserSession.Start(lost, user, new string('b', 64), now));
+            Assert.True(await scope.ServiceProvider.GetRequiredService<IIdentityUnitOfWork>().SaveChangesAsync());
+            Assert.True(await scope.ServiceProvider.GetRequiredService<IContractorRepository>().TryAddAsync(contractor));
+        }
+
+        // Two devices at the same moment, each with its own new number: one of them wins.
+        await using AsyncServiceScope one = database.Services.CreateAsyncScope(), two = database.Services.CreateAsyncScope();
+        await one.ServiceProvider.GetRequiredService<IPhoneAccountRepository>().ChangeNumberAsync(account, first);
+        await two.ServiceProvider.GetRequiredService<IPhoneAccountRepository>().ChangeNumberAsync(account, second);
+        IUserSessionRepository signedIn = one.ServiceProvider.GetRequiredService<IUserSessionRepository>();
+        UserSession other = (await signedIn.FindAsync(lost))!;
+        other.Revoke(now);
+        await signedIn.UpdateAsync(other);
+        Assert.True(await one.ServiceProvider.GetRequiredService<IIdentityUnitOfWork>().SaveChangesAsync());
+        Assert.False(await two.ServiceProvider.GetRequiredService<IIdentityUnitOfWork>().SaveChangesAsync());
+
+        await using AsyncServiceScope after = database.Services.CreateAsyncScope();
+        IPhoneAccountRepository accounts = after.ServiceProvider.GetRequiredService<IPhoneAccountRepository>();
+        Assert.Null(await accounts.FindAsync(old));
+        Assert.Null(await accounts.FindAsync(second));
+        Assert.Equal(first, (await accounts.FindByUserAsync(user))?.PhoneNumber);
+        Assert.Equal(user, await ResolveAsync(identity, here));
+        Assert.Null(await ResolveAsync(identity, lost));
+        Contractor profile = (await after.ServiceProvider.GetRequiredService<IContractorRepository>().FindByIdAsync(contractor.Id))!;
+        Assert.Equal(first.Value, profile.Phone);
+        Assert.True(profile.Version > contractor.Version);
+    }
+
+    [PostgreSqlFact]
     public async Task A_saved_change_has_the_version_it_was_stored_under()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;

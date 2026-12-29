@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionAnswer } from "@/components/ActionForm";
 import { errorMessage } from "@/lib/errors";
@@ -8,6 +9,7 @@ import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost, type ManagementListing } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
+import { codeLifetimeMs, cookieOptions, newPhoneCookie } from "@/lib/sessionCookies";
 import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
 import type { ImportProblem } from "@/lib/importFile";
@@ -92,6 +94,50 @@ export async function logoutEverywhere(): Promise<ActionAnswer> {
   if (!result.ok) return { error: `لم نستطع تسجيل الخروج من الأجهزة. ${errorMessage(result.code, result.status)}` };
   await clearSession();
   redirect("/login?signedOut=all");
+}
+
+export interface ChangePhoneState {
+  step: "phone" | "code" | "done";
+  phone: string;
+  error?: string;
+}
+
+/** Sends a code to the account's new number, and moves the account there once it is entered (ADR-0269). */
+export async function changePhone(state: ChangePhoneState, form: FormData): Promise<ChangePhoneState> {
+  const jar = await cookies();
+  const intent = form.get("intent");
+  if (intent === "cancel") {
+    jar.delete(newPhoneCookie);
+    return { step: "phone", phone: state.phone };
+  }
+
+  const typed = String(form.get("phone") ?? "");
+  const phone = normalizePhone(typed);
+  if (!phone) return { step: "phone", phone: typed, error: "أدخل رقم جوال صحيح، مثال: 0912345678" };
+
+  if (intent !== "confirm") {
+    const sent = await managementFetch("/api/auth/phone/change-code", { method: "POST", json: { phoneNumber: phone } });
+    // The code that came before may still work, so its field stays.
+    if (!sent.ok) return { step: state.step === "code" ? "code" : "phone", phone: state.step === "code" ? phone : typed, error: errorMessage(sent.code, sent.status) };
+    // Phones load the page again when somebody comes back from their messages (ADR-0175).
+    jar.set(newPhoneCookie, phone, cookieOptions(new Date(Date.now() + codeLifetimeMs)));
+    return { step: "code", phone };
+  }
+
+  const changed = await managementFetch("/api/auth/phone/change", { method: "POST", json: { phoneNumber: phone, code: typedCode(form) } });
+  if (!changed.ok) {
+    const error = errorMessage(changed.code, changed.status);
+    if (changed.code !== "identity.phone.number_taken") return { step: "code", phone, error };
+    // The code is used up, and another one would not help.
+    jar.delete(newPhoneCookie);
+    return { step: "phone", phone: typed, error };
+  }
+
+  jar.delete(newPhoneCookie);
+  revalidatePath("/my/settings");
+  // A contractor's profile shows the new number.
+  contractorChanged();
+  return { step: "done", phone: "" };
 }
 
 export interface SignOutDeviceState {

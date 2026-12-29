@@ -159,6 +159,48 @@ public sealed class PhoneAuthenticationEndpointTests
     }
 
     [Fact]
+    public async Task An_account_moves_to_another_number_and_its_other_devices_are_signed_out()
+    {
+        const string newPhone = "+963933269269";
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/phone")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/phone/change-code", new { phoneNumber = newPhone })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/phone/change", new { phoneNumber = newPhone, code = "123456" })).StatusCode);
+
+        (string here, _) = await SignInAsync(client, factory, Phone, null);
+        (string other, _) = await SignInAsync(client, factory, Phone, null);
+
+        using HttpResponseMessage same = await PostAsync("/api/auth/phone/change-code", new { phoneNumber = Phone });
+        Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
+        await AssertProblemCodeAsync(same, PhoneAuthenticationErrors.SameNumber.Code);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await PostAsync("/api/auth/phone/change-code", new { phoneNumber = newPhone })).StatusCode);
+        (PhoneNumber sentTo, string code) = factory.Sender.Sent[^1];
+        Assert.Equal(newPhone, sentTo.Value);
+        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync("/api/auth/phone/change", new { phoneNumber = newPhone, code })).StatusCode);
+
+        using HttpResponseMessage mine = await SendAsync(client, HttpMethod.Get, "/api/auth/phone", here);
+        Assert.Equal("no-store", mine.Headers.CacheControl?.ToString());
+        Assert.Contains(newPhone, await mine.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.NotEqual(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Get, "/api/auth/phone", other)).StatusCode);
+
+        async Task<HttpResponseMessage> PostAsync(string path, object body)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", here);
+            return await client.SendAsync(request);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, "ديارك: تغيّر رقم حسابك، ولم يعد هذا الرقم يفتحه. إن لم تغيّره أنت فتواصل معنا.")]
+    [InlineData("https://www.example.test", "ديارك: تغيّر رقم حسابك، ولم يعد هذا الرقم يفتحه. إن لم تغيّره أنت فتواصل معنا:\nhttps://www.example.test/contact")]
+    public void The_old_number_is_told_where_to_ask(string? portal, string expected) =>
+        Assert.Equal(expected, Diyarak.Api.Authentication.Phone.PhoneChangeNotice.Text(portal is null ? null : new Uri(portal)));
+
+    [Fact]
     public async Task Signed_in_devices_are_listed_and_one_can_be_signed_out()
     {
         using var factory = new TestApiFactory();
@@ -661,6 +703,8 @@ public sealed class PhoneAuthenticationEndpointTests
                         services.AddSingleton<IOtpSender>(Sender);
                     }
 
+                    services.RemoveAll<IPhoneChangeNotifier>();
+                    services.AddSingleton<IPhoneChangeNotifier>(new NullPhoneChangeNotifier());
                     services.RemoveAll<IPhoneVerificationChallengeRepository>();
                     services.RemoveAll<IPhoneAccountRepository>();
                     services.RemoveAll<IIdentityUnitOfWork>();
@@ -862,6 +906,20 @@ public sealed class PhoneAuthenticationEndpointTests
                 {
                     _accounts[account.PhoneNumber.Value] = account;
                     Mappings[tokenIdentity] = account.UserId;
+                });
+
+        public Task<PhoneAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            lock (_gate)
+                return Task.FromResult(_accounts.Values.SingleOrDefault(account => account.UserId == userId));
+        }
+
+        public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default) =>
+            Stage(
+                () =>
+                {
+                    _accounts.Remove(account.PhoneNumber.Value);
+                    _accounts[newNumber.Value] = account.WithNumber(newNumber);
                 });
 
         public Task<Result<T>> ExecuteAloneAsync<T>(PhoneNumber phoneNumber, Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) =>

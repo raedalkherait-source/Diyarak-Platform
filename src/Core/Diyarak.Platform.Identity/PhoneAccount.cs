@@ -31,4 +31,7 @@ public sealed record PhoneAccount
     public Guid UserId { get; }
 
     public DateTimeOffset CreatedAt { get; }
+
+    /// <summary>The same account under another number (ADR-0269).</summary>
+    public PhoneAccount WithNumber(PhoneNumber phoneNumber) => new(phoneNumber, UserId, CreatedAt);
 }

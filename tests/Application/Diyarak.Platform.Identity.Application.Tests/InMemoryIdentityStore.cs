@@ -140,6 +140,17 @@ internal sealed class InMemoryIdentityStore
         return Task.CompletedTask;
     }
 
+    public Task<PhoneAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Accounts.Values.SingleOrDefault(account => account.UserId == userId));
+
+    private readonly List<(PhoneAccount Account, PhoneNumber NewNumber)> _stagedNumbers = [];
+
+    public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default)
+    {
+        _stagedNumbers.Add((account, newNumber));
+        return Task.CompletedTask;
+    }
+
     public Task<int> DeleteChallengesIssuedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default) =>
         Task.FromResult(Delete(Challenges, challenge => challenge.IssuedAt < cutoff, limit));
 
@@ -190,6 +201,7 @@ internal sealed class InMemoryIdentityStore
             _stagedSessions.Clear();
             _stagedChallenges.Clear();
             _stagedAccounts.Clear();
+            _stagedNumbers.Clear();
             return Task.FromResult(false);
         }
 
@@ -206,6 +218,13 @@ internal sealed class InMemoryIdentityStore
             Mappings[identity] = account.UserId;
         }
 
+        foreach ((PhoneAccount account, PhoneNumber newNumber) in _stagedNumbers)
+        {
+            Accounts.Remove(account.PhoneNumber.Value);
+            Accounts[newNumber.Value] = account.WithNumber(newNumber);
+        }
+
+        _stagedNumbers.Clear();
         _stagedChallenges.Clear();
         _stagedAccounts.Clear();
         return Task.FromResult(true);

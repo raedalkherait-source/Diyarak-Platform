@@ -39,6 +39,26 @@ public static class PhoneAuthenticationErrors
             "identity.phone.concurrent_modification",
             "The verification could not be completed because of a concurrent request. Try again.");
 
+    public static Error NoAccount { get; } =
+        Error.NotFound(
+            "identity.phone.no_account",
+            "This account does not sign in with a phone number.");
+
+    public static Error SameNumber { get; } =
+        Error.Validation(
+            "identity.phone.same_number",
+            "This is the account's phone number already.");
+
+    public static Error NumberTaken { get; } =
+        Error.Conflict(
+            "identity.phone.number_taken",
+            "Another account signs in with this phone number.");
+
+    public static Error ReservedNumber { get; } =
+        Error.Conflict(
+            "identity.phone.reserved_number",
+            "The account's phone number is an administrator's in the server's settings. Change it there first.");
+
     public static Error DeliveryFailed { get; } =
         Error.Failure(
             "identity.phone.delivery_failed",

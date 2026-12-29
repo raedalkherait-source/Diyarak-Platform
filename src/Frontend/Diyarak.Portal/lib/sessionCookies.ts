@@ -4,6 +4,8 @@ export const refreshCookie = "diyarak_refresh";
 
 /** The number that a sign-in code was sent to, for as long as the code works. */
 export const codePhoneCookie = "diyarak_code_phone";
+/** The new number of an account that a code was sent to (ADR-0269). */
+export const newPhoneCookie = "diyarak_new_phone";
 export const codeLifetimeMs = 5 * 60 * 1000;
 
 /** Renew this long before the access token expires so in-flight requests stay authenticated. */
