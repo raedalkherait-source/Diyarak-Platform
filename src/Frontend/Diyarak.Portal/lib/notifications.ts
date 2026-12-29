@@ -42,10 +42,29 @@ export interface FavoriteNews {
   ended: { listingId: string; headline: string; reason: "Sold" | "Rented" }[];
 }
 
+/** What `/api/market/payments/news` returns (ADR-0275). */
+export interface FeaturedNews {
+  items: { listingId: string; headline: string | null; featuredUntil: string }[];
+}
+
+const dayFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Damascus" });
+
 const pageOf = ({ subjectType, subjectId }: ReviewNewsItem) => `/${subjectType === "Agency" ? "agencies" : "contractors"}/${subjectId}#reviews`;
 
-export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews): Notification[] {
+export function notificationsFrom(searches: SearchNews[], reviews: ReviewNews, favorites: FavoriteNews, featured: FeaturedNews, now: Date): Notification[] {
   return [
+    ...featured.items.map(({ listingId, headline, featuredUntil }) => {
+      const ended = Date.parse(featuredUntil) <= now.getTime();
+      return {
+        // The end is news of its own, also for somebody who read that it was near.
+        id: `featured-${listingId}-${featuredUntil}-${ended ? "ended" : "ending"}`,
+        title: headline ?? "إعلانك المميز",
+        message: ended
+          ? "انتهت مدة تمييزه، فلم يعد يظهر أولاً في النتائج. ميّزه من جديد إن أردت."
+          : `تنتهي مدة تمييزه ${dayFormat.format(new Date(featuredUntil))}. مدّدها قبل ذلك ليبقى أولاً في النتائج.`,
+        href: `/my/listings/${listingId}#feature`,
+      };
+    }),
     ...reviews.received.map((item) => ({
       id: `review-${item.reviewId}`,
       title: `تقييم جديد: ${item.rating} من 5`,

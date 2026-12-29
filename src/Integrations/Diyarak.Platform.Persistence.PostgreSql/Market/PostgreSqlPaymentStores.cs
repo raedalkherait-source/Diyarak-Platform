@@ -132,4 +132,24 @@ internal sealed class PostgreSqlListingPromotionStore(PlatformDbContext context)
             .Where(promotion => promotion.Id == latest.Id)
             .ExecuteUpdateAsync(update => update.SetProperty(promotion => promotion.EndsAt, endsAt), cancellationToken);
     }
+
+    public async Task<IReadOnlyList<FeaturedPeriodEnd>> ListEndsAsync(Guid publisherUserId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken cancellationToken = default)
+    {
+        var rows = await context.MarketListings.AsNoTracking()
+            .Where(listing => listing.PublisherUserId == publisherUserId && listing.Status == (int)ListingStatus.Published)
+            .Where(listing => !context.MarketPaymentOrders.Any(order => order.ListingId == listing.Id && order.Status == (int)PaymentOrderStatus.Pending))
+            .Select(listing => new
+            {
+                listing.Id,
+                listing.Headline,
+                EndsAt = context.MarketListingPromotions
+                    .Where(promotion => promotion.ListingId == listing.Id)
+                    .Max(promotion => (DateTimeOffset?)promotion.EndsAt),
+            })
+            .Where(row => row.EndsAt > from && row.EndsAt <= to)
+            .OrderByDescending(row => row.EndsAt)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new FeaturedPeriodEnd(row.Id, row.Headline, row.EndsAt!.Value))];
+    }
 }

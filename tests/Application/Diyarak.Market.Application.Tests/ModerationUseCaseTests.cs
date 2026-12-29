@@ -303,6 +303,9 @@ public sealed class ModerationUseCaseTests
             GivenBack += time;
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<FeaturedPeriodEnd>> ListEndsAsync(Guid publisherUserId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class History(bool publishedBefore) : IPublicationHistory

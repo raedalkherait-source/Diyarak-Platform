@@ -60,6 +60,7 @@ internal static class PaymentEndpointRouteBuilderExtensions
     {
         endpoints.MapGet("/api/market/payments/catalog", Catalog).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get payment catalog").WithName("GetPaymentCatalog");
         endpoints.MapGet("/api/market/payments/orders", MyOrdersAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("List my payment orders").WithName("ListMyPaymentOrders");
+        endpoints.MapGet("/api/market/payments/news", NewsAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("List my featured periods that end soon or ended lately").WithName("ListFeaturedPeriodEnds");
         endpoints.MapPost("/api/market/payments/orders", CreateAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Create a payment order").WithName("CreatePaymentOrder");
         endpoints.MapGet("/api/market/listings/{listingId}/promotion", PromotionAsync).RequireMappedUserManagement().WithTags("Payments").WithSummary("Get listing promotion status").WithName("GetListingPromotion");
 
@@ -88,6 +89,13 @@ internal static class PaymentEndpointRouteBuilderExtensions
         http.Response.Headers.CacheControl = "no-store";
         IReadOnlyList<PaymentOrder> mine = await orders.ListByUserAsync(actor.GetRequiredUserId(), 50, token);
         return Results.Ok(new OrderListResponse([.. mine.Select(ToResponse)]));
+    }
+
+    internal static async Task<IResult> NewsAsync(IAuthenticatedActorAccessor actor, ListFeaturedPeriodEndsUseCase useCase, HttpContext http, CancellationToken token)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        IReadOnlyList<FeaturedPeriodEnd> ends = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
+        return Results.Ok(new FeaturedEndListResponse([.. ends.Select(item => new FeaturedEndResponse(item.ListingId, item.Headline, item.EndsAt))]));
     }
 
     internal static async Task<IResult> CreateAsync(CreateOrderRequest? request, IAuthenticatedActorAccessor actor, CreatePaymentOrderUseCase useCase, HttpContext http, CancellationToken token)
@@ -156,5 +164,7 @@ internal static class PaymentEndpointRouteBuilderExtensions
     }
 
     internal sealed record OrderListResponse(IReadOnlyList<OrderResponse> Items);
+    internal sealed record FeaturedEndResponse(Guid ListingId, string? Headline, DateTimeOffset FeaturedUntil);
+    internal sealed record FeaturedEndListResponse(IReadOnlyList<FeaturedEndResponse> Items);
     internal sealed record PromotionResponse(Guid ListingId, DateTimeOffset? FeaturedUntil);
 }

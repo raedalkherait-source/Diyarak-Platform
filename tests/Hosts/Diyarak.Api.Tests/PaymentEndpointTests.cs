@@ -46,6 +46,26 @@ public sealed class PaymentEndpointTests
     }
 
     [Fact]
+    public async Task Featured_periods_are_news_from_three_days_before_their_end_to_a_week_after()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.ClientFor(UserId);
+        var promotions = (InMemoryPromotions)factory.Services.GetRequiredService<IListingPromotionStore>();
+
+        foreach ((double days, int expected) in new[] { (4.0, 0), (2.9, 1), (-6.9, 1), (-7.1, 0) })
+        {
+            promotions.Ending = (UserId, new FeaturedPeriodEnd(Guid.NewGuid(), "شقة", TimeProvider.System.GetUtcNow().AddDays(days)));
+            using JsonDocument news = JsonDocument.Parse(await client.GetStringAsync("/api/market/payments/news"));
+            Assert.Equal(expected, news.RootElement.GetProperty("items").GetArrayLength());
+        }
+
+        promotions.Ending = (ModeratorId, new FeaturedPeriodEnd(Guid.NewGuid(), "لغيره", TimeProvider.System.GetUtcNow()));
+        Assert.Equal("""{"items":[]}""", await client.GetStringAsync("/api/market/payments/news"));
+        using HttpClient visitor = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/market/payments/news")).StatusCode);
+    }
+
+    [Fact]
     public async Task Create_order_returns_201()
     {
         using var factory = new TestApiFactory();
