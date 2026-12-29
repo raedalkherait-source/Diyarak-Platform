@@ -5,7 +5,10 @@ namespace Diyarak.Market.Application.Moderation;
 /// <param name="DueAt">When the next backup should have succeeded at the latest.</param>
 public sealed record BackupState(DateTimeOffset SucceededAt, DateTimeOffset DueAt);
 
-public sealed record BackupStates(BackupState? Database, BackupState? Photos);
+/// <param name="Database">The dumps on the server.</param>
+/// <param name="Photos">The photos on the server.</param>
+/// <param name="Outside">The copies outside the server, or <c>null</c> when the owner has not set them up (ADR-0271).</param>
+public sealed record BackupStates(BackupState? Database, BackupState? Photos, BackupState? Outside = null);
 
 /// <summary>Sign-in codes of the last day, which is as long as they are kept (ADR-0097).</summary>
 /// <param name="FailedPhones">Phones whose code no SMS provider took, since the last code one did take.</param>
@@ -51,6 +54,8 @@ public enum SystemProblem
     SignInCodesFailing = 7,
     SignInCodesUnused = 8,
     SignInCodesWasted = 9,
+    OutsideCopyMissing = 10,
+    OutsideCopyLate = 11,
 }
 
 public sealed record SystemStatus(
@@ -59,7 +64,8 @@ public sealed record SystemStatus(
     DateTimeOffset? PhotoBackupAt,
     StorageSpace? Space,
     int StuckPhotoFiles,
-    SignInCodeState SignInCodes);
+    SignInCodeState SignInCodes,
+    DateTimeOffset? OutsideCopyAt = null);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
 public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider, SystemStatusLimits limits)
@@ -105,12 +111,16 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
             problems.Add(SystemProblem.SignInCodesWasted);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
         AddBackupProblem(backups.Photos, SystemProblem.PhotoBackupMissing, SystemProblem.PhotoBackupLate);
+        // The script records the epoch until the first copy has arrived.
+        DateTimeOffset? outsideAt = backups.Outside is { } outside && outside.SucceededAt > DateTimeOffset.UnixEpoch ? outside.SucceededAt : null;
+        if (now > backups.Outside?.DueAt)
+            problems.Add(outsideAt is null ? SystemProblem.OutsideCopyMissing : SystemProblem.OutsideCopyLate);
         if (disk is not null && (disk.FreeBytes < MinimumFreeBytes || disk.FreeBytes < disk.TotalBytes * MinimumFreeShare))
             problems.Add(SystemProblem.DiskAlmostFull);
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt);
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

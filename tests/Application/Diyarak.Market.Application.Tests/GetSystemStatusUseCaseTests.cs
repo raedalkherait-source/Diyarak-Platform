@@ -28,6 +28,21 @@ public sealed class GetSystemStatusUseCaseTests
         Assert.Equal([SystemProblem.DatabaseBackupMissing, SystemProblem.PhotoBackupMissing], (await RunAsync(new BackupStates(null, null), null)).Problems);
     }
 
+    [Fact]
+    public async Task Copies_outside_the_server_are_a_problem_only_when_they_were_set_up()
+    {
+        Assert.Null((await RunAsync(new BackupStates(Current, Current), null)).OutsideCopyAt);
+        Assert.Equal(Current.SucceededAt, (await RunAsync(new BackupStates(Current, Current, Current), null)).OutsideCopyAt);
+        Assert.Equal([SystemProblem.OutsideCopyLate], (await RunAsync(new BackupStates(Current, Current, Late), null)).Problems);
+
+        // The script records the epoch until the first copy has arrived.
+        var none = new BackupState(DateTimeOffset.UnixEpoch, Now);
+        SystemStatus waiting = await RunAsync(new BackupStates(Current, Current, none), null);
+        Assert.Empty(waiting.Problems);
+        Assert.Null(waiting.OutsideCopyAt);
+        Assert.Equal([SystemProblem.OutsideCopyMissing], (await RunAsync(new BackupStates(Current, Current, none with { DueAt = Now.AddTicks(-1) }), null)).Problems);
+    }
+
     [Theory]
     [InlineData(4, 40, false)]
     [InlineData(39, 400, true)]

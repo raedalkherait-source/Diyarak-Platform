@@ -25,6 +25,7 @@ const { default: AdminPage } = await import("@/app/admin/page");
 const healthy = {
   problems: [] as string[],
   databaseBackupAt: "2026-12-25T01:00:00Z",
+  outsideCopyAt: null as string | null,
   photoBackupAt: "2026-12-25T01:00:00Z",
   freeBytes: 40 * 1024 ** 3,
   totalBytes: 80 * 1024 ** 3,
@@ -75,6 +76,12 @@ describe("the review panel", () => {
     expect(well).toContain("الخادم سليم: آخر نسخة احتياطية");
     expect(well).toContain("40 غيغابايت حرة من 80");
     expect(well).not.toContain('role="alert"');
+    expect(well).not.toContain("خارج الخادم");
+
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, outsideCopyAt: "2026-12-24T01:00:00Z" } });
+    expect(await render()).toMatch(/وآخر نسخة خارج الخادم 24/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["OutsideCopyLate", "OutsideCopyMissing"], outsideCopyAt: "2026-12-24T01:00:00Z" } });
+    expect(await render()).toMatch(/لا تصل إلى خارج الخادم\. آخر نسخة وصلت: 24.*لم تصل أي نسخة احتياطية إلى المكان/s);
 
     replies.set("/api/moderation/system", {
       ok: true,

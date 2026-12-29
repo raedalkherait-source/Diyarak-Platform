@@ -106,13 +106,14 @@ public sealed class PostgreSqlListingPhotoRepositoryTests
         // The kinds the script writes.
         context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "db", SucceededAt = Now, DueAt = Now.AddHours(26) });
         context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "media", SucceededAt = Now.AddDays(-1), DueAt = Now });
+        context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "offsite", SucceededAt = Now.AddDays(-2), DueAt = Now.AddDays(-1) });
         await context.SaveChangesAsync();
         var queue = new PostgreSqlPhotoFileDeletionStore(context);
         await queue.AddAsync(used.StorageKey, Now.AddHours(-9));
         await queue.AddAsync("old", Now.AddHours(-9));
         await queue.AddAsync("new", Now);
 
-        Assert.Equal(new BackupStates(new BackupState(Now, Now.AddHours(26)), new BackupState(Now.AddDays(-1), Now)), await store.GetBackupsAsync());
+        Assert.Equal(new BackupStates(new BackupState(Now, Now.AddHours(26)), new BackupState(Now.AddDays(-1), Now), new BackupState(Now.AddDays(-2), Now.AddDays(-1))), await store.GetBackupsAsync());
         Assert.Equal(1, await store.CountPhotoFileDeletionsAsync(Now));
     }
 

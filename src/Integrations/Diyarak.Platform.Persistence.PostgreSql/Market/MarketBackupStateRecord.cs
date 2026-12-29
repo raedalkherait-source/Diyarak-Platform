@@ -11,6 +11,7 @@ internal sealed class MarketBackupStateRecord
 {
     public const string Database = "db";
     public const string Photos = "media";
+    public const string Outside = "offsite";
 
     public string Kind { get; set; } = string.Empty;
 

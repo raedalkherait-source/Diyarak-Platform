@@ -3,6 +3,8 @@ export interface SystemStatus {
   problems: string[];
   databaseBackupAt: string | null;
   photoBackupAt: string | null;
+  /** null also when the owner has not set up copies outside the server (ADR-0271). */
+  outsideCopyAt: string | null;
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
@@ -38,6 +40,8 @@ export function systemProblemTexts(status: SystemStatus): string[] {
     DatabaseBackupLate: `النسخ الاحتياطي لقاعدة البيانات متوقف. آخر نسخة سليمة: ${last(status.databaseBackupAt)}.`,
     PhotoBackupMissing: "لم تُؤخذ أي نسخة احتياطية من الصور بعد.",
     PhotoBackupLate: `النسخ الاحتياطي للصور متوقف. آخر نسخة سليمة: ${last(status.photoBackupAt)}.`,
+    OutsideCopyMissing: "لم تصل أي نسخة احتياطية إلى المكان الذي اخترته خارج الخادم. راجع السبب في السجل كما في القسم 6 من الدليل.",
+    OutsideCopyLate: `النسخ الاحتياطية لا تصل إلى خارج الخادم. آخر نسخة وصلت: ${last(status.outsideCopyAt)}.`,
     DiskAlmostFull: `مساحة الخادم توشك أن تنفد: ${space(status) ?? "غير معروف"}. إن امتلأ القرص يتوقف الموقع.`,
     PhotoFilesStuck: `ملفات صور محذوفة ما زالت على الخادم وتعذّر حذفها، وعددها ${status.stuckPhotoFiles}.`,
   };
@@ -46,6 +50,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
 
 /** One line for when all is well. */
 export function systemHealthyText(status: SystemStatus): string {
-  const parts = [status.databaseBackupAt ? `آخر نسخة احتياطية ${dateFormat.format(new Date(status.databaseBackupAt))}` : null, space(status)];
+  const at = (label: string, time: string | null) => (time ? `${label} ${dateFormat.format(new Date(time))}` : null);
+  const parts = [at("آخر نسخة احتياطية", status.databaseBackupAt), at("وآخر نسخة خارج الخادم", status.outsideCopyAt), space(status)];
   return `الخادم سليم: ${parts.filter(Boolean).join(" · ")}.`;
 }
