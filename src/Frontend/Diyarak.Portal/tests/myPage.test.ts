@@ -24,6 +24,7 @@ const getPriceReport = vi.fn(async () => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", () => ({ getPriceReport, orNull: (answer: Promise<unknown>) => answer }));
 vi.mock("@/lib/managementApi", () => ({ managementFetch }));
+vi.mock("@/lib/session", () => ({ accountId: async () => "u1" }));
 vi.mock("@/app/my/actions", () => ({ logout: async () => {} }));
 
 const { default: MyListingsPage } = await import("@/app/my/page");

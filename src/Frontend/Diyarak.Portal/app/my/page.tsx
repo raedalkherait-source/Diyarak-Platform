@@ -11,7 +11,8 @@ import { managementFetch, type ManagementListing } from "@/lib/managementApi";
 import { awaitingConfirmation, myListingFilters, myListingsApiPath, myListingsHref, myListingsPageSize, parseMyListingsView } from "@/lib/myListings";
 import { firstValue, type RawSearchParams } from "@/lib/search";
 import { farOffPriceText, loadPriceReports } from "@/lib/nearbyPrices";
-import { notificationsFrom, type DecisionNews, type FavoriteNews, type FeaturedNews, type ReviewNews, type SearchNews } from "@/lib/notifications";
+import { loadNotifications } from "@/lib/loadNotifications";
+import { accountId } from "@/lib/session";
 import { ownerListingStatusLabel } from "@/lib/status";
 import { MoreMenu } from "@/components/MoreMenu";
 import { NotificationBell } from "@/components/NotificationCenter";
@@ -34,15 +35,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const notice = firstValue(params.notice);
   const view = parseMyListingsView(params);
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
-  const [result, totals, quotaResult, savedSearches, reviewNews, favoriteNews, featuredNews, decisionNews, moderation, review] = await Promise.all([
+  const [result, totals, quotaResult, notifications, account, moderation, review] = await Promise.all([
     managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
     managementFetch<QuotaInfo>("/api/market/quota"),
-    managementFetch<{ items: SearchNews[] }>("/api/market/saved-searches"),
-    managementFetch<ReviewNews>("/api/market/reviews/news"),
-    managementFetch<FavoriteNews>("/api/market/favorites/news"),
-    managementFetch<FeaturedNews>("/api/market/payments/news"),
-    managementFetch<DecisionNews>("/api/market/decisions/news"),
+    loadNotifications(),
+    accountId(),
     // 204 for moderators, 403 for everyone else.
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication"),
@@ -72,20 +70,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const priceReports = await loadPriceReports(priced);
   const farOff = new Map(priced.map((listing) => [listing.listingId, farOffPriceText(listing, priceReports)] as const).filter(([, text]) => text));
   const farOffDrafts = priced.filter(({ listingId, status }) => status === "Draft" && farOff.has(listingId)).length;
-  const notifications = notificationsFrom(
-    savedSearches.ok ? savedSearches.value.items : [],
-    reviewNews.ok ? reviewNews.value : { received: [], answers: [] },
-    favoriteNews.ok ? favoriteNews.value : { priceChanges: [], ended: [] },
-    featuredNews.ok ? featuredNews.value : { items: [] },
-    decisionNews.ok ? decisionNews.value : { items: [] },
-    now,
-  );
 
   return (
     <div className="container section">
       <div className="section-title my-title">
         <h1>إعلاناتي</h1>
-        <NotificationBell notifications={notifications} />
+        <NotificationBell notifications={notifications} account={account} />
         <div className="toolbar">
           <Link className="button" href="/my/new">+ إعلان جديد</Link>
           <Link className="button secondary" href="/my/favorites">المفضلة</Link>
