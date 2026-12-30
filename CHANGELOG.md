@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Change the notices to owners to shorter texts that cost fewer parts (ADR-0288)
 - Fix the offered provider of messages, since Twilio no longer delivers to Syria (ADR-0287)
 - Change the test of the production stack to follow the launch guide (ADR-0286)
 - Add one command that starts the platform, and a short launch guide (ADR-0285)
