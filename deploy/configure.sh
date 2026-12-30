@@ -90,6 +90,11 @@ current=
 hidden=1 ask "كلمة مرور هذا الصندوق:" '^.{8,}$' "انسخها كاملة. لا يصلح أن يكون فيها علامة ' ، فغيّرها عند المزوّد إن كانت فيها." "$current"
 [ -z "$answer" ] || save "$api" "${mail}Password" "$answer"
 
+current=$(value "$api" "${mail}DailyLimit")
+[ "$current" != 0 ] || current=
+ask "كم رسالة يسمح بها مزوّد البريد لهذا الصندوق في اليوم؟ اسأله، أو اكتب 0 إن لم تعرف:" '^(0|[1-9][0-9]{1,5})$' "اكتب رقماً مثل 500، أو 0." "$current"
+[ -z "$answer" ] || save "$api" "${mail}DailyLimit" "$answer"
+
 review=$(value "$api" Moderation__ReviewBeforePublication)
 case "${review,,}" in newpublishers) current=نعم ;; all) current="يراجع المشرف كل إعلان" ;; *) current= ;; esac
 ask "هل يراجع المشرف أول إعلان لكل ناشر جديد قبل نشره؟ هذا هو الموصى به. اكتب نعم أو لا:" '^(نعم|لا)$' "اكتب نعم أو لا." "$current"

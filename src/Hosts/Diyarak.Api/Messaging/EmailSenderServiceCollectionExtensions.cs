@@ -1,5 +1,7 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Messaging.Smtp;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.Messaging;
 
@@ -15,9 +17,21 @@ internal static class EmailSenderServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
-        services.AddSingleton(new SmtpEmailSender(Load(configuration, environment.IsDevelopment())));
+        SmtpOptions options = Load(configuration, environment.IsDevelopment());
+        services.AddSingleton(provider => new SendingAllowance(options.DailyLimit, provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new SmtpEmailSender(options, provider.GetRequiredService<SendingAllowance>()));
+        services.AddSingleton<IMailAllowance, MailAllowance>();
         services.AddSingleton<IOtpSender>(provider => provider.GetRequiredService<SmtpEmailSender>());
         return services;
+    }
+
+    /// <summary>For parts that ask how much may still be sent, also where no mail server is set up.</summary>
+    internal static void AddUnlimitedAllowanceWithoutSender(this IServiceCollection services) =>
+        services.TryAddSingleton(new SendingAllowance(0, TimeProvider.System));
+
+    private sealed class MailAllowance(SendingAllowance allowance) : IMailAllowance
+    {
+        public MailAllowanceState Read() => new(allowance.Sent, allowance.DailyLimit, NoticesWait: allowance.RoomForNotices == 0);
     }
 
     internal static SmtpOptions Load(IConfiguration configuration, bool allowInsecure)

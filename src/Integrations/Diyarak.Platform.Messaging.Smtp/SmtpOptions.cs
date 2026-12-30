@@ -38,6 +38,9 @@ public sealed class SmtpOptions
     /// <summary>For everything from connecting to the server's last answer.</summary>
     public int TimeoutSeconds { get; init; } = 20;
 
+    /// <summary>How many messages the provider lets the mailbox send in 24 hours, or 0 when nobody knows (ADR-0293).</summary>
+    public int DailyLimit { get; init; }
+
     /// <summary>Throws <see cref="InvalidOperationException"/> describing the first invalid setting.</summary>
     public void Validate(bool allowInsecure)
     {
@@ -61,6 +64,9 @@ public sealed class SmtpOptions
 
         if (string.IsNullOrWhiteSpace(Username) && !allowInsecure)
             throw new InvalidOperationException($"{SectionName}:Username and Password are required.");
+
+        if (DailyLimit is not 0 and (< 10 or > 1_000_000))
+            throw new InvalidOperationException($"{SectionName}:DailyLimit must be between 10 and 1000000, or 0 when it is not known.");
 
         if (TimeoutSeconds is < 1 or > 60)
             throw new InvalidOperationException($"{SectionName}:TimeoutSeconds must be between 1 and 60.");

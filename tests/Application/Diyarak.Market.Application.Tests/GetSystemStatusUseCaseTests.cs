@@ -11,6 +11,23 @@ public sealed class GetSystemStatusUseCaseTests
     private static readonly BackupState Current = new(Now.AddHours(-26), Now);
     private static readonly BackupState Late = new(Now.AddHours(-27), Now.AddTicks(-1));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task It_says_when_only_codes_still_go_out(bool wait)
+    {
+        var state = new MailAllowanceState(350, 500, wait);
+        SystemStatus status = await new GetSystemStatusUseCase(
+            new Store(new BackupStates(null, null), 0, new SignInCodeState(0, 0, 0)), new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50), new Allowance(state)).ExecuteAsync();
+
+        Assert.Equal((wait, state), (status.Problems.Contains(SystemProblem.MailAllowanceLow), status.Mail));
+    }
+
+    private sealed class Allowance(MailAllowanceState state) : IMailAllowance
+    {
+        public MailAllowanceState Read() => state;
+    }
+
     [Fact]
     public async Task All_is_well_with_current_backups_and_space()
     {

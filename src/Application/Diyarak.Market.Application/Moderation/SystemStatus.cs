@@ -42,6 +42,17 @@ public interface IStorageSpaceReader
     public StorageSpace? Read();
 }
 
+/// <param name="Sent">Messages of the last 24 hours.</param>
+/// <param name="DailyLimit">What the mailbox may send in 24 hours, or 0 when nobody has said.</param>
+/// <param name="NoticesWait">Only sign-in codes still go out.</param>
+public sealed record MailAllowanceState(int Sent, int DailyLimit, bool NoticesWait);
+
+/// <summary>What the mailbox may still send (ADR-0293). Not there without a mail server.</summary>
+public interface IMailAllowance
+{
+    public MailAllowanceState Read();
+}
+
 /// <summary>Problems somebody has to fix on the server.</summary>
 public enum SystemProblem
 {
@@ -56,6 +67,7 @@ public enum SystemProblem
     SignInCodesWasted = 9,
     OutsideCopyMissing = 10,
     OutsideCopyLate = 11,
+    MailAllowanceLow = 12,
 }
 
 public sealed record SystemStatus(
@@ -65,10 +77,11 @@ public sealed record SystemStatus(
     StorageSpace? Space,
     int StuckPhotoFiles,
     SignInCodeState SignInCodes,
-    DateTimeOffset? OutsideCopyAt = null);
+    DateTimeOffset? OutsideCopyAt = null,
+    MailAllowanceState? Mail = null);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
-public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider, SystemStatusLimits limits)
+public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider, SystemStatusLimits limits, IMailAllowance? mail = null)
 {
     /// <summary>The disk is almost full below this share of free space, or below <see cref="MinimumFreeBytes"/>.</summary>
     public const double MinimumFreeShare = 0.1;
@@ -102,6 +115,8 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
 
         SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
 
+        MailAllowanceState? allowance = mail?.Read();
+
         List<SystemProblem> problems = [];
         if (codes.FailedEmails >= MinimumFailedEmails)
             problems.Add(SystemProblem.SignInCodesFailing);
@@ -109,6 +124,8 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
             problems.Add(SystemProblem.SignInCodesUnused);
         if (codes.UnusedNewAddressCodes >= limits.UnusedNewAddressCodes)
             problems.Add(SystemProblem.SignInCodesWasted);
+        if (allowance is { NoticesWait: true })
+            problems.Add(SystemProblem.MailAllowanceLow);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
         AddBackupProblem(backups.Photos, SystemProblem.PhotoBackupMissing, SystemProblem.PhotoBackupLate);
         // The script records the epoch until the first copy has arrived.
@@ -120,7 +137,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance);
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

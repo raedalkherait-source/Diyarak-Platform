@@ -1,4 +1,5 @@
 using System.Globalization;
+using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Statistics;
@@ -194,6 +195,7 @@ internal sealed partial class LogOwnerNoticeNotifier(
 internal sealed partial class OwnerNoticeWorker(
     IServiceScopeFactory scopes,
     OwnerNoticeOptions options,
+    SendingAllowance allowance,
     TimeProvider timeProvider,
     ILogger<OwnerNoticeWorker> logger) : BackgroundService
 {
@@ -212,6 +214,14 @@ internal sealed partial class OwnerNoticeWorker(
 
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
+        // They wait for a later run: what is left of the day is for sign-in codes (ADR-0293).
+        int maximum = Math.Min(options.MaximumNoticesPerRun, allowance.RoomForNotices);
+        if (maximum == 0)
+        {
+            LogNoRoom(logger, allowance.Sent, allowance.DailyLimit);
+            return;
+        }
+
         try
         {
             await using AsyncServiceScope scope = scopes.CreateAsyncScope();
@@ -220,7 +230,7 @@ internal sealed partial class OwnerNoticeWorker(
 
             SendOwnerNoticesUseCase useCase = scope.ServiceProvider.GetRequiredService<SendOwnerNoticesUseCase>();
             OwnerNoticeRun run = await useCase.ExecuteAsync(
-                options.MaximumNoticesPerRun,
+                maximum,
                 TimeSpan.FromHours(options.MaximumAgeHours),
                 cancellationToken);
 
@@ -233,6 +243,9 @@ internal sealed partial class OwnerNoticeWorker(
             LogFailure(logger, exception);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Owner notices wait: {Sent} of the {Limit} messages that the mailbox may send in a day are used.")]
+    private static partial void LogNoRoom(ILogger logger, int sent, int limit);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Owner notices: {Sent} sent, {Unreachable} unreachable, {Outdated} outdated, {Expired} expired.")]
     private static partial void LogRun(ILogger logger, int sent, int unreachable, int outdated, int expired);
@@ -249,6 +262,7 @@ internal static class OwnerNoticeServiceCollectionExtensions
             configuration.GetSection(OwnerNoticeOptions.SectionName).Get<OwnerNoticeOptions>() ?? new OwnerNoticeOptions();
         options.Validate();
         services.AddSingleton(options);
+        services.AddUnlimitedAllowanceWithoutSender();
 
         if (!options.Enabled)
         {

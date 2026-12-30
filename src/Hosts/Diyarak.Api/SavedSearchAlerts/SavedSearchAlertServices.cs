@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Diyarak.Api.Authentication.Email;
 using Diyarak.Api.Market;
+using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Platform.Messaging.Smtp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -112,6 +113,7 @@ internal sealed partial class LogSavedSearchAlertNotifier(
 internal sealed partial class SavedSearchAlertWorker(
     IServiceScopeFactory scopes,
     SavedSearchAlertOptions options,
+    SendingAllowance allowance,
     TimeProvider timeProvider,
     ILogger<SavedSearchAlertWorker> logger) : BackgroundService
 {
@@ -130,13 +132,21 @@ internal sealed partial class SavedSearchAlertWorker(
 
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
+        // They wait for a later run: what is left of the day is for sign-in codes (ADR-0293).
+        int maximum = Math.Min(options.MaximumUsersPerRun, allowance.RoomForAlerts);
+        if (maximum == 0)
+        {
+            LogNoRoom(logger, allowance.Sent, allowance.DailyLimit);
+            return;
+        }
+
         try
         {
             await using AsyncServiceScope scope = scopes.CreateAsyncScope();
             SendSavedSearchAlertsUseCase useCase = scope.ServiceProvider.GetRequiredService<SendSavedSearchAlertsUseCase>();
             SavedSearchAlertRun run = await useCase.ExecuteAsync(
                 MarketSavedSearchEndpointRouteBuilderExtensions.Parse,
-                options.MaximumUsersPerRun,
+                maximum,
                 cancellationToken);
 
             if (run.UsersChecked > 0)
@@ -148,6 +158,9 @@ internal sealed partial class SavedSearchAlertWorker(
             LogFailure(logger, exception);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saved-search alerts wait: {Sent} of the {Limit} messages that the mailbox may send in a day are used.")]
+    private static partial void LogNoRoom(ILogger logger, int sent, int limit);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved-search alerts: {Checked} users checked, {Sent} alerts sent.")]
     private static partial void LogRun(ILogger logger, int @checked, int sent);
@@ -164,6 +177,7 @@ internal static class SavedSearchAlertServiceCollectionExtensions
             configuration.GetSection(SavedSearchAlertOptions.SectionName).Get<SavedSearchAlertOptions>() ?? new SavedSearchAlertOptions();
         options.Validate();
         services.AddSingleton(options);
+        services.AddUnlimitedAllowanceWithoutSender();
         // Also where alerts are off: links in earlier messages still answer. Without sign-in there is no key, and no link either.
         services.AddSingleton(provider => new AlertStopTokens(
             provider.GetService<EmailAuthenticationOptions>()?.SigningKeyBytes is { Length: > 0 } key ? key : RandomNumberGenerator.GetBytes(32)));
