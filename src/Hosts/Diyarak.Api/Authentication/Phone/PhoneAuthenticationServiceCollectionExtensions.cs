@@ -33,7 +33,7 @@ internal static class PhoneAuthenticationServiceCollectionExtensions
             PhoneAuthenticationOptions.Load(configuration, environment);
 
         // The use cases are registered either way.
-        services.AddSingleton(new SignInCodeBudget(settings.UnusedNewNumberCodesPerHour));
+        services.AddSingleton(new SignInCodeBudget(settings.UnusedNewNumberCodesPerHour, settings.UnusedNewNumberCodesPerDay));
         services.AddSingleton<IReservedPhoneNumbers, AdministratorPhoneNumbers>();
 
         if (!settings.Enabled)

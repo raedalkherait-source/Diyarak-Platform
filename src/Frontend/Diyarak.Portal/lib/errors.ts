@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   "identity.phone.reserved_number": "رقمك مسجّل في إعدادات الخادم رقمَ مدير. يُغيَّر هناك أولاً، ثم هنا.",
   "identity.phone.transfer_waiting": "ننقل حسابك إلى هذا الرقم. ادخل به بعد أسبوع من بدء النقل، فتجد حسابك كما هو.",
   "identity.phone.new_numbers_paused": "الطلبات على رموز الدخول كثيرة جداً الآن، فأوقفنا إرسالها إلى الأرقام الجديدة مؤقتاً. حاول بعد ساعة.",
+  "identity.phone.new_numbers_paused_day": "الطلبات على رموز الدخول كثيرة جداً اليوم، فأوقفنا إرسالها إلى الأرقام الجديدة مؤقتاً. حاول غداً. من لديه حساب يدخل كالمعتاد.",
   "market.property.invalid_create_request": "بعض بيانات العقار غير صالحة. راجع الحقول.",
   "market.property.invalid_update": "بعض بيانات العقار غير صالحة. راجع الحقول.",
   "market.property.concurrent_modification": "تغيّرت تفاصيل العقار في مكان آخر. حدّث الصفحة وحاول مجدداً.",

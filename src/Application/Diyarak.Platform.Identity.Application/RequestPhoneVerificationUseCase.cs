@@ -7,9 +7,14 @@ namespace Diyarak.Platform.Identity.Application;
 /// <param name="UnusedNewNumberCodesPerHour">
 /// Codes sent to phone numbers without an account that nobody used, after which such numbers wait.
 /// </param>
-public sealed record SignInCodeBudget(int UnusedNewNumberCodesPerHour = SignInCodeBudget.DefaultUnusedNewNumberCodesPerHour)
+/// <param name="UnusedNewNumberCodesPerDay">The same for a day, which is what an attack that lasts can cost (ADR-0289).</param>
+public sealed record SignInCodeBudget(
+    int UnusedNewNumberCodesPerHour = SignInCodeBudget.DefaultUnusedNewNumberCodesPerHour,
+    int UnusedNewNumberCodesPerDay = SignInCodeBudget.DefaultUnusedNewNumberCodesPerDay)
 {
     public const int DefaultUnusedNewNumberCodesPerHour = 100;
+
+    public const int DefaultUnusedNewNumberCodesPerDay = 300;
 }
 
 public sealed class RequestPhoneVerificationUseCase
@@ -62,7 +67,7 @@ public sealed class RequestPhoneVerificationUseCase
         string? phoneNumber,
         CancellationToken cancellationToken = default)
     {
-        if (!PhoneNumber.TryCreate(phoneNumber, out PhoneNumber? phone))
+        if (!PhoneNumber.TryCreate(phoneNumber, out PhoneNumber? phone) || !SignInNumbers.CanReceiveCode(phone))
         {
             return Result.Failure<DateTimeOffset>(
                 PhoneAuthenticationErrors.InvalidPhoneNumber);
@@ -124,11 +129,19 @@ public sealed class RequestPhoneVerificationUseCase
         }
 
         // People with an account can always sign in, whatever somebody does with other numbers.
-        if (await _accounts.FindAsync(phone, cancellationToken) is null &&
-            await _challenges.CountUnusedByNewNumbersSinceAsync(now - BudgetWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerHour)
+        if (await _accounts.FindAsync(phone, cancellationToken) is null)
         {
-            return Result.Failure<(PhoneVerificationChallenge, string)>(
-                PhoneAuthenticationErrors.NewNumbersPaused);
+            if (await _challenges.CountUnusedByNewNumbersSinceAsync(now - DailyWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerDay)
+            {
+                return Result.Failure<(PhoneVerificationChallenge, string)>(
+                    PhoneAuthenticationErrors.NewNumbersPausedForTheDay);
+            }
+
+            if (await _challenges.CountUnusedByNewNumbersSinceAsync(now - BudgetWindow, cancellationToken) >= _budget.UnusedNewNumberCodesPerHour)
+            {
+                return Result.Failure<(PhoneVerificationChallenge, string)>(
+                    PhoneAuthenticationErrors.NewNumbersPaused);
+            }
         }
 
         Guid challengeId = Guid.NewGuid();

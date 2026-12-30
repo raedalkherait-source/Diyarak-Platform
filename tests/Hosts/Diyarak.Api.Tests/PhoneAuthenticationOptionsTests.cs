@@ -47,6 +47,19 @@ public sealed class PhoneAuthenticationOptionsTests
     }
 
     [Fact]
+    public void Codes_for_new_numbers_are_limited_by_day_too()
+    {
+        Dictionary<string, string?> values = ValidConfig();
+        Assert.Equal(300, PhoneAuthenticationOptions.Load(Config(values), DevEnv()).UnusedNewNumberCodesPerDay);
+
+        values["Authentication:Phone:UnusedNewNumberCodesPerDay"] = "900";
+        Assert.Equal(900, PhoneAuthenticationOptions.Load(Config(values), DevEnv()).UnusedNewNumberCodesPerDay);
+
+        values["Authentication:Phone:UnusedNewNumberCodesPerDay"] = "0";
+        Assert.Throws<InvalidOperationException>(() => PhoneAuthenticationOptions.Load(Config(values), DevEnv()));
+    }
+
+    [Fact]
     public void Codes_for_new_numbers_are_limited_and_the_limit_can_be_set()
     {
         Dictionary<string, string?> values = ValidConfig();

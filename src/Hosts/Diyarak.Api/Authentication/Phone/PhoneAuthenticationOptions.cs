@@ -34,6 +34,9 @@ public sealed class PhoneAuthenticationOptions
     /// <summary>Unused codes per hour after which phone numbers without an account wait (ADR-0123).</summary>
     public int UnusedNewNumberCodesPerHour { get; init; } = SignInCodeBudget.DefaultUnusedNewNumberCodesPerHour;
 
+    /// <summary>The same for a day (ADR-0289).</summary>
+    public int UnusedNewNumberCodesPerDay { get; init; } = SignInCodeBudget.DefaultUnusedNewNumberCodesPerDay;
+
     internal byte[] SigningKeyBytes { get; private init; } = [];
 
     internal TimeSpan AccessTokenLifetime =>
@@ -99,6 +102,12 @@ public sealed class PhoneAuthenticationOptions
                 $"{SectionName}:UnusedNewNumberCodesPerHour must be positive.");
         }
 
+        if (options.UnusedNewNumberCodesPerDay < 1)
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:UnusedNewNumberCodesPerDay must be positive.");
+        }
+
         if (!string.Equals(options.OtpSender, DevelopmentLogSender, StringComparison.Ordinal) &&
             !string.Equals(options.OtpSender, HttpGatewaySender, StringComparison.Ordinal))
         {
@@ -122,6 +131,7 @@ public sealed class PhoneAuthenticationOptions
             AccessTokenLifetimeMinutes = options.AccessTokenLifetimeMinutes,
             OtpSender = options.OtpSender,
             UnusedNewNumberCodesPerHour = options.UnusedNewNumberCodesPerHour,
+            UnusedNewNumberCodesPerDay = options.UnusedNewNumberCodesPerDay,
             SigningKeyBytes = key,
         };
     }

@@ -111,6 +111,53 @@ public sealed class PhoneAuthenticationUseCaseTests
     }
 
     [Fact]
+    public async Task New_numbers_wait_for_a_day_when_too_many_codes_go_unused_slowly()
+    {
+        string code = await RequestCodeAsync();
+        Assert.True((await CreateVerify().ExecuteAsync(Phone, code)).IsSuccess);
+
+        // Two an hour never reach the limit of the hour.
+        RequestPhoneVerificationUseCase useCase = CreateRequest(newNumberCodesPerHour: 3, newNumberCodesPerDay: 4);
+        for (int number = 1; number <= 4; number++)
+        {
+            Assert.True((await useCase.ExecuteAsync($"+96393333333{number}")).IsSuccess);
+            _clock.Advance(TimeSpan.FromMinutes(30));
+        }
+
+        Assert.Equal(PhoneAuthenticationErrors.NewNumbersPausedForTheDay, (await useCase.ExecuteAsync("+963933333335")).Error);
+        Assert.Equal(5, _sender.Sent.Count);
+        Assert.True((await useCase.ExecuteAsync(Phone)).IsSuccess);
+
+        // The first of the four is a day old.
+        _clock.Advance(RequestPhoneVerificationUseCase.DailyWindow - TimeSpan.FromHours(2) + TimeSpan.FromSeconds(1));
+        Assert.True((await useCase.ExecuteAsync("+963933333335")).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("+963112223344")]
+    [InlineData("+96393333333")]
+    [InlineData("+9639333333333")]
+    [InlineData("+881612345678")]
+    [InlineData("+882161234567")]
+    [InlineData("+979123456789")]
+    [InlineData("+80012345678")]
+    public async Task No_message_is_paid_for_a_number_that_is_no_mobile_phone(string number)
+    {
+        Assert.Equal(PhoneAuthenticationErrors.InvalidPhoneNumber, (await CreateRequest().ExecuteAsync(number)).Error);
+        Assert.Empty(_sender.Sent);
+        Assert.Empty(_store.Challenges);
+    }
+
+    [Theory]
+    [InlineData("+963944123456")]
+    [InlineData("+4915112345678")]
+    [InlineData("+905321234567")]
+    [InlineData("+9613123456")]
+    [InlineData("+8613812345678")]
+    public async Task People_in_every_country_get_a_code(string number) =>
+        Assert.True((await CreateRequest().ExecuteAsync(number)).IsSuccess);
+
+    [Fact]
     public async Task Request_does_not_send_when_challenge_cannot_be_saved()
     {
         _store.FailNextSave = true;
@@ -300,8 +347,8 @@ public sealed class PhoneAuthenticationUseCaseTests
         return _sender.Sent[^1].Code;
     }
 
-    private RequestPhoneVerificationUseCase CreateRequest(int newNumberCodesPerHour = 100) =>
-        new(_store, _store, _store, _sender, _clock, new SignInCodeBudget(newNumberCodesPerHour));
+    private RequestPhoneVerificationUseCase CreateRequest(int newNumberCodesPerHour = 100, int newNumberCodesPerDay = 300) =>
+        new(_store, _store, _store, _sender, _clock, new SignInCodeBudget(newNumberCodesPerHour, newNumberCodesPerDay));
 
     private VerifyPhoneUseCase CreateVerify() =>
         new(_store, _store, _store, _issuer, _clock);

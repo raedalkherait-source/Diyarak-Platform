@@ -29,6 +29,11 @@ public static class PhoneAuthenticationErrors
             "identity.phone.new_numbers_paused",
             "Verification codes for new phone numbers are paused because too many went unused. Try again in an hour.");
 
+    public static Error NewNumbersPausedForTheDay { get; } =
+        Error.Failure(
+            "identity.phone.new_numbers_paused_day",
+            "Verification codes for new phone numbers are paused because too many went unused within a day. Try again tomorrow.");
+
     public static Error VerificationFailed { get; } =
         Error.Validation(
             "identity.phone.verification_failed",
