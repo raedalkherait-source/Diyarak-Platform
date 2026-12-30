@@ -45,7 +45,7 @@ public sealed class OwnerNoticeRegistrationTests
     [InlineData(7, 0)]
     public async Task Notices_wait_while_what_is_left_of_the_day_is_for_sign_in_codes(int sent, int runs)
     {
-        var allowance = new SendingAllowance(10, TimeProvider.System);
+        var allowance = new SendingAllowance(0, 10, TimeProvider.System);
         for (int message = 0; message < sent; message++)
             allowance.Record();
         var outbox = new CountingOutbox();

@@ -44,8 +44,10 @@ public interface IStorageSpaceReader
 
 /// <param name="Sent">Messages of the last 24 hours.</param>
 /// <param name="DailyLimit">What the mailbox may send in 24 hours, or 0 when nobody has said.</param>
+/// <param name="SentLastHour">Messages of the last hour.</param>
+/// <param name="HourlyLimit">What the mailbox may send in an hour, or 0 when nobody has said.</param>
 /// <param name="NoticesWait">Only sign-in codes still go out.</param>
-public sealed record MailAllowanceState(int Sent, int DailyLimit, bool NoticesWait);
+public sealed record MailAllowanceState(int Sent, int DailyLimit, int SentLastHour, int HourlyLimit, bool NoticesWait);
 
 /// <summary>What the mailbox may still send (ADR-0293). Not there without a mail server.</summary>
 public interface IMailAllowance

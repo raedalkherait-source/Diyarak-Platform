@@ -41,6 +41,9 @@ public sealed class SmtpOptions
     /// <summary>How many messages the provider lets the mailbox send in 24 hours, or 0 when nobody knows (ADR-0293).</summary>
     public int DailyLimit { get; init; }
 
+    /// <summary>The same for an hour; many providers let a new mailbox send only a few (ADR-0295).</summary>
+    public int HourlyLimit { get; init; }
+
     /// <summary>Throws <see cref="InvalidOperationException"/> describing the first invalid setting.</summary>
     public void Validate(bool allowInsecure)
     {
@@ -67,6 +70,9 @@ public sealed class SmtpOptions
 
         if (DailyLimit is not 0 and (< 10 or > 1_000_000))
             throw new InvalidOperationException($"{SectionName}:DailyLimit must be between 10 and 1000000, or 0 when it is not known.");
+
+        if (HourlyLimit is not 0 and (< 10 or > 1_000_000))
+            throw new InvalidOperationException($"{SectionName}:HourlyLimit must be between 10 and 1000000, or 0 when it is not known.");
 
         if (TimeoutSeconds is < 1 or > 60)
             throw new InvalidOperationException($"{SectionName}:TimeoutSeconds must be between 1 and 60.");

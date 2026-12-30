@@ -41,9 +41,9 @@ sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|'
 git -C "$server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
 git -C "$server" push -q origin main
 
-# The questions (ADR-0284): two addresses, the mailbox with its server, port, password and daily limit, review, two prices, three ways to pay. The check
+# The questions (ADR-0284): two addresses, the mailbox with its server, port, password and two limits, review, two prices, three ways to pay. The check
 # that follows them says that the rest is still to be done.
-printf '%s\n' ops@diyarak.example admin@diyarak.example site@diyarak.example mail.invalid 587 ci-only-password 500 نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
+printf '%s\n' ops@diyarak.example admin@diyarak.example site@diyarak.example mail.invalid 587 ci-only-password 500 50 نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
 # What this owner writes by hand: names for which Caddy issues its own certificates.
 sed -i -e 's|=diyarak.app$|=diyarak.localhost|' -e 's|=api.diyarak.app$|=api.diyarak.localhost|' "$server/deploy/.env"
 sed -i -e 's|https://api.diyarak.app$|https://api.diyarak.localhost|' -e 's|https://diyarak.app$|https://diyarak.localhost|' "$server/deploy/api.env"

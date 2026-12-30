@@ -94,6 +94,10 @@ current=$(value "$api" "${mail}DailyLimit")
 [ "$current" != 0 ] || current=
 ask "كم رسالة يسمح بها مزوّد البريد لهذا الصندوق في اليوم؟ اسأله، أو اكتب 0 إن لم تعرف:" '^(0|[1-9][0-9]{1,5})$' "اكتب رقماً مثل 500، أو 0." "$current"
 [ -z "$answer" ] || save "$api" "${mail}DailyLimit" "$answer"
+current=$(value "$api" "${mail}HourlyLimit")
+[ "$current" != 0 ] || current=
+ask "وكم رسالة في الساعة؟ الصندوق الجديد يُسمح له غالباً بعدد قليل، ثم يزيد. اكتب عدد اليوم الحاضر، أو 0 إن لم تعرف:" '^(0|[1-9][0-9]{1,5})$' "اكتب رقماً مثل 50، أو 0." "$current"
+[ -z "$answer" ] || save "$api" "${mail}HourlyLimit" "$answer"
 
 review=$(value "$api" Moderation__ReviewBeforePublication)
 case "${review,,}" in newpublishers) current=نعم ;; all) current="يراجع المشرف كل إعلان" ;; *) current= ;; esac

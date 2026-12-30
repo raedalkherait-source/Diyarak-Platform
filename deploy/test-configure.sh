@@ -37,6 +37,8 @@ short
 $secret
 many
 500
+5
+50
 نعم
 abc
 750
@@ -52,7 +54,7 @@ ok "the address" "$(read_by_docker deploy/.env ACME_EMAIL)" ops@diyarak.example
 ok "the administrator" "$(api Moderation__ModeratorEmails__0)" admin@diyarak.example
 ok "the mail server" "$(api Messaging__Email__Host) $(api Messaging__Email__Port) $(api Messaging__Email__Security)" "mail.diyarak.example 465 Tls"
 ok "the mailbox" "$(api Messaging__Email__From) $(api Messaging__Email__Username) $(api Messaging__Email__FromName)" "site@diyarak.example site@diyarak.example ديارك"
-ok "what the mailbox may send" "$(api Messaging__Email__DailyLimit)" 500
+ok "what the mailbox may send" "$(api Messaging__Email__DailyLimit) $(api Messaging__Email__HourlyLimit)" "500 50"
 ok "a secret with every kind of sign" "$(api Messaging__Email__Password)" "$secret"
 [[ "$output" != *"$secret"* ]] && ok "the secret is not shown" 1 1 || ok "the secret is not shown" 0 1
 ok "new publishers are reviewed" "$(api Moderation__ReviewBeforePublication)" NewPublishers
@@ -64,7 +66,7 @@ ok "nothing else has changed" "$(api ListingExpiry__AfterDays) $(api Authenticat
 ok "no file is left behind" "$(find deploy -name '*.env.*' ! -name '*.example' | wc -l)" 0
 
 before=$(cat deploy/.env deploy/api.env)
-run <<< $'\n\n\n\n\n\n\n\n\n\n\n\n\n'
+run <<< $'\n\n\n\n\n\n\n\n\n\n\n\n\n\n'
 [ "$(cat deploy/.env deploy/api.env)" = "$before" ] && same=yes || same=no
 ok "Enter keeps everything" "$status $same" "0 yes"
 

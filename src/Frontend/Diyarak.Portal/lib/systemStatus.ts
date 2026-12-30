@@ -16,6 +16,19 @@ export interface SystemStatus {
   /** Of the last 24 hours, and what the mailbox may send in that time; 0 when nobody has said (ADR-0293). */
   sentEmails: number;
   dailyEmailLimit: number;
+  /** The same for the last hour (ADR-0295). */
+  sentEmailsLastHour: number;
+  hourlyEmailLimit: number;
+}
+
+/** What the mailbox has sent, for each limit that somebody has said. */
+function mailUse(status: SystemStatus): string {
+  return [
+    status.hourlyEmailLimit > 0 && `${status.sentEmailsLastHour} رسالة من ${status.hourlyEmailLimit} خلال آخر ساعة`,
+    status.dailyEmailLimit > 0 && `${status.sentEmails} رسالة من ${status.dailyEmailLimit} خلال آخر 24 ساعة`,
+  ]
+    .filter(Boolean)
+    .join("، و");
 }
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Damascus" });
@@ -39,7 +52,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
     SignInCodesFailing: `رموز الدخول لا تُرسل، فلا يستطيع أحد تسجيل الدخول. تعذّر الإرسال إلى آخر ${addresses(status.failedCodeEmails)}. راجع إعدادات خادم البريد وكلمة مروره.`,
     SignInCodesUnused: `طُلبت لآخر ${addresses(status.unusedCodeEmails)} رموز دخول ولم يُستعمل أي رمز. ربما تذهب الرسائل إلى البريد غير المرغوب فيه، أو لا تصل. جرّب الدخول ببريدك من جهاز آخر.`,
     SignInCodesWasted: `رموز دخول كثيرة أُرسلت إلى عناوين جديدة خلال آخر 24 ساعة ولم تُستعمل، وعددها ${status.unusedNewAddressCodes}. ربما يرسلها أحد عمداً إلى عناوين غيره. راجع حد الإرسال في صندوق بريدك.`,
-    MailAllowanceLow: `اقترب صندوق البريد من حد الإرسال: ${status.sentEmails} رسالة من ${status.dailyEmailLimit} خلال آخر 24 ساعة. تنتظر الإشعارات الآن، ويبقى الباقي لرموز الدخول. إن تكرر هذا فاطلب من مزوّد البريد حداً أعلى.`,
+    MailAllowanceLow: `اقترب صندوق البريد من حد الإرسال: ${mailUse(status)}. تنتظر الإشعارات الآن، ويبقى الباقي لرموز الدخول. إن تكرر هذا فاطلب من مزوّد البريد حداً أعلى.`,
     DatabaseBackupMissing: "لم تُؤخذ أي نسخة احتياطية من قاعدة البيانات بعد.",
     DatabaseBackupLate: `النسخ الاحتياطي لقاعدة البيانات متوقف. آخر نسخة سليمة: ${last(status.databaseBackupAt)}.`,
     PhotoBackupMissing: "لم تُؤخذ أي نسخة احتياطية من الصور بعد.",
