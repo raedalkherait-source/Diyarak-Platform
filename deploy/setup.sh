@@ -97,6 +97,8 @@ endpoint=$(value "$api" Messaging__Sms__Http__Endpoint)
 if [[ ! "$endpoint" =~ ^https:// || "$endpoint" == *sms-provider.example* ]]; then
   error "Messaging__Sms__Http__Endpoint في $api: ضع عنوان مزوّد الرسائل. دونه لا يصل رمز الدخول إلى أحد."
 fi
+[[ "$endpoint" != *twilio.com* ]] ||
+  warning "لا يوصل Twilio الرسائل إلى سوريا منذ 15 أيلول 2025، فلن يصل رمز الدخول إلى رقم يبدأ بـ+963. اختر مزوّداً آخر: bash deploy/configure.sh"
 [ -n "$(value "$api" Messaging__Sms__Http__ApiKey)" ] || error "Messaging__Sms__Http__ApiKey في $api فارغ. ضع مفتاح مزوّد الرسائل."
 
 moderators=0

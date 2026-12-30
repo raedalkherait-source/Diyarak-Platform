@@ -222,7 +222,8 @@ Messaging__Sms__Http__BasicAuthUsername=<SK...>
 Messaging__Sms__Http__ApiKey=<api-key-secret>
 ```
 
-A Twilio trial account sends only to verified caller IDs and prefixes messages with a trial
+Twilio does not deliver to Syria since 2025-09-15 (ADR-0287), so it serves numbers of other countries
+only. A Twilio trial account sends only to verified caller IDs and prefixes messages with a trial
 notice. Check Twilio's country guidelines for coverage of the numbers you need to reach.
 
 If the provider returns HTTP 200 for errors, set `Messaging__Sms__Http__SuccessBodyContains` to

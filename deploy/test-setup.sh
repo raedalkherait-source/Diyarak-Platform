@@ -77,6 +77,11 @@ broken "notices that lead elsewhere" deploy/api.env OwnerNotices__PortalUrl http
 broken "reminders that lead elsewhere" deploy/api.env ModeratorReminders__PortalUrl https://other.app "✗ ModeratorReminders__PortalUrl"
 broken "a moderator without the country" deploy/api.env Moderation__ModeratorPhoneNumbers__0 0900000000 "رمز البلد"
 broken "a review the API does not know" deploy/api.env Moderation__ReviewBeforePublication New "✗ Moderation__ReviewBeforePublication"
+cp -p deploy/api.env "$work/kept"
+set_value deploy/api.env Messaging__Sms__Http__Endpoint https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json
+run
+expect "a provider that does not reach Syria is only a warning" 0 "! لا يوصل Twilio"
+cp -p "$work/kept" deploy/api.env
 broken "an account of Twilio left open" deploy/api.env Messaging__Sms__Http__Parameters__From "<twilio-number>" "Parameters__From"
 
 offsite() { set_value deploy/.env OFFSITE_REPOSITORY s3:https://storage.example/copies; set_value deploy/.env OFFSITE_ACCESS_KEY id

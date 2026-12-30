@@ -22,7 +22,7 @@
 - Local payment integration
 
 ### Authentication & Security
-- Phone OTP sign-in via Twilio
+- Phone OTP sign-in through any SMS provider with an HTTP API
 - JWT Bearer authentication with refresh token rotation
 - Rate limiting (global and per-endpoint)
 - HSTS, security headers, CORS
@@ -50,7 +50,7 @@
 | Backend | .NET 10, ASP.NET Core Minimal APIs |
 | Frontend | Next.js 16, React, TypeScript |
 | Database | PostgreSQL 17 (EF Core, Npgsql) |
-| Auth | JWT Bearer, Phone OTP (Twilio) |
+| Auth | JWT Bearer, Phone OTP |
 | Architecture | DDD, Modular Monolith, Result Pattern |
 
 ## Quick Start
