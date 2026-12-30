@@ -244,7 +244,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return Results.Ok(new ModeratorAccessResponse(administrator));
     }
 
-    /// <summary>As many as the daily SMS to moderators says (ADR-0207, ADR-0279).</summary>
+    /// <summary>As many as the daily email to moderators says (ADR-0207, ADR-0279).</summary>
     internal static async Task<IResult> WaitingAsync(IWaitingWorkQuery work, HttpContext httpContext, CancellationToken cancellationToken)
     {
         httpContext.Response.Headers.CacheControl = "no-store";
@@ -263,9 +263,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
             status.Space?.FreeBytes,
             status.Space?.TotalBytes,
             status.StuckPhotoFiles,
-            status.SignInCodes.FailedPhones,
-            status.SignInCodes.UnusedPhones,
-            status.SignInCodes.UnusedNewNumberCodes,
+            status.SignInCodes.FailedEmails,
+            status.SignInCodes.UnusedEmails,
+            status.SignInCodes.UnusedNewAddressCodes,
             status.OutsideCopyAt));
     }
 
@@ -490,13 +490,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
         new(
             item.Entry.Id,
             item.Entry.OccurredAt,
-            item.ModeratorPhoneNumber,
+            item.ModeratorEmail,
             item.Entry.Action,
             item.Entry.SubjectType,
             item.Entry.SubjectId,
             item.Entry.Note,
             item.Entry.Details,
-            item.SubjectPhoneNumber);
+            item.SubjectEmail);
 
     internal static async Task<IResult> ModerateAsync(
         string listingId,
@@ -546,9 +546,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
         long? FreeBytes,
         long? TotalBytes,
         int StuckPhotoFiles,
-        int FailedCodePhones,
-        int UnusedCodePhones,
-        int UnusedNewNumberCodes,
+        int FailedCodeEmails,
+        int UnusedCodeEmails,
+        int UnusedNewAddressCodes,
         DateTimeOffset? OutsideCopyAt);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
@@ -624,13 +624,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ModerationLogItemResponse(
         Guid Id,
         DateTimeOffset OccurredAt,
-        string? ModeratorPhoneNumber,
+        string? ModeratorEmail,
         ModerationLogAction Action,
         ModerationLogSubject SubjectType,
         Guid SubjectId,
         string? Note,
         string? Details,
-        string? SubjectPhoneNumber);
+        string? SubjectEmail);
 
     internal sealed record RemoveReviewRequest(string? Note);
 

@@ -27,7 +27,7 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
 
     public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)
     {
-        IQueryable<PhoneVerificationChallengeRecord> codes = context.PhoneVerificationChallenges.AsNoTracking();
+        IQueryable<EmailVerificationChallengeRecord> codes = context.EmailVerificationChallenges.AsNoTracking();
 
         DateTimeOffset lastSent = await codes
             .Where(code => !code.DeliveryFailed && (code.IssuedAt < sentBefore || code.ConsumedAt != null))
@@ -39,12 +39,12 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
         return new SignInCodeState(
             await codes
                 .Where(code => code.DeliveryFailed && code.IssuedAt > lastSent)
-                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken),
+                .Select(code => code.Email).Distinct().CountAsync(cancellationToken),
             await codes
                 .Where(code => !code.DeliveryFailed && code.IssuedAt > lastUsed && code.IssuedAt < usableBefore)
-                .Select(code => code.PhoneNumber).Distinct().CountAsync(cancellationToken),
+                .Select(code => code.Email).Distinct().CountAsync(cancellationToken),
             await codes
-                .UnusedByNewNumbers(context)
+                .UnusedByNewAddresses(context)
                 .CountAsync(code => code.IssuedAt >= since && code.IssuedAt < usableBefore, cancellationToken));
     }
 }

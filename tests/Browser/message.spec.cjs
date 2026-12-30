@@ -29,7 +29,7 @@ test("a message from the contact page reaches a moderator, who closes it", async
 
   const moderator = await (await browser.newContext()).newPage();
   await moderator.setViewportSize({ width: 390, height: 844 });
-  await signIn(moderator, process.env.SIXTH_MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.SIXTH_MODERATOR_EMAIL, "/admin");
   await moderator.getByRole("link", { name: /الرسائل · تنتظر الرد/ }).click();
   const item = moderator.locator("li.panel", { hasText: `سامر ${digits}` });
   await expect(item).toContainText("شكوى");

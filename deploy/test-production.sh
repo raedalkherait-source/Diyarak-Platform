@@ -41,14 +41,12 @@ sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|'
 git -C "$server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
 git -C "$server" push -q origin main
 
-# The questions (ADR-0284): address, number, another provider than BulkGate, review, two prices, three ways to pay. The check
+# The questions (ADR-0284): two addresses, the mailbox with its server, port and password, review, two prices, three ways to pay. The check
 # that follows them says that the rest is still to be done.
-printf '%s\n' ops@diyarak.example 0900000000 2 نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
-# What this owner writes by hand: a provider that does not exist, and names for which Caddy issues its own certificates.
+printf '%s\n' ops@diyarak.example admin@diyarak.example site@diyarak.example mail.invalid 587 ci-only-password نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
+# What this owner writes by hand: names for which Caddy issues its own certificates.
 sed -i -e 's|=diyarak.app$|=diyarak.localhost|' -e 's|=api.diyarak.app$|=api.diyarak.localhost|' "$server/deploy/.env"
-sed -i -e 's|^Messaging__Sms__Http__Endpoint=.*|Messaging__Sms__Http__Endpoint=https://sms.invalid/send|' \
-  -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
-  -e 's|https://api.diyarak.app$|https://api.diyarak.localhost|' -e 's|https://diyarak.app$|https://diyarak.localhost|' "$server/deploy/api.env"
+sed -i -e 's|https://api.diyarak.app$|https://api.diyarak.localhost|' -e 's|https://diyarak.app$|https://diyarak.localhost|' "$server/deploy/api.env"
 cp "$server/deploy/.env" "$server/deploy/api.env" deploy/
 echo "127.0.0.1 diyarak.localhost www.diyarak.localhost api.diyarak.localhost" | sudo tee -a /etc/hosts > /dev/null
 
@@ -82,8 +80,8 @@ visit https://diyarak.localhost/search 200 "</html>"
 visit https://www.diyarak.localhost/faq 301 ""
 
 # The message that the owner tries first (ADR-0266). The provider of the example does not exist.
-! trial=$(bash deploy/test-sms.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
-[[ "$trial" == *"لا يوجد خادم بالاسم sms.invalid"* ]] || { echo "$trial"; exit 1; }
+! trial=$(bash deploy/test-email.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
+[[ "$trial" == *"لا يوجد خادم بالاسم mail.invalid"* ]] || { echo "$trial"; exit 1; }
 echo "ok: a message that cannot be sent says why"
 
 # An update (section 4, ADR-0263).
@@ -95,7 +93,7 @@ rm -rf "$clone"
 # Backups and what the guide says about using them (section 6), with two accounts and a photo (ADR-0262).
 sql() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "$1"; }
 person() { echo "00000000-0000-0000-0000-00000000000$1"; }
-people() { sql "SELECT coalesce(string_agg(phone_number, ' ' ORDER BY phone_number), '') FROM identity.phone_accounts"; }
+people() { sql "SELECT coalesce(string_agg(email, ' ' ORDER BY email), '') FROM identity.email_accounts"; }
 photo() { docker run --rm -v diyarak_media:/media public.ecr.aws/docker/library/postgres:17-alpine sh -c 'cat /media/listings/one.jpg 2> /dev/null || echo none'; }
 migrated() { docker inspect --format '{{.State.StartedAt}}' "$(compose ps --all --quiet migrations)"; }
 # expect <what> <expected> <command...>: also a little later, as the API deletes returned accounts right after its start.
@@ -110,19 +108,19 @@ expect() {
   echo "$what: expected '$expected', got '$actual'"
   return 1
 }
-sql "INSERT INTO identity.phone_accounts VALUES ('+963900000001', '$(person 1)', now()), ('+963900000002', '$(person 2)', now())"
+sql "INSERT INTO identity.email_accounts VALUES ('user1@diyarak.example', '$(person 1)', now()), ('user2@diyarak.example', '$(person 2)', now())"
 docker run --rm -v diyarak_media:/media public.ecr.aws/docker/library/postgres:17-alpine sh -c 'mkdir -p /media/listings && echo photo > /media/listings/one.jpg'
 compose exec -T backup sh /scripts/backup.sh once
 dump=$(compose exec -T backup sh -c 'ls /backups/db/*.dump | tail -n 1')
 
 # Somebody leaves and somebody comes after the backup. Then it is restored on the same server.
-sql "DELETE FROM identity.phone_accounts WHERE user_id = '$(person 2)'; INSERT INTO identity.erased_accounts VALUES ('$(person 2)');
-  INSERT INTO identity.phone_accounts VALUES ('+963900000003', '$(person 3)', now())"
+sql "DELETE FROM identity.email_accounts WHERE user_id = '$(person 2)'; INSERT INTO identity.erased_accounts VALUES ('$(person 2)');
+  INSERT INTO identity.email_accounts VALUES ('user3@diyarak.example', '$(person 3)', now())"
 before=$(migrated)
 compose stop api portal
 compose exec -T backup sh /scripts/backup.sh restore "$dump"
 compose up -d
-expect "the backup is back, without the account that was deleted after it" "+963900000001" people
+expect "the backup is back, without the account that was deleted after it" "user1@diyarak.example" people
 [ "$(migrated)" != "$before" ] || { echo "The migrations did not run after the restore."; exit 1; }
 visit https://diyarak.localhost/search 200 "</html>"
 
@@ -136,11 +134,11 @@ compose up -d
 head -c 5000 "$backup" > "$backup.cut"
 ! bash deploy/restore-server.sh "$backup.cut" || { echo "A file that was cut off was accepted."; exit 1; }
 expect "a new server knows nobody" "" people
-sql "INSERT INTO identity.phone_accounts VALUES ('+963900000004', '$(person 4)', now())"
+sql "INSERT INTO identity.email_accounts VALUES ('user4@diyarak.example', '$(person 4)', now())"
 ! bash deploy/restore-server.sh "$backup" || { echo "A server with accounts was overwritten."; exit 1; }
-expect "a server with accounts is left alone" "+963900000004" people
+expect "a server with accounts is left alone" "user4@diyarak.example" people
 bash deploy/restore-server.sh "$backup" replace
-expect "the accounts are on the new server" "+963900000001" people
+expect "the accounts are on the new server" "user1@diyarak.example" people
 expect "and the photo" photo photo
 visit https://api.diyarak.localhost/health/ready 200 ""
 visit https://diyarak.localhost/search 200 "</html>"

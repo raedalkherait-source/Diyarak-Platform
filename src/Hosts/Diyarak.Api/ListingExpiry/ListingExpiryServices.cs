@@ -37,7 +37,7 @@ internal sealed class ListingExpiryOptions
     }
 
     /// <param name="ownerNoticesEnabled">
-    /// Whether owner notices are sent (ADR-0094). Expiry needs them, so publishers are asked by SMS
+    /// Whether owner notices are sent (ADR-0094). Expiry needs them, so publishers are asked by email
     /// before their listings are paused.
     /// </param>
     public void Validate(bool ownerNoticesEnabled)
@@ -47,7 +47,7 @@ internal sealed class ListingExpiryOptions
 
         if (!ownerNoticesEnabled)
             throw new InvalidOperationException(
-                $"{SectionName} needs {OwnerNoticeOptions.SectionName}:Enabled, so publishers are asked by SMS before their listings are paused.");
+                $"{SectionName} needs {OwnerNoticeOptions.SectionName}:Enabled, so publishers are asked by email before their listings are paused.");
 
         if (AfterDays is < 14 or > 365)
             throw new InvalidOperationException($"{SectionName}:AfterDays must be 14-365.");

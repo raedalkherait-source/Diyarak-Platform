@@ -88,6 +88,31 @@ public sealed class ExpandedGeoCoordinateTests
 
 public sealed class ExpandedEmailAddressTests
 {
+    [Theory]
+    [InlineData("name.surname+tag@mail.example.co", true)]
+    [InlineData("o'neil_1@example.com", true)]
+    [InlineData("name@localhost", false)]
+    [InlineData("name@[127.0.0.1]", false)]
+    [InlineData("\"two words\"@example.com", false)]
+    [InlineData("Name <name@example.com>", false)]
+    [InlineData("a@b@example.com", false)]
+    [InlineData(".name@example.com", false)]
+    [InlineData("na..me@example.com", false)]
+    [InlineData("name@-example.com", false)]
+    [InlineData("name@example..com", false)]
+    [InlineData("name@example.com\nBcc: other@example.com", false)]
+    [InlineData("اسم@example.com", false)]
+    public void Only_addresses_that_every_mail_server_takes_pass(string value, bool taken) =>
+        Assert.Equal(taken, EmailAddress.TryCreate(value, out _));
+
+    [Fact]
+    public void Longer_addresses_than_a_mail_server_takes_do_not_pass()
+    {
+        Assert.True(EmailAddress.TryCreate($"{new string('a', 64)}@example.com", out _));
+        Assert.False(EmailAddress.TryCreate($"{new string('a', 65)}@example.com", out _));
+        Assert.False(EmailAddress.TryCreate($"name@{string.Concat(Enumerable.Repeat("example.", 32))}com", out _));
+    }
+
     [Fact]
     public void Create_valid_email()
     {

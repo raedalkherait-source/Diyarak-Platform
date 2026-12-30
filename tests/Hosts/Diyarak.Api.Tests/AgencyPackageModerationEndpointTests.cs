@@ -19,7 +19,7 @@ public sealed class AgencyPackageModerationEndpointTests
     private static readonly Guid ModeratorId = Guid.Parse("20000000-0000-0000-0000-00000000000a");
     private static readonly Guid OwnerA = Guid.Parse("20000000-0000-0000-0000-00000000000b");
     private static readonly Guid OwnerB = Guid.Parse("20000000-0000-0000-0000-00000000000c");
-    private const string ModeratorPhone = "+963911000333";
+    private const string ModeratorEmail = "u963911000333@example.test";
 
     [Fact]
     public async Task Revoke_through_another_agency_url_returns_404_and_keeps_package_active()
@@ -113,7 +113,7 @@ public sealed class AgencyPackageModerationEndpointTests
                     ["Authentication:Enabled"] = "true",
                     ["Authentication:Issuer"] = Issuer,
                     ["Authentication:Audience"] = Audience,
-                    ["Moderation:ModeratorPhoneNumbers:0"] = ModeratorPhone,
+                    ["Moderation:ModeratorEmails:0"] = ModeratorEmail,
                 }));
             return base.CreateHost(builder);
         }
@@ -124,8 +124,8 @@ public sealed class AgencyPackageModerationEndpointTests
             services.AddSingleton<IAgencyRepository>(_agencies);
             services.RemoveAll<IAgencyPackageRepository>();
             services.AddSingleton<IAgencyPackageRepository>(_packages);
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IAccountEmailLookup>();
+            services.AddSingleton<IAccountEmailLookup>(new Emails());
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
             services.RemoveAll<IOwnerNoticeOutbox>();
@@ -133,10 +133,10 @@ public sealed class AgencyPackageModerationEndpointTests
         }
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Emails : IAccountEmailLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone) : null);
+        public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EmailAddress?>(userId == ModeratorId ? EmailAddress.Create(ModeratorEmail) : null);
     }
 
     private sealed class InMemoryPackages : IAgencyPackageRepository

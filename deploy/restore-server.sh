@@ -16,7 +16,7 @@ names=$(tar -tf "$file" 2> /dev/null) || stop "الملف $file غير مكتم�
 dump=$(grep -E '^db/[^/]+\.dump$' <<< "$names" | tail -n 1) || stop "لا توجد قاعدة بيانات في $file."
 photos=$(grep -oE '^media/media-[^/]+' <<< "$names" | tail -n 1) || stop "لا توجد صور في $file."
 
-people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.phone_accounts" 2> /dev/null) ||
+people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.email_accounts" 2> /dev/null) ||
   stop "المنصة لا تعمل على هذا الخادم بعد. شغّلها أولاً كما في القسم 3 من الدليل، ثم أعد هذا الأمر."
 [ "$people" = 0 ] || [ "${2:-}" = replace ] ||
   stop "في هذا الخادم حسابات: $people، ولم أغيّر شيئاً. إن كان خادماً جديداً ولم يدخله غيرك فأعد الأمر مع كلمة replace في آخره:
@@ -37,13 +37,13 @@ compose up -d portal
 compose exec -T backup sh /scripts/backup.sh once || echo "! لم تنجح النسخة الاحتياطية الجديدة. يعيدها الخادم بنفسه خلال يوم."
 compose exec -T backup touch /backups/.offsite-ours
 
-people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.phone_accounts")
+people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.email_accounts")
 listings=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM market.listings")
 cat <<TEXT
 
 ✓ عادت المنصة من النسخة ${dump#db/}: الحسابات $people، والإعلانات $listings، ومعها الصور.
 بقي عليك:
 1. افحص الموقع: bash deploy/check-live.sh
-2. ادخل برقم مشرف وافتح /admin. ما قررته الإدارة بعد وقت النسخة يجب أن يُعاد.
+2. ادخل ببريد مشرف وافتح /admin. ما قررته الإدارة بعد وقت النسخة يجب أن يُعاد.
 3. احذف ملف النسخة من هذا المجلد بعد التأكد، ففيه بيانات المستخدمين: rm $file
 TEXT

@@ -67,7 +67,6 @@ public sealed class ModeratorReminderTests(PostgreSqlDatabase database)
         await projectReports.AddAsync(new ProjectReport(Guid.NewGuid(), shown.Id, ProjectReportReason.Other, null, Now));
         await ExpectAsync(+1);
         var contractor = Contractor.Create(Guid.NewGuid(), Guid.NewGuid(), "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111222", Now);
-        contractor.ConfirmPhone();
         contractor.SubmitForReview(Now);
         Assert.True(await contractors.TryAddAsync(contractor));
         await ExpectAsync(+1);

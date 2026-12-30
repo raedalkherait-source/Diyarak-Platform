@@ -12,39 +12,39 @@ internal sealed class AdministratorRequirement : IAuthorizationRequirement;
 internal sealed record ModeratorRoleFeature(bool IsAdministrator);
 
 /// <summary>
-/// Configured moderators, by verified phone number. They are also the administrators who add
+/// Configured moderators, by verified email address. They are also the administrators who add
 /// moderators from the panel (ADR-0107).
 /// </summary>
 internal sealed class ModeratorOptions : IConfiguredModerators
 {
     public const string SectionName = "Moderation";
 
-    public IReadOnlySet<string> ModeratorPhoneNumbers { get; init; } = new HashSet<string>();
+    public IReadOnlySet<string> ModeratorEmails { get; init; } = new HashSet<string>();
 
-    public IReadOnlyList<string> PhoneNumbers => [.. ModeratorPhoneNumbers.Order(StringComparer.Ordinal)];
+    public IReadOnlyList<string> Emails => [.. ModeratorEmails.Order(StringComparer.Ordinal)];
 
-    public bool Contains(PhoneNumber phoneNumber) =>
-        phoneNumber is not null && ModeratorPhoneNumbers.Contains(phoneNumber.Value);
+    public bool Contains(EmailAddress email) =>
+        email is not null && ModeratorEmails.Contains(email.Value);
 
     internal static ModeratorOptions Load(IConfiguration configuration)
     {
         string[] configured =
-            configuration.GetSection($"{SectionName}:ModeratorPhoneNumbers").Get<string[]>() ?? [];
+            configuration.GetSection($"{SectionName}:ModeratorEmails").Get<string[]>() ?? [];
 
-        var phones = new HashSet<string>(StringComparer.Ordinal);
+        var emails = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (string phone in configured)
+        foreach (string email in configured)
         {
-            if (!PhoneNumber.TryCreate(phone, out PhoneNumber? parsed))
+            if (!EmailAddress.TryCreate(email, out EmailAddress? parsed))
             {
                 throw new InvalidOperationException(
-                    $"'{SectionName}:ModeratorPhoneNumbers' contains a value that is not an E.164 phone number.");
+                    $"'{SectionName}:ModeratorEmails' contains a value that is not an email address.");
             }
 
-            phones.Add(parsed.Value);
+            emails.Add(parsed.Value);
         }
 
-        return new ModeratorOptions { ModeratorPhoneNumbers = phones };
+        return new ModeratorOptions { ModeratorEmails = emails };
     }
 }
 
@@ -54,7 +54,7 @@ internal sealed class ModeratorOptions : IConfiguredModerators
 /// </summary>
 internal sealed class ModeratorRoleResolver(
     IExternalIdentityResolver identityResolver,
-    IPublisherPhoneLookup phoneLookup,
+    IAccountEmailLookup emailLookup,
     IModeratorRepository moderators,
     ModeratorOptions options)
 {
@@ -70,8 +70,8 @@ internal sealed class ModeratorRoleResolver(
         if (userId is not { } id || id == Guid.Empty)
             return null;
 
-        PhoneNumber? phone = await phoneLookup.FindVerifiedPhoneAsync(id, httpContext.RequestAborted);
-        if (phone is not null && options.Contains(phone))
+        EmailAddress? email = await emailLookup.FindEmailAsync(id, httpContext.RequestAborted);
+        if (email is not null && options.Contains(email))
             return (id, true);
 
         // Read on every request, so removing a moderator ends their access at once.

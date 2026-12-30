@@ -48,20 +48,20 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlExternalIdentityResolver>();
 
         services.AddScoped<
-            IPhoneVerificationChallengeRepository,
-            PostgreSqlPhoneVerificationChallengeRepository>();
+            IEmailVerificationChallengeRepository,
+            PostgreSqlEmailVerificationChallengeRepository>();
 
         services.AddScoped<
-            IPhoneAccountRepository,
-            PostgreSqlPhoneAccountRepository>();
+            IEmailAccountRepository,
+            PostgreSqlEmailAccountRepository>();
 
         services.AddScoped<
-            IPhoneTransferRepository,
-            PostgreSqlPhoneTransferRepository>();
+            IEmailTransferRepository,
+            PostgreSqlEmailTransferRepository>();
 
         services.AddScoped<
             Diyarak.Market.Application.Moderation.IAccountTransferRepository,
-            PostgreSqlPhoneTransferRepository>();
+            PostgreSqlEmailTransferRepository>();
 
         services.AddScoped<
             IIdentityUnitOfWork,
@@ -96,8 +96,11 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlMarketPropertyRepository>();
 
         services.AddScoped<
-            IPublisherPhoneLookup,
-            PostgreSqlPublisherPhoneLookup>();
+            IAccountEmailLookup,
+            PostgreSqlAccountEmailLookup>();
+
+        services.AddScoped<IContactPhoneRepository, PostgreSqlContactPhoneRepository>();
+        services.AddScoped<IContactPhoneLookup>(provider => provider.GetRequiredService<IContactPhoneRepository>());
 
         services.AddScoped<
             IListingPhotoRepository,
@@ -252,8 +255,8 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlModeratorRepository>();
 
         services.AddScoped<
-            Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory,
-            PostgreSqlVerifiedPhoneDirectory>();
+            Diyarak.Market.Application.Moderation.IAccountDirectory,
+            PostgreSqlAccountDirectory>();
 
         services.AddScoped<
             Diyarak.Market.Application.Moderation.IPublicationHistory,

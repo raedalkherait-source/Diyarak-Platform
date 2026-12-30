@@ -21,7 +21,7 @@ public sealed record AccountErasure(
     IReadOnlyList<string> PhotoStorageKeys);
 
 /// <summary>
-/// Removes, in one atomic step, every row that belongs to or identifies a user: the phone
+/// Removes, in one atomic step, every row that belongs to or identifies a user: the email
 /// account, sessions, token mappings, listings with their photos, statistics and notices, properties,
 /// favorites, saved searches, reviews and contractor profile. Payment orders are kept for the
 /// accounts but no longer point at the user. Listing reports never recorded the reporter.

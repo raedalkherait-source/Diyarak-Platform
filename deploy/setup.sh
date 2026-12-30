@@ -42,7 +42,7 @@ for program in openssl docker getent; do
   command -v "$program" > /dev/null || { echo "✗ البرنامج $program غير موجود على الخادم. ثبّته ثم أعد هذا الأمر."; exit 1; }
 done
 create "$env" POSTGRES_PASSWORD
-create "$api" Authentication__Phone__SigningKey
+create "$api" Authentication__Email__SigningKey
 
 for file in "$env" "$api"; do
   mode=$(stat -c %a "$file")
@@ -86,28 +86,32 @@ fi
 address() {
   [ -z "$2" ] || [ "$(value "$api" "$1")" = "https://$2" ] || error "$1 في $api يجب أن يكون https://$2، كما في $env."
 }
-address Authentication__Phone__Issuer "$api_domain"
+address Authentication__Email__Issuer "$api_domain"
 for feature in SavedSearchAlerts OwnerNotices ModeratorReminders; do
   [ "$(value "$api" "${feature}__Enabled")" != true ] || address "${feature}__PortalUrl" "$portal_domain"
 done
-bytes=$(value "$api" Authentication__Phone__SigningKey | openssl base64 -d -A 2> /dev/null | wc -c)
-[ "$bytes" -ge 32 ] || error "Authentication__Phone__SigningKey في $api غير صالح. أنشئه بالأمر: openssl rand -base64 32"
+bytes=$(value "$api" Authentication__Email__SigningKey | openssl base64 -d -A 2> /dev/null | wc -c)
+[ "$bytes" -ge 32 ] || error "Authentication__Email__SigningKey في $api غير صالح. أنشئه بالأمر: openssl rand -base64 32"
 
-endpoint=$(value "$api" Messaging__Sms__Http__Endpoint)
-if [[ ! "$endpoint" =~ ^https:// || "$endpoint" == *sms-provider.example* ]]; then
-  error "Messaging__Sms__Http__Endpoint في $api: ضع عنوان مزوّد الرسائل. دونه لا يصل رمز الدخول إلى أحد."
-fi
-[[ "$endpoint" != *twilio.com* ]] ||
-  warning "لا يوصل Twilio الرسائل إلى سوريا منذ 15 أيلول 2025، فلن يصل رمز الدخول إلى رقم يبدأ بـ+963. اختر مزوّداً آخر: bash deploy/configure.sh"
-[ -n "$(value "$api" Messaging__Sms__Http__ApiKey)" ] || error "Messaging__Sms__Http__ApiKey في $api فارغ. ضع مفتاح مزوّد الرسائل."
+mail=Messaging__Email__
+[[ "$(value "$api" ${mail}Host)" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] ||
+  error "${mail}Host في $api: ضع اسم خادم البريد الصادر (SMTP). دونه لا يصل رمز الدخول إلى أحد."
+case "$(value "$api" ${mail}Port) $(value "$api" ${mail}Security)" in
+  "587 StartTls" | "465 Tls") ;;
+  *) error "${mail}Port و${mail}Security في $api لا يتفقان. اكتب 587 مع StartTls، أو 465 مع Tls." ;;
+esac
+[[ "$(value "$api" ${mail}From)" =~ ^[^@[:space:]\<]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || error "${mail}From في $api: اكتب عنوان الصندوق الذي يرسل منه الموقع."
+username=$(value "$api" ${mail}Username)
+[[ -n "$username" && "$username" != *"<"* ]] || error "${mail}Username في $api: اكتب اسم الدخول إلى صندوق البريد، وهو غالباً عنوانه كاملاً."
+[ -n "$(value "$api" ${mail}Password)" ] || error "${mail}Password في $api فارغة. ضع كلمة مرور صندوق البريد."
 
 moderators=0
 while IFS= read -r key; do
-  phone=$(value "$api" "$key")
+  email=$(value "$api" "$key")
   moderators=$((moderators + 1))
-  [[ "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]] || error "$key في $api: اكتب رقم المشرف كاملاً مع رمز البلد، مثل +963 ثم الرقم، دون فراغات."
-done < <(grep -oE '^Moderation__ModeratorPhoneNumbers__[0-9]+' "$api" | sort -u)
-[ "$moderators" -gt 0 ] || error "لا يوجد رقم مشرف في $api، فلن يستطيع أحد فتح /admin."
+  [[ "$email" =~ ^[^@[:space:]\<]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || error "$key في $api: اكتب بريد المشرف كاملاً."
+done < <(grep -oE '^Moderation__ModeratorEmails__[0-9]+' "$api" | sort -u)
+[ "$moderators" -gt 0 ] || error "لا يوجد بريد مشرف في $api، فلن يستطيع أحد فتح /admin."
 
 # The values as the API reads them (ReviewBeforePublicationSetting), which does not start with another one.
 review=$(value "$api" Moderation__ReviewBeforePublication)
@@ -127,7 +131,7 @@ done < <(grep -E '^Payments__Products__[A-Za-z0-9]+__Amount=' "$api")
 
 # What is still as in the example. People would be told to pay to an account that does not exist.
 while IFS= read -r key; do
-  case "$key" in Moderation__ModeratorPhoneNumbers__*) continue ;; esac
+  case "$key" in Moderation__ModeratorEmails__* | Messaging__Email__*) continue ;; esac
   error "$key في $api ما زال فيه نص المثال. اكتب القيمة الحقيقية، أو ضع # أول السطر إن كنت لا تحتاجه."
 done < <(grep -E '^[A-Za-z0-9_]+=.*(XXX|<[A-Za-z-]+>|=SK\.\.\.$|\.\.\.$)' "$api" | cut -d= -f1 | sort -u)
 

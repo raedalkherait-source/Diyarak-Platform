@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { normalizeEmail } from "@/lib/email";
 import { managementFetch } from "@/lib/managementApi";
-import { normalizePhone } from "@/lib/phone";
 
 const page = "/admin/moderators";
 
@@ -12,14 +12,14 @@ function resultOf(response: { ok: true } | { ok: false; code: string | null }, s
   return response.code?.startsWith("moderation.moderator.") ? response.code : "failed";
 }
 
-/** Makes the account of a phone number a moderator (ADR-0107). Accepts local numbers such as 09xxxxxxxx. */
+/** Makes the account of an email address a moderator (ADR-0107). */
 export async function addModerator(form: FormData): Promise<void> {
-  const phoneNumber = normalizePhone(String(form.get("phone") ?? ""));
-  if (!phoneNumber) redirect(`${page}?result=moderation.moderator.invalid_request`);
+  const email = normalizeEmail(String(form.get("email") ?? ""));
+  if (!email) redirect(`${page}?result=moderation.moderator.invalid_request`);
 
   const response = await managementFetch<null>("/api/moderation/moderators/", {
     method: "POST",
-    json: { phoneNumber },
+    json: { email },
     allowForbidden: true,
   });
 

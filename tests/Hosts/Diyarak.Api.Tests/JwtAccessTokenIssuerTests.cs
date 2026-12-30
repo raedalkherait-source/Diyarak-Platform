@@ -1,4 +1,4 @@
-using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.Authentication.Email;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
@@ -20,17 +20,17 @@ public sealed class JwtAccessTokenIssuerTests
         System.Security.Cryptography.RandomNumberGenerator.Fill(KeyBytes);
     }
 
-    private static PhoneAuthenticationOptions LoadOptions(int lifetimeMinutes = 60) =>
-        PhoneAuthenticationOptions.Load(
+    private static EmailAuthenticationOptions LoadOptions(int lifetimeMinutes = 60) =>
+        EmailAuthenticationOptions.Load(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Authentication:Phone:Enabled"] = "true",
-                    ["Authentication:Phone:Issuer"] = "https://auth.diyarak.app",
-                    ["Authentication:Phone:Audience"] = "https://api.diyarak.app",
-                    ["Authentication:Phone:SigningKey"] = Convert.ToBase64String(KeyBytes),
-                    ["Authentication:Phone:AccessTokenLifetimeMinutes"] = lifetimeMinutes.ToString(),
-                    ["Authentication:Phone:OtpSender"] = "DevelopmentLog",
+                    ["Authentication:Email:Enabled"] = "true",
+                    ["Authentication:Email:Issuer"] = "https://auth.diyarak.app",
+                    ["Authentication:Email:Audience"] = "https://api.diyarak.app",
+                    ["Authentication:Email:SigningKey"] = Convert.ToBase64String(KeyBytes),
+                    ["Authentication:Email:AccessTokenLifetimeMinutes"] = lifetimeMinutes.ToString(),
+                    ["Authentication:Email:OtpSender"] = "DevelopmentLog",
                 })
                 .Build(),
             new FakeHostEnvironment());

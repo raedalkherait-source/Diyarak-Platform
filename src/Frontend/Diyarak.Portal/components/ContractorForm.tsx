@@ -18,8 +18,6 @@ export interface OwnerContractor {
   specialty: string;
   phone: string;
   isPublished: boolean;
-  /** Confirmed by a code, or the number of the account (ADR-0195). Only then can the profile be published. */
-  isPhoneConfirmed: boolean;
   /** Why moderators took it down, or null (ADR-0194). */
   suspensionReason: string | null;
   /** A draft that waits for moderators before its first publication (ADR-0202). */
@@ -95,7 +93,7 @@ function ProfileFields({ existing, values, onSaved }: { existing: OwnerContracto
         رقم الجوال *
         <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={value("phone")} dir="ltr" aria-describedby="contractor-phone-help" />
       </label>
-      <p id="contractor-phone-help" className="notice">رقم حسابك يظهر دون تأكيد. أي رقم آخر نرسل إليه رمزاً لتأكيده قبل نشر الملف.</p>
+      <p id="contractor-phone-help" className="notice">يظهر هذا الرقم للجميع في دليل المقاولين. اكتب رقماً لك وراجعه جيداً، فنحن لا نتحقق منه.</p>
 
       <button type="submit" className="button" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : existing ? "حفظ التعديلات" : "إنشاء الملف"}

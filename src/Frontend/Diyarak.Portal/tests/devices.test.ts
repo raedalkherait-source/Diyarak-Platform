@@ -82,15 +82,15 @@ describe("signOutDevice", () => {
 
 describe("verifyCode", () => {
   it("asks for the browser's User-Agent to be forwarded so the API can name the device", async () => {
-    publicPost.mockResolvedValue({ ok: false, status: 400, code: "identity.phone.verification_failed" });
+    publicPost.mockResolvedValue({ ok: false, status: 400, code: "identity.email.verification_failed" });
     const form = new FormData();
     form.set("code", "123 456");
 
-    await verifyCode({ step: "code", phone: "+963912345678" }, form);
+    await verifyCode({ step: "code", email: "name@example.test" }, form);
 
     expect(publicPost).toHaveBeenCalledWith(
-      "/api/auth/phone/verify",
-      { phoneNumber: "+963912345678", code: "123456" },
+      "/api/auth/email/verify",
+      { email: "name@example.test", code: "123456" },
       { forwardUserAgent: true },
     );
   });

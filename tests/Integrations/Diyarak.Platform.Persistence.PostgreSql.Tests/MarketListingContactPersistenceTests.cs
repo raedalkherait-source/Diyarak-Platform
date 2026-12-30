@@ -1,7 +1,6 @@
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Domain.Primitives;
 using Diyarak.Platform.Listing;
-using Diyarak.Platform.Persistence.PostgreSql.Identity;
 using Diyarak.Platform.Persistence.PostgreSql.Market;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -49,17 +48,17 @@ public sealed class MarketListingContactPersistenceTests
     }
 
     [Fact]
-    public async Task Phone_lookup_returns_verified_phone_for_user()
+    public async Task The_contact_number_of_a_user_is_found()
     {
         await using var context = new PlatformDbContext(
             new DbContextOptionsBuilder<PlatformDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         Guid userId = Guid.NewGuid();
-        context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = "+963912345678", UserId = userId, CreatedAt = DateTimeOffset.UtcNow });
+        context.MarketContactPhones.Add(new MarketContactPhoneRecord { PhoneNumber = "+963912345678", UserId = userId });
         await context.SaveChangesAsync();
 
-        var lookup = new PostgreSqlPublisherPhoneLookup(context);
+        var lookup = new PostgreSqlContactPhoneRepository(context);
 
-        Assert.Equal(PhoneNumber.Create("+963912345678"), await lookup.FindVerifiedPhoneAsync(userId));
-        Assert.Null(await lookup.FindVerifiedPhoneAsync(Guid.NewGuid()));
+        Assert.Equal(PhoneNumber.Create("+963912345678"), await lookup.FindContactPhoneAsync(userId));
+        Assert.Null(await lookup.FindContactPhoneAsync(Guid.NewGuid()));
     }
 }

@@ -26,6 +26,7 @@ const validFields: Record<string, string | string[]> = {
   priceCurrency: "USD",
   allowCalls: "on",
   allowWhatsApp: "on",
+  contactPhone: "٠٩١٢ ٣٤٥ ٦٧٨",
 };
 
 describe("parseListingForm", () => {
@@ -36,6 +37,15 @@ describe("parseListingForm", () => {
       expect(result.draft.listing.headline).toBe("شقة للبيع في دمشق");
       expect(result.draft.listing.price).toEqual({ isOnRequest: false, amount: 50000, currency: "USD", rentPeriod: null, isNegotiable: false });
       expect(result.draft.listing.contact).toEqual({ allowCalls: true, allowWhatsApp: true });
+      expect(result.contactPhone).toBe("+963912345678");
+    }
+  });
+
+  it("asks for a number only when visitors are to have one (ADR-0290)", () => {
+    for (const contactPhone of ["", "011 222 3333"]) {
+      const result = parseListingForm(buildForm({ ...validFields, contactPhone }));
+      expect(result.ok ? null : Object.keys(result.errors)).toEqual(["contactPhone"]);
+      expect(parseListingForm(buildForm({ ...validFields, contactPhone, allowCalls: "", allowWhatsApp: "" }))).toMatchObject({ ok: true, contactPhone: null });
     }
   });
 

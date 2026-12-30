@@ -31,7 +31,7 @@ public sealed class ModeratorReminderTests
         Assert.NotNull(await RunAsync());
         Assert.Null(await RunAsync());
         // Added from the panel with the number of an administrator, and one whose account is gone.
-        Assert.Equal(["+963911000111", "+963933000333"], _fakes.Sent);
+        Assert.Equal(["u963911000111@example.test", "u963933000333@example.test"], _fakes.Sent);
 
         // 21:30 UTC is after midnight in Damascus.
         _time.SetUtcNow(new DateTimeOffset(2026, 12, 27, 21, 30, 0, TimeSpan.Zero));
@@ -43,7 +43,7 @@ public sealed class ModeratorReminderTests
     public async Task One_failure_does_not_keep_the_message_from_the_others()
     {
         _fakes.Waiting = 1;
-        _fakes.Unreachable = "+963911000111";
+        _fakes.Unreachable = "u963911000111@example.test";
 
         Assert.Equal(new ModeratorReminderRun(1, 1, 1), await RunAsync());
         Assert.Null(await RunAsync());
@@ -67,8 +67,8 @@ public sealed class ModeratorReminderTests
         public string? Unreachable { get; set; }
         public List<string> Sent { get; } = [];
 
-        public IReadOnlyList<string> PhoneNumbers => ["+963911000111"];
-        public bool Contains(PhoneNumber phoneNumber) => throw new NotSupportedException();
+        public IReadOnlyList<string> Emails => ["u963911000111@example.test"];
+        public bool Contains(EmailAddress email) => throw new NotSupportedException();
 
         public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(Waiting);
         public Task<bool> WasRemindedAsync(DateOnly day, CancellationToken cancellationToken = default) => Task.FromResult(Day == day);
@@ -79,18 +79,18 @@ public sealed class ModeratorReminderTests
             return Task.FromResult(!TakenByAnother);
         }
 
-        public Task<bool> SendAsync(PhoneNumber phoneNumber, int waiting, CancellationToken cancellationToken = default)
+        public Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default)
         {
-            if (phoneNumber.Value == Unreachable)
+            if (email.Value == Unreachable)
                 return Task.FromResult(false);
-            Sent.Add(phoneNumber.Value);
+            Sent.Add(email.Value);
             return Task.FromResult(true);
         }
 
         public Task<IReadOnlyList<ModeratorItem>> ListAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ModeratorItem>>([Item("+963933000333"), Item("+963911000111"), Item(null)]);
+            Task.FromResult<IReadOnlyList<ModeratorItem>>([Item("u963933000333@example.test"), Item("u963911000111@example.test"), Item(null)]);
 
-        private static ModeratorItem Item(string? phone) => new(new Moderator(Guid.NewGuid(), DateTimeOffset.UnixEpoch, Guid.NewGuid()), phone);
+        private static ModeratorItem Item(string? email) => new(new Moderator(Guid.NewGuid(), DateTimeOffset.UnixEpoch, Guid.NewGuid()), email);
 
         public Task<bool> IsModeratorAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<bool> TryAddAsync(Moderator moderator, CancellationToken cancellationToken = default) => throw new NotSupportedException();

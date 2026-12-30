@@ -12,6 +12,7 @@ import {
 import { maximumDunums, maximumSquareMeters } from "./area";
 import { availableFromText, isAvailabilityDate } from "./availability";
 import { parseCoordinates } from "./geo";
+import { normalizePhone } from "./phone";
 import { hasFeature, hasField } from "./propertyKinds";
 import type { ManagementListing } from "./managementApi";
 import { typedNumber } from "./typedNumber";
@@ -32,14 +33,15 @@ export interface ListingDraft {
 }
 
 export type ParseResult =
-  | { ok: true; draft: ListingDraft; values: FormValues }
+  /** contactPhone: the number that the account is to show, or null when the listing offers no contact. */
+  | { ok: true; draft: ListingDraft; contactPhone: string | null; values: FormValues }
   | { ok: false; errors: Record<string, string>; values: FormValues };
 
 const singleFields = [
   "category", "commercialSubtype", "governorate", "city", "district", "livingArea", "livingAreaUnit", "totalRooms",
   "bedroomCount", "bathroomCount", "floorNumber", "buildingFloorCount", "constructionYear", "parkingSpaceCount", "legalTitleType",
   "finishingLevel", "transactionIntent", "publishingRole", "headline", "description", "availableFromDate", "priceMode", "priceAmount",
-  "priceCurrency", "rentPeriod", "priceNegotiable", "allowCalls", "allowWhatsApp", "latitude", "longitude",
+  "priceCurrency", "rentPeriod", "priceNegotiable", "allowCalls", "allowWhatsApp", "contactPhone", "latitude", "longitude",
 ] as const;
 
 /** The longest description, counted as in the listing domain. */
@@ -192,12 +194,15 @@ export function parseListingForm(form: FormData): ParseResult {
 
   const allowCalls = v("allowCalls") === "on";
   const allowWhatsApp = v("allowWhatsApp") === "on";
+  const contactPhone = allowCalls || allowWhatsApp ? normalizePhone(v("contactPhone")) : null;
+  if ((allowCalls || allowWhatsApp) && !contactPhone) errors.contactPhone = "أدخل رقم جوال صحيح، مثال: 0912345678، أو ألغِ خياري الاتصال وواتساب.";
 
   if (Object.keys(errors).length > 0) return { ok: false, errors, values };
 
   return {
     ok: true,
     values,
+    contactPhone,
     draft: {
       property,
       listing: {

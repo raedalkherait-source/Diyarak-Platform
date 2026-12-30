@@ -2,7 +2,7 @@ import { errorMessage } from "@/lib/errors";
 
 export interface AddedModerator {
   userId: string;
-  phoneNumber: string | null;
+  email: string | null;
   addedAt: string;
 }
 

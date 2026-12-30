@@ -16,7 +16,7 @@ test("a moderator learns that a page failed for somebody", async ({ page, browse
   await expect(theirs.getByRole("heading", { name: "حدث خطأ غير متوقع" })).toBeVisible();
   await visitor.close();
 
-  await signIn(page, process.env.THIRD_MODERATOR_PHONE, "/admin");
+  await signIn(page, process.env.THIRD_MODERATOR_EMAIL, "/admin");
   await page.getByText("صفحات تعطلت عند زوار").click();
   await expect(page.locator("details.system-problems li")).toHaveText(/^\/my\/new — Chrome 80 — (مرة واحدة|مرتين)$/);
 });

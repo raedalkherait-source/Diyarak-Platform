@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AvailableFromField } from "@/components/AvailableFromField";
 import { DescriptionField } from "@/components/DescriptionField";
 import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
@@ -106,6 +107,7 @@ function ListingForm({ listing, edits }: { listing: ManagementListing; edits: Ed
       <label className="checkbox">
         <input type="checkbox" name="allowWhatsApp" defaultChecked={value("allowWhatsApp") === "on"} /> السماح بالمراسلة عبر واتساب
       </label>
+      <p className="notice">يظهر للزوار رقم التواصل الذي كتبته في <Link className="text-link" href="/my/settings#contact-phone">الإعدادات</Link>.</p>
 
       <button className="button" type="submit" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : "حفظ التعديلات"}

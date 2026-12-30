@@ -14,7 +14,8 @@ namespace Diyarak.Market.Application.Accounts;
 /// </summary>
 /// <param name="GeneratedAt">When the export was taken.</param>
 /// <param name="UserId">The platform's identifier for the user.</param>
-/// <param name="PhoneAccounts">The phone numbers the user signs in with.</param>
+/// <param name="EmailAccounts">The email addresses the user signs in with.</param>
+/// <param name="ContactPhone">The number shown to visitors who want to contact the user, if any.</param>
 /// <param name="Sessions">Sign-in sessions, without their token hashes.</param>
 /// <param name="Properties">Properties the user owns.</param>
 /// <param name="Listings">Listings the user published or drafted, with photos and statistics.</param>
@@ -28,7 +29,8 @@ namespace Diyarak.Market.Application.Accounts;
 public sealed record AccountDataExport(
     DateTimeOffset GeneratedAt,
     Guid UserId,
-    IReadOnlyList<ExportedPhoneAccount> PhoneAccounts,
+    IReadOnlyList<ExportedEmailAccount> EmailAccounts,
+    string? ContactPhone,
     IReadOnlyList<ExportedSession> Sessions,
     IReadOnlyList<ExportedProperty> Properties,
     IReadOnlyList<ExportedListing> Listings,
@@ -40,10 +42,10 @@ public sealed record AccountDataExport(
     ExportedAgency? Agency,
     IReadOnlyList<ExportedPaymentOrder> PaymentOrders);
 
-/// <param name="PhoneNumber">The verified number.</param>
-/// <param name="CreatedAt">When the number was first verified.</param>
-public sealed record ExportedPhoneAccount(
-    string PhoneNumber,
+/// <param name="Email">The verified address.</param>
+/// <param name="CreatedAt">When the address was first verified.</param>
+public sealed record ExportedEmailAccount(
+    string Email,
     DateTimeOffset CreatedAt);
 
 /// <param name="CreatedAt">When the user signed in.</param>
@@ -212,7 +214,7 @@ public sealed record ExportedFavorite(
 /// <param name="Name">The name the user gave the search.</param>
 /// <param name="Query">The search filters.</param>
 /// <param name="CreatedAt">When the search was saved.</param>
-/// <param name="AlertsEnabled">Whether SMS alerts are on.</param>
+/// <param name="AlertsEnabled">Whether email alerts are on.</param>
 /// <param name="LastAlertedAt">When the last alert was sent.</param>
 public sealed record ExportedSavedSearch(
     string Name,

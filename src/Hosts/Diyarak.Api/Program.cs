@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Diyarak.Api;
-using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.Authentication.Email;
 using Diyarak.Api.ListingExpiry;
 using Diyarak.Api.Market;
 using Diyarak.Api.Messaging;
@@ -25,10 +25,10 @@ const string CorsPolicy = "frontend";
 
 var builder = WebApplication.CreateBuilder(args);
 
-// deploy/test-sms.sh: sends one message, says what the provider answered, and ends (ADR-0266).
-if (args is [SmsTrial.Command, ..])
+// deploy/test-email.sh: sends one message, says what the provider answered, and ends (ADR-0266).
+if (args is [EmailTrial.Command, ..])
 {
-    Environment.ExitCode = await SmsTrial.RunAsync(args.ElementAtOrDefault(1), builder.Configuration, Console.Out);
+    Environment.ExitCode = await EmailTrial.RunAsync(args.ElementAtOrDefault(1), builder.Configuration, Console.Out);
     return;
 }
 
@@ -112,8 +112,8 @@ builder.Services.AddApiVersioningDefaults();
 builder.Services.AddDiyarakAuthentication(
     builder.Configuration);
 
-PhoneAuthenticationOptions phoneAuthentication =
-    builder.Services.AddPhoneAuthentication(
+EmailAuthenticationOptions emailAuthentication =
+    builder.Services.AddEmailAuthentication(
         builder.Configuration,
         builder.Environment);
 
@@ -157,10 +157,10 @@ builder.Services.AddPostgreSqlPersistence(
 
 builder.Services.AddUseCasesFromAssemblies(
     typeof(CreatePropertyUseCase).Assembly,
-    typeof(Diyarak.Platform.Identity.Application.RequestPhoneVerificationUseCase).Assembly);
+    typeof(Diyarak.Platform.Identity.Application.RequestEmailVerificationUseCase).Assembly);
 builder.Services.AddModeration(builder.Configuration);
 builder.Services.AddPayments();
-// After phone authentication, which registers the SMS gateway the alerts reuse.
+// After email authentication, which registers the email gateway the alerts reuse.
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);
 builder.Services.AddModeratorReminders(builder.Configuration, builder.Environment);
@@ -174,7 +174,7 @@ string mediaRoot = builder.Configuration["Media:FileSystem:RootPath"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media");
 builder.Services.AddSingleton<IListingPhotoStorage>(_ => new FileSystemListingPhotoStorage(mediaRoot));
 // The hourly limit for new numbers, seen over a whole day (ADR-0123).
-builder.Services.AddSingleton(new SystemStatusLimits(phoneAuthentication.UnusedNewNumberCodesPerHour));
+builder.Services.AddSingleton(new SystemStatusLimits(emailAuthentication.UnusedNewAddressCodesPerHour));
 builder.Services.AddSingleton<IStorageSpaceReader>(_ => new FileSystemStorageSpaceReader(mediaRoot));
 
 var app = builder.Build();
@@ -352,17 +352,18 @@ app.MapPublicListingViewEndpoints();
 app.MapPublicAgencyEndpoints();
 app.MapPublicReportEndpoints();
 
-if (phoneAuthentication.Enabled)
+if (emailAuthentication.Enabled)
 {
-    app.MapPhoneAuthenticationEndpoints();
+    app.MapEmailAuthenticationEndpoints();
 }
 
-if (phoneAuthentication.Enabled ||
+if (emailAuthentication.Enabled ||
     builder.Configuration.GetValue<bool>(
         $"{OidcAuthenticationOptions.SectionName}:Enabled"))
 {
     app.MapMarketPropertyEndpoints();
     app.MapMarketListingEndpoints();
+    app.MapContactPhoneEndpoints();
     app.MapMarketListingPhotoManagementEndpoints();
     app.MapMarketFavoriteEndpoints();
     app.MapMarketAccountEndpoints();

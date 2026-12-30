@@ -105,7 +105,7 @@ public enum OwnerNoticeOutcome
     /// <summary>Handed to the notifier; marked before sending, so a crash never sends it twice.</summary>
     Sent = 1,
 
-    /// <summary>The owner has no verified phone.</summary>
+    /// <summary>The owner has no verified email.</summary>
     Unreachable = 2,
 
     /// <summary>The subject changed since the decision, so the message would be wrong.</summary>
@@ -140,7 +140,7 @@ public static class OwnerNoticeRules
 
     /// <summary>
     /// Whether several of these for one owner become one message with their number: an agency's
-    /// listings come due together, and each message costs an SMS (ADR-0163).
+    /// listings come due together, and each message costs an email (ADR-0163).
     /// </summary>
     public static bool SharesMessage(OwnerNoticeKind kind) =>
         kind is OwnerNoticeKind.ListingConfirmationRequested or OwnerNoticeKind.ListingExpired;
@@ -295,13 +295,13 @@ public interface IOwnerNoticeOutbox
 }
 
 /// <summary>
-/// Delivers one notice to an owner; implemented by the host (SMS, or a log in development). The page the
+/// Delivers one notice to an owner; implemented by the host (email, or a log in development). The page the
 /// message links to is about <c>pageId</c>: the notice's subject, or the listing a payment was for. When
 /// <c>count</c> is more than one, the message is about so many listings, and links to all of them.
 /// </summary>
 public interface IOwnerNoticeNotifier
 {
-    /// <returns><c>false</c> when the owner cannot be reached (no verified phone).</returns>
+    /// <returns><c>false</c> when the owner cannot be reached (no verified email).</returns>
     public Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default);
 }
 

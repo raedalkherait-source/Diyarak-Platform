@@ -30,10 +30,15 @@ internal sealed class PostgreSqlAccountDataExportStore
         DateTimeOffset generatedAt,
         CancellationToken cancellationToken = default)
     {
-        List<PhoneAccountRecord> phoneAccounts = await _context.PhoneAccounts.AsNoTracking()
+        List<EmailAccountRecord> emailAccounts = await _context.EmailAccounts.AsNoTracking()
             .Where(account => account.UserId == userId)
             .OrderBy(account => account.CreatedAt)
             .ToListAsync(cancellationToken);
+
+        string? contactPhone = await _context.MarketContactPhones.AsNoTracking()
+            .Where(phone => phone.UserId == userId)
+            .Select(phone => phone.PhoneNumber)
+            .SingleOrDefaultAsync(cancellationToken);
 
         List<UserSessionRecord> sessions = await _context.UserSessions.AsNoTracking()
             .Where(session => session.UserId == userId)
@@ -88,7 +93,8 @@ internal sealed class PostgreSqlAccountDataExportStore
         return new AccountDataExport(
             generatedAt,
             userId,
-            [.. phoneAccounts.Select(account => new ExportedPhoneAccount(account.PhoneNumber, account.CreatedAt))],
+            [.. emailAccounts.Select(account => new ExportedEmailAccount(account.Email, account.CreatedAt))],
+            contactPhone,
             [.. sessions.Select(session => new ExportedSession(
                 session.CreatedAt,
                 session.LastRotatedAt,

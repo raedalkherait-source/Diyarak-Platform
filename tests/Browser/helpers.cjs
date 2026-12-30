@@ -30,28 +30,37 @@ const test = base.extend({
 
 const newPhone = () => `+96395${randomInt(1_000_000, 9_999_999)}`;
 
+/** The address that somebody with this number signs in with, so that the last digits of the number are in both. */
+const emailOf = (phone) => (phone.includes("@") ? phone : `user${phone.slice(1)}@example.test`);
+
+/** The number of whoever signed in to a browser last. */
+const numbers = new WeakMap();
+
 /** Until React has taken over the form; before that a press would post it as a plain form. */
 const ready = (form) => expect.poll(() => form.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
 
-const codesFor = (phone) =>
-  [...readFileSync(process.env.API_LOG, "utf8").matchAll(new RegExp(`verification code for ${phone.replace("+", "\\+")} is (\\d{6})`, "g"))].map((match) => match[1]);
+const codesFor = (email) =>
+  [...readFileSync(process.env.API_LOG, "utf8").matchAll(new RegExp(`verification code for ${email.replaceAll(".", "\\.")} is (\\d{6})`, "g"))].map((match) => match[1]);
 
-/** The newest code for a number, once it has got more than `earlier` ones. */
-async function codeFor(phone, earlier = 0) {
-  await expect.poll(() => codesFor(phone).length).toBeGreaterThan(earlier);
-  return codesFor(phone).pop();
+/** The newest code for an address, once it has got more than `earlier` ones. */
+async function codeFor(email, earlier = 0) {
+  await expect.poll(() => codesFor(email).length).toBeGreaterThan(earlier);
+  return codesFor(email).pop();
 }
 
 /** Fills in the sign-in page that is open. */
 async function enter(page, phone = newPhone()) {
+  const email = emailOf(phone);
+  numbers.set(page.context(), phone);
   await ready(page.locator("main form"));
-  await page.fill("[name=phone]", phone);
-  const earlier = codesFor(phone).length;
+  await page.fill("[name=email]", email);
+  const earlier = codesFor(email).length;
   await page.getByRole("button", { name: "إرسال الرمز" }).click();
-  await page.fill("[name=code]", await codeFor(phone, earlier));
+  await page.fill("[name=code]", await codeFor(email, earlier));
   await page.getByRole("button", { name: "دخول", exact: true }).click();
 }
 
+/** Signs in, and returns the number that this person writes in their listings. */
 async function signIn(page, phone = newPhone(), next = "/my") {
   await page.goto(`/login?next=${next}`);
   await enter(page, phone);
@@ -73,6 +82,7 @@ async function fillListing(page, headline, price = "45000") {
   await page.fill("[name=city]", "حلب");
   await page.selectOption("[name=category]", "Apartment");
   await page.fill("[name=priceAmount]", price);
+  await page.fill("[name=contactPhone]", numbers.get(page.context()));
 }
 
 const save = (page) => page.getByRole("button", { name: "حفظ كمسودة والمتابعة لإضافة الصور" }).click();
@@ -107,4 +117,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible };
+module.exports = { test, mismatch, expect, newPhone, emailOf, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible };

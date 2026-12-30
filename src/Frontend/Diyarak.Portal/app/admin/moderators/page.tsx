@@ -43,12 +43,12 @@ export default async function ModeratorsPage({ searchParams }: Props) {
         <h2>إضافة مشرف</h2>
         <ActionForm action={addModerator} className="panel toolbar">
           <label className="field">
-            رقم الهاتف{" "}
-            <input name="phone" type="tel" inputMode="tel" dir="ltr" required maxLength={20} placeholder="09xxxxxxxx" autoComplete="off" />
+            البريد الإلكتروني{" "}
+            <input name="email" type="email" inputMode="email" dir="ltr" required maxLength={254} placeholder="name@example.com" autoComplete="off" autoCapitalize="off" />
           </label>
           <button className="button" type="submit">إضافة</button>
         </ActionForm>
-        <p className="notice">يجب أن يكون صاحب الرقم قد سجّل الدخول إلى ديارك مرة واحدة على الأقل. تنتهي صلاحيته إذا حذف حسابه.</p>
+        <p className="notice">يجب أن يكون صاحب البريد قد سجّل الدخول إلى ديارك مرة واحدة على الأقل. تنتهي صلاحيته إذا حذف حسابه.</p>
       </section>
 
       {!list.ok ? <div className="form-error" role="alert">تعذّر تحميل المشرفين. حاول مرة أخرى بعد قليل.</div> : null}
@@ -63,7 +63,7 @@ export default async function ModeratorsPage({ searchParams }: Props) {
                 {list.value.added.map((moderator) => (
                   <li key={moderator.userId} className="panel moderation-item">
                     <div>
-                      <h3 dir="ltr" translate="no">{moderator.phoneNumber ?? "—"}</h3>
+                      <h3 className="address" dir="ltr" translate="no">{moderator.email ?? "—"}</h3>
                       <p className="notice">
                         أُضيف <time dateTime={moderator.addedAt}>{dateFormat.format(new Date(moderator.addedAt))}</time>
                       </p>
@@ -85,9 +85,9 @@ export default async function ModeratorsPage({ searchParams }: Props) {
             <p className="notice">أرقامهم في إعدادات الخادم، ولا تتغير إلا هناك.</p>
             {list.value.configured.length > 0 ? (
               <ul className="my-list" role="list">
-                {list.value.configured.map((phone) => (
-                  <li key={phone} className="panel">
-                    <strong dir="ltr" translate="no">{phone}</strong>
+                {list.value.configured.map((email) => (
+                  <li key={email} className="panel">
+                    <strong className="address" dir="ltr" translate="no">{email}</strong>
                   </li>
                 ))}
               </ul>

@@ -51,12 +51,13 @@ beforeEach(() => {
 });
 
 describe("the account page", () => {
-  it("makes its eleven API calls at once", async () => {
+  it("makes its twelve API calls at once", async () => {
     replies.set("/api/moderation/waiting", { ok: false, status: 403, code: null });
 
     await render();
 
     expect(calls.sort()).toEqual([
+      "/api/market/contact-phone",
       "/api/market/decisions/news",
       "/api/market/favorites/news",
       "/api/market/listings/review-before-publication",
@@ -69,8 +70,18 @@ describe("the account page", () => {
       "/api/market/saved-searches",
       "/api/moderation/waiting",
     ]);
-    expect(mostInFlight).toBe(11);
+    expect(mostInFlight).toBe(12);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/waiting", { allowForbidden: true });
+  });
+
+  it("says when visitors have no number to call (ADR-0290)", async () => {
+    const page = { items: [draft(1)], hasMore: false, total: 1, statusCounts: { Draft: 1 }, foundCounts: { Draft: 1 } };
+    replies.set("/api/market/listings?pageSize=20", { ok: true, value: page });
+    replies.set("/api/market/contact-phone", { ok: true, value: { phoneNumber: null } });
+    expect(await render()).toContain('href="/my/settings#contact-phone"');
+
+    replies.set("/api/market/contact-phone", { ok: true, value: { phoneNumber: "+963912345678" } });
+    expect(await render()).not.toContain("#contact-phone");
   });
 
   it("counts all listings and leads to every page", async () => {

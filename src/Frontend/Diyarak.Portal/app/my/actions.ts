@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionAnswer } from "@/components/ActionForm";
+import { emailInvalid, normalizeEmail } from "@/lib/email";
 import { errorMessage } from "@/lib/errors";
 import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost, type ManagementListing } from "@/lib/managementApi";
 import { refreshPublicPages } from "@/lib/publicCache";
 import { clearSession, getRefreshToken } from "@/lib/session";
-import { codeLifetimeMs, cookieOptions, newPhoneCookie } from "@/lib/sessionCookies";
+import { codeLifetimeMs, cookieOptions, newEmailCookie } from "@/lib/sessionCookies";
 import { isListingId } from "@/lib/contact";
 import { isSessionId } from "@/lib/devices";
 import type { ImportProblem } from "@/lib/importFile";
@@ -34,6 +35,12 @@ export async function createListing(_state: CreateListingState, form: FormData):
   if (!isListingId(propertyId) || !isListingId(listingId)) return { formError: "حدّث الصفحة وحاول مجدداً.", values: parsed.values };
   const failed = ({ code, status }: { code: string | null; status: number }) => ({ formError: errorMessage(code, status), values: parsed.values });
 
+  // Before the listing, which offers no contact without a number (ADR-0290).
+  if (parsed.contactPhone) {
+    const saved = await managementFetch("/api/market/contact-phone", { method: "PUT", json: { phoneNumber: parsed.contactPhone } });
+    if (!saved.ok) return failed(saved);
+  }
+
   const createdProperty = await managementFetch("/api/market/properties", { method: "POST", json: { ...property, propertyId } });
   if (!createdProperty.ok) {
     if (createdProperty.code !== "market.property.identifier_taken") return failed(createdProperty);
@@ -56,22 +63,15 @@ export async function createListing(_state: CreateListingState, form: FormData):
   const { version } = draft.value;
   const patch = { version, context: listing.context, headline: listing.headline, description: listing.description, availableFromDate: listing.availableFromDate, price: listing.price };
 
-  let notice = "created";
-  let updated = await managementFetch(`/api/market/listings/${listingId}`, {
+  const updated = await managementFetch(`/api/market/listings/${listingId}`, {
     method: "PATCH",
     json: listing.contact ? { ...patch, contact: listing.contact } : patch,
   });
 
-  // Keep the draft even when contact cannot be enabled; tell the publisher why.
-  if (!updated.ok && updated.code === "market.listing.contact_phone_not_verified") {
-    notice = "contact-unverified";
-    updated = await managementFetch(`/api/market/listings/${listingId}`, { method: "PATCH", json: patch });
-  }
-
   if (!updated.ok) return failed(updated);
 
   revalidatePath("/my");
-  redirect(`/my/listings/${listingId}?notice=${notice}`);
+  redirect(`/my/listings/${listingId}?notice=created`);
 }
 
 /** The headline of a new listing whose answer nobody saw, if it was saved whole (ADR-0179). */
@@ -96,48 +96,65 @@ export async function logoutEverywhere(): Promise<ActionAnswer> {
   redirect("/login?signedOut=all");
 }
 
-export interface ChangePhoneState {
-  step: "phone" | "code" | "done";
-  phone: string;
+export interface ChangeEmailState {
+  step: "email" | "code" | "done";
+  email: string;
   error?: string;
 }
 
-/** Sends a code to the account's new number, and moves the account there once it is entered (ADR-0269). */
-export async function changePhone(state: ChangePhoneState, form: FormData): Promise<ChangePhoneState> {
+/** Sends a code to the account's new address, and moves the account there once it is entered (ADR-0269). */
+export async function changeEmail(state: ChangeEmailState, form: FormData): Promise<ChangeEmailState> {
   const jar = await cookies();
   const intent = form.get("intent");
   if (intent === "cancel") {
-    jar.delete(newPhoneCookie);
-    return { step: "phone", phone: state.phone };
+    jar.delete(newEmailCookie);
+    return { step: "email", email: state.email };
   }
 
-  const typed = String(form.get("phone") ?? "");
-  const phone = normalizePhone(typed);
-  if (!phone) return { step: "phone", phone: typed, error: "أدخل رقم جوال صحيح، مثال: 0912345678" };
+  const typed = String(form.get("email") ?? "");
+  const email = normalizeEmail(typed);
+  if (!email) return { step: "email", email: typed, error: emailInvalid };
 
   if (intent !== "confirm") {
-    const sent = await managementFetch("/api/auth/phone/change-code", { method: "POST", json: { phoneNumber: phone } });
+    const sent = await managementFetch("/api/auth/email/change-code", { method: "POST", json: { email } });
     // The code that came before may still work, so its field stays.
-    if (!sent.ok) return { step: state.step === "code" ? "code" : "phone", phone: state.step === "code" ? phone : typed, error: errorMessage(sent.code, sent.status) };
-    // Phones load the page again when somebody comes back from their messages (ADR-0175).
-    jar.set(newPhoneCookie, phone, cookieOptions(new Date(Date.now() + codeLifetimeMs)));
-    return { step: "code", phone };
+    if (!sent.ok) return { step: state.step === "code" ? "code" : "email", email: state.step === "code" ? email : typed, error: errorMessage(sent.code, sent.status) };
+    // Phones load the page again when somebody comes back from their mail (ADR-0175).
+    jar.set(newEmailCookie, email, cookieOptions(new Date(Date.now() + codeLifetimeMs)));
+    return { step: "code", email };
   }
 
-  const changed = await managementFetch("/api/auth/phone/change", { method: "POST", json: { phoneNumber: phone, code: typedCode(form) } });
+  const changed = await managementFetch("/api/auth/email/change", { method: "POST", json: { email, code: typedCode(form) } });
   if (!changed.ok) {
     const error = errorMessage(changed.code, changed.status);
-    if (changed.code !== "identity.phone.number_taken") return { step: "code", phone, error };
+    if (changed.code !== "identity.email.email_taken") return { step: "code", email, error };
     // The code is used up, and another one would not help.
-    jar.delete(newPhoneCookie);
-    return { step: "phone", phone: typed, error };
+    jar.delete(newEmailCookie);
+    return { step: "email", email: typed, error };
   }
 
-  jar.delete(newPhoneCookie);
+  jar.delete(newEmailCookie);
   revalidatePath("/my/settings");
-  // A contractor's profile shows the new number.
-  contractorChanged();
-  return { step: "done", phone: "" };
+  return { step: "done", email: "" };
+}
+
+export interface ContactPhoneState {
+  phone: string;
+  saved?: boolean;
+  error?: string;
+}
+
+const phoneInvalid = "أدخل رقم جوال صحيح، مثال: 0912345678";
+
+/** The number that visitors see (ADR-0290). */
+export async function saveContactPhone(_state: ContactPhoneState, form: FormData): Promise<ContactPhoneState> {
+  const typed = String(form.get("contactPhone") ?? "");
+  const phoneNumber = normalizePhone(typed);
+  if (!phoneNumber) return { phone: typed, error: phoneInvalid };
+  const saved = await managementFetch("/api/market/contact-phone", { method: "PUT", json: { phoneNumber } });
+  if (!saved.ok) return { phone: typed, error: errorMessage(saved.code, saved.status) };
+  revalidatePath("/my");
+  return { phone: phoneNumber, saved: true };
 }
 
 export interface SignOutDeviceState {
@@ -233,7 +250,7 @@ export async function openSavedSearch(searchId: string, href: string): Promise<v
   redirect(href);
 }
 
-/** Turns SMS alerts for a saved search on or off. */
+/** Turns email alerts for a saved search on or off. */
 export async function setSavedSearchAlerts(searchId: string, enabled: boolean): Promise<ActionAnswer> {
   if (!savedSearchIdPattern.test(searchId)) return { error: "حدّث الصفحة وحاول مجدداً." };
   const result = await managementFetch(`/api/market/saved-searches/${searchId}/alerts`, { method: "PUT", json: { enabled } });
@@ -502,12 +519,11 @@ function parseContractorForm(form: FormData): ContractorPayload {
     governorate: String(form.get("governorate") ?? ""),
     district: String(form.get("district") ?? "").trim() || null,
     specialty: String(form.get("specialty") ?? "GeneralConstruction"),
-    // Codes go to mobile numbers only, and an unconfirmed number cannot be published (ADR-0195).
     phone: normalizePhone(String(form.get("phone") ?? "")) ?? "",
   };
 }
 
-const contractorPhoneInvalid: ContractorFormState = { status: "error", message: "أدخل رقم جوال صحيح، مثال: 0912345678" };
+const contractorPhoneInvalid: ContractorFormState = { status: "error", message: phoneInvalid };
 
 export async function createContractor(_state: ContractorFormState, form: FormData): Promise<ContractorFormState> {
   const payload = parseContractorForm(form);
@@ -523,10 +539,10 @@ export async function updateContractor(contractorId: string, _state: ContractorF
   if (!isListingId(contractorId) || expectedVersion === null) return { status: "error", message: errorMessage("market.contractor.not_found") };
   const payload = parseContractorForm(form);
   if (!payload.phone) return contractorPhoneInvalid;
-  const result = await managementFetch<{ isPhoneConfirmed: boolean }>(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
+  const result = await managementFetch(`/api/market/contractor/${contractorId}`, { method: "PUT", json: { ...payload, version: expectedVersion } });
   if (!result.ok) return { status: "error", message: errorMessage(result.code, result.status) };
   contractorChanged();
-  return { status: "saved", message: result.value.isPhoneConfirmed ? "تم حفظ التعديلات." : "تم حفظ التعديلات. أكّد رقمك الجديد ليظهر ملفك في الدليل." };
+  return { status: "saved", message: "تم حفظ التعديلات." };
 }
 
 function contractorChanged(): void {
@@ -540,25 +556,6 @@ export async function toggleContractorPublish(contractorId: string, expectedVers
   contractorChanged();
   if (!result.ok) failedTo("/my/contractor", result);
   redirect(`/my/contractor?notice=${!publish ? "unpublished" : result.value.isAwaitingApproval ? "submitted" : "published"}`);
-}
-
-/** Sends a code to the number on the profile (ADR-0195). */
-export async function sendContractorPhoneCode(contractorId: string): Promise<void> {
-  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
-  const result = await managementFetch(`/api/market/contractor/${contractorId}/phone-code`, { method: "POST", json: {} });
-  if (!result.ok) failedTo("/my/contractor", result);
-  redirect("/my/contractor?notice=code-sent");
-}
-
-export async function confirmContractorPhone(contractorId: string, form: FormData): Promise<void> {
-  if (!isListingId(contractorId)) failedTo("/my/contractor", { status: 404, code: "market.contractor.not_found" });
-  const result = await managementFetch(`/api/market/contractor/${contractorId}/phone-confirmation`, {
-    method: "POST",
-    json: { code: typedCode(form) },
-  });
-  revalidatePath("/my/contractor");
-  if (!result.ok) failedTo("/my/contractor", result);
-  redirect("/my/contractor?notice=phone-confirmed");
 }
 
 /** Asks moderators to look at a suspended profile again (ADR-0194). */

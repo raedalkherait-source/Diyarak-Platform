@@ -12,27 +12,27 @@ const form = (values: Record<string, string>) => {
   Object.entries(values).forEach(([name, value]) => data.set(name, value));
   return data;
 };
-const filled = () => form({ oldPhone: "0933 000 333", newPhone: "٠٩٣٣٠٠٠٤٤٤", reason: "اتصلت به وعرف إعلاناته" });
+const filled = () => form({ oldEmail: " Old@Example.test ", newEmail: "new@example.test", reason: "اتصلت به وعرف إعلاناته" });
 
 beforeEach(() => {
   managementFetch.mockReset();
   managementFetch.mockResolvedValue({ ok: true, value: null });
 });
 
-it("starts a transfer between two numbers (ADR-0270)", async () => {
+it("starts a transfer between two addresses (ADR-0270)", async () => {
   await expect(startTransfer(filled())).rejects.toThrow("redirect /admin/transfers?result=started");
   expect(managementFetch).toHaveBeenCalledWith("/api/moderation/transfers/", {
     method: "POST",
-    json: { oldPhoneNumber: "+963933000333", newPhoneNumber: "+963933000444", reason: "اتصلت به وعرف إعلاناته" },
+    json: { oldEmail: "old@example.test", newEmail: "new@example.test", reason: "اتصلت به وعرف إعلاناته" },
     allowForbidden: true,
   });
 });
 
 it("answers in the form when a transfer cannot start", async () => {
-  expect(await startTransfer(form({ oldPhone: "123", newPhone: "0933000444" }))).toEqual({ error: expect.stringContaining("رقمين") });
+  expect(await startTransfer(form({ oldEmail: "old", newEmail: "new@example.test" }))).toEqual({ error: expect.stringContaining("عنوانين") });
   expect(managementFetch).not.toHaveBeenCalled();
-  managementFetch.mockResolvedValue({ ok: false, status: 409, code: "moderation.transfer.number_taken" });
-  expect(await startTransfer(filled())).toEqual({ error: expect.stringContaining("للرقم الجديد حساب") });
+  managementFetch.mockResolvedValue({ ok: false, status: 409, code: "moderation.transfer.email_taken" });
+  expect(await startTransfer(filled())).toEqual({ error: expect.stringContaining("للبريد الجديد حساب") });
 });
 
 it("stops a transfer, or says that it is over", async () => {

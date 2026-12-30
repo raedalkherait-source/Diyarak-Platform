@@ -18,7 +18,7 @@ describe("messages about a saved search (ADR-0253)", () => {
     api.managementFetch.mockResolvedValue({ ok: true, value: { items: [search(available)] } });
     const html = renderToStaticMarkup(await SavedSearchesPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("2 جديد");
-    expect(html.includes("SMS")).toBe(available);
+    expect(html.includes("بالبريد")).toBe(available);
 
     api.managementFetch.mockResolvedValue({ ok: true, value: search(available) });
     expect((await saveSearch("governorate=Aleppo", "عقارات في حلب", {})).alertsFor).toBe(available ? search(true).searchId : undefined);

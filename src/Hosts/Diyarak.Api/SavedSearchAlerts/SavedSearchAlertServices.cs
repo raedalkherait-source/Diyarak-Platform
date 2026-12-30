@@ -1,6 +1,6 @@
 using Diyarak.Api.Market;
-using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.SavedSearches;
+using Diyarak.Platform.Messaging.Smtp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.SavedSearchAlerts;
@@ -10,7 +10,7 @@ internal sealed class SavedSearchAlertOptions
 {
     public const string SectionName = "SavedSearchAlerts";
 
-    /// <summary>Off by default: every alert is a paid SMS.</summary>
+    /// <summary>Off by default, because it needs a mail server.</summary>
     public bool Enabled { get; init; }
 
     /// <summary>Local (Damascus) hours in which alerts may be sent, [start, end).</summary>
@@ -20,7 +20,7 @@ internal sealed class SavedSearchAlertOptions
 
     public int IntervalMinutes { get; init; } = 60;
 
-    /// <summary>Upper bound of messages per run, capping cost if something goes wrong.</summary>
+    /// <summary>Upper bound of messages per run, so a fault does not empty the mailbox's allowance.</summary>
     public int MaximumUsersPerRun { get; init; } = 200;
 
     /// <summary>Public portal URL used in the message, e.g. https://diyarak.app.</summary>
@@ -41,8 +41,11 @@ internal sealed class SavedSearchAlertOptions
             throw new InvalidOperationException($"{SectionName}:PortalUrl must be an absolute URL.");
     }
 
-    internal string Message(int count) =>
-        $"ديارك: {NewListingsPhrase(count)} عمليات بحثك المحفوظة.\n{new Uri(PortalUrl!, "/my/searches")}\nلإيقاف التنبيهات افتح الرابط.";
+    internal EmailMessage Message(int count) =>
+        new(
+            $"{NewListingsPhrase(count)} عمليات بحثك المحفوظة",
+            "تجد الجديد في صفحة عمليات بحثك المحفوظة، ومنها توقف هذه التنبيهات متى شئت:",
+            new Uri(PortalUrl!, "/my/searches"));
 
     /// <summary>
     /// The count with the noun and verb forms Arabic uses for it: singular, dual, plural for 3 to 10,
@@ -58,20 +61,20 @@ internal sealed class SavedSearchAlertOptions
     };
 }
 
-/// <summary>Sends alerts as SMS through the configured HTTP gateway to the user's verified phone.</summary>
-internal sealed partial class SmsSavedSearchAlertNotifier(
-    IPublisherPhoneLookup phones,
-    SmsGateway gateway,
+/// <summary>Sends alerts as email to the user's address.</summary>
+internal sealed partial class EmailSavedSearchAlertNotifier(
+    IAccountEmailLookup emails,
+    SmtpEmailSender sender,
     SavedSearchAlertOptions options,
-    ILogger<SmsSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
+    ILogger<EmailSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
     public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(userId, cancellationToken);
-        if (phone is null)
+        EmailAddress? email = await emails.FindEmailAsync(userId, cancellationToken);
+        if (email is null)
             return false;
 
-        await gateway.SendTextAsync(phone, options.Message(newListingCount), cancellationToken);
+        await sender.SendAsync(email, options.Message(newListingCount), cancellationToken);
         LogSent(logger, userId, newListingCount);
         return true;
     }
@@ -80,24 +83,24 @@ internal sealed partial class SmsSavedSearchAlertNotifier(
     private static partial void LogSent(ILogger logger, Guid userId, int count);
 }
 
-/// <summary>Development stand-in: writes the alert to the log instead of sending an SMS.</summary>
+/// <summary>Development stand-in: writes the alert to the log instead of sending an email.</summary>
 internal sealed partial class LogSavedSearchAlertNotifier(
-    IPublisherPhoneLookup phones,
+    IAccountEmailLookup emails,
     SavedSearchAlertOptions options,
     ILogger<LogSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
     public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(userId, cancellationToken);
-        if (phone is null)
+        EmailAddress? email = await emails.FindEmailAsync(userId, cancellationToken);
+        if (email is null)
             return false;
 
-        LogAlert(logger, phone.Value, options.Message(newListingCount));
+        LogAlert(logger, email.Value, options.Message(newListingCount).PlainText);
         return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: saved-search alert for {Phone}: {Message}")]
-    private static partial void LogAlert(ILogger logger, string phone, string message);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: saved-search alert for {Email}: {Message}")]
+    private static partial void LogAlert(ILogger logger, string email, string message);
 }
 
 /// <summary>Runs alert batches on an interval inside the local sending window.</summary>
@@ -136,7 +139,7 @@ internal sealed partial class SavedSearchAlertWorker(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A failed run (gateway or database outage) is retried on the next tick.
+            // A failed run (mail server or database outage) is retried on the next tick.
             LogFailure(logger, exception);
         }
     }
@@ -164,13 +167,13 @@ internal static class SavedSearchAlertServiceCollectionExtensions
             return services;
         }
 
-        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmsGateway));
-        if (gatewayConfigured)
-            services.AddScoped<ISavedSearchAlertNotifier, SmsSavedSearchAlertNotifier>();
+        bool senderConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmtpEmailSender));
+        if (senderConfigured)
+            services.AddScoped<ISavedSearchAlertNotifier, EmailSavedSearchAlertNotifier>();
         else if (environment.IsDevelopment())
             services.AddScoped<ISavedSearchAlertNotifier, LogSavedSearchAlertNotifier>();
         else
-            throw new InvalidOperationException($"{SavedSearchAlertOptions.SectionName} requires the HTTP SMS gateway (Authentication:Phone:OtpSender = HttpGateway).");
+            throw new InvalidOperationException($"{SavedSearchAlertOptions.SectionName} requires a mail server (Authentication:Email:OtpSender = Smtp).");
 
         services.AddScoped<SendSavedSearchAlertsUseCase>();
         services.AddSingleton<SavedSearchAlertWorker>();

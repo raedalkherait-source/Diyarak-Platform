@@ -44,7 +44,7 @@ public sealed class AccountExportEndpointTests
         using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         JsonElement root = body.RootElement;
         Assert.Equal(UserId, root.GetProperty("userId").GetGuid());
-        Assert.Equal("+963911111111", root.GetProperty("phoneAccounts")[0].GetProperty("phoneNumber").GetString());
+        Assert.Equal("u963911111111@example.test", root.GetProperty("emailAccounts")[0].GetProperty("email").GetString());
         JsonElement listing = root.GetProperty("listings")[0];
         Assert.Equal("published", listing.GetProperty("status").GetString());
         Assert.Equal("بيت للبيع", listing.GetProperty("headline").GetString());
@@ -96,7 +96,8 @@ public sealed class AccountExportEndpointTests
             return Task.FromResult(new AccountDataExport(
                 GeneratedAt,
                 userId,
-                [new ExportedPhoneAccount("+963911111111", GeneratedAt)],
+                [new ExportedEmailAccount("u963911111111@example.test", GeneratedAt)],
+                null,
                 [],
                 [],
                 [listing],

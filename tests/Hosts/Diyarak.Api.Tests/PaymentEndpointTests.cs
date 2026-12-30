@@ -19,7 +19,7 @@ public sealed class PaymentEndpointTests
 {
     private static readonly Guid UserId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid ModeratorId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-    private const string ModeratorPhone = "+963911222333";
+    private const string ModeratorEmail = "u963911222333@example.test";
 
     [Fact]
     public async Task Catalog_returns_configured_products_and_methods()
@@ -295,7 +295,7 @@ public sealed class PaymentEndpointTests
                     ["Authentication:Enabled"] = "true",
                     ["Authentication:Issuer"] = Issuer,
                     ["Authentication:Audience"] = Audience,
-                    ["Moderation:ModeratorPhoneNumbers:0"] = ModeratorPhone,
+                    ["Moderation:ModeratorEmails:0"] = ModeratorEmail,
                     ["Payments:Products:FeaturedListing7Days:Amount"] = "50000",
                     ["Payments:Products:FeaturedListing7Days:Currency"] = "SYP",
                     ["Payments:Products:FeaturedListing30Days:Amount"] = "150000",
@@ -316,16 +316,16 @@ public sealed class PaymentEndpointTests
             services.AddSingleton<IListingPromotionStore>(_promotions);
             services.RemoveAll<Diyarak.Market.Application.Favorites.IListingFavoriteStore>();
             services.AddSingleton<Diyarak.Market.Application.Favorites.IListingFavoriteStore>(new NullFavoriteStore());
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IAccountEmailLookup>();
+            services.AddSingleton<IAccountEmailLookup>(new Emails());
         }
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Emails : IAccountEmailLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(
-                userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone) : null);
+        public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EmailAddress?>(
+                userId == ModeratorId ? EmailAddress.Create(ModeratorEmail) : null);
     }
 
     private sealed class InMemoryListings : IMarketListingRepository

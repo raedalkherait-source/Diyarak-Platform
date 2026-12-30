@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.Authentication.Email;
 using Diyarak.Platform.Identity;
 
 namespace Diyarak.Api.Authentication;

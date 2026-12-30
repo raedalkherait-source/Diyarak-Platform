@@ -48,7 +48,7 @@ export function SaveSearchButton({ query, name, signedIn, returnTo }: Props) {
         <p className="success" role="status">{state.message} <Link href="/my/searches">عرضها</Link></p>
         {state.alertsFor ? (
           <ActionForm action={setSavedSearchAlerts.bind(null, state.alertsFor, true)}>
-            <button className="button secondary" type="submit">نبّهني برسالة SMS عند وجود جديد</button>
+            <button className="button secondary" type="submit">نبّهني بالبريد عند وجود جديد</button>
           </ActionForm>
         ) : null}
       </div>

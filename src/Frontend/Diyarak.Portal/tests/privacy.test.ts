@@ -37,7 +37,7 @@ describe("privacy policy", () => {
     const retention = repoFile("src/Application/Diyarak.Platform.Identity.Application/SignInDataRetention.cs");
     expect(retention).toMatch(/ChallengeRetention = TimeSpan\.FromDays\(1\);/);
     expect(retention).toMatch(/EndedSessionRetention = TimeSpan\.FromDays\(1\);/);
-    const cleanup = repoFile("src/Hosts/Diyarak.Api/Authentication/Phone/SignInDataCleanupServices.cs");
+    const cleanup = repoFile("src/Hosts/Diyarak.Api/Authentication/Email/SignInDataCleanupServices.cs");
     expect(cleanup).toMatch(/public bool Enabled \{ get; init; \} = true;/);
     const page = portalFile("app/privacy/page.tsx");
     expect(page).toContain("نحذف تلقائياً كل رمز دخول بعد يوم من طلبه");

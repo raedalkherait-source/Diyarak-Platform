@@ -21,11 +21,8 @@ function form(fields: Record<string, string>): FormData {
 }
 
 describe("agencySearchText", () => {
-  it("turns phone numbers in any common form into E.164 so they match the owner's account", () => {
-    expect(agencySearchText("0944 000 010")).toBe("+963944000010");
-    expect(agencySearchText("00963944000010")).toBe("+963944000010");
-    expect(agencySearchText("٠٩٤٤٠٠٠٠١٠")).toBe("+963944000010");
-    expect(agencySearchText(" +963944000010 ")).toBe("+963944000010");
+  it("writes an address as the API keeps it, so that it matches the owner's account", () => {
+    for (const typed of ["owner@example.test", " Owner@Example.test "]) expect(agencySearchText(typed)).toBe("owner@example.test");
   });
 
   it("keeps names as typed, trimmed and capped at 100 characters", () => {

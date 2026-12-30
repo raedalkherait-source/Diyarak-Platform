@@ -69,14 +69,14 @@ public sealed class GetSystemStatusUseCaseTests
     [InlineData(2, 0, 0, true, false, false)]
     [InlineData(0, 5, 0, false, true, false)]
     [InlineData(0, 0, 50, false, false, true)]
-    public async Task Codes_that_fail_or_that_nobody_uses_are_a_problem(int failed, int unused, int newNumbers, bool failing, bool ignored, bool wasted)
+    public async Task Codes_that_fail_or_that_nobody_uses_are_a_problem(int failed, int unused, int newEmails, bool failing, bool ignored, bool wasted)
     {
-        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, unused, newNumbers));
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, unused, newEmails));
 
         Assert.Equal(failing, status.Problems.Contains(SystemProblem.SignInCodesFailing));
         Assert.Equal(ignored, status.Problems.Contains(SystemProblem.SignInCodesUnused));
         Assert.Equal(wasted, status.Problems.Contains(SystemProblem.SignInCodesWasted));
-        Assert.Equal(new SignInCodeState(failed, unused, newNumbers), status.SignInCodes);
+        Assert.Equal(new SignInCodeState(failed, unused, newEmails), status.SignInCodes);
     }
 
     private static Task<SystemStatus> RunAsync(BackupStates backups, StorageSpace? space, int stuck = 0, SignInCodeState? codes = null) =>

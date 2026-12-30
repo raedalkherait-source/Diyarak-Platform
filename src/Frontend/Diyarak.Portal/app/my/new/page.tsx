@@ -16,7 +16,7 @@ type Props = { searchParams: Promise<{ like?: string }> };
 
 export default async function NewListingPage({ searchParams }: Props) {
   const { like } = await firstParams(searchParams);
-  const token = await getSessionToken();
+  const [token, contact] = await Promise.all([getSessionToken(), managementFetch<{ phoneNumber: string | null }>("/api/market/contact-phone")]);
 
   let from: LikeListing | null = null;
   if (like) {
@@ -34,7 +34,7 @@ export default async function NewListingPage({ searchParams }: Props) {
     <div className="container section narrow">
       <h1>إعلان جديد</h1>
       <p className="notice">املأ البيانات، ثم أضف الصور وانشر الإعلان في الخطوة التالية. الحقول المعلّمة بـ * إلزامية.</p>
-      <ListingForm key={like ?? ""} mapConfig={mapConfig()} owner={(token && tokenSubject(token)) ?? ""} like={from} />
+      <ListingForm key={like ?? ""} mapConfig={mapConfig()} owner={(token && tokenSubject(token)) ?? ""} contactPhone={contact.ok ? contact.value.phoneNumber : null} like={from} />
     </div>
   );
 }

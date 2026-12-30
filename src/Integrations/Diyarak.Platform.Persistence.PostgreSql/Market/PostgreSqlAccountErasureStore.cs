@@ -53,9 +53,9 @@ internal sealed class PostgreSqlAccountErasureStore
             .ToListAsync(cancellationToken);
         List<Guid> contractorIds = [.. contractors.Select(contractor => contractor.Id)];
 
-        List<string> phoneNumbers = await _context.PhoneAccounts
+        List<string> emails = await _context.EmailAccounts
             .Where(account => account.UserId == userId)
-            .Select(account => account.PhoneNumber)
+            .Select(account => account.Email)
             .ToListAsync(cancellationToken);
 
         _context.MarketListings.RemoveRange(listings);
@@ -124,9 +124,13 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.UserSessions
                 .Where(session => session.UserId == userId)
                 .ToListAsync(cancellationToken));
-        _context.PhoneTransfers.RemoveRange(
-            await _context.PhoneTransfers
+        _context.EmailTransfers.RemoveRange(
+            await _context.EmailTransfers
                 .Where(transfer => transfer.UserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.MarketContactPhones.RemoveRange(
+            await _context.MarketContactPhones
+                .Where(phone => phone.UserId == userId)
                 .ToListAsync(cancellationToken));
         // A moderator role ends with the account (ADR-0107).
         _context.MarketModerators.RemoveRange(
@@ -137,12 +141,12 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.ExternalIdentityMappings
                 .Where(mapping => mapping.UserId == userId)
                 .ToListAsync(cancellationToken));
-        _context.PhoneVerificationChallenges.RemoveRange(
-            await _context.PhoneVerificationChallenges
-                .Where(challenge => phoneNumbers.Contains(challenge.PhoneNumber))
+        _context.EmailVerificationChallenges.RemoveRange(
+            await _context.EmailVerificationChallenges
+                .Where(challenge => emails.Contains(challenge.Email))
                 .ToListAsync(cancellationToken));
-        _context.PhoneAccounts.RemoveRange(
-            await _context.PhoneAccounts
+        _context.EmailAccounts.RemoveRange(
+            await _context.EmailAccounts
                 .Where(account => account.UserId == userId)
                 .ToListAsync(cancellationToken));
 

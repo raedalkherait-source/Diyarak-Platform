@@ -368,7 +368,7 @@ public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository pro
 /// Reveals the verified number of the agency behind a published project. Publishing one shows the number
 /// on request; the form of the project says so (ADR-0190).
 /// </summary>
-public sealed class GetOffPlanProjectContactUseCase(GetPublicOffPlanProjectUseCase projects, IPublisherPhoneLookup phones)
+public sealed class GetOffPlanProjectContactUseCase(GetPublicOffPlanProjectUseCase projects, IContactPhoneLookup phones)
 {
     public async Task<Result<PhoneNumber>> ExecuteAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
@@ -376,7 +376,7 @@ public sealed class GetOffPlanProjectContactUseCase(GetPublicOffPlanProjectUseCa
         if (!project.IsSuccess)
             return Result.Failure<PhoneNumber>(OffPlanProjectErrors.NotFound);
 
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(project.Value.Agency.OwnerUserId, cancellationToken);
+        PhoneNumber? phone = await phones.FindContactPhoneAsync(project.Value.Agency.OwnerUserId, cancellationToken);
 
         return phone is null
             ? Result.Failure<PhoneNumber>(OffPlanProjectErrors.NotFound)

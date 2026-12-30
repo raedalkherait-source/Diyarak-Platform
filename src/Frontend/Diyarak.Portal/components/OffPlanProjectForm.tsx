@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { newId as createId } from "@/lib/newId";
 import { keepInput } from "@/lib/keepInput";
 import { createOffPlanProject, updateOffPlanProject, type OffPlanProjectFormState } from "@/app/my/actions";
@@ -117,7 +118,7 @@ function ProjectFields({ project, values, onSaved }: { project?: ManagedOffPlanP
         تاريخ التسليم المتوقع
         <input type="date" name="expectedCompletion" defaultValue={value("expectedCompletion")} />
       </label>
-      <p className="notice">عند نشر المشروع يظهر رقم هاتف حسابك لمن يطلبه من الزوار، للاتصال وواتساب.</p>
+      <p className="notice">عند نشر المشروع يظهر رقم التواصل المكتوب في <Link className="text-link" href="/my/settings#contact-phone">إعداداتك</Link> لمن يطلبه من الزوار، للاتصال وواتساب.</p>
       <button className="button" type="submit" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : project ? "حفظ التعديلات" : "إنشاء المشروع"}
       </button>

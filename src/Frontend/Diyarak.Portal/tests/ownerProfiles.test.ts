@@ -136,7 +136,7 @@ describe("contractor profile actions", () => {
   });
 
   it("saves with the version from the form", async () => {
-    managementFetch.mockResolvedValue({ ok: true, value: { isPhoneConfirmed: true } });
+    managementFetch.mockResolvedValue({ ok: true, value: null });
 
     await actions.updateContractor(id, {}, form({ version: "5", name: "ورشة", governorate: "Damascus", phone: "٠٩٤٤ ١١١ ٢٢٢" }));
 
@@ -146,25 +146,10 @@ describe("contractor profile actions", () => {
 });
 
 describe("the number of a contractor", () => {
-  it("is refused before a request when no code can reach it", async () => {
+  it("is refused before a request when it is not a mobile number", async () => {
     expect((await actions.createContractor({}, form({ name: "ورشة", phone: "011 222 3333" }))).status).toBe("error");
     expect((await actions.updateContractor(id, {}, form({ version: "5", phone: "" }))).status).toBe("error");
     expect(managementFetch).not.toHaveBeenCalled();
-  });
-
-  it("says when a new number has to be confirmed", async () => {
-    managementFetch.mockResolvedValue({ ok: true, value: { isPhoneConfirmed: false } });
-    expect((await actions.updateContractor(id, {}, form({ version: "5", phone: "0944111222" }))).message).toContain("أكّد رقمك الجديد");
-  });
-
-  it("is confirmed with the code, also from a pasted message", async () => {
-    managementFetch.mockResolvedValue({ ok: true, value: null });
-    expect(await redirectOf(actions.sendContractorPhoneCode(id))).toBe("/my/contractor?notice=code-sent");
-    expect(await redirectOf(actions.confirmContractorPhone(id, form({ code: "رمزك ١٢٣٤٥٦" })))).toBe("/my/contractor?notice=phone-confirmed");
-    expect(managementFetch.mock.calls[1]?.[1]?.json).toEqual({ code: "123456" });
-
-    managementFetch.mockResolvedValue({ ok: false, status: 400, code: "identity.phone.verification_failed" });
-    expect(await redirectOf(actions.confirmContractorPhone(id, form({ code: "1" })))).toBe("/my/contractor?error=identity.phone.verification_failed");
   });
 });
 
@@ -185,7 +170,7 @@ describe("owner management pages", () => {
     const { errorMessage } = await import("@/lib/errors");
     const fallback = errorMessage("unknown.code");
     for (const code of [
-      "market.contractor.already_exists", "market.contractor.phone_not_confirmed", "market.contractor.phone_already_confirmed",
+      "market.contractor.already_exists", "market.contact_phone.invalid", "market.listing.contact_phone_missing",
       "market.contractor.cannot_delete_published", "market.contractor.concurrent_modification",
       "market.contractor.invalid_request", "market.contractor.not_found", "market.offplan.concurrent_modification",
       "market.offplan.invalid_request", "market.offplan.invalid_transition", "market.offplan.not_an_agency",

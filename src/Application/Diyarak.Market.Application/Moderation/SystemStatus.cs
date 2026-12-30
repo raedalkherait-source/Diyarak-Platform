@@ -11,13 +11,13 @@ public sealed record BackupState(DateTimeOffset SucceededAt, DateTimeOffset DueA
 public sealed record BackupStates(BackupState? Database, BackupState? Photos, BackupState? Outside = null);
 
 /// <summary>Sign-in codes of the last day, which is as long as they are kept (ADR-0097).</summary>
-/// <param name="FailedPhones">Phones whose code no SMS provider took, since the last code one did take.</param>
-/// <param name="UnusedPhones">Phones that were sent a code nobody used, since the last code somebody used.</param>
-/// <param name="UnusedNewNumberCodes">Codes of the day sent to phones without an account that nobody used (ADR-0123).</param>
-public sealed record SignInCodeState(int FailedPhones, int UnusedPhones, int UnusedNewNumberCodes);
+/// <param name="FailedEmails">Emails whose code no email provider took, since the last code one did take.</param>
+/// <param name="UnusedEmails">Emails that were sent a code nobody used, since the last code somebody used.</param>
+/// <param name="UnusedNewAddressCodes">Codes of the day sent to emails without an account that nobody used (ADR-0123).</param>
+public sealed record SignInCodeState(int FailedEmails, int UnusedEmails, int UnusedNewAddressCodes);
 
-/// <param name="UnusedNewNumberCodes">So many in a day suggest that somebody spends the SMS credit on purpose.</param>
-public sealed record SystemStatusLimits(int UnusedNewNumberCodes);
+/// <param name="UnusedNewAddressCodes">So many in a day suggest that somebody spends the email credit on purpose.</param>
+public sealed record SystemStatusLimits(int UnusedNewAddressCodes);
 
 public sealed record StorageSpace(long FreeBytes, long TotalBytes);
 
@@ -29,7 +29,7 @@ public interface ISystemStatusStore
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Unused codes of new numbers count from <paramref name="since"/>. A code newer than <paramref name="sentBefore"/> may still be on its way to the provider, and
+    /// Unused codes of new addresses count from <paramref name="since"/>. A code newer than <paramref name="sentBefore"/> may still be on its way to the mail server, and
     /// one newer than <paramref name="usableBefore"/> may still be used.
     /// </summary>
     public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default);
@@ -78,16 +78,16 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     /// <summary>A queued photo file has been tried at least twice by then (ADR-0116).</summary>
     public static readonly TimeSpan StuckAfter = TimeSpan.FromHours(4);
 
-    /// <summary>One phone can fail for its own reasons, such as a number the provider does not serve.</summary>
-    public const int MinimumFailedPhones = 2;
+    /// <summary>One email can fail for its own reasons, such as a mailbox that is full.</summary>
+    public const int MinimumFailedEmails = 2;
 
     /// <summary>
-    /// People do give up on a code. This many in a row who all do suggests that messages a provider
-    /// accepts do not arrive.
+    /// People do give up on a code. This many in a row who all do suggests that messages the mail server
+    /// takes do not arrive.
     /// </summary>
-    public const int MinimumUnusedPhones = 5;
+    public const int MinimumUnusedEmails = 5;
 
-    /// <summary>Longer than every provider's timeout together.</summary>
+    /// <summary>Longer than the mail server's timeout.</summary>
     public static readonly TimeSpan SendingTime = TimeSpan.FromMinutes(1);
 
     /// <summary>Longer than a code can be used.</summary>
@@ -103,11 +103,11 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
 
         List<SystemProblem> problems = [];
-        if (codes.FailedPhones >= MinimumFailedPhones)
+        if (codes.FailedEmails >= MinimumFailedEmails)
             problems.Add(SystemProblem.SignInCodesFailing);
-        if (codes.UnusedPhones >= MinimumUnusedPhones)
+        if (codes.UnusedEmails >= MinimumUnusedEmails)
             problems.Add(SystemProblem.SignInCodesUnused);
-        if (codes.UnusedNewNumberCodes >= limits.UnusedNewNumberCodes)
+        if (codes.UnusedNewAddressCodes >= limits.UnusedNewAddressCodes)
             problems.Add(SystemProblem.SignInCodesWasted);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
         AddBackupProblem(backups.Photos, SystemProblem.PhotoBackupMissing, SystemProblem.PhotoBackupLate);

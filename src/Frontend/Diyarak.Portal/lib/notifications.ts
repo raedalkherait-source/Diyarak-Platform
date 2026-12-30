@@ -69,12 +69,12 @@ export interface QuotaInfo {
   activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null;
 }
 
-/** Said when the package ends within a week; its owner gets an SMS then too (ADR-0163). */
+/** Said when the package ends within a week; its owner gets an email then too (ADR-0163). */
 export function packageEndsSoon(quota: QuotaInfo | null, now: Date): boolean {
   return quota?.activePackage ? Date.parse(quota.activePackage.expiresAt) - now.getTime() <= 7 * 86_400_000 : false;
 }
 
-/** One listing by its name, more of them by their number, as in the SMS (ADR-0278). */
+/** One listing by its name, more of them by their number, as in the email (ADR-0278). */
 function waitingFrom({ items, total }: WaitingListings, now: Date): Notification[] {
   const waiting = items.filter((listing) => isExpired(listing) || needsConfirmationSoon(listing, now));
   // Not when to confirm by, which can move with each day.

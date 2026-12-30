@@ -1,5 +1,6 @@
 using Diyarak.Api.ModeratorReminders;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Platform.Messaging.Smtp;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,16 +42,16 @@ public sealed class ModeratorReminderRegistrationTests
         using var factory = new ProductionFactory();
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
-        Assert.Contains("ModeratorReminders requires the HTTP SMS gateway", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ModeratorReminders requires a mail server", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void The_message_fits_into_one_arabic_sms_and_leads_to_the_panel()
+    public void The_message_gives_the_number_and_leads_to_the_panel()
     {
-        string message = new ModeratorReminderOptions { PortalUrl = new Uri("https://diyarak.app") }.Message(9999);
+        EmailMessage message = new ModeratorReminderOptions { PortalUrl = new Uri("https://diyarak.app") }.Message(9999);
 
-        Assert.EndsWith("\nhttps://diyarak.app/admin", message, StringComparison.Ordinal);
-        Assert.InRange(message.Length, 1, 70);
+        Assert.Contains("9999", message.Subject, StringComparison.Ordinal);
+        Assert.Equal("https://diyarak.app/admin", message.Link?.AbsoluteUri);
     }
 
     [Theory]

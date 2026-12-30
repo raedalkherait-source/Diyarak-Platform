@@ -55,7 +55,7 @@ export default async function AgencyPackagesPage({ params }: Props) {
             ) : null}
           </p>
           <p className="notice">
-            المالك: {agency.value.ownerPhoneNumber ? <bdi className="nowrap" dir="ltr" translate="no">{agency.value.ownerPhoneNumber}</bdi> : "حساب محذوف"} ·{" "}
+            المالك: {agency.value.ownerEmail ? <bdi className="address" dir="ltr" translate="no">{agency.value.ownerEmail}</bdi> : "حساب محذوف"} ·{" "}
             {agency.value.suspensionReason ? "المكتب موقوف" : awaitsApproval(agency.value) ? (
               <>الاسم <Link href="/admin/agencies/reports">بانتظار الموافقة</Link></>
             ) : (

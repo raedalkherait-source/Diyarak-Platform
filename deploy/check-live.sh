@@ -90,7 +90,7 @@ if [ "$errors" -gt 0 ]; then
 fi
 cat <<TEXT
 الموقع يعمل من الخارج. بقي ما لا يراه هذا الفحص:
-1. ادخل برقم مشرف وافتح https://$portal/admin. إن لم يصلك الرمز: bash deploy/test-sms.sh
+1. ادخل ببريد مشرف وافتح https://$portal/admin. إن لم يصلك الرمز: bash deploy/test-email.sh
 2. من هاتف آيفون وهاتف أندرويد: انشر إعلاناً مع صور، وافتحه، ثم احذفه.
 3. فعّل التنبيه عند توقف الموقع في GitHub (القسم 7 من الدليل): PORTAL_DOMAIN=$portal وAPI_DOMAIN=$api
 4. أضف الموقع إلى Google Search Console وأرسل إليه خريطة الموقع.

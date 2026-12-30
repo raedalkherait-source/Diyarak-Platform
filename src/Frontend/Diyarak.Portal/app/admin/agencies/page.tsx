@@ -48,12 +48,12 @@ export default async function AgencyModerationPage({ searchParams }: Props) {
     <div className="container section narrow">
       <p className="notice"><Link href="/admin">→ العودة إلى المراجعة</Link></p>
       <h1>المكاتب والباقات</h1>
-      <p className="notice">ابحث عن مكتب باسمه أو برقم هاتف مالكه، ثم افتحه لإضافة باقة أو إلغائها.</p>
+      <p className="notice">ابحث عن مكتب باسمه أو ببريد مالكه، ثم افتحه لإضافة باقة أو إلغائها.</p>
 
       <form className="toolbar agency-search" role="search" action="/admin/agencies">
         <label className="field">
-          <span className="sr-only">اسم المكتب أو رقم هاتف المالك</span>
-          <input type="search" name="q" defaultValue={typed} maxLength={maximumSearchLength} placeholder="اسم المكتب أو رقم هاتف المالك" />
+          <span className="sr-only">اسم المكتب أو بريد المالك</span>
+          <input type="search" name="q" defaultValue={typed} maxLength={maximumSearchLength} placeholder="اسم المكتب أو بريد المالك" />
         </label>
         <button className="button" type="submit">بحث</button>
       </form>
@@ -75,7 +75,7 @@ export default async function AgencyModerationPage({ searchParams }: Props) {
                 </p>
                 <p className="notice">
                   المالك:{" "}
-                  {agency.ownerPhoneNumber ? <bdi className="nowrap" dir="ltr" translate="no">{agency.ownerPhoneNumber}</bdi> : "حساب محذوف"} ·{" "}
+                  {agency.ownerEmail ? <bdi className="address" dir="ltr" translate="no">{agency.ownerEmail}</bdi> : "حساب محذوف"} ·{" "}
                   {packageSummary(agency)}
                 </p>
               </div>

@@ -1,22 +1,24 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
+import { ContactPhoneForm } from "@/components/ContactPhoneForm";
 import { DevicesSection } from "@/components/DevicesSection";
+import { EmailSection } from "@/components/EmailSection";
 import { ExportDataSection } from "@/components/ExportDataSection";
-import { PhoneSection } from "@/components/PhoneSection";
 import { PreferencesForm } from "@/components/PreferencesForm";
 import type { MySessionList } from "@/lib/devices";
+import { normalizeEmail } from "@/lib/email";
 import { managementFetch } from "@/lib/managementApi";
-import { normalizePhone } from "@/lib/phone";
-import { newPhoneCookie } from "@/lib/sessionCookies";
+import { newEmailCookie } from "@/lib/sessionCookies";
 
 export default async function SettingsPage() {
-  const [sessions, account, jar] = await Promise.all([
+  const [sessions, account, contact, jar] = await Promise.all([
     managementFetch<MySessionList>("/api/auth/sessions"),
-    managementFetch<{ phoneNumber: string | null }>("/api/auth/phone"),
+    managementFetch<{ email: string | null }>("/api/auth/email"),
+    managementFetch<{ phoneNumber: string | null }>("/api/market/contact-phone"),
     cookies(),
   ]);
-  const phone = account.ok ? account.value.phoneNumber : null;
+  const email = account.ok ? account.value.email : null;
 
   return (
     <div className="container section">
@@ -26,7 +28,8 @@ export default async function SettingsPage() {
       </div>
 
       <PreferencesForm />
-      {phone ? <PhoneSection phone={phone} codeSentTo={normalizePhone(jar.get(newPhoneCookie)?.value ?? "")} /> : null}
+      {contact.ok ? <ContactPhoneForm phone={contact.value.phoneNumber} /> : null}
+      {email ? <EmailSection email={email} codeSentTo={normalizeEmail(jar.get(newEmailCookie)?.value ?? "")} /> : null}
       <DevicesSection sessions={sessions.ok ? sessions.value.items : null} />
       <ExportDataSection />
       <DeleteAccountForm />

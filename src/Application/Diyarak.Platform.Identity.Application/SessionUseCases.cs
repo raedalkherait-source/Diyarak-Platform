@@ -61,7 +61,7 @@ public sealed class RefreshSessionUseCase(
     IIdentityUnitOfWork unitOfWork,
     IAccessTokenIssuer tokenIssuer,
     TimeProvider timeProvider,
-    IPhoneTransferRepository? transfers = null)
+    IEmailTransferRepository? transfers = null)
 {
     public async Task<Result<RefreshedSession>> ExecuteAsync(string? refreshToken, CancellationToken cancellationToken = default)
     {
@@ -103,7 +103,7 @@ public sealed class RefreshSessionUseCase(
         if (!await unitOfWork.SaveChangesAsync(cancellationToken))
             return Result.Failure<RefreshedSession>(SessionErrors.Stale);
 
-        // Somebody uses the account here, so it does not go to another number (ADR-0270).
+        // Somebody uses the account here, so it does not go to another address (ADR-0270).
         if (transfers is not null)
             await transfers.StopAsync(session.UserId, cancellationToken);
 

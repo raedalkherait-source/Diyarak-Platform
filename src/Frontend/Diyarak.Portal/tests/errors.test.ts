@@ -3,7 +3,7 @@ import { errorMessage } from "@/lib/errors";
 
 describe("errorMessage", () => {
   it("returns mapped message for known code", () => {
-    expect(errorMessage("identity.phone.invalid_phone_number")).toBe("رقم الهاتف غير صالح.");
+    expect(errorMessage("identity.email.invalid_email")).toBe("البريد الإلكتروني غير صالح.");
   });
 
   it("returns rate limit message for 429", () => {

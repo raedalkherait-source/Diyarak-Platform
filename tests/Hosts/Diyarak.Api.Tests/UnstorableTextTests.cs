@@ -43,7 +43,7 @@ public sealed class UnstorableTextTests : IDisposable
     // Bound to a type.
     [InlineData("/api/market/saved-searches", """{"name":"a\u0000b","query":"city=x"}""")]
     [InlineData("/api/market/saved-searches", """{"name":"\ud800","query":"city=x"}""")]
-    [InlineData("/api/market/contractor", """{"name":"Contractor","governorate":"x\u0000","specialty":"Painting","phone":"+963944111222"}""")]
+    [InlineData("/api/market/contractor", """{"name":"Contractor","governorate":"x\u0000","specialty":"Painting","email":"u963944111222@example.test"}""")]
     // Read by a parser.
     [InlineData("/api/market/properties", """{"category":"Apartment","address":{"city":"a\u0000b"}}""")]
     [InlineData("/api/market/properties", """{"category":"Apartment","address":{"city":"\ud800"}}""")]

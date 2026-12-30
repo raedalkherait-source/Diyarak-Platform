@@ -4,7 +4,7 @@ namespace Diyarak.Market.Listing;
 
 /// <summary>
 /// How interested people may contact the publisher. The phone number itself is never stored on
-/// the Listing; it is the publisher's verified phone number, revealed on request.
+/// the Listing; it is the one of the publisher's account, revealed on request.
 /// </summary>
 public sealed class ListingContactOptions : ValueObject
 {

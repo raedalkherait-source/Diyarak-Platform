@@ -1,4 +1,5 @@
 using Diyarak.Api.SavedSearchAlerts;
+using Diyarak.Platform.Messaging.Smtp;
 using Xunit;
 
 namespace Diyarak.Api.Tests;
@@ -87,35 +88,35 @@ public sealed class SavedSearchAlertOptionsTests
     [Fact]
     public void Message_contains_count_and_portal_link()
     {
-        string message = Valid().Message(5);
-        Assert.Contains("5", message);
-        Assert.Contains("diyarak.app", message);
-        Assert.Contains("/my/searches", message);
+        EmailMessage message = Valid().Message(5);
+
+        Assert.Contains("5", message.Subject, StringComparison.Ordinal);
+        Assert.Equal("https://diyarak.app/my/searches", message.Link?.AbsoluteUri);
     }
 
     [Theory]
-    [InlineData(1, "ديارك: إعلان جديد واحد يطابق عمليات بحثك المحفوظة.")]
-    [InlineData(2, "ديارك: إعلانان جديدان يطابقان عمليات بحثك المحفوظة.")]
-    [InlineData(3, "ديارك: 3 إعلانات جديدة تطابق عمليات بحثك المحفوظة.")]
-    [InlineData(10, "ديارك: 10 إعلانات جديدة تطابق عمليات بحثك المحفوظة.")]
-    [InlineData(11, "ديارك: 11 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
-    [InlineData(98, "ديارك: 98 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
-    [InlineData(99, "ديارك: +99 إعلاناً جديداً يطابق عمليات بحثك المحفوظة.")]
+    [InlineData(1, "إعلان جديد واحد يطابق عمليات بحثك المحفوظة")]
+    [InlineData(2, "إعلانان جديدان يطابقان عمليات بحثك المحفوظة")]
+    [InlineData(3, "3 إعلانات جديدة تطابق عمليات بحثك المحفوظة")]
+    [InlineData(10, "10 إعلانات جديدة تطابق عمليات بحثك المحفوظة")]
+    [InlineData(11, "11 إعلاناً جديداً يطابق عمليات بحثك المحفوظة")]
+    [InlineData(98, "98 إعلاناً جديداً يطابق عمليات بحثك المحفوظة")]
+    [InlineData(99, "+99 إعلاناً جديداً يطابق عمليات بحثك المحفوظة")]
     public void Message_uses_the_arabic_form_for_each_count(int count, string firstLine)
     {
-        Assert.Equal(firstLine, Valid().Message(count).Split('\n')[0]);
+        Assert.Equal(firstLine, Valid().Message(count).Subject);
     }
 
     [Fact]
     public void Message_caps_at_99_plus()
     {
-        Assert.Contains("+99", Valid().Message(99));
+        Assert.Contains("+99", Valid().Message(99).Subject);
     }
 
     [Fact]
     public void Message_below_cap_shows_exact_count()
     {
-        string message = Valid().Message(50);
+        string message = Valid().Message(50).Subject;
         Assert.Contains("50", message);
         Assert.DoesNotContain("+99", message);
     }

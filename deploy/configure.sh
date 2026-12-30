@@ -49,68 +49,46 @@ ask() {
     answer=${answer%$'\r'}
     answer="${answer#"${answer%%[![:space:]]*}"}"; answer="${answer%"${answer##*[![:space:]]}"}"
     if [ -z "$answer" ] && [ -n "${4:-}" ]; then return; fi
-    [ -z "${phone:-}" ] || answer=$(international "$answer")
     if [[ "$answer" =~ $2 ]] && [[ "$answer" != *"'"* ]]; then return; fi
     echo "✗ $3"
   done
 }
 
-# international <number>: as people write it, with 09 or 00 in front, in Arabic digits, or with spaces.
-international() {
-  local number=$1 digit=0 arabic
-  # One by one: a new server may not know Arabic, and tr or sed then see bytes.
-  for arabic in ٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩; do number=${number//$arabic/$digit}; digit=$((digit + 1)); done
-  number=${number//[!0-9+]/}
-  case "$number" in
-    00*) number="+${number#00}" ;;
-    09*) number="+963${number#0}" ;;
-  esac
-  printf '%s' "$number"
-}
-
 # real <value>: empty when it is still that of the example.
-real() { case "$1" in *XXX* | *'<'* | *sms-provider.example*) ;; *) printf '%s' "$1" ;; esac; }
+real() { case "$1" in *XXX* | *'<'*) ;; *) printf '%s' "$1" ;; esac; }
 
 echo "أجب عن الأسئلة، ويُكتب الجواب في ملفي الإعداد على هذا الخادم فقط."
 
 ask "بريدك، لتصلك تنبيهات شهادة الأمان:" '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' "هذا ليس عنوان بريد كاملاً." "$(value "$env" ACME_EMAIL)"
 [ -z "$answer" ] || save "$env" ACME_EMAIL "$answer"
 
-key=Moderation__ModeratorPhoneNumbers__0
-phone=1 ask "رقم هاتفك. به تدخل صفحة الإدارة /admin، مثل 0944123456 أو +49151…:" '^\+[1-9][0-9]{7,14}$' "اكتب الرقم كاملاً. لغير سوريا ابدأ بـ+ ورمز البلد." "$(real "$(value "$api" $key)")"
+mailbox='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+key=Moderation__ModeratorEmails__0
+current=$(real "$(value "$api" $key)")
+ask "البريد الذي تدخل به إلى الموقع وإلى صفحة الإدارة /admin:" "$mailbox" "هذا ليس عنوان بريد كاملاً." "${current:-$(value "$env" ACME_EMAIL)}"
+[ -n "$answer" ] || [ -n "$current" ] || answer=$(value "$env" ACME_EMAIL)
 [ -z "$answer" ] || save "$api" $key "$answer"
 
-sms=Messaging__Sms__Http__
-current=
-if [ -n "$(value "$api" "${sms}ApiKey")" ]; then current=$(real "$(value "$api" "${sms}Endpoint")"); fi
-ask "مزوّد الرسائل الذي يرسل رمز الدخول. اكتب 1 إن كان BulkGate، أو 2 إن كان غيره. لا يوصل Twilio الرسائل إلى سوريا:" '^[12]$' "اكتب 1 أو 2." "$current"
+mail=Messaging__Email__
+echo
+echo "صندوق البريد الذي يرسل منه الموقع رموز الدخول والتنبيهات. أنشئه عند مزوّد بريد نطاقك، ومن هناك أيضاً اسم الخادم والمنفذ."
+ask "عنوان هذا الصندوق، مثل support@diyarak.app:" "$mailbox" "هذا ليس عنوان بريد كاملاً." "$(real "$(value "$api" "${mail}From")")"
+if [ -n "$answer" ]; then
+  save "$api" "${mail}From" "$answer"
+  # Most providers sign in with the address. Whoever has another name writes it into the file.
+  save "$api" "${mail}Username" "$answer"
+fi
+ask "اسم خادم البريد الصادر (SMTP)، مثل smtp.example.com:" '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' "اكتب الاسم وحده، دون https:// أو منفذ." "$(real "$(value "$api" "${mail}Host")")"
+[ -z "$answer" ] || save "$api" "${mail}Host" "$answer"
+ask "منفذه: 587 أو 465:" '^(587|465)$' "اكتب 587 أو 465." "$(value "$api" "${mail}Port")"
 case "$answer" in
-  1)
-    ask "رقم التطبيق (Application ID) من نوع API في حسابك لدى BulkGate:" '^[0-9]{1,12}$' "هو أرقام فقط."
-    application=$answer
-    hidden=1 ask "مفتاح هذا التطبيق (Application Token):" '^[^[:space:]]{16,}$' "انسخه كاملاً دون فراغات."
-    secret=$answer
-    ask "اسم المرسل بأحرف إنجليزية كما سجلته لدى BulkGate، أو - ليُرسل من رقم يختاره BulkGate:" '^(-|[A-Za-z0-9 ._-]{0,10}[A-Za-z][A-Za-z0-9 ._-]{0,10})$' "اكتب - أو اسماً بأحرف إنجليزية من 11 حرفاً على الأكثر."
-    [ "${#answer}" -le 11 ] || { echo "! الاسم أطول من 11 حرفاً، فسيُرسل من رقم يختاره BulkGate."; answer=-; }
-    # The keys of another provider would be sent along.
-    replace "$api" "${sms}[A-Za-z_]+"
-    save "$api" "${sms}Endpoint" https://portal.bulkgate.com/api/1.0/simple/transactional
-    save "$api" "${sms}Method" POST
-    save "$api" "${sms}Encoding" Form
-    save "$api" "${sms}Parameters__application_id" "$application"
-    save "$api" "${sms}Parameters__application_token" '{apiKey}'
-    save "$api" "${sms}Parameters__number" '{phoneDigits}'
-    save "$api" "${sms}Parameters__text" '{message}'
-    # Without it Arabic arrives as question marks.
-    save "$api" "${sms}Parameters__unicode" 1
-    if [ "$answer" != - ]; then
-      save "$api" "${sms}Parameters__sender_id" gText
-      save "$api" "${sms}Parameters__sender_id_value" "$answer"
-    fi
-    save "$api" "${sms}ApiKey" "$secret"
-    ;;
-  2) echo "! اضبط سطور $sms في $api بنفسك حسب توثيق المزوّد." ;;
+  587) save "$api" "${mail}Port" 587; save "$api" "${mail}Security" StartTls ;;
+  465) save "$api" "${mail}Port" 465; save "$api" "${mail}Security" Tls ;;
 esac
+current=
+[ -z "$(value "$api" "${mail}Password")" ] || current="محفوظة"
+hidden=1 ask "كلمة مرور هذا الصندوق:" '^.{8,}$' "انسخها كاملة. لا يصلح أن يكون فيها علامة ' ، فغيّرها عند المزوّد إن كانت فيها." "$current"
+[ -z "$answer" ] || save "$api" "${mail}Password" "$answer"
 
 review=$(value "$api" Moderation__ReviewBeforePublication)
 case "${review,,}" in newpublishers) current=نعم ;; all) current="يراجع المشرف كل إعلان" ;; *) current= ;; esac

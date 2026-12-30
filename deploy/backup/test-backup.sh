@@ -152,10 +152,10 @@ expect "the replaced database is kept" 1 "$(sql "select count(*) from pg_databas
 
 # Deleted accounts, signed-out devices and removed moderators must outlast a restore (ADR-0164).
 person() { echo "00000000-0000-0000-0000-00000000000$1"; }
-sql "create schema identity; create table identity.phone_accounts (phone_number text primary key, user_id uuid not null);
+sql "create schema identity; create table identity.email_accounts (email text primary key, user_id uuid not null);
   create table identity.user_sessions (id uuid primary key, user_id uuid not null, current_token_hash text not null, revoked_at timestamptz);
   create table market.moderators (user_id uuid primary key); create table identity.erased_accounts (user_id uuid primary key);
-  insert into identity.phone_accounts values ('1', '$(person 1)'), ('2', '$(person 2)');
+  insert into identity.email_accounts values ('1', '$(person 1)'), ('2', '$(person 2)');
   insert into identity.user_sessions values ('$(person 1)', '$(person 1)', 'old', null), ('$(person 2)', '$(person 2)', 'old', null);
   insert into market.moderators values ('$(person 1)'), ('$(person 2)')"
 sessions() { sql "select coalesce(string_agg(right(user_id::text, 1) || current_token_hash || case when revoked_at is null then '' else '-ended' end, ' ' order by user_id), '') from identity.user_sessions"; }
@@ -164,10 +164,10 @@ moderators() { sql "select coalesce(string_agg(right(user_id::text, 1), ' ' orde
 seed
 run sh /scripts/backup.sh once >/dev/null
 dump=$(run sh -c 'ls /backups/db/*.dump')
-sql "delete from identity.phone_accounts where phone_number = '2'; delete from identity.user_sessions where user_id = '$(person 2)';
+sql "delete from identity.email_accounts where email = '2'; delete from identity.user_sessions where user_id = '$(person 2)';
   delete from market.moderators; insert into identity.erased_accounts values ('$(person 2)');
   update identity.user_sessions set current_token_hash = 'new', revoked_at = now();
-  insert into identity.phone_accounts values ('3', '$(person 3)'); insert into identity.user_sessions values ('$(person 3)', '$(person 3)', 'new', null)"
+  insert into identity.email_accounts values ('3', '$(person 3)'); insert into identity.user_sessions values ('$(person 3)', '$(person 3)', 'new', null)"
 sleep 1 # The replaced database is named after the second.
 expect "a dump from before a deletion is restored" ok "$(result run sh /scripts/backup.sh restore "$dump")"
 expect "nothing went wrong on the way" 0 "$(grep -c WARNING /tmp/backup-test.log)"
@@ -176,7 +176,7 @@ expect "a signed-out device stays signed out" "1new-ended 2old" "$(sessions)"
 expect "a removed moderator stays removed" 2 "$(moderators)"
 
 # A new server: its database knows nobody, but the list came along with the dump.
-sql "truncate identity.phone_accounts, identity.user_sessions, identity.erased_accounts, market.moderators"
+sql "truncate identity.email_accounts, identity.user_sessions, identity.erased_accounts, market.moderators"
 sleep 1 # The replaced database is named after the second.
 expect "a dump is restored on a new server" ok "$(result run sh /scripts/backup.sh restore "$dump")"
 expect "with its sign-ins" "1old 2old" "$(sessions)"

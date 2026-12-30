@@ -15,7 +15,7 @@ internal static class ModeratorManagementEndpoints
         group.WithMetadata(MarketManagementEndpointMetadata.Instance);
 
         group.MapGet("/", ListAsync).WithTags("Moderation").WithSummary("List moderators").WithName("ListModerators");
-        group.MapPost("/", AddAsync).WithTags("Moderation").WithSummary("Make the account of a phone number a moderator").WithName("AddModerator");
+        group.MapPost("/", AddAsync).WithTags("Moderation").WithSummary("Make the account of an email address a moderator").WithName("AddModerator");
         group.MapDelete("/{userId}", RemoveAsync).WithTags("Moderation").WithSummary("End a moderator's role").WithName("RemoveModerator");
 
         return endpoints;
@@ -31,7 +31,7 @@ internal static class ModeratorManagementEndpoints
         ModeratorList list = await useCase.ExecuteAsync(cancellationToken);
         return Results.Ok(new ModeratorListResponse(
             list.Configured,
-            [.. list.Added.Select(item => new ModeratorResponse(item.Moderator.UserId, item.PhoneNumber, item.Moderator.AddedAt))]));
+            [.. list.Added.Select(item => new ModeratorResponse(item.Moderator.UserId, item.Email, item.Moderator.AddedAt))]));
     }
 
     internal static async Task<IResult> AddAsync(
@@ -43,7 +43,7 @@ internal static class ModeratorManagementEndpoints
     {
         httpContext.Response.Headers.CacheControl = "no-store";
 
-        Result<Guid> result = await useCase.ExecuteAsync(request?.PhoneNumber, actor.GetRequiredUserId(), cancellationToken);
+        Result<Guid> result = await useCase.ExecuteAsync(request?.Email, actor.GetRequiredUserId(), cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -63,9 +63,9 @@ internal static class ModeratorManagementEndpoints
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
-    internal sealed record AddModeratorRequest(string? PhoneNumber);
+    internal sealed record AddModeratorRequest(string? Email);
 
-    internal sealed record ModeratorResponse(Guid UserId, string? PhoneNumber, DateTimeOffset AddedAt);
+    internal sealed record ModeratorResponse(Guid UserId, string? Email, DateTimeOffset AddedAt);
 
     internal sealed record ModeratorListResponse(IReadOnlyList<string> Configured, IReadOnlyList<ModeratorResponse> Added);
 }

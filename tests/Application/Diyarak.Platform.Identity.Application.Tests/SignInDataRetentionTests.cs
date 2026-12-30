@@ -15,16 +15,16 @@ public sealed class SignInDataRetentionTests
     [Fact]
     public void Codes_outlive_their_use_and_the_request_limit()
     {
-        Assert.True(PurgeStaleSignInDataUseCase.ChallengeRetention > RequestPhoneVerificationUseCase.CodeLifetime);
-        Assert.True(PurgeStaleSignInDataUseCase.ChallengeRetention > RequestPhoneVerificationUseCase.ThrottleWindow);
+        Assert.True(PurgeStaleSignInDataUseCase.ChallengeRetention > RequestEmailVerificationUseCase.CodeLifetime);
+        Assert.True(PurgeStaleSignInDataUseCase.ChallengeRetention > RequestEmailVerificationUseCase.ThrottleWindow);
     }
 
     [Fact]
     public async Task A_code_is_deleted_a_day_after_it_was_requested()
     {
-        Assert.True((await RequestCodeAsync("+963912345678")).IsSuccess);
+        Assert.True((await RequestCodeAsync("u963912345678@example.test")).IsSuccess);
         _clock.Advance(PurgeStaleSignInDataUseCase.ChallengeRetention - TimeSpan.FromMinutes(1));
-        Assert.True((await RequestCodeAsync("+963923456789")).IsSuccess);
+        Assert.True((await RequestCodeAsync("u963923456789@example.test")).IsSuccess);
 
         Assert.Equal(new SignInDataPurge(0, 0), await PurgeAsync());
         Assert.Equal(2, _store.Challenges.Count);
@@ -32,27 +32,27 @@ public sealed class SignInDataRetentionTests
         _clock.Advance(TimeSpan.FromMinutes(2));
 
         Assert.Equal(new SignInDataPurge(1, 0), await PurgeAsync());
-        PhoneVerificationChallenge kept = Assert.Single(_store.Challenges.Values);
-        Assert.Equal("+963923456789", kept.PhoneNumber.Value);
+        EmailVerificationChallenge kept = Assert.Single(_store.Challenges.Values);
+        Assert.Equal("u963923456789@example.test", kept.Email.Value);
     }
 
     [Fact]
     public async Task Purging_does_not_lift_the_request_limit()
     {
-        for (int request = 0; request < RequestPhoneVerificationUseCase.MaximumCodesPerWindow; request++)
-            Assert.True((await RequestCodeAsync("+963912345678")).IsSuccess);
+        for (int request = 0; request < RequestEmailVerificationUseCase.MaximumCodesPerWindow; request++)
+            Assert.True((await RequestCodeAsync("u963912345678@example.test")).IsSuccess);
 
         await PurgeAsync();
 
-        Assert.Equal(PhoneAuthenticationErrors.TooManyRequests, (await RequestCodeAsync("+963912345678")).Error);
+        Assert.Equal(EmailAuthenticationErrors.TooManyRequests, (await RequestCodeAsync("u963912345678@example.test")).Error);
     }
 
     [Fact]
     public async Task Sessions_are_deleted_a_day_after_they_were_signed_out_or_expired()
     {
-        PhoneSignInResult active = await SignInAsync("+963912345678");
-        PhoneSignInResult signedOut = await SignInAsync("+963923456789");
-        PhoneSignInResult idle = await SignInAsync("+963934567890");
+        EmailSignInResult active = await SignInAsync("u963912345678@example.test");
+        EmailSignInResult signedOut = await SignInAsync("u963923456789@example.test");
+        EmailSignInResult idle = await SignInAsync("u963934567890@example.test");
         await new RevokeSessionUseCase(_store, _store, _clock).ExecuteAsync(signedOut.RefreshToken!.Value);
 
         _clock.Advance(PurgeStaleSignInDataUseCase.EndedSessionRetention - TimeSpan.FromMinutes(1));
@@ -83,11 +83,11 @@ public sealed class SignInDataRetentionTests
     [InlineData(2_500, new[] { 1_000, 1_000, 500 })]
     public async Task A_backlog_is_deleted_in_batches(int stale, int[] challengeBatches)
     {
-        PhoneNumber phone = PhoneNumber.Create("+963912345678");
+        EmailAddress email = EmailAddress.Create("u963912345678@example.test");
         DateTimeOffset issuedAt = _clock.GetUtcNow() - TimeSpan.FromDays(2);
         for (int index = 0; index < stale; index++)
         {
-            var challenge = PhoneVerificationChallenge.Issue(Guid.NewGuid(), phone, "hash", issuedAt, RequestPhoneVerificationUseCase.CodeLifetime);
+            var challenge = EmailVerificationChallenge.Issue(Guid.NewGuid(), email, "hash", issuedAt, RequestEmailVerificationUseCase.CodeLifetime);
             _store.Challenges[challenge.Id] = challenge;
         }
 
@@ -99,21 +99,21 @@ public sealed class SignInDataRetentionTests
     private Task<SignInDataPurge> PurgeAsync() =>
         new PurgeStaleSignInDataUseCase(_store, _clock).ExecuteAsync();
 
-    private Task<Result<DateTimeOffset>> RequestCodeAsync(string phone) =>
-        new RequestPhoneVerificationUseCase(_store, _store, _store, _sender, _clock, new SignInCodeBudget()).ExecuteAsync(phone);
+    private Task<Result<DateTimeOffset>> RequestCodeAsync(string email) =>
+        new RequestEmailVerificationUseCase(_store, _store, _store, _sender, _clock, new SignInCodeBudget()).ExecuteAsync(email);
 
     private Task<Result<RefreshedSession>> RefreshAsync(string token) =>
         new RefreshSessionUseCase(_store, _store, _issuer, _clock).ExecuteAsync(token);
 
-    private async Task<PhoneSignInResult> SignInAsync(string phone)
+    private async Task<EmailSignInResult> SignInAsync(string email)
     {
-        Assert.True((await RequestCodeAsync(phone)).IsSuccess);
-        Result<PhoneSignInResult> result =
-            await new VerifyPhoneUseCase(_store, _store, _store, _issuer, _clock, _store).ExecuteAsync(phone, _sender.Sent[^1].Code);
+        Assert.True((await RequestCodeAsync(email)).IsSuccess);
+        Result<EmailSignInResult> result =
+            await new VerifyEmailUseCase(_store, _store, _store, _issuer, _clock, _store).ExecuteAsync(email, _sender.Sent[^1].Code);
         Assert.True(result.IsSuccess);
         return result.Value;
     }
 
-    private static Guid SessionId(PhoneSignInResult signIn) =>
+    private static Guid SessionId(EmailSignInResult signIn) =>
         Guid.ParseExact(signIn.RefreshToken!.Value.Split('.')[0], "N");
 }

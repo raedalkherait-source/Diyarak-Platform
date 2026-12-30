@@ -222,10 +222,10 @@ public sealed class SetSavedSearchAlertsUseCase(ISavedSearchStore store)
     }
 }
 
-/// <summary>Delivers one alert to a user; implemented by the host (SMS, or a log in development).</summary>
+/// <summary>Delivers one alert to a user; implemented by the host (email, or a log in development).</summary>
 public interface ISavedSearchAlertNotifier
 {
-    /// <returns><c>false</c> when the user cannot be reached (e.g. no verified phone).</returns>
+    /// <returns><c>false</c> when the user cannot be reached (e.g. no verified email).</returns>
     public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default);
 }
 

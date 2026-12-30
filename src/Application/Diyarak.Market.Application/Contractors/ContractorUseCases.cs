@@ -31,8 +31,6 @@ public static class ContractorErrors
     public static readonly Error ConcurrentModification = Error.Conflict("market.contractor.concurrent_modification", "The profile was modified by another request.");
     public static readonly Error Suspended = Error.Conflict("market.contractor.suspended", "Moderators took the profile down.");
     public static readonly Error NotSuspended = Error.Conflict("market.contractor.not_suspended", "Moderators did not take the profile down.");
-    public static readonly Error PhoneNotConfirmed = Error.Conflict("market.contractor.phone_not_confirmed", "The phone number of the profile is not confirmed.");
-    public static readonly Error PhoneAlreadyConfirmed = Error.Conflict("market.contractor.phone_already_confirmed", "The phone number of the profile is confirmed already.");
     public static readonly Error CannotDeletePublished = Error.Validation("market.contractor.cannot_delete_published", "Unpublish the profile before deleting.");
 }
 
@@ -83,7 +81,6 @@ public sealed class CreateContractorUseCase(
 
 public sealed class UpdateContractorUseCase(
     IContractorRepository repository,
-    IPublisherPhoneLookup phones,
     ContractorReviewPolicy review,
     TimeProvider timeProvider)
 {
@@ -114,14 +111,6 @@ public sealed class UpdateContractorUseCase(
             return Result.Failure<Contractor>(ContractorErrors.InvalidRequest);
         }
 
-        // Visitors do not see a new number before it is confirmed.
-        if (contractor.IsPublished && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
-            contractor.Unpublish();
-
-        // Nor could moderators publish it with that number: the owner sends it again after confirming.
-        if (contractor.IsAwaitingApproval && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
-            contractor.WithdrawFromReview();
-
         if (!await repository.TrySaveAsync(contractor, expectedVersion, cancellationToken))
             return Result.Failure<Contractor>(ContractorErrors.ConcurrentModification);
 
@@ -135,7 +124,6 @@ public sealed class UpdateContractorUseCase(
 /// </summary>
 public sealed class ToggleContractorPublishUseCase(
     IContractorRepository repository,
-    IPublisherPhoneLookup phones,
     ContractorReviewPolicy review,
     TimeProvider timeProvider)
 {
@@ -152,9 +140,6 @@ public sealed class ToggleContractorPublishUseCase(
 
         if (publish && contractor.SuspensionReason is not null)
             return Result.Failure<Contractor>(ContractorErrors.Suspended);
-
-        if (publish && !await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
-            return Result.Failure<Contractor>(ContractorErrors.PhoneNotConfirmed);
 
         // Sent already, for example by a second press or from another page.
         if (publish && contractor.IsAwaitingApproval)
@@ -205,7 +190,7 @@ public sealed class DeleteContractorUseCase(IContractorRepository repository, Ph
 }
 
 /// <summary>The owner of a suspended profile says that it is corrected, and asks moderators to look again (ADR-0194).</summary>
-public sealed class RequestContractorReviewUseCase(IContractorRepository repository, IPublisherPhoneLookup phones, TimeProvider timeProvider)
+public sealed class RequestContractorReviewUseCase(IContractorRepository repository, TimeProvider timeProvider)
 {
     public async Task<Result> ExecuteAsync(Guid userId, Guid contractorId, CancellationToken cancellationToken = default)
     {
@@ -218,10 +203,6 @@ public sealed class RequestContractorReviewUseCase(IContractorRepository reposit
 
         if (contractor.ReviewRequestedAt is not null)
             return Result.Success();
-
-        // Moderators would publish it with the number.
-        if (!await ContractorPhone.IsConfirmedAsync(contractor, phones, cancellationToken))
-            return Result.Failure(ContractorErrors.PhoneNotConfirmed);
 
         long expectedVersion = contractor.Version;
         contractor.RequestReview(timeProvider.GetUtcNow());

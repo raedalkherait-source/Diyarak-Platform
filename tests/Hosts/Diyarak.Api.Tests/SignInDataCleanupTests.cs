@@ -1,4 +1,4 @@
-using Diyarak.Api.Authentication.Phone;
+using Diyarak.Api.Authentication.Email;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;

@@ -8,8 +8,8 @@ namespace Diyarak.Market.Application.Tests;
 
 public sealed class ModeratorUseCaseTests
 {
-    private const string AdministratorPhone = "+963911000111";
-    private const string MemberPhone = "+963933000333";
+    private const string AdministratorEmail = "u963911000111@example.test";
+    private const string MemberEmail = "u963933000333@example.test";
     private static readonly Guid AdministratorId = Guid.Parse("20000000-0000-0000-0000-000000000001");
     private static readonly Guid MemberId = Guid.Parse("20000000-0000-0000-0000-000000000002");
     private static readonly DateTimeOffset Now = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
@@ -21,14 +21,14 @@ public sealed class ModeratorUseCaseTests
 
     public ModeratorUseCaseTests()
     {
-        _moderators.Accounts[MemberPhone] = MemberId;
-        _moderators.Accounts[AdministratorPhone] = AdministratorId;
+        _moderators.Accounts[MemberEmail] = MemberId;
+        _moderators.Accounts[AdministratorEmail] = AdministratorId;
     }
 
     [Fact]
     public async Task Adding_binds_the_role_to_the_account_and_logs_it_in_one_transaction()
     {
-        Result<Guid> result = await Add(" +963933000333 ".Trim());
+        Result<Guid> result = await Add(" u963933000333@example.test ".Trim());
 
         Assert.True(result.IsSuccess);
         Assert.Equal(MemberId, result.Value);
@@ -47,9 +47,9 @@ public sealed class ModeratorUseCaseTests
     [InlineData("")]
     [InlineData("0933000333")]
     [InlineData("not a number")]
-    public async Task Adding_refuses_numbers_not_in_international_format(string? phone)
+    public async Task Adding_refuses_numbers_not_in_international_format(string? email)
     {
-        Assert.Equal(ModeratorErrors.InvalidRequest, (await Add(phone)).Error);
+        Assert.Equal(ModeratorErrors.InvalidRequest, (await Add(email)).Error);
         Assert.Empty(_moderators.Stored);
         Assert.Empty(_log.Entries);
     }
@@ -57,11 +57,11 @@ public sealed class ModeratorUseCaseTests
     [Fact]
     public async Task Adding_refuses_configured_moderators_existing_moderators_and_unknown_numbers()
     {
-        Assert.Equal(ModeratorErrors.AlreadyModerator, (await Add(AdministratorPhone)).Error);
-        Assert.Equal(ModeratorErrors.AccountNotFound, (await Add("+963944000444")).Error);
+        Assert.Equal(ModeratorErrors.AlreadyModerator, (await Add(AdministratorEmail)).Error);
+        Assert.Equal(ModeratorErrors.AccountNotFound, (await Add("u963944000444@example.test")).Error);
 
-        Assert.True((await Add(MemberPhone)).IsSuccess);
-        Assert.Equal(ModeratorErrors.AlreadyModerator, (await Add(MemberPhone)).Error);
+        Assert.True((await Add(MemberEmail)).IsSuccess);
+        Assert.Equal(ModeratorErrors.AlreadyModerator, (await Add(MemberEmail)).Error);
 
         Assert.Single(_moderators.Stored);
         Assert.Single(_log.Entries);
@@ -70,7 +70,7 @@ public sealed class ModeratorUseCaseTests
     [Fact]
     public async Task Removing_ends_the_role_and_logs_it_and_a_second_removal_is_not_found()
     {
-        await Add(MemberPhone);
+        await Add(MemberEmail);
         var remove = new RemoveModeratorUseCase(_moderators, _transactions, _log, _time);
         _time.Advance(TimeSpan.FromHours(1));
 
@@ -87,31 +87,31 @@ public sealed class ModeratorUseCaseTests
     [Fact]
     public async Task Listing_returns_configured_numbers_and_added_moderators()
     {
-        await Add(MemberPhone);
+        await Add(MemberEmail);
 
         ModeratorList list = await new ListModeratorsUseCase(_moderators, _moderators).ExecuteAsync();
 
-        Assert.Equal([AdministratorPhone], list.Configured);
+        Assert.Equal([AdministratorEmail], list.Configured);
         ModeratorItem item = Assert.Single(list.Added);
-        Assert.Equal((MemberId, MemberPhone), (item.Moderator.UserId, item.PhoneNumber));
+        Assert.Equal((MemberId, MemberEmail), (item.Moderator.UserId, item.Email));
     }
 
-    private Task<Result<Guid>> Add(string? phone) =>
+    private Task<Result<Guid>> Add(string? email) =>
         new AddModeratorUseCase(_moderators, _moderators, _moderators, _transactions, _log, _time)
-            .ExecuteAsync(phone, AdministratorId);
+            .ExecuteAsync(email, AdministratorId);
 
-    private sealed class Moderators : IModeratorRepository, IVerifiedPhoneDirectory, IConfiguredModerators
+    private sealed class Moderators : IModeratorRepository, IAccountDirectory, IConfiguredModerators
     {
         public Dictionary<string, Guid> Accounts { get; } = [];
 
         public List<Moderator> Stored { get; } = [];
 
-        public IReadOnlyList<string> PhoneNumbers => [AdministratorPhone];
+        public IReadOnlyList<string> Emails => [AdministratorEmail];
 
-        public bool Contains(PhoneNumber phoneNumber) => phoneNumber.Value == AdministratorPhone;
+        public bool Contains(EmailAddress email) => email.Value == AdministratorEmail;
 
-        public Task<Guid?> FindUserIdAsync(PhoneNumber phoneNumber, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Accounts.TryGetValue(phoneNumber.Value, out Guid id) ? id : (Guid?)null);
+        public Task<Guid?> FindUserIdAsync(EmailAddress email, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Accounts.TryGetValue(email.Value, out Guid id) ? id : (Guid?)null);
 
         public Task<bool> IsModeratorAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Stored.Exists(moderator => moderator.UserId == userId));

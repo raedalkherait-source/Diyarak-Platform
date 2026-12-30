@@ -52,8 +52,8 @@ public sealed class PostgreSqlAccountDataExportStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
-            mine = Seed(context, user, "+963911111111");
-            theirs = Seed(context, other, "+963922222222");
+            mine = Seed(context, user, "u963911111111@example.test");
+            theirs = Seed(context, other, "u963922222222@example.test");
             AddReview(context, user, theirs.ContractorId);
             AddReview(context, other, mine.ContractorId);
 
@@ -68,7 +68,8 @@ public sealed class PostgreSqlAccountDataExportStoreTests
 
         Assert.Equal(Now, export.GeneratedAt);
         Assert.Equal(user, export.UserId);
-        Assert.Equal(["+963911111111"], export.PhoneAccounts.Select(account => account.PhoneNumber));
+        Assert.Equal(["u963911111111@example.test"], export.EmailAccounts.Select(account => account.Email));
+        Assert.Equal("+963911111111", export.ContactPhone);
         ExportedSession session = Assert.Single(export.Sessions);
         Assert.Equal(Now.AddDays(30), session.ExpiresAt);
         Assert.Equal(("Chrome", "Android"), (session.Browser, session.Platform));
@@ -166,7 +167,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         AccountDataExport export = await new PostgreSqlAccountDataExportStore(context).ExportAsync(user, Now);
 
         Assert.Equal(user, export.UserId);
-        Assert.Empty(export.PhoneAccounts);
+        Assert.Empty(export.EmailAccounts);
         Assert.Empty(export.Sessions);
         Assert.Empty(export.Properties);
         Assert.Empty(export.Listings);
@@ -178,14 +179,15 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Assert.Empty(export.PaymentOrders);
     }
 
-    private static UserData Seed(PlatformDbContext context, Guid userId, string phoneNumber)
+    private static UserData Seed(PlatformDbContext context, Guid userId, string email)
     {
         Guid listingId = Guid.NewGuid();
         Guid propertyId = Guid.NewGuid();
         Guid contractorId = Guid.NewGuid();
         Guid orderId = Guid.NewGuid();
 
-        context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = phoneNumber, UserId = userId, CreatedAt = Now });
+        context.EmailAccounts.Add(new EmailAccountRecord { Email = email, UserId = userId, CreatedAt = Now });
+        context.MarketContactPhones.Add(new MarketContactPhoneRecord { UserId = userId, PhoneNumber = "+963911111111" });
         context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30), Browser = SessionBrowser.Chrome, Platform = SessionPlatform.Android });
         context.MarketProperties.Add(new MarketPropertyRecord
         {
@@ -226,7 +228,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
             Name = "مقاول",
             Governorate = "Damascus",
             Specialty = (int)ContractorSpecialty.Plumbing,
-            Phone = phoneNumber,
+            Phone = "+963911111111",
             CreatedAt = Now,
         });
         context.MarketPaymentOrders.Add(new MarketPaymentOrderRecord

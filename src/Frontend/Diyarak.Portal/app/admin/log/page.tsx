@@ -17,14 +17,14 @@ export const metadata: Metadata = { title: "سجل المراجعة", robots: { 
 interface ModerationLogItem {
   id: string;
   occurredAt: string;
-  moderatorPhoneNumber: string | null;
+  moderatorEmail: string | null;
   action: string;
   subjectType: string;
   subjectId: string;
   note: string | null;
   details: string | null;
-  /** For a moderator added or removed: their phone number, or null once their account is deleted. */
-  subjectPhoneNumber: string | null;
+  /** For a moderator added or removed: their address, or null once their account is deleted. */
+  subjectEmail: string | null;
 }
 
 interface ModerationLogResponse {
@@ -74,13 +74,13 @@ export default async function ModerationLogPage({ searchParams }: Props) {
                   {href ? (
                     <Link href={href} target="_blank" rel="noopener noreferrer">{subject}</Link>
                   ) : item.subjectType === "moderator" || item.subjectType === "account" ? (
-                    <>{subject} {item.subjectPhoneNumber ? <span dir="ltr" translate="no">{item.subjectPhoneNumber}</span> : "(حساب محذوف)"}</>
+                    <>{subject} {item.subjectEmail ? <bdi className="address" dir="ltr" translate="no">{item.subjectEmail}</bdi> : "(حساب محذوف)"}</>
                   ) : (
                     <>{subject} <span dir="ltr" translate="no" title={item.subjectId}>{shortenId(item.subjectId)}</span></>
                   )}
                   {" · "}
-                  {item.moderatorPhoneNumber ? (
-                    <>بواسطة <span dir="ltr" translate="no">{item.moderatorPhoneNumber}</span></>
+                  {item.moderatorEmail ? (
+                    <>بواسطة <bdi className="address" dir="ltr" translate="no">{item.moderatorEmail}</bdi></>
                   ) : (
                     "بواسطة حساب محذوف"
                   )}

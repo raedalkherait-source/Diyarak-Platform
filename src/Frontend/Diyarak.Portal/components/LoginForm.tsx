@@ -8,32 +8,34 @@ export function LoginForm({ next, codeSentTo }: { next: string; codeSentTo: stri
   const [state, setState] = useFormAction<LoginState>(
     async (previous: LoginState, form: FormData) =>
       form.get("intent") === "verify" ? verifyCode(previous, form) : requestCode(previous, form),
-    (error, previous, form) => ({ ...previous, phone: String(form.get("phone") ?? previous.phone), error }),
-    codeSentTo ? { step: "code", phone: codeSentTo } : { step: "phone", phone: "" },
+    (error, previous, form) => ({ ...previous, email: String(form.get("email") ?? previous.email), error }),
+    codeSentTo ? { step: "code", email: codeSentTo } : { step: "email", email: "" },
   );
 
   return (
     <form action={setState} className="panel auth-card">
       <h1>تسجيل الدخول</h1>
       <input type="hidden" name="next" value={next} />
-      {state.step === "phone" ? (
+      {state.step === "email" ? (
         <>
-          <p className="notice">أدخل رقم جوالك وسنرسل لك رمز تحقق. لا حاجة لكلمة مرور.</p>
+          <p className="notice">أدخل بريدك الإلكتروني وسنرسل إليه رمز تحقق. لا حاجة لكلمة مرور.</p>
           <label className="field">
-            رقم الجوال
+            البريد الإلكتروني
             <input
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="off"
+              maxLength={254}
               enterKeyHint="send"
               spellCheck={false}
               dir="ltr"
-              placeholder="09xx xxx xxx"
-              defaultValue={state.phone}
+              placeholder="name@example.com"
+              defaultValue={state.email}
               required
-              aria-invalid={state.step === "phone" && !!state.error}
-              aria-describedby={state.step === "phone" && state.error ? "login-error" : undefined}
+              aria-invalid={state.step === "email" && !!state.error}
+              aria-describedby={state.step === "email" && state.error ? "login-error" : undefined}
             />
           </label>
           <button className="button" type="submit" name="intent" value="request">إرسال الرمز</button>
@@ -44,7 +46,7 @@ export function LoginForm({ next, codeSentTo }: { next: string; codeSentTo: stri
       ) : (
         <>
           <p className="notice">
-            أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr" translate="no">{state.phone}</span>. الرمز صالح لمدة 5 دقائق من إرساله.
+            أرسلنا رمزاً من 6 أرقام إلى <bdi className="address" dir="ltr" translate="no">{state.email}</bdi>. الرمز صالح لمدة 5 دقائق من إرساله. إن لم تجده فابحث في مجلد الرسائل غير المرغوب فيها (Spam).
           </p>
           <label className="field">
             رمز التحقق
@@ -68,9 +70,9 @@ export function LoginForm({ next, codeSentTo }: { next: string; codeSentTo: stri
             إعادة إرسال الرمز
           </button>
           <button className="button secondary" type="submit" name="intent" value="change" formNoValidate>
-            تغيير الرقم
+            تغيير البريد
           </button>
-          <input type="hidden" name="phone" value={state.phone} />
+          <input type="hidden" name="email" value={state.email} />
         </>
       )}
       {state.error ? <p id="login-error" className="form-error" role="alert">{state.error}</p> : null}

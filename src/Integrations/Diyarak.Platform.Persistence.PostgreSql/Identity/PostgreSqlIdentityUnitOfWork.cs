@@ -41,11 +41,11 @@ internal sealed class PostgreSqlIdentityUnitOfWork
     }
 
     public async Task<Result<T>> ExecuteAloneAsync<T>(
-        PhoneNumber phoneNumber,
+        EmailAddress email,
         Func<CancellationToken, Task<Result<T>>> operation,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(phoneNumber);
+        ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(operation);
         bool retry = false;
 
@@ -59,7 +59,7 @@ internal sealed class PostgreSqlIdentityUnitOfWork
 
                 // Without a commit, disposing the transaction undoes it.
                 await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-                await AdvisoryLock.HoldAsync(_context, $"identity.phone:{phoneNumber.Value}", cancellationToken);
+                await AdvisoryLock.HoldAsync(_context, $"identity.email:{email.Value}", cancellationToken);
 
                 Result<T> result = await operation(cancellationToken);
                 if (result.IsSuccess)

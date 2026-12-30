@@ -53,9 +53,6 @@ public sealed class Contractor : AggregateRoot<Guid>
 
     public string Phone { get; private set; }
 
-    /// <summary>Somebody with this profile's account entered a code that was sent to <see cref="Phone"/> (ADR-0195).</summary>
-    public bool PhoneConfirmedByCode { get; private set; }
-
     public bool IsPublished { get; private set; }
 
     /// <summary>Why moderators took the profile down (ADR-0194); <see langword="null"/> unless they did.</summary>
@@ -111,7 +108,6 @@ public sealed class Contractor : AggregateRoot<Guid>
         DateTimeOffset createdAt,
         string? suspensionReason = null,
         DateTimeOffset? reviewRequestedAt = null,
-        bool phoneConfirmedByCode = false,
         string? rejectionReason = null,
         bool wasPublished = false,
         ProfileChanges? changes = null)
@@ -120,7 +116,6 @@ public sealed class Contractor : AggregateRoot<Guid>
         {
             SuspensionReason = suspensionReason,
             ReviewRequestedAt = reviewRequestedAt,
-            PhoneConfirmedByCode = phoneConfirmedByCode,
             RejectionReason = rejectionReason,
             WasPublished = wasPublished || isPublished || suspensionReason is not null,
             CreatedAt = createdAt,
@@ -147,11 +142,10 @@ public sealed class Contractor : AggregateRoot<Guid>
         string phone,
         DateTimeOffset? notedAt = null)
     {
-        (string nameBefore, string? descriptionBefore, string phoneBefore) = (Name, Description, Phone);
+        (string nameBefore, string? descriptionBefore) = (Name, Description);
         (string, string?) placeBefore = (Governorate, District);
         ContractorSpecialty specialtyBefore = Specialty;
         SetDetails(name, description, governorate, district, specialty, phone);
-        PhoneConfirmedByCode &= Phone == phoneBefore;
 
         // Moderators see a draft and a suspended profile before visitors do.
         if (notedAt is not { } at || !WasPublished || SuspensionReason is not null)
@@ -164,9 +158,6 @@ public sealed class Contractor : AggregateRoot<Guid>
             (Specialty == specialtyBefore ? ProfileChange.None : ProfileChange.Specialty);
         Changes = ProfileChanges.Add(Changes, what, nameBefore, at);
     }
-
-    /// <summary>The code sent to the profile's number was entered. It holds until the number changes.</summary>
-    public void ConfirmPhone() => PhoneConfirmedByCode = true;
 
     public void Publish()
     {

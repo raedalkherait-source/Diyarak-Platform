@@ -18,9 +18,9 @@ public sealed class EndpointAuthorizationAuditTests : IDisposable
     {
         string[] anonymousMutatingPaths =
         [
-            "/api/auth/phone/request-verification",
-            "/api/auth/phone/verify",
-            "/api/auth/phone/refresh",
+            "/api/auth/email/request-verification",
+            "/api/auth/email/verify",
+            "/api/auth/email/refresh",
             "/api/market/public/listings/{listingId}/views",
             "/api/market/public/listings/{listingId}/reports",
             "/api/market/public/reviews/{reviewId}/reports",
@@ -72,8 +72,8 @@ public sealed class EndpointAuthorizationAuditTests : IDisposable
             "/",
             "/api/version",
             "/openapi/{documentName}.json", // Mapped in development only.
-            "/api/auth/phone/request",
-            "/api/auth/phone/verify",
+            "/api/auth/email/request",
+            "/api/auth/email/verify",
             "/api/auth/session/refresh",
             "/api/auth/session/logout",
         ];

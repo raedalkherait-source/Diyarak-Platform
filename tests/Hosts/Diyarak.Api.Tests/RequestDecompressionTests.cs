@@ -16,9 +16,9 @@ public sealed class RequestDecompressionTests : IDisposable
     public async Task Gzip_compressed_body_is_accepted()
     {
         using var client = CreateRawClient();
-        byte[] compressed = CompressGzip("""{"phone":"+963911000000"}""");
+        byte[] compressed = CompressGzip("""{"email":"u963911000000@example.test"}""");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/request");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/email/request");
         request.Content = new ByteArrayContent(compressed);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Content.Headers.ContentEncoding.Add("gzip");
@@ -33,9 +33,9 @@ public sealed class RequestDecompressionTests : IDisposable
     public async Task Brotli_compressed_body_is_accepted()
     {
         using var client = CreateRawClient();
-        byte[] compressed = CompressBrotli("""{"phone":"+963911000000"}""");
+        byte[] compressed = CompressBrotli("""{"email":"u963911000000@example.test"}""");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/request");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/email/request");
         request.Content = new ByteArrayContent(compressed);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Content.Headers.ContentEncoding.Add("br");
@@ -50,9 +50,9 @@ public sealed class RequestDecompressionTests : IDisposable
     public async Task Deflate_compressed_body_is_accepted()
     {
         using var client = CreateRawClient();
-        byte[] compressed = CompressDeflate("""{"phone":"+963911000000"}""");
+        byte[] compressed = CompressDeflate("""{"email":"u963911000000@example.test"}""");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/request");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/email/request");
         request.Content = new ByteArrayContent(compressed);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Content.Headers.ContentEncoding.Add("deflate");
@@ -68,8 +68,8 @@ public sealed class RequestDecompressionTests : IDisposable
     {
         using var client = CreateRawClient();
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/request");
-        request.Content = new StringContent("""{"phone":"+963911000000"}""", Encoding.UTF8, "application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/email/request");
+        request.Content = new StringContent("""{"email":"u963911000000@example.test"}""", Encoding.UTF8, "application/json");
 
         HttpResponseMessage response = await client.SendAsync(request);
 
@@ -82,7 +82,7 @@ public sealed class RequestDecompressionTests : IDisposable
         using var client = CreateRawClient();
         byte[] corrupted = [0x1f, 0x8b, 0x00, 0x00, 0xFF, 0xFF];
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/phone/request");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/email/request");
         request.Content = new ByteArrayContent(corrupted);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Content.Headers.ContentEncoding.Add("gzip");

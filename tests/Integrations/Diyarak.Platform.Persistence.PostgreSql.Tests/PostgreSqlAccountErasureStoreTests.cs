@@ -17,8 +17,8 @@ public sealed class PostgreSqlAccountErasureStoreTests
     {
         await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
         Guid returned = Guid.NewGuid();
-        Seed(context, returned, "+963911111111", amount: 10);
-        Seed(context, Guid.NewGuid(), "+963922222222", amount: 20);
+        Seed(context, returned, "u963911111111@example.test", amount: 10);
+        Seed(context, Guid.NewGuid(), "u963922222222@example.test", amount: 20);
         context.ErasedAccounts.AddRange(new ErasedAccountRecord { UserId = returned }, new ErasedAccountRecord { UserId = Guid.NewGuid() });
         await context.SaveChangesAsync();
         var query = new PostgreSqlReturnedAccountQuery(context);
@@ -35,9 +35,9 @@ public sealed class PostgreSqlAccountErasureStoreTests
         await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
         Guid owner = Guid.NewGuid();
         Guid other = Guid.NewGuid();
-        foreach ((Guid user, string phone) in ((Guid, string)[])[(owner, "+963911111111"), (other, "+963922222222")])
+        foreach ((Guid user, string email) in ((Guid, string)[])[(owner, "u963911111111@example.test"), (other, "u963922222222@example.test")])
         {
-            Seed(context, user, phone, amount: 10);
+            Seed(context, user, email, amount: 10);
             context.MarketAgencies.Add(new MarketAgencyRecord { Id = Guid.NewGuid(), OwnerUserId = user, Version = 3, Name = "مكتب", City = "دمشق" });
         }
 
@@ -51,7 +51,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         Assert.Equal(new RepeatedErasures(1, 0), await useCase.ExecuteAsync(10));
         Assert.Equal(new RepeatedErasures(0, 0), await useCase.ExecuteAsync(10));
-        Assert.Equal([other], await context.PhoneAccounts.Select(row => row.UserId).ToListAsync());
+        Assert.Equal([other], await context.EmailAccounts.Select(row => row.UserId).ToListAsync());
         Assert.Equal([other], await context.MarketAgencies.Select(row => row.OwnerUserId).ToListAsync());
     }
 
@@ -75,8 +75,8 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
-            mine = Seed(context, user, "+963911111111", amount: 10);
-            theirs = Seed(context, other, "+963922222222", amount: 20);
+            mine = Seed(context, user, "u963911111111@example.test", amount: 10);
+            theirs = Seed(context, other, "u963922222222@example.test", amount: 20);
 
             // Another user's favorite and review of the deleted user's listing and contractor profile.
             context.MarketListingFavorites.Add(new MarketListingFavoriteRecord { UserId = other, ListingId = mine.ListingId, CreatedAt = Now });
@@ -96,8 +96,9 @@ public sealed class PostgreSqlAccountErasureStoreTests
         {
             Assert.Equal([user], await context.ErasedAccounts.Select(row => row.UserId).ToListAsync());
             Assert.Equal([mine.PhotoKey], await context.MarketPhotoFileDeletions.Select(queued => queued.StorageKey).ToListAsync());
-            Assert.Equal([other], await context.PhoneAccounts.Select(row => row.UserId).ToListAsync());
-            Assert.Equal(["+963922222222"], await context.PhoneVerificationChallenges.Select(row => row.PhoneNumber).ToListAsync());
+            Assert.Equal([other], await context.EmailAccounts.Select(row => row.UserId).ToListAsync());
+            Assert.Equal([other], await context.MarketContactPhones.Select(row => row.UserId).ToListAsync());
+            Assert.Equal(["u963922222222@example.test"], await context.EmailVerificationChallenges.Select(row => row.Email).ToListAsync());
             Assert.Equal([other], await context.UserSessions.Select(row => row.UserId).ToListAsync());
             Assert.Equal([other], await context.ExternalIdentityMappings.Select(row => row.UserId).ToListAsync());
             Assert.Equal([theirs.ListingId], await context.MarketListings.Select(row => row.Id).ToListAsync());
@@ -131,7 +132,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
-            Seed(context, user, "+963933333333", amount: 10);
+            Seed(context, user, "u963933333333@example.test", amount: 10);
             context.MarketAgencies.Add(new MarketAgencyRecord { Id = Guid.NewGuid(), OwnerUserId = user, Version = 1, Name = "مكتب", City = "دمشق" });
             await context.SaveChangesAsync();
         }
@@ -145,7 +146,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
 
         await using (PlatformDbContext context = Create(database))
         {
-            Assert.Equal(1, await context.PhoneAccounts.CountAsync());
+            Assert.Equal(1, await context.EmailAccounts.CountAsync());
             Assert.Equal(1, await context.MarketListings.CountAsync());
             Assert.Equal(user, (await context.MarketPaymentOrders.SingleAsync()).UserId);
         }
@@ -162,7 +163,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
         Assert.Empty(erasure.PhotoStorageKeys);
     }
 
-    private static UserData Seed(PlatformDbContext context, Guid userId, string phoneNumber, decimal amount)
+    private static UserData Seed(PlatformDbContext context, Guid userId, string email, decimal amount)
     {
         Guid listingId = Guid.NewGuid();
         Guid propertyId = Guid.NewGuid();
@@ -170,8 +171,9 @@ public sealed class PostgreSqlAccountErasureStoreTests
         Guid orderId = Guid.NewGuid();
         string photoKey = $"listings/{listingId}/photo.jpg";
 
-        context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = phoneNumber, UserId = userId, CreatedAt = Now });
-        context.PhoneVerificationChallenges.Add(new PhoneVerificationChallengeRecord { Id = Guid.NewGuid(), PhoneNumber = phoneNumber, CodeHash = "hash", IssuedAt = Now, ExpiresAt = Now.AddMinutes(5) });
+        context.EmailAccounts.Add(new EmailAccountRecord { Email = email, UserId = userId, CreatedAt = Now });
+        context.MarketContactPhones.Add(new MarketContactPhoneRecord { UserId = userId, PhoneNumber = "+963944000001" });
+        context.EmailVerificationChallenges.Add(new EmailVerificationChallengeRecord { Id = Guid.NewGuid(), Email = email, CodeHash = "hash", IssuedAt = Now, ExpiresAt = Now.AddMinutes(5) });
         context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30) });
         context.ExternalIdentityMappings.Add(new ExternalIdentityMappingRecord { Issuer = "https://diyarak.app", Subject = userId.ToString("D"), UserId = userId });
         context.MarketProperties.Add(new MarketPropertyRecord { Id = propertyId, OwnerUserId = userId, Version = 1, City = "دمشق" });
@@ -184,7 +186,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
         context.MarketOwnerNotices.Add(new MarketOwnerNoticeRecord { Id = Guid.NewGuid(), SubjectId = orderId, Kind = 12, RecordedAt = Now });
         context.MarketListingFavorites.Add(new MarketListingFavoriteRecord { UserId = userId, ListingId = listingId, CreatedAt = Now });
         context.MarketSavedSearches.Add(new MarketSavedSearchRecord { Id = Guid.NewGuid(), UserId = userId, Name = "بحث", Query = "q", CreatedAt = Now, LastSeenAt = Now });
-        context.MarketContractors.Add(new MarketContractorRecord { Id = contractorId, OwnerUserId = userId, Version = 1, Name = "مقاول", Governorate = "Damascus", Phone = phoneNumber, CreatedAt = Now });
+        context.MarketContractors.Add(new MarketContractorRecord { Id = contractorId, OwnerUserId = userId, Version = 1, Name = "مقاول", Governorate = "Damascus", Phone = "+963944000001", CreatedAt = Now });
         context.MarketReviews.Add(Review(userId, Guid.NewGuid()));
         context.MarketPaymentOrders.Add(new MarketPaymentOrderRecord
         {

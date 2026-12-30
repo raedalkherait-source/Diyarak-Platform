@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, codeFor, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, accessible } = require("./helpers.cjs");
 
 test("a moderator confirms a payment, suspends a reported listing and lets it back, and removes a review", async ({ page, browser }) => {
   test.setTimeout(140_000);
@@ -34,18 +34,8 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await ready(profile);
   await profile.locator("[name=name]").fill(`مقاول ${digits}`);
   await profile.locator("[name=governorate]").selectOption("Aleppo");
-  const other = newPhone();
-  await profile.locator("[name=phone]").fill(other);
+  await profile.locator("[name=phone]").fill(newPhone());
   await profile.locator("button[type=submit]").click();
-  // The number is not the one of the account: a code goes there first (ADR-0195).
-  await expect(page.getByRole("heading", { name: "أكّد رقم جوالك" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "انشر ملفك" })).toHaveCount(0);
-  await ready(page.locator("form", { hasText: "أرسل الرمز" }));
-  await page.getByRole("button", { name: "أرسل الرمز" }).click();
-  await expect(page.getByText("أرسلنا الرمز")).toBeVisible();
-  await page.locator("[name=code]").fill(await codeFor(other));
-  await page.getByRole("button", { name: "أكّد الرقم" }).click();
-  await expect(page.getByText("تأكد رقمك")).toBeVisible();
   const publish = page.getByRole("button", { name: /نشر/ });
   await expect(publish).toBeVisible();
   await ready(page.locator("form", { has: publish }));
@@ -112,7 +102,7 @@ test("a moderator confirms a payment, suspends a reported listing and lets it ba
   await report(visitor.locator("details.report"), "IncorrectInformation");
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.SECOND_MODERATOR_PHONE);
+  await signIn(moderator, process.env.SECOND_MODERATOR_EMAIL);
   // Every page says that something waits, but not the ones where moderators decide (ADR-0279).
   await moderator.setViewportSize({ width: 1280, height: 720 });
   await moderator.goto("/prices");
@@ -242,7 +232,7 @@ test("moderators find a price that is far too low, until it is accepted or corre
   const edit = page.url();
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.SEVENTH_MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.SEVENTH_MODERATOR_EMAIL, "/admin");
   const chip = moderator.getByRole("link", { name: "أسعار غير معتادة" });
   await expect(chip).toContainText(/للنظر فيها: \d+/);
   await chip.click();
