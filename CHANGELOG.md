@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a command that asks for the settings of a server in Arabic (ADR-0284)
 - Add one command that prepares an empty server (ADR-0283)
 - Fix checks that failed when one registry refused an image, by asking three in turn (ADR-0282)
 - Add a sheet to print for the door, with a code that opens the listing (ADR-0281)
