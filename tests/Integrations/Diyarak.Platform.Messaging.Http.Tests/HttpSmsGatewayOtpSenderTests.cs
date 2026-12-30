@@ -113,6 +113,39 @@ public sealed class HttpSmsGatewayOtpSenderTests
         Assert.Contains("123456", form["Body"], StringComparison.Ordinal);
     }
 
+    // The settings that deploy/configure.sh writes (ADR-0287).
+    [Fact]
+    public async Task Gateway_shaped_like_bulkgate_sends_the_token_the_digits_and_arabic()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var options = new HttpSmsGatewayOptions
+        {
+            Endpoint = new Uri("https://portal.bulkgate.test/api/1.0/simple/transactional"),
+            Encoding = HttpSmsGatewayEncoding.Form,
+            ApiKey = "token-xyz",
+            Parameters = new()
+            {
+                ["application_id"] = "12345",
+                ["application_token"] = "{apiKey}",
+                ["number"] = "{phoneDigits}",
+                ["text"] = "{message}",
+                ["unicode"] = "1",
+            },
+        };
+        options.Validate(allowInsecureHttp: false);
+
+        await Send(handler, options);
+
+        var form = System.Web.HttpUtility.ParseQueryString(handler.Bodies.Single());
+        Assert.Equal("12345", form["application_id"]);
+        Assert.Equal("token-xyz", form["application_token"]);
+        Assert.Equal("963912345678", form["number"]);
+        Assert.Equal("1", form["unicode"]);
+        Assert.Contains("رمز التحقق في ديارك: 123456", form["text"], StringComparison.Ordinal);
+        // A message in Arabic holds 70 letters; a longer one is paid twice.
+        Assert.InRange(form["text"]!.Length, 1, 70);
+    }
+
     [Fact]
     public void Basic_auth_requires_secret_and_excludes_authorization_header()
     {

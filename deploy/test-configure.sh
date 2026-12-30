@@ -21,7 +21,6 @@ read_by_docker() {
 }
 api() { read_by_docker deploy/api.env "$1"; }
 
-hex=0123456789abcdef0123456789abcdef
 secret='a$HOME#b"c\d%s&e1234'
 bank='حوّل إلى الحساب 12345 # باسم "ديارك" بمبلغ 500 $USD ثم أدخل الرقم'
 run <<END
@@ -30,8 +29,8 @@ ops@diyarak.example
 123
 ٠٩٤٤ ١٢٣ ٤٥٦
 1
-AC$hex
-SK$hex
+not-a-number
+12345
 $secret
 Diyarak
 نعم
@@ -47,9 +46,9 @@ ok "every question is answered" "$status" 0
 ok "the check follows" "${output##*$'\n'}" checked
 ok "the address" "$(read_by_docker deploy/.env ACME_EMAIL)" ops@diyarak.example
 ok "a number as people write it" "$(api Moderation__ModeratorPhoneNumbers__0)" +963944123456
-ok "the provider" "$(api Messaging__Sms__Http__Endpoint)" "https://api.twilio.com/2010-04-01/Accounts/AC$hex/Messages.json"
-ok "the sender" "$(api Messaging__Sms__Http__Parameters__From)" Diyarak
-ok "the placeholders stay" "$(api Messaging__Sms__Http__Parameters__To) $(api Messaging__Sms__Http__Parameters__Body)" "{phone} {message}"
+ok "the provider" "$(api Messaging__Sms__Http__Endpoint)" https://portal.bulkgate.com/api/1.0/simple/transactional
+ok "the sender" "$(api Messaging__Sms__Http__Parameters__sender_id) $(api Messaging__Sms__Http__Parameters__sender_id_value)" "gText Diyarak"
+ok "the placeholders stay" "$(api Messaging__Sms__Http__Parameters__number) $(api Messaging__Sms__Http__Parameters__text) $(api Messaging__Sms__Http__Parameters__application_token)" "{phoneDigits} {message} {apiKey}"
 ok "nothing of the example provider is left" "$(api Messaging__Sms__Http__Parameters__key)" "(none)"
 ok "a secret with every kind of sign" "$(api Messaging__Sms__Http__ApiKey)" "$secret"
 [[ "$output" != *"$secret"* ]] && ok "the secret is not shown" 1 1 || ok "the secret is not shown" 0 1

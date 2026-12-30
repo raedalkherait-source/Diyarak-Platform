@@ -41,7 +41,7 @@ sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|'
 git -C "$server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
 git -C "$server" push -q origin main
 
-# The questions (ADR-0284): address, number, another provider than Twilio, review, two prices, three ways to pay. The check
+# The questions (ADR-0284): address, number, another provider than BulkGate, review, two prices, three ways to pay. The check
 # that follows them says that the rest is still to be done.
 printf '%s\n' ops@diyarak.example 0900000000 2 نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
 # What this owner writes by hand: a provider that does not exist, and names for which Caddy issues its own certificates.

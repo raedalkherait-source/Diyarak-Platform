@@ -57,7 +57,7 @@ dig +short diyarak.app www.diyarak.app api.diyarak.app
 
 1. ضع `SavedSearchAlerts__Enabled=true` في `deploy/api.env`.
 2. اضبط `SavedSearchAlerts__PortalUrl` على عنوان الموقع.
-3. تأكد أن مزوّد الرسائل يستخدم `{message}` في إعداداته، فـTwilio مثلاً يستخدمه.
+3. تأكد أن مزوّد الرسائل يستخدم `{message}` في إعداداته، فـBulkGate مثلاً يستخدمه.
 
 بعد التفعيل يتلقى المستخدم الذي فعّل التنبيه رسالة واحدة يومياً على الأكثر، بين الساعة 10 صباحاً و8 مساءً بتوقيت دمشق (ADR-0070). وما دامت مطفأة لا يعرض الموقع زر التنبيه على أحد (ADR-0253).
 
