@@ -164,6 +164,7 @@ done
 echo
 if [ "$errors" -gt 0 ]; then
   echo "بقي ما يجب إصلاحه: $errors. أصلحه ثم أعد: bash deploy/setup.sh"
+  echo "لتعبئة الإعدادات بالإجابة عن أسئلة بدل تعديل الملفين: bash deploy/configure.sh"
   exit 1
 fi
 [ "$warnings" = 0 ] || echo "تنبيهات للمراجعة: $warnings. لا تمنع التشغيل."
