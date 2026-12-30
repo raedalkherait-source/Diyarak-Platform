@@ -18,7 +18,7 @@ interface SavedSearch {
   newListingCount: number;
   newListingCountCapped: boolean;
   alertsEnabled: boolean;
-  /** Whether the server sends messages at all; each one costs money (ADR-0253). */
+  /** Whether the server sends messages at all (ADR-0253). */
   alertsAvailable: boolean;
 }
 

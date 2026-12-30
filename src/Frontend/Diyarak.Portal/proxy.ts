@@ -68,7 +68,7 @@ export async function proxy(request: NextRequest) {
  * Keeps sessions alive: renews the short-lived access token from the refresh token shortly before
  * it expires, and guards dashboard routes. Renewed cookies are applied to both the response and
  * the current request so server components see the new token immediately. Only a sign-in that has
- * ended leads to the login page, because signing in again costs an SMS (ADR-0114).
+ * ended leads to the login page, because signing in again takes a code by email (ADR-0114).
  */
 async function continueSession(request: NextRequest, nonce: string): Promise<NextResponse> {
   // Background prefetches never rotate tokens: parallel rotations would race the real navigation.

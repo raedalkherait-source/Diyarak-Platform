@@ -35,6 +35,7 @@ const messages: Record<string, string> = {
   "market.listing_photo.concurrent_modification": "حدث تعارض أثناء الرفع. حاول مجدداً.",
   "market.listing_photo.invalid_order": "تعذّر تغيير ترتيب الصور. حدّث الصفحة وحاول مجدداً.",
   "market.listing_photo.order_outdated": "تغيّرت الصور في مكان آخر. حدّث الصفحة وحاول مجدداً.",
+  "market.saved_search.invalid_stop_link": "الرابط ناقص أو لم يعد صالحاً. ادخل إلى حسابك وأوقف التنبيهات من صفحة عمليات البحث المحفوظة.",
   "market.saved_search.alerts_unavailable": "التنبيهات بالبريد غير متاحة حالياً. ستجد عدد الإعلانات الجديدة في هذه الصفحة.",
   "market.message.invalid_request": "راجع الاسم وطريقة التواصل والرسالة: أحدها ناقص أو أطول من المسموح.",
   "market.message.too_many": "وصلتنا رسائل كثيرة الآن. راسلنا عبر واتساب أو حاول بعد ساعة.",

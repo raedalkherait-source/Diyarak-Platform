@@ -230,6 +230,17 @@ public sealed class SavedSearchUseCaseTests
             return Task.FromResult(true);
         }
 
+        public Task StopAlertsAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            for (int index = 0; index < Items.Count; index++)
+            {
+                if (Items[index].UserId == userId)
+                    Items[index] = Items[index] with { AlertsEnabled = false };
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task<IReadOnlyList<Guid>> ListUsersDueForAlertsAsync(DateTimeOffset alertedBefore, int take, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Guid>>(
             [
