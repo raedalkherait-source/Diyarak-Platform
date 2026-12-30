@@ -153,6 +153,8 @@ jobs:
         run: bash deploy/test-setup.sh
       - name: Test the questions that fill in the settings
         run: bash deploy/test-configure.sh
+      - name: Test the first start
+        run: bash deploy/test-start.sh
       - name: Test the update and the backup file
         run: bash deploy/test-update.sh
       - name: Test the check of the live site

@@ -64,7 +64,7 @@ set_value deploy/api.env Payments__Products__FeaturedListing7Days__Amount 700
 set_value deploy/api.env Payments__Products__FeaturedListing30Days__Amount 2000
 before=$(cat deploy/.env deploy/api.env | sha256sum)
 run
-expect "a server that is ready" 0 "up -d --build"
+expect "a server that is ready" 0 "bash deploy/start.sh"
 [[ "$output" != *"! "* ]] || { echo "FAILED  a warning on a server that is ready"; echo "$output"; failed=1; }
 [ "$before" = "$(cat deploy/.env deploy/api.env | sha256sum)" ] || { echo "FAILED  it changed files that were there"; failed=1; }
 [[ "$output" != *key-of-the-provider* ]] || { echo "FAILED  the key was printed"; failed=1; }

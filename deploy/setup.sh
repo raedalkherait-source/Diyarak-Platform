@@ -168,5 +168,4 @@ if [ "$errors" -gt 0 ]; then
   exit 1
 fi
 [ "$warnings" = 0 ] || echo "تنبيهات للمراجعة: $warnings. لا تمنع التشغيل."
-echo "كل شيء جاهز. شغّل المنصة بهذا الأمر:"
-echo "$compose up -d --build"
+echo "كل شيء جاهز. شغّل المنصة: bash deploy/start.sh"
