@@ -104,12 +104,13 @@ public sealed class SmtpEmailSenderTests
         int port = ((IPEndPoint)closed.LocalEndpoint).Port;
         closed.Stop();
 
-        Assert.Equal(SmtpFailure.TimedOut, await FailureAsync(silent.Port));
+        Assert.Equal(SmtpFailure.TimedOut, await FailureAsync(silent.Port, timeout: 1));
+        // Windows takes two seconds to refuse a port that nobody listens on.
         Assert.Equal(SmtpFailure.NoConnection, await FailureAsync(port));
         Assert.Equal(SmtpFailure.HostNotFound, await FailureAsync(port, "missing.invalid"));
 
-        static async Task<SmtpFailure?> FailureAsync(int port, string host = "127.0.0.1") =>
-            (await new SmtpEmailSender(Options(port, host: host, timeout: 1)).TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"))).Failure;
+        static async Task<SmtpFailure?> FailureAsync(int port, string host = "127.0.0.1", int timeout = 20) =>
+            (await new SmtpEmailSender(Options(port, host: host, timeout: timeout)).TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"))).Failure;
     }
 
     [Fact]
