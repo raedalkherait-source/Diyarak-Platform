@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add one command that starts the platform, and a short launch guide (ADR-0285)
 - Add a command that asks for the settings of a server in Arabic (ADR-0284)
 - Add one command that prepares an empty server (ADR-0283)
 - Fix checks that failed when one registry refused an image, by asking three in turn (ADR-0282)
