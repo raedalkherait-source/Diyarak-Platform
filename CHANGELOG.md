@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a daily limit for emails that keeps part of it for sign-in codes (ADR-0293)
 - Add the name and the reason to notices about listings, projects and agencies (ADR-0292)
 - Add a link to every search alert that stops them without signing in (ADR-0291)
 - Change sign-in codes, notices and alerts from SMS to email (ADR-0290)
