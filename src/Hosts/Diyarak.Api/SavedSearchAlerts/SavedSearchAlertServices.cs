@@ -136,7 +136,7 @@ internal sealed partial class SavedSearchAlertWorker(
         int maximum = Math.Min(options.MaximumUsersPerRun, allowance.RoomForAlerts);
         if (maximum == 0)
         {
-            LogNoRoom(logger, allowance.Sent, allowance.DailyLimit);
+            LogNoRoom(logger, allowance.SentLastHour, allowance.HourlyLimit, allowance.Sent, allowance.DailyLimit);
             return;
         }
 
@@ -159,8 +159,8 @@ internal sealed partial class SavedSearchAlertWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Saved-search alerts wait: {Sent} of the {Limit} messages that the mailbox may send in a day are used.")]
-    private static partial void LogNoRoom(ILogger logger, int sent, int limit);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saved-search alerts wait: the mailbox has sent {SentLastHour} messages in an hour (limit {HourlyLimit}) and {Sent} in a day (limit {DailyLimit}); 0 is no limit.")]
+    private static partial void LogNoRoom(ILogger logger, int sentLastHour, int hourlyLimit, int sent, int dailyLimit);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved-search alerts: {Checked} users checked, {Sent} alerts sent.")]
     private static partial void LogRun(ILogger logger, int @checked, int sent);

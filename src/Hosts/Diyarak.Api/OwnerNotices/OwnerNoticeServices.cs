@@ -218,7 +218,7 @@ internal sealed partial class OwnerNoticeWorker(
         int maximum = Math.Min(options.MaximumNoticesPerRun, allowance.RoomForNotices);
         if (maximum == 0)
         {
-            LogNoRoom(logger, allowance.Sent, allowance.DailyLimit);
+            LogNoRoom(logger, allowance.SentLastHour, allowance.HourlyLimit, allowance.Sent, allowance.DailyLimit);
             return;
         }
 
@@ -244,8 +244,8 @@ internal sealed partial class OwnerNoticeWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Owner notices wait: {Sent} of the {Limit} messages that the mailbox may send in a day are used.")]
-    private static partial void LogNoRoom(ILogger logger, int sent, int limit);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Owner notices wait: the mailbox has sent {SentLastHour} messages in an hour (limit {HourlyLimit}) and {Sent} in a day (limit {DailyLimit}); 0 is no limit.")]
+    private static partial void LogNoRoom(ILogger logger, int sentLastHour, int hourlyLimit, int sent, int dailyLimit);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Owner notices: {Sent} sent, {Unreachable} unreachable, {Outdated} outdated, {Expired} expired.")]
     private static partial void LogRun(ILogger logger, int sent, int unreachable, int outdated, int expired);

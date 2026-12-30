@@ -16,7 +16,7 @@ public sealed class GetSystemStatusUseCaseTests
     [InlineData(true)]
     public async Task It_says_when_only_codes_still_go_out(bool wait)
     {
-        var state = new MailAllowanceState(350, 500, wait);
+        var state = new MailAllowanceState(350, 500, 20, 50, wait);
         SystemStatus status = await new GetSystemStatusUseCase(
             new Store(new BackupStates(null, null), 0, new SignInCodeState(0, 0, 0)), new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50), new Allowance(state)).ExecuteAsync();
 

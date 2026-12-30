@@ -36,6 +36,8 @@ const healthy = {
   unusedNewAddressCodes: 0,
   sentEmails: 0,
   dailyEmailLimit: 0,
+  sentEmailsLastHour: 0,
+  hourlyEmailLimit: 0,
 };
 
 async function render(): Promise<string> {
@@ -109,7 +111,13 @@ describe("the review panel", () => {
     expect(codes).toContain("تعذّر الإرسال إلى آخر عنوانين.");
     expect(codes).toContain("طُلبت لآخر 11 عنواناً رموز دخول ولم يُستعمل أي رمز.");
     expect(codes).toContain("وعددها 140.");
-    expect(codes).toContain("351 رسالة من 500");
+    expect(codes).toContain("حد الإرسال: 351 رسالة من 500 خلال آخر 24 ساعة.");
+
+    replies.set("/api/moderation/system", {
+      ok: true,
+      value: { ...healthy, problems: ["MailAllowanceLow"], sentEmails: 90, dailyEmailLimit: 3000, sentEmailsLastHour: 36, hourlyEmailLimit: 50 },
+    });
+    expect(await render()).toContain("حد الإرسال: 36 رسالة من 50 خلال آخر ساعة، و90 رسالة من 3000 خلال آخر 24 ساعة.");
 
     // The panel still works when the state cannot be read.
     replies.set("/api/moderation/system", { ok: false, status: 503, code: null });

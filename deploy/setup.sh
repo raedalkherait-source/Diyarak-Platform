@@ -103,8 +103,10 @@ esac
 [[ "$(value "$api" ${mail}From)" =~ ^[^@[:space:]\<]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || error "${mail}From في $api: اكتب عنوان الصندوق الذي يرسل منه الموقع."
 username=$(value "$api" ${mail}Username)
 [[ -n "$username" && "$username" != *"<"* ]] || error "${mail}Username في $api: اكتب اسم الدخول إلى صندوق البريد، وهو غالباً عنوانه كاملاً."
-limit=$(value "$api" ${mail}DailyLimit)
-[[ "${limit:-0}" =~ ^(0|[1-9][0-9]{1,5})$ ]] || error "${mail}DailyLimit في $api: اكتب عدد الرسائل المسموح بها في اليوم، 10 أو أكثر، أو 0 إن لم تعرفه."
+for period in Daily:اليوم Hourly:الساعة; do
+  limit=$(value "$api" "${mail}${period%%:*}Limit")
+  [[ "${limit:-0}" =~ ^(0|[1-9][0-9]{1,5})$ ]] || error "${mail}${period%%:*}Limit في $api: اكتب عدد الرسائل المسموح بها في ${period#*:}، 10 أو أكثر، أو 0 إن لم تعرفه."
+done
 [ -n "$(value "$api" ${mail}Password)" ] || error "${mail}Password في $api فارغة. ضع كلمة مرور صندوق البريد."
 
 moderators=0

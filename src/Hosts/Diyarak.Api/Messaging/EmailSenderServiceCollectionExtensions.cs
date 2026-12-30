@@ -18,7 +18,7 @@ internal static class EmailSenderServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(environment);
 
         SmtpOptions options = Load(configuration, environment.IsDevelopment());
-        services.AddSingleton(provider => new SendingAllowance(options.DailyLimit, provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new SendingAllowance(options.DailyLimit, options.HourlyLimit, provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new SmtpEmailSender(options, provider.GetRequiredService<SendingAllowance>()));
         services.AddSingleton<IMailAllowance, MailAllowance>();
         services.AddSingleton<IOtpSender>(provider => provider.GetRequiredService<SmtpEmailSender>());
@@ -27,11 +27,12 @@ internal static class EmailSenderServiceCollectionExtensions
 
     /// <summary>For parts that ask how much may still be sent, also where no mail server is set up.</summary>
     internal static void AddUnlimitedAllowanceWithoutSender(this IServiceCollection services) =>
-        services.TryAddSingleton(new SendingAllowance(0, TimeProvider.System));
+        services.TryAddSingleton(new SendingAllowance(0, 0, TimeProvider.System));
 
     private sealed class MailAllowance(SendingAllowance allowance) : IMailAllowance
     {
-        public MailAllowanceState Read() => new(allowance.Sent, allowance.DailyLimit, NoticesWait: allowance.RoomForNotices == 0);
+        public MailAllowanceState Read() =>
+            new(allowance.Sent, allowance.DailyLimit, allowance.SentLastHour, allowance.HourlyLimit, NoticesWait: allowance.RoomForNotices == 0);
     }
 
     internal static SmtpOptions Load(IConfiguration configuration, bool allowInsecure)
