@@ -62,15 +62,15 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingSuspended, "ديارك: أوقفت الإدارة أحد إعلاناتك. السبب وطلب المراجعة في صفحة الإعلان:")]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. الملاحظة الجديدة في صفحة الإعلان:")]
+    [InlineData(OwnerNoticeKind.ListingSuspended, "ديارك: أوقفت الإدارة إعلانك. السبب وطلب المراجعة في صفحته:")]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. السبب الجديد:")]
     [InlineData(OwnerNoticeKind.ListingReinstated, "ديارك: راجعت الإدارة إعلانك وأعادت نشره.")]
     [InlineData(OwnerNoticeKind.ListingApproved, "ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.")]
-    [InlineData(OwnerNoticeKind.ListingRejected, "ديارك: لم توافق الإدارة على نشر إعلانك. السبب في صفحة الإعلان، وبعد التصحيح أرسله مجدداً:")]
-    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا عرض إعلانك مؤقتاً لأنك لم تؤكد منذ مدة أنه ما زال متاحاً. إن كان متاحاً فأعد تفعيله من صفحة الإعلان:")]
-    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: هل ما زال إعلانك متاحاً؟ أكّد ذلك من صفحة الإعلان خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:")]
-    [InlineData(OwnerNoticeKind.PaymentConfirmed, "ديارك: أكّدت الإدارة دفعتك وفعّلت تمييز إعلانك. تاريخ الانتهاء في صفحة الإعلان:")]
-    [InlineData(OwnerNoticeKind.PaymentRejected, "ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب في صفحة الإعلان:")]
+    [InlineData(OwnerNoticeKind.ListingRejected, "ديارك: لم توافق الإدارة على إعلانك. صحّحه وأرسله مجدداً. السبب:")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا عرض إعلانك مؤقتاً. إن كان متاحاً فأعد تفعيله:")]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: أما زال إعلانك متاحاً؟ أكّد خلال أسبوع وإلا أوقفنا عرضه:")]
+    [InlineData(OwnerNoticeKind.PaymentConfirmed, "ديارك: أكّدت الإدارة دفعتك وميّزت إعلانك. تاريخ الانتهاء:")]
+    [InlineData(OwnerNoticeKind.PaymentRejected, "ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب:")]
     public void Each_decision_has_its_message_and_a_link_to_the_owners_listing_page(OwnerNoticeKind kind, string firstLine)
     {
         string[] lines = Valid().Message(kind, ListingId).Split('\n');
@@ -79,25 +79,25 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.AgencyVerified, "ديارك: وثّقت الإدارة مكتبك العقاري، وتظهر علامة التوثيق الآن على صفحته وإعلاناته.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم توافق الإدارة على توثيق مكتبك. السبب وإعادة الطلب في صفحة المكتب:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك. عدد الإعلانات وتاريخ الانتهاء في صفحة إعلاناتك:", "https://diyarak.app/my")]
-    [InlineData(OwnerNoticeKind.AgencyPackageEnding, "ديارك: تنتهي باقة مكتبك قريباً. التاريخ في صفحة إعلاناتك. لتجديدها تواصل معنا قبل انتهائها:", "https://diyarak.app/my")]
-    [InlineData(OwnerNoticeKind.ProjectSuspended, "ديارك: أوقفت الإدارة أحد مشاريعك. السبب وطلب المراجعة في صفحة مشاريعك:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, "ديارك: راجعت الإدارة مشروعك وأبقته موقوفاً. السبب الجديد في صفحة مشاريعك:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectReinstated, "ديارك: راجعت الإدارة مشروعك وأعادت نشره.", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectApproved, "ديارك: وافقت الإدارة على مشروعك ونشرته، ويظهر الآن للزوار.", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectRejected, "ديارك: لم توافق الإدارة على نشر مشروعك. السبب في صفحة مشاريعك، وبعد التصحيح أرسله مجدداً:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ContractorSuspended, "ديارك: أوقفت الإدارة ملفك في دليل المقاولين. السبب وطلب المراجعة في صفحة ملفك:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "ديارك: راجعت الإدارة ملفك في دليل المقاولين وأبقته موقوفاً. السبب الجديد في صفحة ملفك:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorReinstated, "ديارك: راجعت الإدارة ملفك وأعادت نشره في دليل المقاولين.", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorApproved, "ديارك: وافقت الإدارة على ملفك ونشرته في دليل المقاولين.", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorRejected, "ديارك: لم توافق الإدارة على نشر ملفك في دليل المقاولين. السبب في صفحة ملفك، وبعد التصحيح أرسله مجدداً:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.AgencySuspended, "ديارك: أوقفت الإدارة صفحة مكتبك. السبب وطلب المراجعة في صفحة مكتبك:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "ديارك: راجعت الإدارة مكتبك وأبقته موقوفاً. السبب الجديد في صفحة مكتبك:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyReinstated, "ديارك: راجعت الإدارة مكتبك وأعادت إظهاره في الموقع.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyApproved, "ديارك: وافقت الإدارة على اسم مكتبك، ويظهر الآن للزوار.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة إحدى باقات مكتبك. حصتك الحالية في صفحة إعلاناتك:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyVerified, "ديارك: وثّقت الإدارة مكتبك العقاري.", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم يُوثّق مكتبك. السبب في صفحته:", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyPackageEnding, "ديارك: تنتهي باقة مكتبك قريباً. التفاصيل:", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.ProjectSuspended, "ديارك: أوقفنا أحد مشاريعك. السبب:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, "ديارك: راجعنا مشروعك وبقي موقوفاً:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectReinstated, "ديارك: راجعنا مشروعك وأعدنا نشره.", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectApproved, "ديارك: وافقنا على مشروعك ونشرناه.", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectRejected, "ديارك: لم نوافق على مشروعك. السبب:", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ContractorSuspended, "ديارك: أوقفنا ملفك كمقاول. السبب:", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "ديارك: راجعنا ملفك وبقي موقوفاً:", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorReinstated, "ديارك: راجعنا ملفك وأعدنا نشره.", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorApproved, "ديارك: وافقنا على ملفك ونشرناه.", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorRejected, "ديارك: لم نوافق على ملفك. السبب:", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.AgencySuspended, "ديارك: أوقفنا صفحة مكتبك. السبب:", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "ديارك: راجعنا مكتبك وبقي موقوفاً:", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyReinstated, "ديارك: راجعنا مكتبك وأعدنا إظهاره.", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyApproved, "ديارك: وافقنا على اسم مكتبك.", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة باقة لمكتبك. حصتك الآن:", "https://diyarak.app/my")]
     public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
     {
         // The id is the agency's or the package's; neither page needs it, as each shows the owner's own agency.
@@ -107,10 +107,26 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: إعلانات تحتاج تأكيدك: 8. أكّد خلال أسبوع أنها ما زالت متاحة، وإلا أوقفنا عرضها مؤقتاً:")]
-    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا عرض إعلانات لك مؤقتاً لأنك لم تؤكد منذ مدة أنها ما زالت متاحة. عددها: 8. أعد تفعيل المتاح منها:")]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: إعلانات تحتاج تأكيدك: 8. أكّد المتاح خلال أسبوع وإلا أوقفنا عرضها:")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها 8. أعد تفعيل المتاح:")]
     public void A_message_about_several_listings_gives_their_number_and_leads_to_them(OwnerNoticeKind kind, string firstLine) =>
         Assert.Equal([firstLine, "https://diyarak.app/my?status=AwaitingConfirmation"], Valid().Message(kind, ListingId, 8).Split('\n'));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public void No_message_costs_more_parts_than_its_link_makes_necessary(int count)
+    {
+        foreach (OwnerNoticeKind kind in Enum.GetValues<OwnerNoticeKind>())
+        {
+            string message = Valid().Message(kind, ListingId, count);
+
+            // One Arabic part holds 70 letters, two hold 67 each.
+            bool longLink = message.Contains("/my/listings/", StringComparison.Ordinal) || message.Contains('?', StringComparison.Ordinal);
+            int limit = longLink ? 134 : 70;
+            Assert.True(message.Length <= limit, $"{kind}: {message.Length} letters, {limit} allowed");
+        }
+    }
 
     [Fact]
     public void Unknown_kinds_have_no_message() =>
