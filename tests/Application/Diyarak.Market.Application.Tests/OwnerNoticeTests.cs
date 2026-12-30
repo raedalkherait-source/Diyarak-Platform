@@ -409,6 +409,41 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
+    public async Task A_notice_carries_the_name_and_the_reason_only_where_the_decision_needs_one()
+    {
+        MarketListing suspended = AddSuspended();
+        MarketListing asked = AddAsked(Guid.NewGuid());
+        Agency refused = AddAgency(verify: false);
+        refused.Reject("الرقم غير صحيح");
+        Agency agency = AddAgency(verify: true);
+        AgencyPackage package = AddPackage(agency);
+        PaymentOrder order = await AddOrderAsync(Guid.NewGuid(), PaymentOrderStatus.Rejected);
+        foreach ((Guid subject, OwnerNoticeKind kind) in new[]
+        {
+            (suspended.Id, OwnerNoticeKind.ListingSuspended), (refused.Id, OwnerNoticeKind.AgencyRejected), (agency.Id, OwnerNoticeKind.AgencyVerified),
+            (package.Id, OwnerNoticeKind.AgencyPackageAssigned), (order.Id, OwnerNoticeKind.PaymentRejected), (asked.Id, OwnerNoticeKind.ListingConfirmationRequested),
+        })
+        {
+            await _outbox.RecordAsync(subject, kind, _timeProvider.GetUtcNow());
+            _timeProvider.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        await CreateSend().ExecuteAsync(10, MaximumAge);
+
+        Assert.Equal(
+            [
+                new OwnerNoticeItem(suspended.Id, "Apartment", suspended.ModerationNote!),
+                new OwnerNoticeItem(refused.Id, "مكتب الشام", "الرقم غير صحيح"),
+                new OwnerNoticeItem(agency.Id, "مكتب الشام"),
+                new OwnerNoticeItem(package.Id, "مكتب الشام", Until: package.ExpiresAt),
+                new OwnerNoticeItem(order.ListingId, null, "لم يصل المبلغ"),
+                new OwnerNoticeItem(asked.Id, "Apartment"),
+            ],
+            _notifier.Items);
+        Assert.NotNull(suspended.ModerationNote);
+    }
+
+    [Fact]
     public async Task Run_limits_must_be_positive()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(0, MaximumAge));
@@ -601,13 +636,17 @@ public sealed class OwnerNoticeTests
 
         public List<int> Counts { get; } = [];
 
-        public Task<bool> NotifyAsync(Guid ownerUserId, Guid subjectId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
+        public List<OwnerNoticeItem> Items { get; } = [];
+
+        public Task<bool> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
         {
+            Guid subjectId = items[0].PageId;
             OnNotify?.Invoke(subjectId);
             if (Reachable)
             {
                 Sent.Add((ownerUserId, subjectId, kind));
-                Counts.Add(count);
+                Counts.Add(items.Count);
+                Items.AddRange(items);
             }
 
             return Task.FromResult(Reachable);

@@ -93,7 +93,7 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.PaymentRejected, "لم نؤكد دفعتك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
     public void Each_decision_has_its_subject_and_leads_to_the_page_that_shows_it(OwnerNoticeKind kind, string subject, string link)
     {
-        EmailMessage message = Valid().Message(kind, ListingId);
+        EmailMessage message = Valid().Message(kind, [new OwnerNoticeItem(ListingId)]);
 
         Assert.Equal((subject, link), (message.Subject, message.Link?.AbsoluteUri));
         // The text ends where the link follows.
@@ -101,16 +101,54 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "إعلانات تحتاج تأكيدك: 8")]
-    [InlineData(OwnerNoticeKind.ListingExpired, "أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها 8")]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "إعلانات تحتاج تأكيدك: 12")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها 12")]
     public void A_message_about_several_listings_gives_their_number_and_leads_to_them(OwnerNoticeKind kind, string subject)
     {
-        EmailMessage message = Valid().Message(kind, ListingId, 8);
+        EmailMessage message = Valid().Message(kind, [.. Enumerable.Range(1, 12).Select(number => new OwnerNoticeItem(ListingId, number == 2 ? null : $"شقة {number}"))]);
 
         Assert.Equal((subject, "https://diyarak.app/my?status=AwaitingConfirmation"), (message.Subject, message.Link?.AbsoluteUri));
+        string[] lines = message.Text.Split('\n');
+        Assert.Equal(["• شقة 1", "• إعلان بلا عنوان", "• شقة 3"], lines[1..4]);
+        Assert.Equal(("• شقة 10", "وغيرها: 2"), (lines[10], lines[11]));
+        Assert.Equal(13, lines.Length);
+    }
+
+    [Fact]
+    public void A_message_names_the_listing_and_says_why()
+    {
+        EmailMessage message = Valid().Message(OwnerNoticeKind.ListingSuspended, [new OwnerNoticeItem(ListingId, "شقة في حلب", "الصور لعقار آخر.\r\nأضف صور شقتك.")]);
+
+        Assert.Equal("أوقفنا إعلانك — شقة في حلب", message.Subject);
+        Assert.Equal(
+            ["أوقفت الإدارة إعلانك.", "الإعلان: شقة في حلب", "السبب: الصور لعقار آخر.", "أضف صور شقتك.", "صحّح ما يلزم واطلب مراجعته من صفحته:"],
+            message.Text.Split('\n'));
+    }
+
+    [Fact]
+    public void A_message_about_a_package_says_when_it_ends_in_damascus()
+    {
+        var until = new DateTimeOffset(2027, 1, 5, 22, 30, 0, TimeSpan.Zero);
+        EmailMessage message = Valid().Message(OwnerNoticeKind.AgencyPackageEnding, [new OwnerNoticeItem(ListingId, "مكتب النور", Until: until)]);
+
+        Assert.Equal("تنتهي باقة مكتبك قريباً", message.Subject);
+        Assert.Contains("المكتب: مكتب النور\nتنتهي في 6/1/2027.", message.Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("كلمة ", 20, "كلمة كلمة كلمة كلمة كلمة كلمة كلمة كلمة كلمة كلمة…")]
+    [InlineData("🏠", 40, "🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠🏠…")]
+    [InlineData("a🏠", 40, "a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a🏠a…")]
+    public void A_long_name_is_cut_in_the_subject_between_letters_and_whole_in_the_message(string part, int times, string shown)
+    {
+        string name = string.Concat(Enumerable.Repeat(part, times)).Trim();
+        EmailMessage message = Valid().Message(OwnerNoticeKind.ListingApproved, [new OwnerNoticeItem(ListingId, name)]);
+
+        Assert.EndsWith($" — {shown}", message.Subject, StringComparison.Ordinal);
+        Assert.Contains(name, message.Text, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Unknown_kinds_have_no_message() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Valid().Message((OwnerNoticeKind)99, ListingId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid().Message((OwnerNoticeKind)99, [new OwnerNoticeItem(ListingId)]));
 }
