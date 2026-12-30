@@ -36,7 +36,7 @@ public sealed class ListingContactUseCaseTests
 
         Result<long> result = await useCase.ExecuteAsync(listing.Id, Publisher, ContactPatch(new ListingContactOptions(false, true)));
 
-        Assert.Equal(UpdateListingErrors.ContactPhoneNotVerified, result.Error);
+        Assert.Equal(UpdateListingErrors.ContactPhoneMissing, result.Error);
         Assert.Null(listing.Contact);
     }
 
@@ -103,9 +103,9 @@ public sealed class ListingContactUseCaseTests
         return listing;
     }
 
-    private sealed class PhoneLookup(PhoneNumber? phone) : IPublisherPhoneLookup
+    private sealed class PhoneLookup(PhoneNumber? phone) : IContactPhoneLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<PhoneNumber?> FindContactPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(userId == Publisher ? phone : null);
     }
 

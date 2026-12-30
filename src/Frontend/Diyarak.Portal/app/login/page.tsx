@@ -2,10 +2,10 @@ import { ForgetDevice } from "@/components/ForgetDevice";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LoginForm } from "@/components/LoginForm";
+import { normalizeEmail } from "@/lib/email";
 import { firstParams } from "@/lib/pageParams";
-import { normalizePhone } from "@/lib/phone";
 import { safeNextPath } from "@/lib/redirects";
-import { codePhoneCookie } from "@/lib/sessionCookies";
+import { codeEmailCookie } from "@/lib/sessionCookies";
 
 export const metadata: Metadata = { title: "تسجيل الدخول", robots: { index: false } };
 
@@ -13,7 +13,7 @@ type Props = { searchParams: Promise<{ next?: string; expired?: string; signedOu
 
 export default async function LoginPage({ searchParams }: Props) {
   const params = await firstParams(searchParams);
-  const codeSentTo = normalizePhone((await cookies()).get(codePhoneCookie)?.value ?? "");
+  const codeSentTo = normalizeEmail((await cookies()).get(codeEmailCookie)?.value ?? "");
   return (
     <div className="container section">
       {params.expired ? <p className="notice center" role="alert">انتهت الجلسة. سجّل الدخول مجدداً.</p> : null}

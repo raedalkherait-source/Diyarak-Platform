@@ -34,7 +34,7 @@ for i in $(seq 12); do
   if seen=$(bash deploy/check-live.sh); then
     echo "$seen"
     echo
-    echo "الخطوة التالية رسالة تجربة إلى هاتفك، وهي مدفوعة: bash deploy/test-sms.sh"
+    echo "الخطوة التالية رسالة تجربة إلى بريدك: bash deploy/test-email.sh"
     exit 0
   fi
   [ "$i" = 12 ] || sleep "$pause"

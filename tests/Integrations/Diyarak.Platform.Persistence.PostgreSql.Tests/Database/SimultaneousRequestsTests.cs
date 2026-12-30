@@ -73,7 +73,6 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         AssertOnce(profiles, ContractorErrors.AlreadyExists);
 
         Contractor profile = profiles.Single(result => result.IsSuccess).Value;
-        profile.ConfirmPhone();
         profile.Publish();
         Assert.True(await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().TrySaveAsync(profile, profile.Version)));
 
@@ -233,16 +232,16 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
         var sender = new CountingSender();
 
         Result<DateTimeOffset>[] results = await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => InScopeAsync(services =>
-            new RequestPhoneVerificationUseCase(
-                services.GetRequiredService<IPhoneVerificationChallengeRepository>(),
-                services.GetRequiredService<IPhoneAccountRepository>(),
+            new RequestEmailVerificationUseCase(
+                services.GetRequiredService<IEmailVerificationChallengeRepository>(),
+                services.GetRequiredService<IEmailAccountRepository>(),
                 services.GetRequiredService<IIdentityUnitOfWork>(),
                 sender,
                 TimeProvider.System,
-                new SignInCodeBudget()).ExecuteAsync("+963933123457"))));
+                new SignInCodeBudget()).ExecuteAsync("u963933123457@example.test"))));
 
-        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, results.Count(result => result.IsSuccess));
-        Assert.Equal(RequestPhoneVerificationUseCase.MaximumCodesPerWindow, sender.Sent);
+        Assert.Equal(RequestEmailVerificationUseCase.MaximumCodesPerWindow, results.Count(result => result.IsSuccess));
+        Assert.Equal(RequestEmailVerificationUseCase.MaximumCodesPerWindow, sender.Sent);
     }
 
     /// <summary>Each request has a scope, and so a connection, of its own.</summary>
@@ -423,7 +422,7 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
 
         public int Sent => _sent;
 
-        public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
+        public Task SendAsync(EmailAddress email, string code, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _sent);
             return Task.CompletedTask;

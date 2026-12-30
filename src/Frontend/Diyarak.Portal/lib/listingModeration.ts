@@ -15,7 +15,7 @@ import type { ListingPrice } from "./types";
 export interface ModerationLogItem {
   id: string;
   occurredAt: string;
-  moderatorPhoneNumber: string | null;
+  moderatorEmail: string | null;
   action: string;
   subjectType: string;
   subjectId: string;

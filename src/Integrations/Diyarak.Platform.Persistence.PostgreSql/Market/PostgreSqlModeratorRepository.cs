@@ -16,17 +16,17 @@ internal sealed class PostgreSqlModeratorRepository(PlatformDbContext db) : IMod
             .Select(moderator => new
             {
                 Record = moderator,
-                Phone = db.PhoneAccounts
+                Email = db.EmailAccounts
                     .Where(account => account.UserId == moderator.UserId)
                     .OrderBy(account => account.CreatedAt)
-                    .Select(account => account.PhoneNumber)
+                    .Select(account => account.Email)
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(row => new ModeratorItem(
             new Moderator(row.Record.UserId, row.Record.AddedAt, row.Record.AddedByUserId),
-            row.Phone))];
+            row.Email))];
     }
 
     public Task<bool> TryAddAsync(Moderator moderator, CancellationToken cancellationToken = default)

@@ -136,8 +136,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         var moderators = new InMemoryModerators();
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModeratorRepository>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModeratorRepository>(moderators);
-        services.RemoveAll<Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory>();
-        services.AddSingleton<Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory>(moderators);
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IAccountDirectory>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IAccountDirectory>(moderators);
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModerationLog>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModerationLog>(new InMemoryModerationLog());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IOwnerNoticeOutbox>();
@@ -148,13 +148,13 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<ISavedSearchAlertNotifier>(new NullAlertNotifier());
         services.RemoveAll<IOtpSender>();
         services.AddSingleton<IOtpSender>(new NullOtpSender());
-        services.RemoveAll<IPhoneChangeNotifier>();
-        services.AddSingleton<IPhoneChangeNotifier>(new NullPhoneChangeNotifier());
+        services.RemoveAll<IEmailChangeNotifier>();
+        services.AddSingleton<IEmailChangeNotifier>(new NullEmailChangeNotifier());
         services.AddAccountTransfers();
         services.RemoveAll<IAccessTokenIssuer>();
         services.AddSingleton<IAccessTokenIssuer>(new NullAccessTokenIssuer());
-        services.RemoveAll<IPublisherPhoneLookup>();
-        services.AddSingleton<IPublisherPhoneLookup>(new NullPhoneLookup());
+        services.RemoveAll<IAccountEmailLookup>();
+        services.AddSingleton<IAccountEmailLookup>(new NullEmailLookup());
         services.RemoveAll<Diyarak.Market.Application.Photos.IPhotoFileDeletionStore>();
         services.AddSingleton<Diyarak.Market.Application.Photos.IPhotoFileDeletionStore>(new InMemoryPhotoFileDeletions());
         services.RemoveAll<Diyarak.Market.Application.Moderation.ISystemStatusStore>();

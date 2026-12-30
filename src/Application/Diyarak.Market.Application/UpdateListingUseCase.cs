@@ -9,7 +9,7 @@ public sealed class UpdateListingUseCase
 {
     private readonly IMarketListingRepository _listingRepository;
     private readonly IMarketTransactionRunner _transactionRunner;
-    private readonly IPublisherPhoneLookup? _publisherPhoneLookup;
+    private readonly IContactPhoneLookup? _contactPhoneLookup;
     private readonly TimeProvider? _timeProvider;
     private readonly ListingChangeRecorder? _changes;
 
@@ -20,7 +20,7 @@ public sealed class UpdateListingUseCase
     public UpdateListingUseCase(
         IMarketListingRepository listingRepository,
         IMarketTransactionRunner transactionRunner,
-        IPublisherPhoneLookup? publisherPhoneLookup = null,
+        IContactPhoneLookup? contactPhoneLookup = null,
         TimeProvider? timeProvider = null,
         ListingChangeRecorder? changes = null)
     {
@@ -29,7 +29,7 @@ public sealed class UpdateListingUseCase
 
         _listingRepository = listingRepository;
         _transactionRunner = transactionRunner;
-        _publisherPhoneLookup = publisherPhoneLookup;
+        _contactPhoneLookup = contactPhoneLookup;
         _timeProvider = timeProvider;
         _changes = changes;
     }
@@ -104,17 +104,17 @@ public sealed class UpdateListingUseCase
 
                 if (patch.UpdateContact && patch.Contact is not null)
                 {
-                    // Contact is only offered through the publisher's verified phone number.
-                    bool hasVerifiedPhone =
-                        _publisherPhoneLookup is not null &&
-                        await _publisherPhoneLookup.FindVerifiedPhoneAsync(
+                    // Contact is only offered through the publisher's contact phone number.
+                    bool hasContactPhone =
+                        _contactPhoneLookup is not null &&
+                        await _contactPhoneLookup.FindContactPhoneAsync(
                             listing.PublisherUserId,
                             transactionalCancellationToken) is not null;
 
-                    if (!hasVerifiedPhone)
+                    if (!hasContactPhone)
                     {
                         return Result.Failure<long>(
-                            UpdateListingErrors.ContactPhoneNotVerified);
+                            UpdateListingErrors.ContactPhoneMissing);
                     }
 
                     listing.SetContact(patch.Contact);

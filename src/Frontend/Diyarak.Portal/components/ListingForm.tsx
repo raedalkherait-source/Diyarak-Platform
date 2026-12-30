@@ -29,7 +29,7 @@ export interface LikeListing {
 }
 
 /** The form for a new listing. What was typed comes back after a reload or a new sign-in (ADR-0142). */
-export function ListingForm({ mapConfig, owner, like }: { mapConfig: MapConfig; owner: string; like: LikeListing | null }) {
+export function ListingForm({ mapConfig, owner, contactPhone, like }: { mapConfig: MapConfig; owner: string; contactPhone: string | null; like: LikeListing | null }) {
   const [start, setStart] = useState<{ round: number; unsent: UnsentListing | null }>({ round: 0, unsent: null });
   const [saved, setSaved] = useState<{ id: string; headline: string } | null>(null);
   const [checking, setChecking] = useState(false);
@@ -80,13 +80,13 @@ export function ListingForm({ mapConfig, owner, like }: { mapConfig: MapConfig; 
         </p>
       ) : null}
       <div inert={checking}>
-        <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} unsent={start.unsent} like={like} />
+        <NewListingForm key={start.round} mapConfig={mapConfig} owner={owner} contactPhone={contactPhone} unsent={start.unsent} like={like} />
       </div>
     </>
   );
 }
 
-function NewListingForm({ mapConfig, owner, unsent, like }: { mapConfig: MapConfig; owner: string; unsent: UnsentListing | null; like: LikeListing | null }) {
+function NewListingForm({ mapConfig, owner, contactPhone, unsent, like }: { mapConfig: MapConfig; owner: string; contactPhone: string | null; unsent: UnsentListing | null; like: LikeListing | null }) {
   const [ids] = useState(() => unsent?.ids ?? newListingIds());
   const send = async (previous: CreateListingState, form: FormData) => {
     keepUnsent({ owner, ids, values: readValues(form) }, true);
@@ -197,13 +197,20 @@ function NewListingForm({ mapConfig, owner, unsent, like }: { mapConfig: MapConf
 
       <fieldset className="panel">
         <legend>التواصل</legend>
-        <p className="notice">يظهر للزوار رقمك الموثّق الذي سجّلت الدخول به، فقط عند ضغطهم على زر إظهار الرقم.</p>
         <label className="checkbox">
           <input type="checkbox" name="allowCalls" defaultChecked={value("allowCalls") === "on" || !given} /> السماح بالاتصال الهاتفي
         </label>
         <label className="checkbox">
           <input type="checkbox" name="allowWhatsApp" defaultChecked={value("allowWhatsApp") === "on" || !given} /> السماح بالمراسلة عبر واتساب
         </label>
+        <label className="field">
+          رقم التواصل
+          <input name="contactPhone" type="tel" inputMode="tel" autoComplete="tel" spellCheck={false} dir="ltr" maxLength={30} placeholder="09xx xxx xxx" defaultValue={value("contactPhone") || (contactPhone ?? "")} aria-describedby="contact-phone-help" />
+          {error("contactPhone")}
+        </label>
+        <p id="contact-phone-help" className="notice">
+          يظهر للزوار فقط عند ضغطهم على زر إظهار الرقم. الرقم واحد في كل إعلاناتك، فتغييره هنا يغيّره فيها كلها. راجعه جيداً، فنحن لا نتحقق منه.
+        </p>
       </fieldset>
 
       <button className="button" type="submit" disabled={pending}>

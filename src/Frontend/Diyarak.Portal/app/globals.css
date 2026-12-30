@@ -847,6 +847,8 @@ ul.contractor-grid { list-style: none; margin: 16px 0; padding: 0; }
 .package-form { display: grid; gap: 12px; }
 .package-form .button { justify-self: start; }
 .nowrap { white-space: nowrap; }
+/* A long email address breaks where the line ends. */
+.address { overflow-wrap: anywhere; }
 
 /* Pagination numbers */
 .pagination-num { min-width: 40px; text-align: center; }

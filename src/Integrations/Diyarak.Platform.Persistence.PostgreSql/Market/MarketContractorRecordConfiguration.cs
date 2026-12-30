@@ -44,8 +44,6 @@ internal sealed class MarketContractorRecordConfiguration
         builder.Property(record => record.Specialty).HasColumnName("specialty");
         builder.Property(record => record.Phone).HasColumnName("phone");
         builder.Property(record => record.IsPublished).HasColumnName("is_published");
-        // The default lets the previous release keep inserting while an update rolls out.
-        builder.Property(record => record.PhoneConfirmedByCode).HasColumnName("phone_confirmed_by_code").HasDefaultValue(false);
         builder.Property(record => record.SuspensionReason).HasColumnName("suspension_reason");
         builder.Property(record => record.RejectionReason).HasColumnName("rejection_reason").HasColumnType("text");
         builder.Property(record => record.WasPublished).HasColumnName("was_published").HasColumnType("boolean").HasDefaultValue(false);

@@ -40,20 +40,22 @@ broken() {
 
 run
 expect "a new server gets its files" 1 "أُنشئ deploy/api.env"
-for left in ACME_EMAIL Messaging__Sms__Http__Endpoint Messaging__Sms__Http__ApiKey Moderation__ModeratorPhoneNumbers__0 \
+for left in ACME_EMAIL Messaging__Email__Host Messaging__Email__From Messaging__Email__Username Messaging__Email__Password Moderation__ModeratorEmails__0 \
   Payments__Methods__BankTransfer Payments__Methods__SyriatelCash; do
   expect "the example is not taken for a value: $left" 1 "✗ $left"
 done
 [ "$(stat -c %a deploy/.env deploy/api.env | sort -u)" = 600 ] || { echo "FAILED  others can read the files"; failed=1; }
 password=$(sed -n 's/^POSTGRES_PASSWORD=//p' deploy/.env)
-key=$(sed -n 's/^Authentication__Phone__SigningKey=//p' deploy/api.env)
+key=$(sed -n 's/^Authentication__Email__SigningKey=//p' deploy/api.env)
 [ "${#password}" = 44 ] && [ "${#key}" = 44 ] && [ "$password" != "$key" ] || { echo "FAILED  the secrets"; failed=1; }
 [[ "$output" != *"$password"* && "$output" != *"$key"* ]] || { echo "FAILED  a secret was printed"; failed=1; }
 
 set_value deploy/.env ACME_EMAIL ops@diyarak.example
-set_value deploy/api.env Messaging__Sms__Http__Endpoint https://sms.test/send
-set_value deploy/api.env Messaging__Sms__Http__ApiKey key-of-the-provider
-set_value deploy/api.env Moderation__ModeratorPhoneNumbers__0 +963900000000
+set_value deploy/api.env Messaging__Email__Host mail.test
+set_value deploy/api.env Messaging__Email__From site@diyarak.example
+set_value deploy/api.env Messaging__Email__Username site@diyarak.example
+set_value deploy/api.env Messaging__Email__Password password-of-the-mailbox
+set_value deploy/api.env Moderation__ModeratorEmails__0 ops@diyarak.example
 set_value deploy/api.env Payments__Methods__BankTransfer "حوّل إلى الحساب 12345"
 set_value deploy/api.env Payments__Methods__SyriatelCash "أرسل إلى الرقم 0900000000"
 run
@@ -67,22 +69,20 @@ run
 expect "a server that is ready" 0 "bash deploy/start.sh"
 [[ "$output" != *"! "* ]] || { echo "FAILED  a warning on a server that is ready"; echo "$output"; failed=1; }
 [ "$before" = "$(cat deploy/.env deploy/api.env | sha256sum)" ] || { echo "FAILED  it changed files that were there"; failed=1; }
-[[ "$output" != *key-of-the-provider* ]] || { echo "FAILED  the key was printed"; failed=1; }
+[[ "$output" != *password-of-the-mailbox* ]] || { echo "FAILED  the password was printed"; failed=1; }
 
 broken "a domain with https" deploy/.env API_DOMAIN https://api.diyarak.app "✗ API_DOMAIN"
 broken "a password that breaks the connection" deploy/.env POSTGRES_PASSWORD 'abc;def$ghi jklmnopq' "رمز يفسد"
-broken "a short signing key" deploy/api.env Authentication__Phone__SigningKey c2hvcnQ= "SigningKey"
-broken "an issuer of another domain" deploy/api.env Authentication__Phone__Issuer https://api.other.app "✗ Authentication__Phone__Issuer"
+broken "a short signing key" deploy/api.env Authentication__Email__SigningKey c2hvcnQ= "SigningKey"
+broken "an issuer of another domain" deploy/api.env Authentication__Email__Issuer https://api.other.app "✗ Authentication__Email__Issuer"
 broken "notices that lead elsewhere" deploy/api.env OwnerNotices__PortalUrl http://diyarak.app "✗ OwnerNotices__PortalUrl"
 broken "reminders that lead elsewhere" deploy/api.env ModeratorReminders__PortalUrl https://other.app "✗ ModeratorReminders__PortalUrl"
-broken "a moderator without the country" deploy/api.env Moderation__ModeratorPhoneNumbers__0 0900000000 "رمز البلد"
+broken "a moderator without an address" deploy/api.env Moderation__ModeratorEmails__0 0900000000 "بريد المشرف"
+broken "a port that does not go with its security" deploy/api.env Messaging__Email__Port 465 "لا يتفقان"
+broken "a mail server with https" deploy/api.env Messaging__Email__Host https://mail.test "✗ Messaging__Email__Host"
+broken "a sender without an address" deploy/api.env Messaging__Email__From Diyarak "✗ Messaging__Email__From"
 broken "a review the API does not know" deploy/api.env Moderation__ReviewBeforePublication New "✗ Moderation__ReviewBeforePublication"
-cp -p deploy/api.env "$work/kept"
-set_value deploy/api.env Messaging__Sms__Http__Endpoint https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json
-run
-expect "a provider that does not reach Syria is only a warning" 0 "! لا يوصل Twilio"
-cp -p "$work/kept" deploy/api.env
-broken "an account of Twilio left open" deploy/api.env Messaging__Sms__Http__Parameters__From "<twilio-number>" "Parameters__From"
+broken "a way to pay left open" deploy/api.env Payments__Methods__MtnCash "أرسل إلى <number>" "Payments__Methods__MtnCash"
 
 offsite() { set_value deploy/.env OFFSITE_REPOSITORY s3:https://storage.example/copies; set_value deploy/.env OFFSITE_ACCESS_KEY id
   set_value deploy/.env OFFSITE_SECRET_KEY key-of-the-storage; set_value deploy/.env OFFSITE_PASSWORD "$password"; set_value deploy/.env COMPOSE_PROFILES offsite; }
@@ -96,7 +96,7 @@ broken "copies that were not turned on" deploy/.env COMPOSE_PROFILES "" "COMPOSE
 cp -p "$work/without" deploy/.env
 
 grep -v Moderation__ deploy/api.env > "$work/none"; cp -p deploy/api.env "$work/kept"; cat "$work/none" > deploy/api.env; run
-expect "no moderator at all" 1 "لا يوجد رقم مشرف"; cp -p "$work/kept" deploy/api.env
+expect "no moderator at all" 1 "لا يوجد بريد مشرف"; cp -p "$work/kept" deploy/api.env
 
 chmod 644 deploy/api.env; run; expect "a file that others can read" 1 "chmod 600 deploy/api.env"; chmod 600 deploy/api.env
 touch "$work/port-used"; run; expect "a port in use" 1 "المنفذ 443"; rm "$work/port-used"

@@ -28,7 +28,7 @@ internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderat
 {
     private readonly List<Diyarak.Market.Application.Moderation.ModerationLogEntry> _entries = [];
 
-    public IReadOnlyDictionary<Guid, string> Phones { get; init; } = new Dictionary<Guid, string>();
+    public IReadOnlyDictionary<Guid, string> Emails { get; init; } = new Dictionary<Guid, string>();
 
     public IReadOnlyList<Diyarak.Market.Application.Moderation.ModerationLogEntry> Entries
     {
@@ -52,8 +52,8 @@ internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderat
         return Task.FromResult(new Diyarak.Market.Application.Moderation.ModerationLogPage(
             [.. newestFirst.Skip(skip).Take(take).Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(
                 entry,
-                Phones.GetValueOrDefault(entry.ModeratorUserId),
-                entry.SubjectType == Diyarak.Market.Application.Moderation.ModerationLogSubject.Moderator ? Phones.GetValueOrDefault(entry.SubjectId) : null))],
+                Emails.GetValueOrDefault(entry.ModeratorUserId),
+                entry.SubjectType == Diyarak.Market.Application.Moderation.ModerationLogSubject.Moderator ? Emails.GetValueOrDefault(entry.SubjectId) : null))],
             newestFirst.Count > skip + take));
     }
 
@@ -67,7 +67,7 @@ internal sealed class InMemoryModerationLog : Diyarak.Market.Application.Moderat
                 .Where(entry => entry.SubjectType == subjectType && entry.SubjectId == subjectId)
                 .OrderByDescending(entry => entry.OccurredAt).ThenByDescending(entry => entry.Id)
                 .Take(take)
-                .Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Phones.GetValueOrDefault(entry.ModeratorUserId)))]);
+                .Select(entry => new Diyarak.Market.Application.Moderation.ModerationLogItem(entry, Emails.GetValueOrDefault(entry.ModeratorUserId)))]);
 }
 
 internal sealed class PassThroughTransactionRunner : IMarketTransactionRunner
@@ -198,7 +198,7 @@ internal sealed class EmptyAgencyNameQuery : IAgencyNameQuery
 
 internal sealed class EmptyAgencyModerationQuery : IAgencyModerationQuery
 {
-    public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerPhoneNumber, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default) =>
+    public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerEmail, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default) =>
         Task.FromResult(new AgencyForModerationPage([], false));
 
     public Task<AgencyForModeration?> FindAsync(Guid agencyId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
@@ -421,13 +421,13 @@ internal sealed class NullAlertNotifier : ISavedSearchAlertNotifier
 
 internal sealed class NullOtpSender : IOtpSender
 {
-    public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default) =>
+    public Task SendAsync(EmailAddress email, string code, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }
 
-internal sealed class NullPhoneChangeNotifier : IPhoneChangeNotifier
+internal sealed class NullEmailChangeNotifier : IEmailChangeNotifier
 {
-    public Task NotifyAsync(PhoneNumber oldNumber) => Task.CompletedTask;
+    public Task NotifyAsync(EmailAddress oldEmail) => Task.CompletedTask;
 }
 
 internal sealed class NullAccessTokenIssuer : IAccessTokenIssuer
@@ -438,22 +438,22 @@ internal sealed class NullAccessTokenIssuer : IAccessTokenIssuer
         new("test-token", DateTimeOffset.UtcNow.AddMinutes(5));
 }
 
-internal sealed class NullPhoneLookup : IPublisherPhoneLookup
+internal sealed class NullEmailLookup : IAccountEmailLookup
 {
-    public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<PhoneNumber?>(null);
+    public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<EmailAddress?>(null);
 }
 
-/// <summary>Moderators added from the panel, and the accounts that signed in with each phone number.</summary>
+/// <summary>Moderators added from the panel, and the accounts that signed in with each email address.</summary>
 internal sealed class InMemoryModerators
-    : Diyarak.Market.Application.Moderation.IModeratorRepository, Diyarak.Market.Application.Moderation.IVerifiedPhoneDirectory
+    : Diyarak.Market.Application.Moderation.IModeratorRepository, Diyarak.Market.Application.Moderation.IAccountDirectory
 {
     private readonly List<Diyarak.Market.Application.Moderation.Moderator> _stored = [];
 
     public Dictionary<string, Guid> Accounts { get; } = [];
 
-    public Task<Guid?> FindUserIdAsync(PhoneNumber phoneNumber, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Accounts.TryGetValue(phoneNumber.Value, out Guid id) ? id : (Guid?)null);
+    public Task<Guid?> FindUserIdAsync(EmailAddress email, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Accounts.TryGetValue(email.Value, out Guid id) ? id : (Guid?)null);
 
     public Task<bool> IsModeratorAsync(Guid userId, CancellationToken cancellationToken = default)
     {

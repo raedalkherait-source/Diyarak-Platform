@@ -1,4 +1,4 @@
-const { test, expect, ready, newPhone } = require("./helpers.cjs");
+const { test, expect, ready, newPhone, emailOf } = require("./helpers.cjs");
 
 /**
  * What the translation of a browser does to a page, as seen with the one of Google: two nested <font>
@@ -36,8 +36,8 @@ test("a translated page shows what changes on it", async ({ page }) => {
   await page.goto("/login");
   await ready(page.locator("main form"));
   await translate(page);
-  await expect(page.locator("label.field")).toHaveText("[رقم الجوال]");
-  await page.fill("[name=phone]", newPhone());
+  await expect(page.locator("label.field")).toHaveText("[البريد الإلكتروني]");
+  await page.fill("[name=email]", emailOf(newPhone()));
   await page.getByRole("button", { name: "إرسال الرمز" }).click();
   await expect(page.locator("[name=code]")).toBeVisible();
   await expect(page.locator("label.field")).toHaveText("[رمز التحقق]");

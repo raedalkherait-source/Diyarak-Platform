@@ -6,7 +6,7 @@ const admin = ["/admin", "/admin/log", "/admin/reviews", "/admin/agencies", "/ad
 const pages = ["/", "/search", "/agencies", "/contractors", "/projects", "/prices", "/tools/estimator", "/tools/mortgage", "/contact", "/my", "/my/new", "/my/import", "/my/agency", "/my/contractor", "/my/projects", "/my/searches", "/my/settings"];
 
 test("fingers hit what they press, and no field makes an iPhone enlarge the page", async ({ page }) => {
-  await signIn(page, process.env.FOURTH_MODERATOR_PHONE);
+  await signIn(page, process.env.FOURTH_MODERATOR_EMAIL);
   for (const path of [...pages, ...admin]) {
     await page.goto(path);
     await expect(page.locator("h1").first(), path).toBeVisible();

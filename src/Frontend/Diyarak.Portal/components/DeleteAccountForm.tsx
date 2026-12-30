@@ -11,7 +11,7 @@ export function DeleteAccountForm() {
     <section className="panel settings-section" aria-labelledby="delete-account-title">
       <h2 id="delete-account-title">حذف الحساب</h2>
       <p className="notice">
-        يحذف هذا حسابك ورقم هاتفك نهائياً، ومعه إعلاناتك وصورها، وعقاراتك، والمفضلة، وعمليات البحث المحفوظة،
+        يحذف هذا حسابك وبريدك ورقم تواصلك نهائياً، ومعه إعلاناتك وصورها، وعقاراتك، والمفضلة، وعمليات البحث المحفوظة،
         وتقييماتك، وملف المقاول. ونمسح من هذا المتصفح ملاحظاتك وآخر ما بحثت عنه وفتحته. لا يمكن التراجع عن الحذف. تبقى سجلات الدفع لأغراض المحاسبة دون ربطها بك.
       </p>
       <form action={action} className="danger-confirm-form">

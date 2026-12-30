@@ -6,11 +6,11 @@ namespace Diyarak.Api.Tests;
 
 public sealed class ModeratorOptionsTests
 {
-    private static IConfiguration Config(params string[] phones) =>
+    private static IConfiguration Config(params string[] emails) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(
-                phones.Select((p, i) => new KeyValuePair<string, string?>(
-                    $"Moderation:ModeratorPhoneNumbers:{i}", p)))
+                emails.Select((p, i) => new KeyValuePair<string, string?>(
+                    $"Moderation:ModeratorEmails:{i}", p)))
             .Build();
 
     [Fact]
@@ -18,32 +18,32 @@ public sealed class ModeratorOptionsTests
     {
         ModeratorOptions options = ModeratorOptions.Load(
             new ConfigurationBuilder().Build());
-        Assert.Empty(options.ModeratorPhoneNumbers);
+        Assert.Empty(options.ModeratorEmails);
     }
 
     [Fact]
     public void Load_parses_valid_e164_numbers()
     {
         ModeratorOptions options = ModeratorOptions.Load(
-            Config("+963911234567", "+963922345678"));
-        Assert.Equal(2, options.ModeratorPhoneNumbers.Count);
-        Assert.Contains("+963911234567", options.ModeratorPhoneNumbers);
-        Assert.Contains("+963922345678", options.ModeratorPhoneNumbers);
+            Config("u963911234567@example.test", "u963922345678@example.test"));
+        Assert.Equal(2, options.ModeratorEmails.Count);
+        Assert.Contains("u963911234567@example.test", options.ModeratorEmails);
+        Assert.Contains("u963922345678@example.test", options.ModeratorEmails);
     }
 
     [Fact]
     public void Load_deduplicates_numbers()
     {
         ModeratorOptions options = ModeratorOptions.Load(
-            Config("+963911234567", "+963911234567"));
-        Assert.Single(options.ModeratorPhoneNumbers);
+            Config("u963911234567@example.test", "u963911234567@example.test"));
+        Assert.Single(options.ModeratorEmails);
     }
 
     [Fact]
-    public void Load_rejects_invalid_phone_number()
+    public void Load_rejects_invalid_email()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            ModeratorOptions.Load(Config("not-a-phone")));
+            ModeratorOptions.Load(Config("not-a-email")));
     }
 
     [Fact]

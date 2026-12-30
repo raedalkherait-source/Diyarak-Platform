@@ -1,5 +1,6 @@
 using Diyarak.Api.OwnerNotices;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Platform.Messaging.Smtp;
 using Xunit;
 
 namespace Diyarak.Api.Tests;
@@ -62,70 +63,51 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.ListingSuspended, "ديارك: أوقفت الإدارة إعلانك. السبب وطلب المراجعة في صفحته:")]
-    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. السبب الجديد:")]
-    [InlineData(OwnerNoticeKind.ListingReinstated, "ديارك: راجعت الإدارة إعلانك وأعادت نشره.")]
-    [InlineData(OwnerNoticeKind.ListingApproved, "ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.")]
-    [InlineData(OwnerNoticeKind.ListingRejected, "ديارك: لم توافق الإدارة على إعلانك. صحّحه وأرسله مجدداً. السبب:")]
-    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا عرض إعلانك مؤقتاً. إن كان متاحاً فأعد تفعيله:")]
-    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: أما زال إعلانك متاحاً؟ أكّد خلال أسبوع وإلا أوقفنا عرضه:")]
-    [InlineData(OwnerNoticeKind.PaymentConfirmed, "ديارك: أكّدت الإدارة دفعتك وميّزت إعلانك. تاريخ الانتهاء:")]
-    [InlineData(OwnerNoticeKind.PaymentRejected, "ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب:")]
-    public void Each_decision_has_its_message_and_a_link_to_the_owners_listing_page(OwnerNoticeKind kind, string firstLine)
+    [InlineData(OwnerNoticeKind.ListingSuspended, "أوقفنا إعلانك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingKeptSuspended, "راجعنا إعلانك وبقي موقوفاً", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingReinstated, "راجعنا إعلانك وأعدنا نشره", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingApproved, "وافقنا على إعلانك ونشرناه", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingRejected, "لم نوافق على إعلانك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "أوقفنا عرض إعلانك مؤقتاً", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "أما زال إعلانك متاحاً؟", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.AgencyVerified, "وثّقنا مكتبك العقاري", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyRejected, "لم نوثّق مكتبك", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "فعّلنا باقة جديدة لمكتبك", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ألغينا باقة لمكتبك", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.AgencyPackageEnding, "تنتهي باقة مكتبك قريباً", "https://diyarak.app/my")]
+    [InlineData(OwnerNoticeKind.ProjectSuspended, "أوقفنا أحد مشاريعك", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, "راجعنا مشروعك وبقي موقوفاً", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectReinstated, "راجعنا مشروعك وأعدنا نشره", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectApproved, "وافقنا على مشروعك ونشرناه", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ProjectRejected, "لم نوافق على مشروعك", "https://diyarak.app/my/projects")]
+    [InlineData(OwnerNoticeKind.ContractorSuspended, "أوقفنا ملفك كمقاول", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "راجعنا ملفك وبقي موقوفاً", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorReinstated, "راجعنا ملفك وأعدنا نشره", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorApproved, "وافقنا على ملفك ونشرناه", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.ContractorRejected, "لم نوافق على ملفك", "https://diyarak.app/my/contractor")]
+    [InlineData(OwnerNoticeKind.AgencySuspended, "أوقفنا صفحة مكتبك", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "راجعنا مكتبك وبقي موقوفاً", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyReinstated, "راجعنا مكتبك وأعدنا إظهاره", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyApproved, "وافقنا على اسم مكتبك", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.PaymentConfirmed, "أكّدنا دفعتك وميّزنا إعلانك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    [InlineData(OwnerNoticeKind.PaymentRejected, "لم نؤكد دفعتك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
+    public void Each_decision_has_its_subject_and_leads_to_the_page_that_shows_it(OwnerNoticeKind kind, string subject, string link)
     {
-        string[] lines = Valid().Message(kind, ListingId).Split('\n');
+        EmailMessage message = Valid().Message(kind, ListingId);
 
-        Assert.Equal([firstLine, "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed"], lines);
+        Assert.Equal((subject, link), (message.Subject, message.Link?.AbsoluteUri));
+        // The text ends where the link follows.
+        Assert.EndsWith(":", message.Text, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(OwnerNoticeKind.AgencyVerified, "ديارك: وثّقت الإدارة مكتبك العقاري.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyRejected, "ديارك: لم يُوثّق مكتبك. السبب في صفحته:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyPackageAssigned, "ديارك: فعّلت الإدارة باقة جديدة لمكتبك:", "https://diyarak.app/my")]
-    [InlineData(OwnerNoticeKind.AgencyPackageEnding, "ديارك: تنتهي باقة مكتبك قريباً. التفاصيل:", "https://diyarak.app/my")]
-    [InlineData(OwnerNoticeKind.ProjectSuspended, "ديارك: أوقفنا أحد مشاريعك. السبب:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectKeptSuspended, "ديارك: راجعنا مشروعك وبقي موقوفاً:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectReinstated, "ديارك: راجعنا مشروعك وأعدنا نشره.", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectApproved, "ديارك: وافقنا على مشروعك ونشرناه.", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ProjectRejected, "ديارك: لم نوافق على مشروعك. السبب:", "https://diyarak.app/my/projects")]
-    [InlineData(OwnerNoticeKind.ContractorSuspended, "ديارك: أوقفنا ملفك كمقاول. السبب:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorKeptSuspended, "ديارك: راجعنا ملفك وبقي موقوفاً:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorReinstated, "ديارك: راجعنا ملفك وأعدنا نشره.", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorApproved, "ديارك: وافقنا على ملفك ونشرناه.", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.ContractorRejected, "ديارك: لم نوافق على ملفك. السبب:", "https://diyarak.app/my/contractor")]
-    [InlineData(OwnerNoticeKind.AgencySuspended, "ديارك: أوقفنا صفحة مكتبك. السبب:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "ديارك: راجعنا مكتبك وبقي موقوفاً:", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyReinstated, "ديارك: راجعنا مكتبك وأعدنا إظهاره.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyApproved, "ديارك: وافقنا على اسم مكتبك.", "https://diyarak.app/my/agency")]
-    [InlineData(OwnerNoticeKind.AgencyPackageRevoked, "ديارك: ألغت الإدارة باقة لمكتبك. حصتك الآن:", "https://diyarak.app/my")]
-    public void Agency_decisions_link_to_the_page_that_shows_them(OwnerNoticeKind kind, string firstLine, string link)
+    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "إعلانات تحتاج تأكيدك: 8")]
+    [InlineData(OwnerNoticeKind.ListingExpired, "أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها 8")]
+    public void A_message_about_several_listings_gives_their_number_and_leads_to_them(OwnerNoticeKind kind, string subject)
     {
-        // The id is the agency's or the package's; neither page needs it, as each shows the owner's own agency.
-        string[] lines = Valid().Message(kind, ListingId).Split('\n');
+        EmailMessage message = Valid().Message(kind, ListingId, 8);
 
-        Assert.Equal([firstLine, link], lines);
-    }
-
-    [Theory]
-    [InlineData(OwnerNoticeKind.ListingConfirmationRequested, "ديارك: إعلانات تحتاج تأكيدك: 8. أكّد المتاح خلال أسبوع وإلا أوقفنا عرضها:")]
-    [InlineData(OwnerNoticeKind.ListingExpired, "ديارك: أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها 8. أعد تفعيل المتاح:")]
-    public void A_message_about_several_listings_gives_their_number_and_leads_to_them(OwnerNoticeKind kind, string firstLine) =>
-        Assert.Equal([firstLine, "https://diyarak.app/my?status=AwaitingConfirmation"], Valid().Message(kind, ListingId, 8).Split('\n'));
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1000)]
-    public void No_message_costs_more_parts_than_its_link_makes_necessary(int count)
-    {
-        foreach (OwnerNoticeKind kind in Enum.GetValues<OwnerNoticeKind>())
-        {
-            string message = Valid().Message(kind, ListingId, count);
-
-            // One Arabic part holds 70 letters, two hold 67 each.
-            bool longLink = message.Contains("/my/listings/", StringComparison.Ordinal) || message.Contains('?', StringComparison.Ordinal);
-            int limit = longLink ? 134 : 70;
-            Assert.True(message.Length <= limit, $"{kind}: {message.Length} letters, {limit} allowed");
-        }
+        Assert.Equal((subject, "https://diyarak.app/my?status=AwaitingConfirmation"), (message.Subject, message.Link?.AbsoluteUri));
     }
 
     [Fact]

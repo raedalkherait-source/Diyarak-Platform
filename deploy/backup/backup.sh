@@ -130,7 +130,7 @@ keep_access() { # <current database> <restored database>
   lists=$(mktemp -d)
   columns=$(sql "$1" "SELECT string_agg(quote_ident(column_name), ',' ORDER BY column_name)
     FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'user_sessions'") &&
-    sql "$1" "COPY (SELECT DISTINCT user_id FROM identity.phone_accounts) TO STDOUT" >"$lists/people" &&
+    sql "$1" "COPY (SELECT DISTINCT user_id FROM identity.email_accounts) TO STDOUT" >"$lists/people" &&
     sql "$1" "COPY (SELECT user_id FROM market.moderators) TO STDOUT" >"$lists/moderators" &&
     sql "$1" "COPY (SELECT $columns FROM identity.user_sessions) TO STDOUT" >"$lists/sessions" &&
     psql --quiet --set=ON_ERROR_STOP=1 --single-transaction --dbname="$2" \
@@ -142,7 +142,7 @@ keep_access() { # <current database> <restored database>
         AND user_id NOT IN (SELECT user_id FROM moderators_now)" \
       --command="DELETE FROM identity.user_sessions WHERE user_id IN (SELECT user_id FROM people)" \
       --command="INSERT INTO identity.user_sessions ($columns) SELECT $columns FROM sessions_now
-        WHERE user_id IN (SELECT user_id FROM identity.phone_accounts) ON CONFLICT DO NOTHING" &&
+        WHERE user_id IN (SELECT user_id FROM identity.email_accounts) ON CONFLICT DO NOTHING" &&
     done=1 || done=
   rm -rf "$lists"
   [ -n "$done" ]

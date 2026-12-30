@@ -7,7 +7,7 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
 {
     public async Task<AgencyForModerationPage> SearchAsync(
         string? nameContains,
-        string? ownerPhoneNumber,
+        string? ownerEmail,
         DateTimeOffset now,
         int skip,
         int take,
@@ -18,7 +18,7 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
 
         // One extra row tells whether another page exists.
         List<Row> rows = await Project(
-                Filter(nameContains, ownerPhoneNumber)
+                Filter(nameContains, ownerEmail)
                     .OrderBy(agency => agency.Name)
                     .ThenBy(agency => agency.Id)
                     .Skip(skip)
@@ -37,15 +37,15 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
     }
 
     /// <summary>The agencies matching a search, before ordering and paging.</summary>
-    internal IQueryable<MarketAgencyRecord> Filter(string? nameContains, string? ownerPhoneNumber)
+    internal IQueryable<MarketAgencyRecord> Filter(string? nameContains, string? ownerEmail)
     {
         IQueryable<MarketAgencyRecord> agencies = db.MarketAgencies.AsNoTracking();
 
-        if (ownerPhoneNumber is not null)
+        if (ownerEmail is not null)
         {
-            // Phone numbers are the phone accounts' primary key, so this is an index lookup.
-            return agencies.Where(agency => db.PhoneAccounts.Any(
-                account => account.PhoneNumber == ownerPhoneNumber && account.UserId == agency.OwnerUserId));
+            // Email addresss are the email accounts' primary key, so this is an index lookup.
+            return agencies.Where(agency => db.EmailAccounts.Any(
+                account => account.Email == ownerEmail && account.UserId == agency.OwnerUserId));
         }
 
         if (nameContains is not null)
@@ -61,10 +61,10 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
         agencies.Select(agency => new Row
         {
             Agency = agency,
-            OwnerPhoneNumber = db.PhoneAccounts
+            OwnerEmail = db.EmailAccounts
                 .Where(account => account.UserId == agency.OwnerUserId)
                 .OrderBy(account => account.CreatedAt)
-                .Select(account => account.PhoneNumber)
+                .Select(account => account.Email)
                 .FirstOrDefault(),
             // The same package GetListingQuotaUseCase uses: active, largest quota first (ADR-0182).
             ActivePackage = db.MarketAgencyPackages
@@ -77,14 +77,14 @@ internal sealed class PostgreSqlAgencyModerationQuery(PlatformDbContext db) : IA
     private static AgencyForModeration ToItem(Row row) =>
         new(
             PostgreSqlAgencyRepository.ToDomain(row.Agency),
-            row.OwnerPhoneNumber,
+            row.OwnerEmail,
             row.ActivePackage is null ? null : PostgreSqlAgencyPackageRepository.ToDomain(row.ActivePackage));
 
     private sealed class Row
     {
         public required MarketAgencyRecord Agency { get; init; }
 
-        public string? OwnerPhoneNumber { get; init; }
+        public string? OwnerEmail { get; init; }
 
         public MarketAgencyPackageRecord? ActivePackage { get; init; }
     }

@@ -23,7 +23,7 @@ interface SavedSearch {
 }
 
 const notices: Record<string, string> = {
-  "alerts-on": "فُعّل التنبيه. ستصلك رسالة SMS واحدة في اليوم على الأكثر عند وجود إعلانات جديدة.",
+  "alerts-on": "فُعّل التنبيه. ستصلك رسالة واحدة إلى بريدك في اليوم على الأكثر عند وجود إعلانات جديدة.",
   "alerts-off": "أُوقف التنبيه.",
 };
 
@@ -53,7 +53,7 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
       ) : (
         <>
         {items.some((search) => search.alertsAvailable) ? (
-          <p className="notice">يمكنك تفعيل تنبيه برسالة SMS لكل بحث: رسالة واحدة يومياً على الأكثر تخبرك بعدد الإعلانات الجديدة.</p>
+          <p className="notice">يمكنك تفعيل تنبيه بالبريد لكل بحث: رسالة واحدة يومياً على الأكثر تخبرك بعدد الإعلانات الجديدة.</p>
         ) : null}
         <ul className="saved-searches" role="list">
           {items.map((search) => {
@@ -80,7 +80,7 @@ export default async function SavedSearchesPage({ searchParams }: Props) {
                   {search.alertsAvailable ? (
                     <ActionForm action={setSavedSearchAlerts.bind(null, search.searchId, !search.alertsEnabled)}>
                       <button className="button secondary" type="submit" aria-pressed={search.alertsEnabled}>
-                        {search.alertsEnabled ? "🔔 التنبيه مفعّل — إيقاف" : "🔕 تفعيل تنبيه SMS"}
+                        {search.alertsEnabled ? "🔔 التنبيه مفعّل — إيقاف" : "🔕 تفعيل التنبيه بالبريد"}
                       </button>
                     </ActionForm>
                   ) : null}

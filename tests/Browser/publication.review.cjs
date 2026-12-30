@@ -20,7 +20,7 @@ test("a first listing waits for a moderator, is refused, corrected, approved, an
   expect((await visitor.goto(open)).status()).toBe(404);
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.MODERATOR_EMAIL, "/admin");
   const item = moderator.locator("li.moderation-item, li.my-item", { hasText: headline });
   const refuse = item.locator("form", { hasText: "رفض النشر" });
   await ready(refuse);
@@ -102,7 +102,7 @@ test("the profile of a contractor and the name of an agency wait too", async ({ 
   await expect(visitor.getByRole("link", { name: `مقاول ${digits}` })).toHaveCount(0);
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.SECOND_MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.SECOND_MODERATOR_EMAIL, "/admin");
   await moderator.getByRole("link", { name: /المقاولون · تنتظر قرارك/ }).click();
   const contractor = moderator.locator("li.moderation-item", { hasText: `مقاول ${digits}` });
   await ready(contractor.locator("form").first());
@@ -152,7 +152,7 @@ test("a project waits too, is refused, corrected, approved, and changed later", 
   await expect(withdraw).toBeVisible();
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.THIRD_MODERATOR_PHONE, "/admin/agencies/reports");
+  await signIn(moderator, process.env.THIRD_MODERATOR_EMAIL, "/admin/agencies/reports");
   const office = moderator.locator("li.moderation-item", { hasText: `مطوّر ${digits}` });
   await ready(office.locator("form").first());
   await office.getByRole("button", { name: "الموافقة على الاسم" }).click();

@@ -115,29 +115,29 @@ The first failing command stops verification with a nonzero exit code; the
 final success message appears only after all steps pass. Frontend tests require
 no npm install. The verifier does not start services or run live readiness checks.
 
-## Phone sign-in in Development
+## Sign-in in Development
 
-Phone sign-in (ADR-0052) is disabled by default. To try it locally, store the settings as user
+Sign-in with a code sent by email (ADR-0290) is disabled by default. To try it locally, store the settings as user
 secrets so the signing key never lands in source control:
 
 ```bash
 cd src/Hosts/Diyarak.Api
-dotnet user-secrets set "Authentication:Phone:Enabled" "true"
-dotnet user-secrets set "Authentication:Phone:Issuer" "https://localhost/diyarak"
-dotnet user-secrets set "Authentication:Phone:Audience" "diyarak-api"
-dotnet user-secrets set "Authentication:Phone:OtpSender" "DevelopmentLog"
-dotnet user-secrets set "Authentication:Phone:SigningKey" "$(openssl rand -base64 32)"
+dotnet user-secrets set "Authentication:Email:Enabled" "true"
+dotnet user-secrets set "Authentication:Email:Issuer" "https://localhost/diyarak"
+dotnet user-secrets set "Authentication:Email:Audience" "diyarak-api"
+dotnet user-secrets set "Authentication:Email:OtpSender" "DevelopmentLog"
+dotnet user-secrets set "Authentication:Email:SigningKey" "$(openssl rand -base64 32)"
 ```
 
 Apply migrations, start the API, then:
 
-1. `POST /api/auth/phone/request` with `{ "phoneNumber": "+963912345678" }`.
+1. `POST /api/auth/email/request` with `{ "email": "name@example.com" }`.
 2. Read the code from the API log line starting with `DEVELOPMENT ONLY: verification code`.
-3. `POST /api/auth/phone/verify` with `{ "phoneNumber": "+963912345678", "code": "<code>" }`.
+3. `POST /api/auth/email/verify` with `{ "email": "name@example.com", "code": "<code>" }`.
 4. Send the returned `accessToken` as `Authorization: Bearer <token>` to the management routes.
 
-The `DevelopmentLog` sender is refused outside the Development environment. Production needs a
-real SMS/WhatsApp `IOtpSender` adapter.
+The `DevelopmentLog` sender is refused outside the Development environment. Production uses the
+`Smtp` sender, described below.
 
 ## Listing photo storage
 
@@ -166,66 +166,30 @@ Only list addresses of proxies you operate. Forwarded headers from any other add
 
 ## Moderators
 
-Moderation (ADR-0058) is available to users whose verified phone number is listed in
+Moderation (ADR-0058) is available to users whose email address is listed in
 configuration:
 
 ```bash
-export Moderation__ModeratorPhoneNumbers__0=+963912345678
+export Moderation__ModeratorEmails__0=name@example.com
 ```
 
-Sign in to the portal with that number, then open `/admin`.
+Sign in to the portal with that address, then open `/admin`.
 
-## SMS gateway
+## Mail server
 
-Production phone sign-in uses the configurable HTTP gateway (ADR-0059). Two common shapes, as
-environment variables (keep `ApiKey` in your secret store):
-
-Query-string GET API with the key in a parameter:
+Production sends every message through one mailbox (ADR-0290). As environment variables, with the password in
+your secret store:
 
 ```bash
-Authentication__Phone__OtpSender=HttpGateway
-Messaging__Sms__Http__Endpoint=https://sms-provider.example/api/send
-Messaging__Sms__Http__Method=GET
-Messaging__Sms__Http__Encoding=Query
-Messaging__Sms__Http__Parameters__to={phoneLocal}
-Messaging__Sms__Http__Parameters__text={message}
-Messaging__Sms__Http__Parameters__key={apiKey}
-Messaging__Sms__Http__ApiKey=<secret>
+Authentication__Email__OtpSender=Smtp
+Messaging__Email__Host=smtp.example.com
+Messaging__Email__Port=587
+Messaging__Email__Security=StartTls
+Messaging__Email__Username=name@example.com
+Messaging__Email__Password=<secret>
+Messaging__Email__From=name@example.com
+Messaging__Email__FromName=ديارك
 ```
 
-JSON POST API with a bearer token:
-
-```bash
-Authentication__Phone__OtpSender=HttpGateway
-Messaging__Sms__Http__Endpoint=https://api.sms-provider.example/v1/messages
-Messaging__Sms__Http__Method=POST
-Messaging__Sms__Http__Encoding=Json
-Messaging__Sms__Http__Headers__Authorization=Bearer {apiKey}
-Messaging__Sms__Http__Parameters__recipient={phone}
-Messaging__Sms__Http__Parameters__body={message}
-Messaging__Sms__Http__ApiKey=<secret>
-```
-
-Form POST API with HTTP Basic authentication, for example Twilio. `BasicAuthUsername` is the API
-key SID (`SK...`) and `ApiKey` is that key's secret; `From` is a Twilio phone number (or use
-`Parameters__MessagingServiceSid=MG...` instead of `From`):
-
-```bash
-Authentication__Phone__OtpSender=HttpGateway
-Messaging__Sms__Http__Endpoint=https://api.twilio.com/2010-04-01/Accounts/<AccountSid>/Messages.json
-Messaging__Sms__Http__Method=POST
-Messaging__Sms__Http__Encoding=Form
-Messaging__Sms__Http__Parameters__To={phone}
-Messaging__Sms__Http__Parameters__From=<twilio-number>
-Messaging__Sms__Http__Parameters__Body={message}
-Messaging__Sms__Http__BasicAuthUsername=<SK...>
-Messaging__Sms__Http__ApiKey=<api-key-secret>
-```
-
-Twilio does not deliver to Syria since 2025-09-15 (ADR-0287), so it serves numbers of other countries
-only. A Twilio trial account sends only to verified caller IDs and prefixes messages with a trial
-notice. Check Twilio's country guidelines for coverage of the numbers you need to reach.
-
-If the provider returns HTTP 200 for errors, set `Messaging__Sms__Http__SuccessBodyContains` to
-text that appears only in successful responses. Check the provider's documentation for parameter
-names and the number format it expects (`{phone}`, `{phoneDigits}` or `{phoneLocal}`).
+Port 465 goes with `Security=Tls`. `Security=None` works in Development only, for a mail server on the same
+machine. `dotnet run -- test-email name@example.com` sends one message and says what the server answered.

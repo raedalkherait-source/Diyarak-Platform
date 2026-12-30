@@ -37,12 +37,12 @@ try() {
   failed=1
 }
 
-try none "the platform starts, and the message is the next step" 0 "setup up check-live" "test-sms.sh"
+try none "the platform starts, and the message is the next step" 0 "setup up check-live" "test-email.sh"
 try none "warnings about the settings are shown" 0 "setup up check-live" "! a warning"
 try setup "nothing starts with a wrong setting" 1 "setup" "✗ a setting"
 try up-once "a registry that refuses is gone round" 0 "setup up get-images up check-live" "visited"
 try up "what cannot be built is said" 1 "setup up get-images up" "df -h"
 try health "a site that does not answer is not visited" 1 "setup up" "logs --tail 50 api"
-try live-late "the certificate may take a while" 0 "setup up check-live*3" "test-sms.sh"
+try live-late "the certificate may take a while" 0 "setup up check-live*3" "test-email.sh"
 try live "what is wrong from outside is shown" 1 "setup up check-live*12" "visited"
 exit "$failed"

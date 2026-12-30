@@ -44,7 +44,7 @@ public sealed class OwnerNoticeRegistrationTests
         using var factory = new ProductionFactory();
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
-        Assert.Contains("OwnerNotices requires the HTTP SMS gateway", error.Message, StringComparison.Ordinal);
+        Assert.Contains("OwnerNotices requires a mail server", error.Message, StringComparison.Ordinal);
     }
 
     private sealed class DevelopmentFactory(bool enabled) : TestApiFactoryBase

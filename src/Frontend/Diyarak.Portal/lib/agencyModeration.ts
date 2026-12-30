@@ -1,5 +1,5 @@
 import type { AgencyNamesake, OwnerAgency } from "./agency";
-import { normalizePhone } from "./phone";
+import { normalizeEmail } from "./email";
 
 export interface ModerationAgencyPackage {
   packageId: string;
@@ -9,7 +9,7 @@ export interface ModerationAgencyPackage {
   createdAt: string;
 }
 
-/** An agency as moderators see it: the owner's phone and the package that sets its listing quota. */
+/** An agency as moderators see it: the owner's address and the package that sets its listing quota. */
 export interface ModerationAgency {
   agencyId: string;
   name: string;
@@ -21,7 +21,7 @@ export interface ModerationAgency {
   suspensionReason: string | null;
   /** When it asked for a decision, or null. */
   reviewRequestedAt: string | null;
-  ownerPhoneNumber: string | null;
+  ownerEmail: string | null;
   activePackage: ModerationAgencyPackage | null;
   /** Other agencies with the same name; only when one agency is loaded. */
   namesakes?: AgencyNamesake[] | null;
@@ -44,13 +44,13 @@ export const freeListingQuota = 5;
 export const maximumSearchLength = 100;
 
 /**
- * The text sent to the agency search. A phone number in any form moderators type (09..., 00963...,
- * Arabic-Indic digits) becomes E.164 so it matches the owner's account; anything else is a name.
+ * The text sent to the agency search. An email address is written as the API keeps it, so that it matches the
+ * owner's account; anything else is a name.
  */
 export function agencySearchText(value: string | undefined): string {
   const text = (value ?? "").trim().slice(0, maximumSearchLength);
   if (!text) return "";
-  return normalizePhone(text) ?? text;
+  return normalizeEmail(text) ?? text;
 }
 
 export type PackageState = "active" | "expired" | "revoked";

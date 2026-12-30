@@ -100,7 +100,6 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
         Specialty = (int)c.Specialty,
         Phone = c.Phone,
         IsPublished = c.IsPublished,
-        PhoneConfirmedByCode = c.PhoneConfirmedByCode,
         SuspensionReason = c.SuspensionReason,
         RejectionReason = c.RejectionReason,
         WasPublished = c.WasPublished,
@@ -119,7 +118,7 @@ internal sealed class PostgreSqlContractorRepository(PlatformDbContext context)
             r.Governorate, r.District,
             (ContractorSpecialty)r.Specialty,
             r.Phone, r.IsPublished, r.CreatedAt,
-            r.SuspensionReason, r.ReviewRequestedAt, r.PhoneConfirmedByCode,
+            r.SuspensionReason, r.ReviewRequestedAt,
             r.RejectionReason, r.WasPublished,
             r.ChangedWhat is { } what ? new ProfileChanges((ProfileChange)what, r.PreviousName, r.ChangedFirstAt!.Value, r.ChangedLastAt!.Value) : null);
 }

@@ -48,7 +48,7 @@ test("an agency imports a file once, and a moderator refuses its verification wi
   await expect(page.locator("textarea[name=description]")).toHaveValue(/^مثال: البناء حديث/);
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.MODERATOR_PHONE);
+  await signIn(moderator, process.env.MODERATOR_EMAIL);
   await moderator.goto("/admin");
   const item = moderator.locator("li.moderation-item", { hasText: name });
   const note = item.locator("[name=note]");

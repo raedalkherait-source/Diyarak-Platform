@@ -127,7 +127,6 @@ public enum ContractorModerationAction
 public sealed class ModerateContractorUseCase(
     IContractorRepository contractors,
     IContractorReportRepository reports,
-    IPublisherPhoneLookup phones,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
@@ -154,14 +153,6 @@ public sealed class ModerateContractorUseCase(
                 Contractor? contractor = await contractors.FindByIdAsync(contractorId, token);
                 if (contractor is null)
                     return Result.Failure(ContractorErrors.NotFound);
-
-                // The number may have changed, on the profile or on the account, after its owner asked.
-                if (((action == ContractorModerationAction.Reinstate && contractor.SuspensionReason is not null) ||
-                        (action == ContractorModerationAction.Approve && contractor.IsAwaitingApproval)) &&
-                    !await ContractorPhone.IsConfirmedAsync(contractor, phones, token))
-                {
-                    return Result.Failure(ContractorErrors.PhoneNotConfirmed);
-                }
 
                 if (action != ContractorModerationAction.DismissReports)
                 {

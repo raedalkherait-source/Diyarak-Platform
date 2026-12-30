@@ -43,24 +43,24 @@ beforeEach(() => {
 });
 
 describe("adding a moderator", () => {
-  it("sends local numbers in international format", async () => {
-    expect(await run(addModerator(form({ phone: "0933 000 333" })))).toBe("/admin/moderators?result=added");
+  it("sends the address as the API keeps it", async () => {
+    expect(await run(addModerator(form({ email: " Name@Example.test" })))).toBe("/admin/moderators?result=added");
     expect(api.calls).toEqual([
-      { path: "/api/moderation/moderators/", init: { method: "POST", json: { phoneNumber: "+963933000333" }, allowForbidden: true } },
+      { path: "/api/moderation/moderators/", init: { method: "POST", json: { email: "name@example.test" }, allowForbidden: true } },
     ]);
   });
 
-  it("refuses what is not a phone number without calling the API", async () => {
-    expect(await run(addModerator(form({ phone: "abc" })))).toBe("/admin/moderators?result=moderation.moderator.invalid_request");
+  it("refuses what is not an address without calling the API", async () => {
+    expect(await run(addModerator(form({ email: "abc" })))).toBe("/admin/moderators?result=moderation.moderator.invalid_request");
     expect(api.calls).toEqual([]);
   });
 
   it("passes the API's moderator errors on, and nothing else", async () => {
     api.reply = { ok: false, status: 404, code: "moderation.moderator.account_not_found" };
-    expect(await run(addModerator(form({ phone: "+963933000333" })))).toBe("/admin/moderators?result=moderation.moderator.account_not_found");
+    expect(await run(addModerator(form({ email: "name@example.test" })))).toBe("/admin/moderators?result=moderation.moderator.account_not_found");
 
     api.reply = { ok: false, status: 503, code: "<script>" };
-    expect(await run(addModerator(form({ phone: "+963933000333" })))).toBe("/admin/moderators?result=failed");
+    expect(await run(addModerator(form({ email: "name@example.test" })))).toBe("/admin/moderators?result=failed");
   });
 });
 
@@ -81,7 +81,7 @@ describe("moderatorNotice", () => {
   it("explains results and ignores unknown values", () => {
     expect(moderatorNotice("added")?.ok).toBe(true);
     expect(moderatorNotice("removed")?.ok).toBe(true);
-    expect(moderatorNotice("moderation.moderator.already_moderator")).toEqual({ ok: false, text: "صاحب هذا الرقم مشرف أصلاً." });
+    expect(moderatorNotice("moderation.moderator.already_moderator")).toEqual({ ok: false, text: "صاحب هذا البريد مشرف أصلاً." });
     expect(moderatorNotice("confirm_required")?.ok).toBe(false);
     expect(moderatorNotice("failed")?.ok).toBe(false);
     expect(moderatorNotice("anything else")).toBeNull();

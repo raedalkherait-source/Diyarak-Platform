@@ -72,6 +72,6 @@ it("a sign-in code can be typed in Arabic digits", async () => {
   const { verifyCode } = await import("@/app/login/actions");
   const form = new FormData();
   form.set("code", "\u200f١٢٣ ٤٥٦");
-  await verifyCode({ step: "code", phone: "+963955000000" }, form);
+  await verifyCode({ step: "code", email: "name@example.test" }, form);
   expect(publicPost.mock.calls[0]![1]).toMatchObject({ code: "123456" });
 });

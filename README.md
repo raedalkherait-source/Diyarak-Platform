@@ -22,7 +22,7 @@
 - Local payment integration
 
 ### Authentication & Security
-- Phone OTP sign-in through any SMS provider with an HTTP API
+- Sign-in with a code sent by email, through any SMTP server
 - JWT Bearer authentication with refresh token rotation
 - Rate limiting (global and per-endpoint)
 - HSTS, security headers, CORS
@@ -50,7 +50,7 @@
 | Backend | .NET 10, ASP.NET Core Minimal APIs |
 | Frontend | Next.js 16, React, TypeScript |
 | Database | PostgreSQL 17 (EF Core, Npgsql) |
-| Auth | JWT Bearer, Phone OTP |
+| Auth | JWT Bearer, email code |
 | Architecture | DDD, Modular Monolith, Result Pattern |
 
 ## Quick Start
@@ -104,7 +104,7 @@ The API exposes 17 endpoint groups organized by domain:
 - **Bulk Import** — CSV listing import
 - **Payments** — package purchases
 - **Moderation** — admin tools
-- **Authentication** — phone OTP sign-in
+- **Authentication** — sign-in with a code sent by email
 
 OpenAPI documentation is available at `/openapi/v1.json`.
 

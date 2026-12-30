@@ -404,14 +404,14 @@ public sealed class OffPlanProjectEndpointTests
             services.AddSingleton<IListingPhotoStorage>(new PhotoFiles());
             services.RemoveAll<IMarketTransactionRunner>();
             services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IContactPhoneLookup>();
+            services.AddSingleton<IContactPhoneLookup>(new Phones());
         }
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Phones : IContactPhoneLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<PhoneNumber?> FindContactPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(userId == UserId ? PhoneNumber.Create("+963912345678") : null);
     }
 

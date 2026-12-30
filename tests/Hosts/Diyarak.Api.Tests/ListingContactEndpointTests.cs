@@ -200,17 +200,17 @@ public sealed class ListingContactEndpointTests
                     services.AddSingleton<IMarketListingRepository>(_listings);
                     services.RemoveAll<IMarketPropertyRepository>();
                     services.AddSingleton<IMarketPropertyRepository>(new ListingContactPropertyRepository());
-                    services.RemoveAll<IPublisherPhoneLookup>();
-                    services.AddSingleton<IPublisherPhoneLookup>(new FixedPhoneLookup());
+                    services.RemoveAll<IContactPhoneLookup>();
+                    services.AddSingleton<IContactPhoneLookup>(new FixedPhoneLookup());
                     services.RemoveAll<Diyarak.Market.Application.Statistics.IListingStatisticsStore>();
                     services.AddSingleton<Diyarak.Market.Application.Statistics.IListingStatisticsStore>(Statistics);
                 });
         }
     }
 
-    private sealed class FixedPhoneLookup : IPublisherPhoneLookup
+    private sealed class FixedPhoneLookup : IContactPhoneLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<PhoneNumber?> FindContactPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(userId == Publisher ? PhoneNumber.Create("+963912345678") : null);
     }
 

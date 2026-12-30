@@ -16,7 +16,7 @@ public sealed class AgencyModerationEndpointTests
 {
     private static readonly Guid ModeratorId = Guid.Parse("30000000-0000-0000-0000-00000000000a");
     private static readonly Guid OwnerId = Guid.Parse("30000000-0000-0000-0000-00000000000b");
-    private const string ModeratorPhone = "+963911000444";
+    private const string ModeratorEmail = "u963911000444@example.test";
 
     [Fact]
     public async Task Search_requires_a_moderator()
@@ -30,10 +30,10 @@ public sealed class AgencyModerationEndpointTests
     }
 
     [Fact]
-    public async Task Search_by_name_returns_owner_phone_status_and_active_package()
+    public async Task Search_by_name_returns_owner_email_status_and_active_package()
     {
         using var factory = new TestApiFactory();
-        AgencyForModeration agency = factory.Seed("مكتب الشام", "+963944000010", quota: 50);
+        AgencyForModeration agency = factory.Seed("مكتب الشام", "u963944000010@example.test", quota: 50);
 
         HttpResponseMessage response = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/agencies/search?q=%20%D8%A7%D9%84%D8%B4%D8%A7%D9%85%20&page=2");
 
@@ -46,20 +46,20 @@ public sealed class AgencyModerationEndpointTests
         Assert.False(body.RootElement.GetProperty("hasMore").GetBoolean());
         JsonElement item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
         Assert.Equal(agency.Agency.Id, item.GetProperty("agencyId").GetGuid());
-        Assert.Equal("+963944000010", item.GetProperty("ownerPhoneNumber").GetString());
+        Assert.Equal("u963944000010@example.test", item.GetProperty("ownerEmail").GetString());
         Assert.Equal("Verified", item.GetProperty("verificationStatus").GetString());
         Assert.Equal(50, item.GetProperty("activePackage").GetProperty("listingQuota").GetInt32());
     }
 
     [Fact]
-    public async Task Search_with_an_E164_number_matches_the_owner_phone()
+    public async Task Search_with_an_address_matches_the_owner()
     {
         using var factory = new TestApiFactory();
 
-        HttpResponseMessage response = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/agencies/search?q=%2B963944000010");
+        HttpResponseMessage response = await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/agencies/search?q=u963944000010@example.test");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(((string?)null, "+963944000010", 0), Assert.Single(factory.Query.Searches));
+        Assert.Equal(((string?)null, "u963944000010@example.test", 0), Assert.Single(factory.Query.Searches));
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public sealed class AgencyModerationEndpointTests
         using (JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
         {
             Assert.Equal("مكتب حلب", body.RootElement.GetProperty("name").GetString());
-            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("ownerPhoneNumber").ValueKind);
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("ownerEmail").ValueKind);
             Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("activePackage").ValueKind);
         }
 
@@ -112,7 +112,7 @@ public sealed class AgencyModerationEndpointTests
     {
         public RecordingAgencyQuery Query { get; } = new();
 
-        public AgencyForModeration Seed(string name, string? ownerPhone, int? quota)
+        public AgencyForModeration Seed(string name, string? ownerEmail, int? quota)
         {
             Agency agency = Agency.Restore(
                 Guid.NewGuid(), OwnerId, 3, name, null, "Damascus", "دمشق",
@@ -120,7 +120,7 @@ public sealed class AgencyModerationEndpointTests
             AgencyPackage? package = quota is { } value
                 ? AgencyPackage.Create(Guid.NewGuid(), agency.Id, value, DateTimeOffset.UtcNow.AddDays(30), null, DateTimeOffset.UtcNow)
                 : null;
-            var item = new AgencyForModeration(agency, ownerPhone, package);
+            var item = new AgencyForModeration(agency, ownerEmail, package);
             Query.Items.Add(item);
             return item;
         }
@@ -134,7 +134,7 @@ public sealed class AgencyModerationEndpointTests
                     ["Authentication:Enabled"] = "true",
                     ["Authentication:Issuer"] = Issuer,
                     ["Authentication:Audience"] = Audience,
-                    ["Moderation:ModeratorPhoneNumbers:0"] = ModeratorPhone,
+                    ["Moderation:ModeratorEmails:0"] = ModeratorEmail,
                 }));
             return base.CreateHost(builder);
         }
@@ -143,15 +143,15 @@ public sealed class AgencyModerationEndpointTests
         {
             services.RemoveAll<IAgencyModerationQuery>();
             services.AddSingleton<IAgencyModerationQuery>(Query);
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IAccountEmailLookup>();
+            services.AddSingleton<IAccountEmailLookup>(new Emails());
         }
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Emails : IAccountEmailLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone) : null);
+        public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EmailAddress?>(userId == ModeratorId ? EmailAddress.Create(ModeratorEmail) : null);
     }
 
     private sealed class RecordingAgencyQuery : IAgencyModerationQuery
@@ -160,12 +160,12 @@ public sealed class AgencyModerationEndpointTests
 
         public List<AgencyForModeration> Items { get; } = [];
 
-        public List<(string? Name, string? Phone, int Skip)> Searches { get; } = [];
+        public List<(string? Name, string? Email, int Skip)> Searches { get; } = [];
 
-        public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerPhoneNumber, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default)
+        public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerEmail, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default)
         {
             lock (_gate)
-                Searches.Add((nameContains, ownerPhoneNumber, skip));
+                Searches.Add((nameContains, ownerEmail, skip));
             return Task.FromResult(new AgencyForModerationPage([.. Items], false));
         }
 

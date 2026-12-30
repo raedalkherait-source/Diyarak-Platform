@@ -5,7 +5,7 @@ namespace Diyarak.Platform.Identity.Application;
 
 /// <summary>
 /// Thrown by an <see cref="IOtpSender"/> when the code could not be delivered. The message must
-/// never contain the code, the phone number or provider credentials.
+/// never contain the code, the email address or provider credentials.
 /// </summary>
 public sealed class OtpDeliveryException : Exception
 {
@@ -19,16 +19,19 @@ public sealed class OtpDeliveryException : Exception
     {
     }
 
+    /// <summary>The address is at fault, not the server: it refused this recipient for good.</summary>
+    public bool RecipientRefused { get; init; }
+
     public OtpDeliveryException()
     {
     }
 }
 
-/// <summary>Delivers a one-time code to a phone number (SMS, WhatsApp, ...).</summary>
+/// <summary>Delivers a one-time code to an email address (email, WhatsApp, ...).</summary>
 public interface IOtpSender
 {
     public Task SendAsync(
-        PhoneNumber phoneNumber,
+        EmailAddress email,
         string code,
         CancellationToken cancellationToken = default);
 }
@@ -48,82 +51,82 @@ public sealed record IssuedAccessToken(
     string Value,
     DateTimeOffset ExpiresAt);
 
-public interface IPhoneVerificationChallengeRepository
+public interface IEmailVerificationChallengeRepository
 {
     public Task AddAsync(
-        PhoneVerificationChallenge challenge,
+        EmailVerificationChallenge challenge,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the most recently issued challenge for the phone number, if any.</summary>
-    public Task<PhoneVerificationChallenge?> GetLatestAsync(
-        PhoneNumber phoneNumber,
+    /// <summary>Returns the most recently issued challenge for the email address, if any.</summary>
+    public Task<EmailVerificationChallenge?> GetLatestAsync(
+        EmailAddress email,
         CancellationToken cancellationToken = default);
 
     public Task<int> CountIssuedSinceAsync(
-        PhoneNumber phoneNumber,
+        EmailAddress email,
         DateTimeOffset since,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Counts the codes sent since then that nobody used, to phone numbers without an account.
+    /// Counts the codes sent since then that nobody used, to email addresses without an account.
     /// Codes no provider took are left out: they cost nothing.
     /// </summary>
-    public Task<int> CountUnusedByNewNumbersSinceAsync(
+    public Task<int> CountUnusedByNewAddressesSinceAsync(
         DateTimeOffset since,
         CancellationToken cancellationToken = default);
 
     public Task UpdateAsync(
-        PhoneVerificationChallenge challenge,
+        EmailVerificationChallenge challenge,
         CancellationToken cancellationToken = default);
 }
 
-public interface IPhoneAccountRepository
+public interface IEmailAccountRepository
 {
-    public Task<PhoneAccount?> FindAsync(
-        PhoneNumber phoneNumber,
+    public Task<EmailAccount?> FindAsync(
+        EmailAddress email,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stages a new phone account together with the external identity mapping that lets
+    /// Stages a new email account together with the external identity mapping that lets
     /// platform-issued tokens resolve to the account's user.
     /// </summary>
     public Task AddAsync(
-        PhoneAccount account,
+        EmailAccount account,
         ExternalIdentity tokenIdentity,
         CancellationToken cancellationToken = default);
 
-    public Task<PhoneAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default);
+    public Task<EmailAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stages another number for the account, also where the user shows the old one as the account's
-    /// number to visitors (ADR-0269).
+    /// Stages another address for the account, also where the user shows the old one as the account's
+    /// address to visitors (ADR-0269).
     /// </summary>
-    public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default);
+    public Task ChangeEmailAsync(EmailAccount account, EmailAddress newEmail, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Accounts that wait to be opened with another number (ADR-0270).</summary>
-public interface IPhoneTransferRepository
+/// <summary>Accounts that wait to be opened with another address (ADR-0270).</summary>
+public interface IEmailTransferRepository
 {
-    public Task<PhoneTransfer?> FindForNumberAsync(PhoneNumber newNumber, CancellationToken cancellationToken = default);
+    public Task<EmailTransfer?> FindForEmailAsync(EmailAddress newEmail, CancellationToken cancellationToken = default);
 
     /// <summary>Stages the end of a transfer that takes place; the commit fails when it was stopped meanwhile.</summary>
-    public Task CompleteAsync(PhoneTransfer transfer, CancellationToken cancellationToken = default);
+    public Task CompleteAsync(EmailTransfer transfer, CancellationToken cancellationToken = default);
 
     /// <summary>Ends the transfer of an account that is in use, at once.</summary>
     public Task StopAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Numbers that the server's settings give a role to, which a change here would leave behind (ADR-0269).</summary>
-public interface IReservedPhoneNumbers
+/// <summary>Addresses that the server's settings give a role to, which a change here would leave behind (ADR-0269).</summary>
+public interface IReservedEmails
 {
-    public bool Contains(PhoneNumber phoneNumber);
+    public bool Contains(EmailAddress email);
 }
 
-/// <summary>Tells whoever holds an account's old number that it changed.</summary>
-public interface IPhoneChangeNotifier
+/// <summary>Tells whoever holds an account's old address that it changed.</summary>
+public interface IEmailChangeNotifier
 {
-    /// <summary>Does not fail: the number has changed already.</summary>
-    public Task NotifyAsync(PhoneNumber oldNumber);
+    /// <summary>Does not fail: the address has changed already.</summary>
+    public Task NotifyAsync(EmailAddress oldEmail);
 }
 
 /// <summary>Commits staged identity changes atomically.</summary>
@@ -133,11 +136,11 @@ public interface IIdentityUnitOfWork
     public Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Runs the operation in a transaction, while others for the same phone number wait, and undoes it
+    /// Runs the operation in a transaction, while others for the same email address wait, and undoes it
     /// when it fails (ADR-0133). It may run again after a lost connection.
     /// </summary>
     public Task<Result<T>> ExecuteAloneAsync<T>(
-        PhoneNumber phoneNumber,
+        EmailAddress email,
         Func<CancellationToken, Task<Result<T>>> operation,
         CancellationToken cancellationToken = default);
 }

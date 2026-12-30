@@ -1,24 +1,23 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, ready, openNewListing, fillListing, save, newPhone, emailOf, accessible } = require("./helpers.cjs");
 
 test("an administrator makes somebody a moderator, and ends it", async ({ page, browser }) => {
   test.setTimeout(80_000);
-  await signIn(page, process.env.EIGHTH_MODERATOR_PHONE, "/admin");
+  await signIn(page, process.env.EIGHTH_MODERATOR_EMAIL, "/admin");
   await page.getByRole("link", { name: "المشرفون" }).click();
   await page.waitForURL("**/admin/moderators");
   await accessible(page);
-  const add = page.locator("form", { has: page.locator("[name=phone]") });
+  const add = page.locator("form", { has: page.locator("[name=email]") });
   await ready(add);
-  const phone = newPhone();
-  const local = phone.replace("+963", "0");
-  await add.locator("[name=phone]").fill(local);
+  const email = emailOf(newPhone());
+  await add.locator("[name=email]").fill(email);
   await add.getByRole("button", { name: "إضافة" }).click();
-  await expect(page.getByText("لم يسجّل أحد الدخول إلى ديارك بهذا الرقم بعد", { exact: false })).toBeVisible();
+  await expect(page.getByText("لم يسجّل أحد الدخول إلى ديارك بهذا البريد بعد", { exact: false })).toBeVisible();
 
   const helper = await (await browser.newContext()).newPage();
-  await signIn(helper, phone);
+  await signIn(helper, email);
   await helper.goto("/admin");
   await expect(helper.getByText("هذه الصفحة مخصصة لفريق المراجعة فقط.")).toBeVisible();
-  await add.locator("[name=phone]").fill(local);
+  await add.locator("[name=email]").fill(email);
   await add.getByRole("button", { name: "إضافة" }).click();
   await expect(page.getByText("أُضيف المشرف", { exact: false })).toBeVisible();
   await helper.goto("/admin");
@@ -27,7 +26,7 @@ test("an administrator makes somebody a moderator, and ends it", async ({ page, 
   await helper.goto("/admin/moderators");
   await expect(helper.getByText("إدارة المشرفين لمديري المنصة فقط.")).toBeVisible();
 
-  const added = page.locator("li.moderation-item", { hasText: phone });
+  const added = page.locator("li.moderation-item", { hasText: email });
   await ready(added.locator("form"));
   await added.locator("[name=confirm]").check();
   await added.getByRole("button", { name: "إزالة" }).click();
@@ -74,7 +73,7 @@ test("a moderator refuses a payment, dismisses reports and revokes a package", a
   await expect(page.getByText("تم حفظ", { exact: false })).toBeVisible();
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.NINTH_MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.NINTH_MODERATOR_EMAIL, "/admin");
   const item = (text) => moderator.locator("li.moderation-item, li.my-item", { hasText: text });
   const order = item(`TX${digits}`);
   await ready(order.locator("form").last());

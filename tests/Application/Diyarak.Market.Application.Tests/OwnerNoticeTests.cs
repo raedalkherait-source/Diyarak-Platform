@@ -341,7 +341,7 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
-    public async Task Publishers_without_a_verified_phone_are_recorded_as_unreachable()
+    public async Task Publishers_without_a_verified_email_are_recorded_as_unreachable()
     {
         MarketListing listing = AddSuspended();
         await Record(listing, OwnerNoticeKind.ListingSuspended);

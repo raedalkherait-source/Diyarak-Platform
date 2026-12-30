@@ -14,7 +14,7 @@ public interface ISignInDataRetentionStore
     /// <returns>The number deleted.</returns>
     public Task<int> DeleteSessionsEndedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes up to <paramref name="limit"/> transfers to another number requested before <paramref name="cutoff"/> (ADR-0270).</summary>
+    /// <summary>Deletes up to <paramref name="limit"/> transfers to another address requested before <paramref name="cutoff"/> (ADR-0270).</summary>
     /// <returns>The number deleted.</returns>
     public Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default);
 }
@@ -22,14 +22,14 @@ public interface ISignInDataRetentionStore
 public sealed record SignInDataPurge(int Challenges, int Sessions, int Transfers = 0);
 
 /// <summary>
-/// Deletes verification codes and ended sessions a day after they stopped working, so phone numbers
+/// Deletes verification codes and ended sessions a day after they stopped working, so email addresses
 /// that never became accounts, and old devices, are not kept (ADR-0097).
 /// </summary>
 public sealed class PurgeStaleSignInDataUseCase(ISignInDataRetentionStore store, TimeProvider timeProvider)
 {
     /// <summary>
-    /// A code works for <see cref="RequestPhoneVerificationUseCase.CodeLifetime"/>, and the request
-    /// limit counts codes of the last <see cref="RequestPhoneVerificationUseCase.ThrottleWindow"/>.
+    /// A code works for <see cref="RequestEmailVerificationUseCase.CodeLifetime"/>, and the request
+    /// limit counts codes of the last <see cref="RequestEmailVerificationUseCase.ThrottleWindow"/>.
     /// </summary>
     public static readonly TimeSpan ChallengeRetention = TimeSpan.FromDays(1);
 
@@ -48,7 +48,7 @@ public sealed class PurgeStaleSignInDataUseCase(ISignInDataRetentionStore store,
         int sessions = await DeleteInBatchesAsync(
             limit => store.DeleteSessionsEndedBeforeAsync(now - EndedSessionRetention, limit, cancellationToken));
         int transfers = await DeleteInBatchesAsync(
-            limit => store.DeleteTransfersRequestedBeforeAsync(now - PhoneTransfer.Lifetime, limit, cancellationToken));
+            limit => store.DeleteTransfersRequestedBeforeAsync(now - EmailTransfer.Lifetime, limit, cancellationToken));
 
         return new SignInDataPurge(challenges, sessions, transfers);
     }

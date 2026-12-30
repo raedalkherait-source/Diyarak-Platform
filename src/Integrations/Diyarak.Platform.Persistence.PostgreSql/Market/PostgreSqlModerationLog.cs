@@ -77,7 +77,7 @@ internal sealed class PostgreSqlModerationLog
             cancellationToken);
     }
 
-    // A moderator has one phone account; a deleted account leaves the entry without a phone number.
+    // A moderator has one email account; a deleted account leaves the entry without an email address.
     private async Task<List<ModerationLogItem>> ReadAsync(
         IQueryable<MarketModerationLogRecord> records,
         CancellationToken cancellationToken)
@@ -86,17 +86,17 @@ internal sealed class PostgreSqlModerationLog
             .Select(record => new
             {
                 Record = record,
-                Phone = _context.PhoneAccounts
+                Email = _context.EmailAccounts
                     .Where(account => account.UserId == record.ModeratorUserId)
                     .OrderBy(account => account.CreatedAt)
-                    .Select(account => account.PhoneNumber)
+                    .Select(account => account.Email)
                     .FirstOrDefault(),
                 // Read here rather than stored, so deleting that account removes the number from the log too.
-                SubjectPhone = record.SubjectType == (int)ModerationLogSubject.Moderator || record.SubjectType == (int)ModerationLogSubject.Account
-                    ? _context.PhoneAccounts
+                SubjectEmail = record.SubjectType == (int)ModerationLogSubject.Moderator || record.SubjectType == (int)ModerationLogSubject.Account
+                    ? _context.EmailAccounts
                         .Where(account => account.UserId == record.SubjectId)
                         .OrderBy(account => account.CreatedAt)
-                        .Select(account => account.PhoneNumber)
+                        .Select(account => account.Email)
                         .FirstOrDefault()
                     : null,
             })
@@ -112,7 +112,7 @@ internal sealed class PostgreSqlModerationLog
                 row.Record.SubjectId,
                 row.Record.Note,
                 row.Record.Details),
-            row.Phone,
-            row.SubjectPhone))];
+            row.Email,
+            row.SubjectEmail))];
     }
 }

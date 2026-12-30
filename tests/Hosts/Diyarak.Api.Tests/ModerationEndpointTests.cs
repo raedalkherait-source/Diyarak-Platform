@@ -28,14 +28,14 @@ public sealed class ModerationEndpointTests
 
     private static readonly Guid ModeratorId = Guid.Parse("10000000-0000-0000-0000-00000000000a");
     private static readonly Guid PublisherId = Guid.Parse("10000000-0000-0000-0000-00000000000b");
-    private const string ModeratorPhone = "+963911000111";
+    private const string ModeratorEmail = "u963911000111@example.test";
     private static readonly Guid AddedModeratorId = Guid.Parse("10000000-0000-0000-0000-00000000000c");
-    private const string AddedModeratorPhone = "+963933000333";
+    private const string AddedModeratorEmail = "u963933000333@example.test";
 
     [Fact]
     public async Task Only_configured_moderators_can_open_the_queue()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/queue")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/queue")).StatusCode);
@@ -56,7 +56,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Moderators_alone_read_how_much_waits()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/waiting")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/waiting")).StatusCode);
@@ -66,7 +66,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Access_answers_moderators_only_and_tells_administrators_apart()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/access")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/access")).StatusCode);
@@ -88,7 +88,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task System_status_is_for_moderators_and_names_the_problems()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/moderation/system")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync("/api/moderation/system")).StatusCode);
@@ -105,14 +105,14 @@ public sealed class ModerationEndpointTests
         Assert.Equal(JsonValueKind.Null, status.GetProperty("photoBackupAt").ValueKind);
         Assert.InRange(status.GetProperty("freeBytes").GetInt64(), 0, status.GetProperty("totalBytes").GetInt64());
         Assert.Equal(2, status.GetProperty("stuckPhotoFiles").GetInt32());
-        Assert.Equal(100, status.GetProperty("unusedNewNumberCodes").GetInt32());
-        Assert.Equal((3, 7), (status.GetProperty("failedCodePhones").GetInt32(), status.GetProperty("unusedCodePhones").GetInt32()));
+        Assert.Equal(100, status.GetProperty("unusedNewAddressCodes").GetInt32());
+        Assert.Equal((3, 7), (status.GetProperty("failedCodeEmails").GetInt32(), status.GetProperty("unusedCodeEmails").GetInt32()));
     }
 
     [Fact]
     public async Task Report_then_suspend_hides_listing_and_reinstate_restores_it()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         HttpClient anonymous = factory.CreateClient();
         HttpClient moderator = factory.ClientFor(ModeratorId);
@@ -149,7 +149,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Featured_time_lost_to_a_suspension_is_shown_and_given_back_when_a_moderator_says_so()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         HttpClient moderator = factory.ClientFor(ModeratorId);
         var promotions = (InMemoryPromotions)factory.Services.GetRequiredService<Diyarak.Market.Application.Payments.IListingPromotionStore>();
@@ -178,7 +178,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Owners_read_the_latest_decision_about_each_of_their_things()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         var owner = Guid.NewGuid();
         Guid listing = Guid.NewGuid(), agency = Guid.NewGuid();
         DateTimeOffset now = TimeProvider.System.GetUtcNow();
@@ -209,7 +209,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Moderators_see_what_changed_after_publication_and_accept_what_they_saw()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         var at = new DateTimeOffset(2026, 12, 27, 9, 30, 15, TimeSpan.Zero).AddTicks(1234560);
         factory.Changes.Items[listing.Id] = new(listing.Id, ListingChange.Headline | ListingChange.Photos, "قديم", at.AddHours(-1), at);
@@ -235,7 +235,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Moderators_review_a_suspended_listing_with_its_property_photos_and_history()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         ListingPhoto second = factory.AddPhoto(listing.Id, position: 1);
         ListingPhoto first = factory.AddPhoto(listing.Id, position: 0);
@@ -258,7 +258,7 @@ public sealed class ModerationEndpointTests
             JsonElement decision = Assert.Single(root.GetProperty("history").EnumerateArray());
             Assert.Equal("listingSuspended", decision.GetProperty("action").GetString());
             Assert.Equal("صور مضللة", decision.GetProperty("note").GetString());
-            Assert.Equal(ModeratorPhone, decision.GetProperty("moderatorPhoneNumber").GetString());
+            Assert.Equal(ModeratorEmail, decision.GetProperty("moderatorEmail").GetString());
         }
 
         // The photo of a suspended listing is hidden from the public but open to moderators.
@@ -273,7 +273,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Only_moderators_can_open_a_listing_review_or_its_photos()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: false);
         ListingPhoto photo = factory.AddPhoto(listing.Id, position: 0);
         string detailPath = $"/api/moderation/listings/{listing.Id}";
@@ -294,7 +294,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Invalid_reports_are_rejected()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing draft = factory.AddListing(publish: false);
         MarketListing published = factory.AddListing(publish: true);
         HttpClient client = factory.CreateClient();
@@ -307,7 +307,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Owner_asks_for_a_review_and_the_moderator_keeps_the_listing_suspended_with_a_new_note()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         MarketListing other = factory.AddListing(publish: true);
         HttpClient owner = factory.ClientFor(PublisherId);
@@ -362,7 +362,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Moderators_approve_or_reject_listings_waiting_for_review_before_publication()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing approved = factory.AddListing(publish: false);
         MarketListing rejected = factory.AddListing(publish: false);
         MarketListing published = factory.AddListing(publish: true);
@@ -426,7 +426,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Suspend_without_note_is_rejected()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
 
         HttpResponseMessage response = await factory.ClientFor(ModeratorId).PostAsJsonAsync($"/api/moderation/listings/{listing.Id}/suspend", new { note = "" });
@@ -438,7 +438,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Administrators_add_and_remove_moderators_and_access_follows_at_once()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         HttpClient administrator = factory.ClientFor(ModeratorId);
         HttpClient member = factory.ClientFor(AddedModeratorId);
         const string Moderators = "/api/moderation/moderators/";
@@ -447,28 +447,28 @@ public sealed class ModerationEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(PublisherId).GetAsync(Moderators)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/moderation/queue")).StatusCode);
 
-        HttpResponseMessage added = await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = AddedModeratorPhone });
+        HttpResponseMessage added = await administrator.PostAsJsonAsync(Moderators, new { email = AddedModeratorEmail });
         Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
         Assert.Equal("no-store", added.Headers.CacheControl?.ToString());
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/moderation/queue")).StatusCode);
 
         // Added moderators moderate but do not manage moderators.
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(Moderators)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync(Moderators, new { phoneNumber = "+963922000222" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync(Moderators, new { email = "u963922000222@example.test" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.DeleteAsync($"{Moderators}{AddedModeratorId}")).StatusCode);
 
         HttpResponseMessage listed = await administrator.GetAsync(Moderators);
         Assert.Equal("no-store", listed.Headers.CacheControl?.ToString());
         JsonElement list = await listed.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(ModeratorPhone, Assert.Single(list.GetProperty("configured").EnumerateArray()).GetString());
+        Assert.Equal(ModeratorEmail, Assert.Single(list.GetProperty("configured").EnumerateArray()).GetString());
         JsonElement item = Assert.Single(list.GetProperty("added").EnumerateArray());
         Assert.Equal(AddedModeratorId, item.GetProperty("userId").GetGuid());
-        Assert.Equal(AddedModeratorPhone, item.GetProperty("phoneNumber").GetString());
+        Assert.Equal(AddedModeratorEmail, item.GetProperty("email").GetString());
 
-        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = AddedModeratorPhone }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
-        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = ModeratorPhone }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
-        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = "+963955000555" }), HttpStatusCode.NotFound, "moderation.moderator.account_not_found");
-        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { phoneNumber = "0933000333" }), HttpStatusCode.BadRequest, "moderation.moderator.invalid_request");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { email = AddedModeratorEmail }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { email = ModeratorEmail }), HttpStatusCode.Conflict, "moderation.moderator.already_moderator");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { email = "u963955000555@example.test" }), HttpStatusCode.NotFound, "moderation.moderator.account_not_found");
+        await AssertProblemAsync(await administrator.PostAsJsonAsync(Moderators, new { email = "0933000333" }), HttpStatusCode.BadRequest, "moderation.moderator.invalid_request");
 
         Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync($"{Moderators}{AddedModeratorId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/moderation/queue")).StatusCode);
@@ -484,8 +484,8 @@ public sealed class ModerationEndpointTests
         {
             Assert.Equal("moderator", entry.GetProperty("subjectType").GetString());
             Assert.Equal(AddedModeratorId, entry.GetProperty("subjectId").GetGuid());
-            Assert.Equal(AddedModeratorPhone, entry.GetProperty("subjectPhoneNumber").GetString());
-            Assert.Equal(ModeratorPhone, entry.GetProperty("moderatorPhoneNumber").GetString());
+            Assert.Equal(AddedModeratorEmail, entry.GetProperty("subjectEmail").GetString());
+            Assert.Equal(ModeratorEmail, entry.GetProperty("moderatorEmail").GetString());
         });
     }
 
@@ -499,9 +499,9 @@ public sealed class ModerationEndpointTests
     public async Task Only_administrators_let_another_number_open_an_account()
     {
         const string transfers = "/api/moderation/transfers/";
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         await factory.Moderators.TryAddAsync(new Moderator(AddedModeratorId, DateTimeOffset.UtcNow, ModeratorId));
-        var request = new { oldPhoneNumber = "+963922000222", newPhoneNumber = "+963955270270", reason = "Called back and knew the listings" };
+        var request = new { oldEmail = "u963922000222@example.test", newEmail = "u963955270270@example.test", reason = "Called back and knew the listings" };
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(transfers)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientFor(AddedModeratorId).PostAsJsonAsync(transfers, request)).StatusCode);
@@ -509,7 +509,7 @@ public sealed class ModerationEndpointTests
 
         HttpClient administrator = factory.ClientFor(ModeratorId);
         Assert.Equal(HttpStatusCode.NoContent, (await administrator.PostAsJsonAsync(transfers, request)).StatusCode);
-        Assert.Contains("+963955270270", await administrator.GetStringAsync(transfers), StringComparison.Ordinal);
+        Assert.Contains("u963955270270@example.test", await administrator.GetStringAsync(transfers), StringComparison.Ordinal);
         await AssertProblemAsync(await administrator.PostAsJsonAsync(transfers, request), HttpStatusCode.Conflict, "moderation.transfer.already_started");
         Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync($"{transfers}{PublisherId}")).StatusCode);
         await AssertProblemAsync(await administrator.DeleteAsync($"{transfers}{PublisherId}"), HttpStatusCode.NotFound, "moderation.transfer.not_found");
@@ -518,7 +518,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Decisions_are_recorded_in_the_moderation_log_only_moderators_can_read()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         MarketListing listing = factory.AddListing(publish: true);
         HttpClient moderator = factory.ClientFor(ModeratorId);
 
@@ -539,7 +539,7 @@ public sealed class ModerationEndpointTests
         Assert.Equal("listingSuspended", entry.GetProperty("action").GetString());
         Assert.Equal("listing", entry.GetProperty("subjectType").GetString());
         Assert.Equal(listing.Id, entry.GetProperty("subjectId").GetGuid());
-        Assert.Equal(ModeratorPhone, entry.GetProperty("moderatorPhoneNumber").GetString());
+        Assert.Equal(ModeratorEmail, entry.GetProperty("moderatorEmail").GetString());
         Assert.Equal("صور مضللة", entry.GetProperty("note").GetString());
         Assert.Equal("resolvedReports=0", entry.GetProperty("details").GetString());
         Assert.False(entry.TryGetProperty("moderatorUserId", out _));
@@ -548,7 +548,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task Unusual_prices_are_for_moderators_only()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         factory.UnusualPrices.Items.Add(new UnusualPrice(
             Guid.NewGuid(), "شقة", TransactionIntent.Rent, ListingPrice.Known(new Money(1_200m, Currency.Create("USD")), RentPeriod.Year),
             DateTimeOffset.UnixEpoch, 1m, 8.5m, 4, Diyarak.Market.Property.SyrianGovernorate.Damascus, "المزة"));
@@ -582,7 +582,7 @@ public sealed class ModerationEndpointTests
     [InlineData("-1")]
     public async Task Moderation_log_rejects_invalid_pages(string page)
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
 
         HttpResponseMessage response = await factory.ClientFor(ModeratorId).GetAsync($"/api/moderation/log?page={page}");
 
@@ -592,7 +592,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task A_visitor_writes_and_a_moderator_reads_and_closes_the_message()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         HttpClient visitor = factory.CreateClient();
         var message = new { topic = "Support", name = "سامر", contact = "0912345678", text = "لا يصلني الرمز" };
 
@@ -621,7 +621,7 @@ public sealed class ModerationEndpointTests
     [Fact]
     public async Task One_client_can_leave_only_so_many_messages()
     {
-        using var factory = new TestApiFactory([ModeratorPhone]);
+        using var factory = new TestApiFactory([ModeratorEmail]);
         HttpClient visitor = factory.CreateClient();
         var answers = new List<HttpStatusCode>();
         for (int i = 0; i < 21; i++)
@@ -632,14 +632,14 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
-    public void Invalid_moderator_phone_configuration_fails_at_startup()
+    public void Invalid_moderator_email_configuration_fails_at_startup()
     {
         using var factory = new TestApiFactory(["0911000111"]);
 
         Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
     }
 
-    private sealed class TestApiFactory(string[] moderatorPhones) : TestApiFactoryBase
+    private sealed class TestApiFactory(string[] moderatorEmails) : TestApiFactoryBase
     {
         private readonly InMemoryListings _listings = new();
         public InMemoryChanges Changes { get; } = new();
@@ -652,12 +652,12 @@ public sealed class ModerationEndpointTests
 
         public InMemoryModerationLog Log { get; } = new()
         {
-            Phones = new Dictionary<Guid, string> { [ModeratorId] = ModeratorPhone, [AddedModeratorId] = AddedModeratorPhone },
+            Emails = new Dictionary<Guid, string> { [ModeratorId] = ModeratorEmail, [AddedModeratorId] = AddedModeratorEmail },
         };
 
         public InMemoryModerators Moderators { get; } = new()
         {
-            Accounts = { [ModeratorPhone] = ModeratorId, [AddedModeratorPhone] = AddedModeratorId, ["+963922000222"] = PublisherId },
+            Accounts = { [ModeratorEmail] = ModeratorId, [AddedModeratorEmail] = AddedModeratorId, ["u963922000222@example.test"] = PublisherId },
         };
 
         public RecordingOwnerNoticeOutbox Notices { get; } = new();
@@ -701,8 +701,8 @@ public sealed class ModerationEndpointTests
                 ["Authentication:Issuer"] = Issuer,
                 ["Authentication:Audience"] = Audience,
             };
-            for (int i = 0; i < moderatorPhones.Length; i++)
-                settings[$"Moderation:ModeratorPhoneNumbers:{i}"] = moderatorPhones[i];
+            for (int i = 0; i < moderatorEmails.Length; i++)
+                settings[$"Moderation:ModeratorEmails:{i}"] = moderatorEmails[i];
 
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings));
             return base.CreateHost(builder);
@@ -712,8 +712,8 @@ public sealed class ModerationEndpointTests
         {
             services.RemoveAll<IExternalIdentityResolver>();
             services.AddSingleton<IExternalIdentityResolver>(new SubjectResolver());
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IAccountEmailLookup>();
+            services.AddSingleton<IAccountEmailLookup>(new Emails());
             services.RemoveAll<IMarketListingRepository>();
             services.AddSingleton<IMarketListingRepository>(_listings);
             services.RemoveAll<IListingChangeStore>();
@@ -732,8 +732,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IModerationLog>(Log);
             services.RemoveAll<IModeratorRepository>();
             services.AddSingleton<IModeratorRepository>(Moderators);
-            services.RemoveAll<IVerifiedPhoneDirectory>();
-            services.AddSingleton<IVerifiedPhoneDirectory>(Moderators);
+            services.RemoveAll<IAccountDirectory>();
+            services.AddSingleton<IAccountDirectory>(Moderators);
             services.RemoveAll<IOwnerNoticeOutbox>();
             services.AddSingleton<IOwnerNoticeOutbox>(Notices);
             services.RemoveAll<IListingPhotoRepository>();
@@ -779,13 +779,13 @@ public sealed class ModerationEndpointTests
             Task.FromResult(Guid.TryParse(identity.Subject, out Guid id) ? id : (Guid?)null);
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Emails : IAccountEmailLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(
-                userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone)
-                : userId == AddedModeratorId ? PhoneNumber.Create(AddedModeratorPhone)
-                : userId == PublisherId ? PhoneNumber.Create("+963922000222")
+        public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EmailAddress?>(
+                userId == ModeratorId ? EmailAddress.Create(ModeratorEmail)
+                : userId == AddedModeratorId ? EmailAddress.Create(AddedModeratorEmail)
+                : userId == PublisherId ? EmailAddress.Create("u963922000222@example.test")
                 : null);
     }
 

@@ -12,7 +12,7 @@ internal sealed class PostgreSqlSignInDataRetentionStore(PlatformDbContext conte
 {
     public async Task<int> DeleteChallengesIssuedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default)
     {
-        List<PhoneVerificationChallengeRecord> stale = await context.PhoneVerificationChallenges
+        List<EmailVerificationChallengeRecord> stale = await context.EmailVerificationChallenges
             .Where(challenge => challenge.IssuedAt < cutoff)
             .OrderBy(challenge => challenge.Id)
             .Take(limit)
@@ -34,7 +34,7 @@ internal sealed class PostgreSqlSignInDataRetentionStore(PlatformDbContext conte
 
     public async Task<int> DeleteTransfersRequestedBeforeAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken = default)
     {
-        List<PhoneTransferRecord> stale = await context.PhoneTransfers
+        List<EmailTransferRecord> stale = await context.EmailTransfers
             .Where(transfer => transfer.RequestedAt < cutoff)
             .OrderBy(transfer => transfer.UserId)
             .Take(limit)

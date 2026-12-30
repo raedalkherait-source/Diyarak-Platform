@@ -8,15 +8,15 @@ import { firstParams } from "@/lib/pageParams";
 export const metadata: Metadata = { title: "نقل الحسابات", robots: { index: false } };
 
 interface Transfers {
-  items: { userId: string; oldPhoneNumber: string | null; newPhoneNumber: string; requestedAt: string; readyAt: string; expiresAt: string }[];
+  items: { userId: string; oldEmail: string | null; newEmail: string; requestedAt: string; readyAt: string; expiresAt: string }[];
 }
 
 type Props = { searchParams: Promise<{ result?: string }> };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Damascus" });
 const results: Record<string, string> = {
-  started: "بدأ النقل، وأرسلنا تنبيهاً إلى الرقم القديم. أخبر صاحب الطلب أن يدخل بالرقم الجديد بعد أسبوع.",
-  stopped: "توقف النقل، وبقي الحساب على رقمه.",
+  started: "بدأ النقل، وأرسلنا تنبيهاً إلى البريد القديم. أخبر صاحب الطلب أن يدخل بالبريد الجديد بعد أسبوع.",
+  stopped: "توقف النقل، وبقي الحساب على بريده.",
 };
 
 /** Accounts of people who lost their number and every device, for administrators (ADR-0270). */
@@ -39,12 +39,12 @@ export default async function TransfersPage({ searchParams }: Props) {
       <p className="notice"><Link href="/admin">→ العودة إلى المراجعة</Link></p>
       <h1>نقل الحسابات</h1>
       <p className="notice">
-        لمن فقد رقمه القديم ولم يبق له جهاز داخل حسابه. من بقي له جهاز ينقل حسابه بنفسه من الإعدادات.
+        لمن فقد بريده القديم ولم يبق له جهاز داخل حسابه. من بقي له جهاز ينقل حسابه بنفسه من الإعدادات.
       </p>
       <ul className="notice">
-        <li>تأكد أولاً أن الحساب له: اسأله عما لا يراه الزوار، مثل إعلان لم يُنشر أو عمليات البحث المحفوظة، واتصل بالرقم القديم.</li>
-        <li>نرسل تنبيهاً إلى الرقم القديم، ثم ننتظر أسبوعاً. إن استخدم أحد الحساب قبل أن يتم النقل توقف وحده.</li>
-        <li>بعد الأسبوع يفتح الرقم الجديد الحساب عند أول دخول به، خلال شهر من بدء النقل.</li>
+        <li>تأكد أولاً أن الحساب له: اسأله عما لا يراه الزوار، مثل إعلان لم يُنشر أو عمليات البحث المحفوظة، واتصل برقم التواصل في إعلاناته إن كان له رقم.</li>
+        <li>نرسل تنبيهاً إلى البريد القديم، ثم ننتظر أسبوعاً. إن استخدم أحد الحساب قبل أن يتم النقل توقف وحده.</li>
+        <li>بعد الأسبوع يفتح البريد الجديد الحساب عند أول دخول به، خلال شهر من بدء النقل.</li>
       </ul>
 
       {done ? <p className="success" role="status">{done}</p> : null}
@@ -53,12 +53,12 @@ export default async function TransfersPage({ searchParams }: Props) {
         <h2>نقل جديد</h2>
         <ActionForm action={startTransfer} className="panel danger-confirm-form">
           <label className="field">
-            الرقم القديم
-            <input name="oldPhone" type="tel" inputMode="tel" dir="ltr" required maxLength={30} placeholder="09xx xxx xxx" autoComplete="off" />
+            البريد القديم
+            <input name="oldEmail" type="email" inputMode="email" dir="ltr" required maxLength={254} placeholder="name@example.com" autoComplete="off" autoCapitalize="off" />
           </label>
           <label className="field">
-            الرقم الجديد
-            <input name="newPhone" type="tel" inputMode="tel" dir="ltr" required maxLength={30} placeholder="09xx xxx xxx" autoComplete="off" />
+            البريد الجديد
+            <input name="newEmail" type="email" inputMode="email" dir="ltr" required maxLength={254} placeholder="name@example.com" autoComplete="off" autoCapitalize="off" />
           </label>
           <label className="field">
             كيف تأكدت أن الحساب له؟ يبقى هذا في سجل المراجعة.
@@ -78,10 +78,10 @@ export default async function TransfersPage({ searchParams }: Props) {
               <li key={transfer.userId} className="panel moderation-item">
                 <div>
                   <h3>
-                    من <span dir="ltr" translate="no">{transfer.oldPhoneNumber ?? "—"}</span> إلى <span dir="ltr" translate="no">{transfer.newPhoneNumber}</span>
+                    من <bdi className="address" dir="ltr" translate="no">{transfer.oldEmail ?? "—"}</bdi> إلى <bdi className="address" dir="ltr" translate="no">{transfer.newEmail}</bdi>
                   </h3>
                   <p className="notice">
-                    يفتح الرقم الجديد الحساب من <time dateTime={transfer.readyAt}>{dateFormat.format(new Date(transfer.readyAt))}</time> إلى{" "}
+                    يفتح البريد الجديد الحساب من <time dateTime={transfer.readyAt}>{dateFormat.format(new Date(transfer.readyAt))}</time> إلى{" "}
                     <time dateTime={transfer.expiresAt}>{dateFormat.format(new Date(transfer.expiresAt))}</time>
                   </p>
                 </div>

@@ -26,7 +26,7 @@ public sealed class ListDecisionNewsUseCase(IDecisionNewsQuery query, TimeProvid
     // More than are shown, because an earlier decision about the same thing is left out.
     private const int Read = 100;
 
-    /// <summary>The decisions that owners also get an SMS about (ADR-0094).</summary>
+    /// <summary>The decisions that owners also get an email about (ADR-0094).</summary>
     private static readonly ModerationLogAction[] Told =
     [
         ModerationLogAction.ListingSuspended, ModerationLogAction.ListingKeptSuspended, ModerationLogAction.ListingReinstated,

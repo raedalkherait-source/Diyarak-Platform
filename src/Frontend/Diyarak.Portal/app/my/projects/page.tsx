@@ -46,8 +46,11 @@ function priceRange(project: ManagedOffPlanProject): string | null {
 /** An agency's off-plan projects, loaded on the server with the session token (ADR-0087). */
 export default async function MyProjectsPage({ searchParams }: Props) {
   const { notice, error } = await firstParams(searchParams);
-  const account = await accountId();
-  const result = await managementFetch<{ items: ManagedOffPlanProject[] }>("/api/market/offplan");
+  const [account, result, contact] = await Promise.all([
+    accountId(),
+    managementFetch<{ items: ManagedOffPlanProject[] }>("/api/market/offplan"),
+    managementFetch<{ phoneNumber: string | null }>("/api/market/contact-phone"),
+  ]);
 
   if (!result.ok && result.code === "market.offplan.not_an_agency") {
     return (
@@ -70,6 +73,9 @@ export default async function MyProjectsPage({ searchParams }: Props) {
       <h1>مشاريعي على المخطط</h1>
       {textFor(notices, notice) ? <p className="success" role="status" data-answer>{textFor(notices, notice)}</p> : null}
       {error ? <p className="form-error" role="alert">{errorMessage(error)}</p> : null}
+      {contact.ok && !contact.value.phoneNumber ? (
+        <p className="panel warning">لم تكتب رقم تواصل بعد، فلا يستطيع الزوار الاتصال بك. <Link href="/my/settings#contact-phone">اكتبه في الإعدادات</Link>.</p>
+      ) : null}
 
       {!result.ok ? (
         <p className="form-error" role="alert">تعذر تحميل مشاريعك الآن. حدّث الصفحة بعد قليل.</p>

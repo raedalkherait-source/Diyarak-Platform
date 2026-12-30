@@ -1,4 +1,4 @@
-const { test, expect, enter, signIn, ready, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { test, expect, enter, signIn, ready, openNewListing, fillListing, save, emailOf } = require("./helpers.cjs");
 
 /** A published listing of this account: its address for visitors. */
 async function publish(page, headline) {
@@ -87,7 +87,7 @@ test("somebody takes their data along, closes the agency, and deletes the accoun
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const text = Buffer.concat(chunks).toString("utf8");
   const data = JSON.stringify(JSON.parse(text));
-  for (const part of [phone, `شقة الراحل ${digits}`, `مكتب الراحل ${digits}`, `مقاول الراحل ${digits}`]) expect(data).toContain(part);
+  for (const part of [phone, emailOf(phone), `شقة الراحل ${digits}`, `مكتب الراحل ${digits}`, `مقاول الراحل ${digits}`]) expect(data).toContain(part);
 
   const leave = page.locator("form", { has: page.getByText("احذف حسابي نهائياً") });
   await ready(leave);
@@ -130,7 +130,7 @@ test("somebody takes their data along, closes the agency, and deletes the accoun
   await other.goto("/my");
   await expect(other).toHaveURL(/\/login/);
 
-  // The number is free again, and begins with nothing.
+  // The address is free again, and begins with nothing.
   await enter(page, phone);
   await page.waitForURL((url) => url.pathname === "/my");
   await expect(page.locator("main")).not.toContainText(digits);

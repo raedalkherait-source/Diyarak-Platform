@@ -11,11 +11,11 @@ public sealed class PlatformDbContext(
     internal DbSet<ExternalIdentityMappingRecord> ExternalIdentityMappings =>
         Set<ExternalIdentityMappingRecord>();
 
-    internal DbSet<PhoneVerificationChallengeRecord> PhoneVerificationChallenges =>
-        Set<PhoneVerificationChallengeRecord>();
+    internal DbSet<EmailVerificationChallengeRecord> EmailVerificationChallenges =>
+        Set<EmailVerificationChallengeRecord>();
 
-    internal DbSet<PhoneAccountRecord> PhoneAccounts =>
-        Set<PhoneAccountRecord>();
+    internal DbSet<EmailAccountRecord> EmailAccounts =>
+        Set<EmailAccountRecord>();
 
     internal DbSet<UserSessionRecord> UserSessions =>
         Set<UserSessionRecord>();
@@ -101,8 +101,11 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketModerationLogRecord> MarketModerationLog =>
         Set<MarketModerationLogRecord>();
 
-    internal DbSet<PhoneTransferRecord> PhoneTransfers =>
-        Set<PhoneTransferRecord>();
+    internal DbSet<EmailTransferRecord> EmailTransfers =>
+        Set<EmailTransferRecord>();
+
+    internal DbSet<MarketContactPhoneRecord> MarketContactPhones =>
+        Set<MarketContactPhoneRecord>();
 
     internal DbSet<MarketModeratorRecord> MarketModerators =>
         Set<MarketModeratorRecord>();
@@ -122,13 +125,13 @@ public sealed class PlatformDbContext(
             new ExternalIdentityMappingRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
-            new PhoneVerificationChallengeRecordConfiguration());
+            new EmailVerificationChallengeRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
-            new PhoneAccountRecordConfiguration());
+            new EmailAccountRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
-            new PhoneTransferRecordConfiguration());
+            new EmailTransferRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new UserSessionRecordConfiguration());
@@ -216,6 +219,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketModeratorRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketContactPhoneRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketOwnerNoticeRecordConfiguration());

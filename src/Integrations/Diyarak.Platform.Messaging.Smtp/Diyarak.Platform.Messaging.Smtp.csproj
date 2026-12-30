@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Diyarak.Platform.Messaging.Smtp</AssemblyName>
+    <RootNamespace>Diyarak.Platform.Messaging.Smtp</RootNamespace>
+    <Description>Sends the one-time codes and notices of Diyarak through a mail server.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Application\Diyarak.Platform.Identity.Application\Diyarak.Platform.Identity.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Diyarak.Platform.Messaging.Smtp.Tests" />
+  </ItemGroup>
+
+</Project>

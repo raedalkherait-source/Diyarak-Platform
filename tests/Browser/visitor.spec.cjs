@@ -756,7 +756,7 @@ test("what a visitor wanted to save is saved once they have signed in", async ({
   await enter(visitor);
   await visitor.waitForURL((url) => url.pathname === "/search");
   await expect(visitor.getByText("تم حفظ البحث")).toBeVisible();
-  await visitor.getByRole("button", { name: "نبّهني برسالة SMS" }).click();
+  await visitor.getByRole("button", { name: "نبّهني بالبريد" }).click();
   await expect(visitor.getByText("فُعّل التنبيه")).toBeVisible();
   await expect(visitor.getByRole("button", { name: "التنبيه مفعّل" })).toHaveCount(1);
   await context.close();

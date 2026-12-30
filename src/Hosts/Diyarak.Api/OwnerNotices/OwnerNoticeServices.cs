@@ -1,7 +1,7 @@
 using System.Globalization;
-using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
+using Diyarak.Platform.Messaging.Smtp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.OwnerNotices;
@@ -11,7 +11,7 @@ internal sealed class OwnerNoticeOptions
 {
     public const string SectionName = "OwnerNotices";
 
-    /// <summary>Off by default: every notice is a paid SMS.</summary>
+    /// <summary>Off by default, because it needs a mail server.</summary>
     public bool Enabled { get; init; }
 
     /// <summary>Local (Damascus) hours in which notices may be sent, [start, end).</summary>
@@ -21,7 +21,7 @@ internal sealed class OwnerNoticeOptions
 
     public int IntervalMinutes { get; init; } = 15;
 
-    /// <summary>Upper bound of messages per run, capping cost if something goes wrong.</summary>
+    /// <summary>Upper bound of messages per run, so a fault does not empty the mailbox's allowance.</summary>
     public int MaximumNoticesPerRun { get; init; } = 200;
 
     /// <summary>Older notices expire unsent, e.g. after notices were turned off for a while.</summary>
@@ -52,47 +52,45 @@ internal sealed class OwnerNoticeOptions
     /// on the page of the listing it was for (ADR-0115). Notes are not
     /// sent: they can be long, and the page has them. A message about several listings leads to the list
     /// of those that wait for the owner (ADR-0163).
-    /// Providers charge by part: 70 letters, or 67 each when there are several. The address of a listing
-    /// takes 68, so a message with one has two parts, and every other message to one page has one (ADR-0288).
     /// </summary>
-    internal string Message(OwnerNoticeKind kind, Guid pageId, int count = 1)
+    internal EmailMessage Message(OwnerNoticeKind kind, Guid pageId, int count = 1)
     {
-        (string text, string path) = kind switch
+        (string subject, string text, string path) = kind switch
         {
-            OwnerNoticeKind.ListingSuspended => ("ديارك: أوقفت الإدارة إعلانك. السبب وطلب المراجعة في صفحته:", ListingPath(pageId)),
-            OwnerNoticeKind.ListingKeptSuspended => ("ديارك: راجعت الإدارة إعلانك وأبقته موقوفاً. السبب الجديد:", ListingPath(pageId)),
-            OwnerNoticeKind.ListingReinstated => ("ديارك: راجعت الإدارة إعلانك وأعادت نشره.", ListingPath(pageId)),
-            OwnerNoticeKind.ListingApproved => ("ديارك: وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار.", ListingPath(pageId)),
-            OwnerNoticeKind.ListingRejected => ("ديارك: لم توافق الإدارة على إعلانك. صحّحه وأرسله مجدداً. السبب:", ListingPath(pageId)),
-            OwnerNoticeKind.ListingExpired when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"ديارك: أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها {count}. أعد تفعيل المتاح:"), WaitingListingsPath),
-            OwnerNoticeKind.ListingConfirmationRequested when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"ديارك: إعلانات تحتاج تأكيدك: {count}. أكّد المتاح خلال أسبوع وإلا أوقفنا عرضها:"), WaitingListingsPath),
-            OwnerNoticeKind.ListingExpired => ("ديارك: أوقفنا عرض إعلانك مؤقتاً. إن كان متاحاً فأعد تفعيله:", ListingPath(pageId)),
-            OwnerNoticeKind.ListingConfirmationRequested => ("ديارك: أما زال إعلانك متاحاً؟ أكّد خلال أسبوع وإلا أوقفنا عرضه:", ListingPath(pageId)),
-            OwnerNoticeKind.AgencyVerified => ("ديارك: وثّقت الإدارة مكتبك العقاري.", "/my/agency"),
-            OwnerNoticeKind.AgencyRejected => ("ديارك: لم يُوثّق مكتبك. السبب في صفحته:", "/my/agency"),
-            OwnerNoticeKind.AgencyPackageAssigned => ("ديارك: فعّلت الإدارة باقة جديدة لمكتبك:", "/my"),
-            OwnerNoticeKind.AgencyPackageRevoked => ("ديارك: ألغت الإدارة باقة لمكتبك. حصتك الآن:", "/my"),
-            OwnerNoticeKind.AgencyPackageEnding => ("ديارك: تنتهي باقة مكتبك قريباً. التفاصيل:", "/my"),
-            OwnerNoticeKind.ProjectSuspended => ("ديارك: أوقفنا أحد مشاريعك. السبب:", "/my/projects"),
-            OwnerNoticeKind.ProjectKeptSuspended => ("ديارك: راجعنا مشروعك وبقي موقوفاً:", "/my/projects"),
-            OwnerNoticeKind.ProjectReinstated => ("ديارك: راجعنا مشروعك وأعدنا نشره.", "/my/projects"),
-            OwnerNoticeKind.ProjectApproved => ("ديارك: وافقنا على مشروعك ونشرناه.", "/my/projects"),
-            OwnerNoticeKind.ProjectRejected => ("ديارك: لم نوافق على مشروعك. السبب:", "/my/projects"),
-            OwnerNoticeKind.ContractorSuspended => ("ديارك: أوقفنا ملفك كمقاول. السبب:", "/my/contractor"),
-            OwnerNoticeKind.ContractorKeptSuspended => ("ديارك: راجعنا ملفك وبقي موقوفاً:", "/my/contractor"),
-            OwnerNoticeKind.ContractorReinstated => ("ديارك: راجعنا ملفك وأعدنا نشره.", "/my/contractor"),
-            OwnerNoticeKind.ContractorApproved => ("ديارك: وافقنا على ملفك ونشرناه.", "/my/contractor"),
-            OwnerNoticeKind.ContractorRejected => ("ديارك: لم نوافق على ملفك. السبب:", "/my/contractor"),
-            OwnerNoticeKind.AgencySuspended => ("ديارك: أوقفنا صفحة مكتبك. السبب:", "/my/agency"),
-            OwnerNoticeKind.AgencyKeptSuspended => ("ديارك: راجعنا مكتبك وبقي موقوفاً:", "/my/agency"),
-            OwnerNoticeKind.AgencyReinstated => ("ديارك: راجعنا مكتبك وأعدنا إظهاره.", "/my/agency"),
-            OwnerNoticeKind.AgencyApproved => ("ديارك: وافقنا على اسم مكتبك.", "/my/agency"),
-            OwnerNoticeKind.PaymentConfirmed => ("ديارك: أكّدت الإدارة دفعتك وميّزت إعلانك. تاريخ الانتهاء:", ListingPath(pageId)),
-            OwnerNoticeKind.PaymentRejected => ("ديارك: لم تؤكد الإدارة دفعتك لتمييز إعلانك. السبب:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingSuspended => ("أوقفنا إعلانك", "أوقفت الإدارة إعلانك. تجد السبب وزر طلب المراجعة في صفحته:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingKeptSuspended => ("راجعنا إعلانك وبقي موقوفاً", "راجعت الإدارة إعلانك وأبقته موقوفاً. تجد السبب الجديد في صفحته:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingReinstated => ("راجعنا إعلانك وأعدنا نشره", "راجعت الإدارة إعلانك وأعادت نشره:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingApproved => ("وافقنا على إعلانك ونشرناه", "وافقت الإدارة على إعلانك ونشرته، ويظهر الآن للزوار:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingRejected => ("لم نوافق على إعلانك", "لم توافق الإدارة على إعلانك. تجد السبب في صفحته. صحّحه وأرسله مجدداً:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingExpired when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"أوقفنا مؤقتاً عرض إعلانات لم تؤكدها، عددها {count}"), "إن كان بعضها متاحاً فأعد تفعيله:", WaitingListingsPath),
+            OwnerNoticeKind.ListingConfirmationRequested when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"إعلانات تحتاج تأكيدك: {count}"), "أكّد المتاح منها خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", WaitingListingsPath),
+            OwnerNoticeKind.ListingExpired => ("أوقفنا عرض إعلانك مؤقتاً", "لم تؤكد أن إعلانك ما زال متاحاً، فأوقفنا عرضه مؤقتاً. إن كان متاحاً فأعد تفعيله:", ListingPath(pageId)),
+            OwnerNoticeKind.ListingConfirmationRequested => ("أما زال إعلانك متاحاً؟", "أكّد أنه متاح خلال أسبوع، وإلا أوقفنا عرضه مؤقتاً:", ListingPath(pageId)),
+            OwnerNoticeKind.AgencyVerified => ("وثّقنا مكتبك العقاري", "وثّقت الإدارة مكتبك العقاري:", "/my/agency"),
+            OwnerNoticeKind.AgencyRejected => ("لم نوثّق مكتبك", "لم توثّق الإدارة مكتبك. تجد السبب في صفحته:", "/my/agency"),
+            OwnerNoticeKind.AgencyPackageAssigned => ("فعّلنا باقة جديدة لمكتبك", "فعّلت الإدارة باقة جديدة لمكتبك:", "/my"),
+            OwnerNoticeKind.AgencyPackageRevoked => ("ألغينا باقة لمكتبك", "ألغت الإدارة باقة لمكتبك. تجد حصتك الآن هنا:", "/my"),
+            OwnerNoticeKind.AgencyPackageEnding => ("تنتهي باقة مكتبك قريباً", "تنتهي باقة مكتبك قريباً. تجد التفاصيل هنا:", "/my"),
+            OwnerNoticeKind.ProjectSuspended => ("أوقفنا أحد مشاريعك", "أوقفت الإدارة أحد مشاريعك. تجد السبب هنا:", "/my/projects"),
+            OwnerNoticeKind.ProjectKeptSuspended => ("راجعنا مشروعك وبقي موقوفاً", "راجعت الإدارة مشروعك وأبقته موقوفاً. تجد السبب هنا:", "/my/projects"),
+            OwnerNoticeKind.ProjectReinstated => ("راجعنا مشروعك وأعدنا نشره", "راجعت الإدارة مشروعك وأعادت نشره:", "/my/projects"),
+            OwnerNoticeKind.ProjectApproved => ("وافقنا على مشروعك ونشرناه", "وافقت الإدارة على مشروعك ونشرته، ويظهر الآن للزوار:", "/my/projects"),
+            OwnerNoticeKind.ProjectRejected => ("لم نوافق على مشروعك", "لم توافق الإدارة على مشروعك. تجد السبب هنا:", "/my/projects"),
+            OwnerNoticeKind.ContractorSuspended => ("أوقفنا ملفك كمقاول", "أوقفت الإدارة ملفك كمقاول. تجد السبب هنا:", "/my/contractor"),
+            OwnerNoticeKind.ContractorKeptSuspended => ("راجعنا ملفك وبقي موقوفاً", "راجعت الإدارة ملفك كمقاول وأبقته موقوفاً. تجد السبب هنا:", "/my/contractor"),
+            OwnerNoticeKind.ContractorReinstated => ("راجعنا ملفك وأعدنا نشره", "راجعت الإدارة ملفك كمقاول وأعادت نشره:", "/my/contractor"),
+            OwnerNoticeKind.ContractorApproved => ("وافقنا على ملفك ونشرناه", "وافقت الإدارة على ملفك كمقاول ونشرته، ويظهر الآن للزوار:", "/my/contractor"),
+            OwnerNoticeKind.ContractorRejected => ("لم نوافق على ملفك", "لم توافق الإدارة على ملفك كمقاول. تجد السبب هنا:", "/my/contractor"),
+            OwnerNoticeKind.AgencySuspended => ("أوقفنا صفحة مكتبك", "أوقفت الإدارة صفحة مكتبك. تجد السبب هنا:", "/my/agency"),
+            OwnerNoticeKind.AgencyKeptSuspended => ("راجعنا مكتبك وبقي موقوفاً", "راجعت الإدارة مكتبك وأبقته موقوفاً. تجد السبب هنا:", "/my/agency"),
+            OwnerNoticeKind.AgencyReinstated => ("راجعنا مكتبك وأعدنا إظهاره", "راجعت الإدارة مكتبك وأعادت إظهار صفحته:", "/my/agency"),
+            OwnerNoticeKind.AgencyApproved => ("وافقنا على اسم مكتبك", "وافقت الإدارة على اسم مكتبك، وتظهر صفحته الآن للزوار:", "/my/agency"),
+            OwnerNoticeKind.PaymentConfirmed => ("أكّدنا دفعتك وميّزنا إعلانك", "أكّدت الإدارة دفعتك وميّزت إعلانك. تجد تاريخ انتهاء التمييز في صفحته:", ListingPath(pageId)),
+            OwnerNoticeKind.PaymentRejected => ("لم نؤكد دفعتك", "لم تؤكد الإدارة دفعتك لتمييز إعلانك. تجد السبب في صفحته:", ListingPath(pageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
 
-        return $"{text}\n{new Uri(PortalUrl!, path)}";
+        return new EmailMessage(subject, text, new Uri(PortalUrl!, path));
     }
 
     private const string WaitingListingsPath = "/my?status=AwaitingConfirmation";
@@ -101,20 +99,20 @@ internal sealed class OwnerNoticeOptions
         string.Create(CultureInfo.InvariantCulture, $"/my/listings/{listingId:D}");
 }
 
-/// <summary>Sends notices as SMS through the configured HTTP gateway to the owner's verified phone.</summary>
-internal sealed partial class SmsOwnerNoticeNotifier(
-    IPublisherPhoneLookup phones,
-    SmsGateway gateway,
+/// <summary>Sends notices as email to the owner's address.</summary>
+internal sealed partial class EmailOwnerNoticeNotifier(
+    IAccountEmailLookup emails,
+    SmtpEmailSender sender,
     OwnerNoticeOptions options,
-    ILogger<SmsOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
+    ILogger<EmailOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
     public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
-        if (phone is null)
+        EmailAddress? email = await emails.FindEmailAsync(ownerUserId, cancellationToken);
+        if (email is null)
             return false;
 
-        await gateway.SendTextAsync(phone, options.Message(kind, pageId, count), cancellationToken);
+        await sender.SendAsync(email, options.Message(kind, pageId, count), cancellationToken);
         LogSent(logger, kind, pageId);
         return true;
     }
@@ -123,24 +121,24 @@ internal sealed partial class SmsOwnerNoticeNotifier(
     private static partial void LogSent(ILogger logger, OwnerNoticeKind kind, Guid pageId);
 }
 
-/// <summary>Development stand-in: writes the notice to the log instead of sending an SMS.</summary>
+/// <summary>Development stand-in: writes the notice to the log instead of sending an email.</summary>
 internal sealed partial class LogOwnerNoticeNotifier(
-    IPublisherPhoneLookup phones,
+    IAccountEmailLookup emails,
     OwnerNoticeOptions options,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
     public async Task<bool> NotifyAsync(Guid ownerUserId, Guid pageId, OwnerNoticeKind kind, int count, CancellationToken cancellationToken = default)
     {
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(ownerUserId, cancellationToken);
-        if (phone is null)
+        EmailAddress? email = await emails.FindEmailAsync(ownerUserId, cancellationToken);
+        if (email is null)
             return false;
 
-        LogNotice(logger, phone.Value, options.Message(kind, pageId, count));
+        LogNotice(logger, email.Value, options.Message(kind, pageId, count).PlainText);
         return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: owner notice for {Phone}: {Message}")]
-    private static partial void LogNotice(ILogger logger, string phone, string message);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: owner notice for {Email}: {Message}")]
+    private static partial void LogNotice(ILogger logger, string email, string message);
 }
 
 /// <summary>Sends waiting notices on an interval inside the local sending window.</summary>
@@ -182,7 +180,7 @@ internal sealed partial class OwnerNoticeWorker(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A failed run (gateway or database outage) is retried on the next tick.
+            // A failed run (mail server or database outage) is retried on the next tick.
             LogFailure(logger, exception);
         }
     }
@@ -211,13 +209,13 @@ internal static class OwnerNoticeServiceCollectionExtensions
             return services;
         }
 
-        bool gatewayConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmsGateway));
-        if (gatewayConfigured)
-            services.AddScoped<IOwnerNoticeNotifier, SmsOwnerNoticeNotifier>();
+        bool senderConfigured = services.Any(descriptor => descriptor.ServiceType == typeof(SmtpEmailSender));
+        if (senderConfigured)
+            services.AddScoped<IOwnerNoticeNotifier, EmailOwnerNoticeNotifier>();
         else if (environment.IsDevelopment())
             services.AddScoped<IOwnerNoticeNotifier, LogOwnerNoticeNotifier>();
         else
-            throw new InvalidOperationException($"{OwnerNoticeOptions.SectionName} requires the HTTP SMS gateway (Authentication:Phone:OtpSender = HttpGateway).");
+            throw new InvalidOperationException($"{OwnerNoticeOptions.SectionName} requires a mail server (Authentication:Email:OtpSender = Smtp).");
 
         services.AddScoped<SendOwnerNoticesUseCase>();
         services.AddSingleton<OwnerNoticeWorker>();

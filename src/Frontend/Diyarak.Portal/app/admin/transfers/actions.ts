@@ -3,20 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionAnswer } from "@/components/ActionForm";
+import { normalizeEmail } from "@/lib/email";
 import { errorMessage } from "@/lib/errors";
 import { managementFetch } from "@/lib/managementApi";
-import { normalizePhone } from "@/lib/phone";
 
 const page = "/admin/transfers";
 
-/** Lets another number open an account after a week (ADR-0270). A failure keeps what was typed. */
+/** Lets another address open an account after a week (ADR-0270). A failure keeps what was typed. */
 export async function startTransfer(form: FormData): Promise<ActionAnswer> {
-  const [oldPhoneNumber, newPhoneNumber] = [normalizePhone(String(form.get("oldPhone") ?? "")), normalizePhone(String(form.get("newPhone") ?? ""))];
-  if (!oldPhoneNumber || !newPhoneNumber) return { error: errorMessage("moderation.transfer.invalid_request") };
+  const [oldEmail, newEmail] = [normalizeEmail(String(form.get("oldEmail") ?? "")), normalizeEmail(String(form.get("newEmail") ?? ""))];
+  if (!oldEmail || !newEmail) return { error: errorMessage("moderation.transfer.invalid_request") };
 
   const response = await managementFetch<null>("/api/moderation/transfers/", {
     method: "POST",
-    json: { oldPhoneNumber, newPhoneNumber, reason: String(form.get("reason") ?? "") },
+    json: { oldEmail, newEmail, reason: String(form.get("reason") ?? "") },
     allowForbidden: true,
   });
   if (!response.ok) return { error: errorMessage(response.code, response.status) };

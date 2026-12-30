@@ -257,8 +257,8 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
                 <span className="notice">
                   {" · "}<time dateTime={item.occurredAt}>{dateFormat.format(new Date(item.occurredAt))}</time>
                   {" · "}
-                  {item.moderatorPhoneNumber ? (
-                    <>بواسطة <bdi dir="ltr" translate="no">{item.moderatorPhoneNumber}</bdi></>
+                  {item.moderatorEmail ? (
+                    <>بواسطة <bdi className="address" dir="ltr" translate="no">{item.moderatorEmail}</bdi></>
                   ) : (
                     "بواسطة حساب محذوف"
                   )}

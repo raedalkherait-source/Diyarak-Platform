@@ -5,12 +5,40 @@ using MarketListing = Diyarak.Market.Listing.Listing;
 
 namespace Diyarak.Market.Application;
 
-/// <summary>Resolves a user's verified phone number without Market depending on Identity.</summary>
-public interface IPublisherPhoneLookup
+/// <summary>The address a user signs in with, without Market depending on Identity.</summary>
+public interface IAccountEmailLookup
 {
-    public Task<PhoneNumber?> FindVerifiedPhoneAsync(
+    public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The number that visitors contact a user at. The user typed it, and nobody checked it (ADR-0290).</summary>
+public interface IContactPhoneLookup
+{
+    public Task<PhoneNumber?> FindContactPhoneAsync(
         Guid userId,
         CancellationToken cancellationToken = default);
+}
+
+public interface IContactPhoneRepository : IContactPhoneLookup
+{
+    public Task SetAsync(Guid userId, PhoneNumber phoneNumber, CancellationToken cancellationToken = default);
+}
+
+public sealed class SetContactPhoneUseCase(IContactPhoneRepository phones)
+{
+    public static Error InvalidPhoneNumber { get; } =
+        Error.Validation(
+            "market.contact_phone.invalid",
+            "The phone number must use international E.164 format, for example +963912345678.");
+
+    public async Task<Result> ExecuteAsync(Guid userId, string? phoneNumber, CancellationToken cancellationToken = default)
+    {
+        if (!PhoneNumber.TryCreate(phoneNumber, out PhoneNumber? phone))
+            return Result.Failure(InvalidPhoneNumber);
+
+        await phones.SetAsync(userId, phone, cancellationToken);
+        return Result.Success();
+    }
 }
 
 public sealed record ListingContactDetails(
@@ -29,7 +57,7 @@ public static class GetListingContactErrors
 /// <summary>Reveals contact details for a Published Listing whose publisher opted in.</summary>
 public sealed class GetListingContactUseCase(
     IMarketListingRepository listings,
-    IPublisherPhoneLookup phones,
+    IContactPhoneLookup phones,
     Statistics.IListingStatisticsStore? statistics = null,
     TimeProvider? timeProvider = null)
 {
@@ -45,7 +73,7 @@ public sealed class GetListingContactUseCase(
         if (listing is not { Status: ListingStatus.Published, Contact: { } contact })
             return Result.Failure<ListingContactDetails>(GetListingContactErrors.NotFound);
 
-        PhoneNumber? phone = await phones.FindVerifiedPhoneAsync(listing.PublisherUserId, cancellationToken);
+        PhoneNumber? phone = await phones.FindContactPhoneAsync(listing.PublisherUserId, cancellationToken);
 
         if (phone is null)
             return Result.Failure<ListingContactDetails>(GetListingContactErrors.NotFound);

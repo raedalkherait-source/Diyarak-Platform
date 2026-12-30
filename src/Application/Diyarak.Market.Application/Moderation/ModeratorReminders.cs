@@ -22,7 +22,7 @@ public interface IModeratorReminderStore
 public interface IModeratorReminderSender
 {
     /// <returns>Whether the message went out. A failure is logged and does not stop the others.</returns>
-    public Task<bool> SendAsync(PhoneNumber phoneNumber, int waiting, CancellationToken cancellationToken = default);
+    public Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Waiting">How much waits.</param>
@@ -51,23 +51,23 @@ public sealed class RemindModeratorsUseCase(
             return null;
 
         IReadOnlyList<ModeratorItem> added = await moderators.ListAsync(cancellationToken);
-        PhoneNumber[] phones = [.. configured.PhoneNumbers
-            .Concat(added.Select(item => item.PhoneNumber))
+        EmailAddress[] emails = [.. configured.Emails
+            .Concat(added.Select(item => item.Email))
             .Distinct(StringComparer.Ordinal)
-            .Select(number => PhoneNumber.TryCreate(number, out PhoneNumber? phone) ? phone : null)
-            .OfType<PhoneNumber>()];
+            .Select(address => EmailAddress.TryCreate(address, out EmailAddress? email) ? email : null)
+            .OfType<EmailAddress>()];
 
-        // Before sending, so that a crash never sends twice: each message is a paid SMS.
-        if (phones.Length == 0 || !await reminders.TryClaimAsync(today, cancellationToken))
+        // Before sending, so that a crash never sends twice: each message is a paid email.
+        if (emails.Length == 0 || !await reminders.TryClaimAsync(today, cancellationToken))
             return null;
 
         int sent = 0;
-        foreach (PhoneNumber phone in phones)
+        foreach (EmailAddress email in emails)
         {
-            if (await sender.SendAsync(phone, waiting, cancellationToken))
+            if (await sender.SendAsync(email, waiting, cancellationToken))
                 sent++;
         }
 
-        return new ModeratorReminderRun(waiting, sent, phones.Length - sent);
+        return new ModeratorReminderRun(waiting, sent, emails.Length - sent);
     }
 }

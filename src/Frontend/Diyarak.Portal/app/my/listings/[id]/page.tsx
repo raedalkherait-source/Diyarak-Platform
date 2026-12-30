@@ -34,7 +34,6 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ notice?:
 
 const notices: Record<string, [string, "success" | "form-error"]> = {
   created: ["تم حفظ الإعلان كمسودة. أضف الصور ثم انشره.", "success"],
-  "contact-unverified": ["تم حفظ الإعلان، لكن لم نتمكن من تفعيل التواصل لأن حسابك بلا رقم موثّق.", "form-error"],
   updated: ["تم حفظ التعديلات.", "success"],
   "property-updated": ["تم حفظ تفاصيل العقار.", "success"],
   published: ["تم نشر الإعلان. يظهر الآن للزوار في نتائج البحث. شارك رابطه مع من تعرف.", "success"],

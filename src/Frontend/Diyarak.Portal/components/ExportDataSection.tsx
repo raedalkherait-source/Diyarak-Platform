@@ -14,7 +14,7 @@ export function ExportDataSection() {
     <section className="panel settings-section" aria-labelledby="export-data-title">
       <h2 id="export-data-title">تنزيل بياناتك</h2>
       <p className="notice">
-        ملف JSON فيه بياناتك المحفوظة لدينا: رقم هاتفك وجلساتك وعقاراتك وإعلاناتك وإحصاءاتها والمفضلة وعمليات البحث
+        ملف JSON فيه بياناتك المحفوظة لدينا: بريدك ورقم تواصلك وجلساتك وعقاراتك وإعلاناتك وإحصاءاتها والمفضلة وعمليات البحث
         المحفوظة وتقييماتك وملف المقاول ومكتبك العقاري وطلبات الدفع. لا يتضمن ملفات الصور نفسها.
       </p>
       {failed ? <p className="form-error" role="alert">تعذّر تجهيز الملف الآن. حاول مرة أخرى بعد قليل.</p> : null}

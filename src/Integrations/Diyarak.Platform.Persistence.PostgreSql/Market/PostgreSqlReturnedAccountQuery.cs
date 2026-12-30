@@ -9,7 +9,7 @@ internal sealed class PostgreSqlReturnedAccountQuery(PlatformDbContext context) 
         await context.ErasedAccounts.AsNoTracking()
             .Select(erased => erased.UserId)
             .Where(userId =>
-                context.PhoneAccounts.Any(account => account.UserId == userId) ||
+                context.EmailAccounts.Any(account => account.UserId == userId) ||
                 context.ExternalIdentityMappings.Any(mapping => mapping.UserId == userId))
             .OrderBy(userId => userId)
             .Take(take)

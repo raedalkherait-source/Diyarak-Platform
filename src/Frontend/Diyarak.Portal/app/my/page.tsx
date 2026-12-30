@@ -32,7 +32,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
   const view = parseMyListingsView(params);
   const quotaCall = managementFetch<QuotaInfo>("/api/market/quota");
   // Independent calls, made at once so the page waits for the slowest, not for their sum (ADR-0105).
-  const [result, totals, quotaResult, notifications, account, moderation, review] = await Promise.all([
+  const [result, totals, quotaResult, notifications, account, moderation, review, contact] = await Promise.all([
     managementFetch<MyListingsPage>(myListingsApiPath(view)),
     managementFetch<{ items: { listingId: string; views: number; contactReveals: number }[] }>("/api/market/listings/statistics?days=30"),
     quotaCall,
@@ -41,6 +41,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
     // For moderators; 403 for everyone else.
     managementFetch<{ count: number }>("/api/moderation/waiting", { allowForbidden: true }),
     managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication"),
+    managementFetch<{ phoneNumber: string | null }>("/api/market/contact-phone"),
   ]);
   const listings = result.ok ? result.value.items : [];
   const total = result.ok ? result.value.total : 0;
@@ -105,6 +106,10 @@ export default async function MyListingsPage({ searchParams }: Props) {
           </div>
         );
       })() : null}
+
+      {owned > 0 && contact.ok && !contact.value.phoneNumber ? (
+        <p className="panel warning">لم تكتب رقم تواصل بعد، فلا يستطيع الزوار الاتصال بك. <Link href="/my/settings#contact-phone">اكتبه في الإعدادات</Link>.</p>
+      ) : null}
 
       {quota ? (
         <div className="panel quota-bar">

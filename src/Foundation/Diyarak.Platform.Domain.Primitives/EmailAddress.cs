@@ -1,33 +1,39 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Net.Mail;
+using System.Text.RegularExpressions;
 
 namespace Diyarak.Platform.Domain.Primitives;
 
-public sealed record EmailAddress
+/// <summary>
+/// An address that any mail server takes: letters without accents, no quotes, no comments and a domain with a dot.
+/// </summary>
+public sealed partial record EmailAddress
 {
+    /// <summary>The longest address that a mail server accepts (RFC 5321).</summary>
+    public const int MaximumLength = 254;
+
     private EmailAddress(string value) => Value = value;
+
     public string Value { get; }
 
     public static EmailAddress Create(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        string normalized = value.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(normalized, out MailAddress? parsed) ||
-            !string.Equals(parsed.Address, normalized, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Invalid email address.", nameof(value));
-        return new EmailAddress(normalized);
+        return TryCreate(value, out EmailAddress? email)
+            ? email
+            : throw new ArgumentException("Invalid email address.", nameof(value));
     }
 
     public static bool TryCreate(string? value, [NotNullWhen(true)] out EmailAddress? email)
     {
-        email = null;
-        if (string.IsNullOrWhiteSpace(value)) return false;
-        string normalized = value.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(normalized, out MailAddress? parsed) ||
-            !string.Equals(parsed.Address, normalized, StringComparison.OrdinalIgnoreCase)) return false;
-        email = new EmailAddress(normalized);
-        return true;
+        string normalized = value?.Trim().ToLowerInvariant() ?? string.Empty;
+        email = normalized.Length <= MaximumLength && normalized.IndexOf('@', StringComparison.Ordinal) <= 64 && Pattern().IsMatch(normalized) ? new EmailAddress(normalized) : null;
+        return email is not null;
     }
 
     public override string ToString() => Value;
+
+    [GeneratedRegex(
+        @"\A[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])\z",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
+    private static partial Regex Pattern();
 }

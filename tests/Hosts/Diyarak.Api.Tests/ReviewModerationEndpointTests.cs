@@ -18,7 +18,7 @@ public sealed class ReviewModerationEndpointTests
 {
     private static readonly Guid ModeratorId = Guid.Parse("30000000-0000-0000-0000-00000000000a");
     private static readonly Guid MemberId = Guid.Parse("30000000-0000-0000-0000-00000000000b");
-    private const string ModeratorPhone = "+963911000444";
+    private const string ModeratorEmail = "u963911000444@example.test";
 
     [Fact]
     public async Task Only_moderators_can_list_and_remove_reviews()
@@ -224,7 +224,7 @@ public sealed class ReviewModerationEndpointTests
                     ["Authentication:Enabled"] = "true",
                     ["Authentication:Issuer"] = Issuer,
                     ["Authentication:Audience"] = Audience,
-                    ["Moderation:ModeratorPhoneNumbers:0"] = ModeratorPhone,
+                    ["Moderation:ModeratorEmails:0"] = ModeratorEmail,
                 }));
             return base.CreateHost(builder);
         }
@@ -239,15 +239,15 @@ public sealed class ReviewModerationEndpointTests
             services.AddSingleton<IReviewReportRepository>(Reviews);
             services.RemoveAll<IModerationLog>();
             services.AddSingleton<IModerationLog>(Log);
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
+            services.RemoveAll<IAccountEmailLookup>();
+            services.AddSingleton<IAccountEmailLookup>(new Emails());
         }
     }
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Emails : IAccountEmailLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(userId == ModeratorId ? PhoneNumber.Create(ModeratorPhone) : null);
+        public Task<EmailAddress?> FindEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<EmailAddress?>(userId == ModeratorId ? EmailAddress.Create(ModeratorEmail) : null);
     }
 
     private sealed class InMemoryReviews : IReviewRepository, IReviewModerationQuery, IReviewReportRepository

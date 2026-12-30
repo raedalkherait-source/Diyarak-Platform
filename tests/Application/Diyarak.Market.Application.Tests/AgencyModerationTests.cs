@@ -11,18 +11,13 @@ public sealed class AgencyModerationTests
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData("+963944000010", null, "+963944000010")]
-    [InlineData("  +963944000010 ", null, "+963944000010")]
-    [InlineData("+12025550123", null, "+12025550123")]
-    [InlineData("0944000010", "0944000010", null)]
-    [InlineData("+963 944 000 010", "+963 944 000 010", null)]
-    [InlineData("+0963944000010", "+0963944000010", null)]
-    [InlineData("+1234567", "+1234567", null)]
-    [InlineData("+12345678901234567", "+12345678901234567", null)]
+    [InlineData("Owner@Example.test", null, "owner@example.test")]
+    [InlineData(" owner@example.test ", null, "owner@example.test")]
+    [InlineData("owner@example", "owner@example", null)]
     [InlineData("  مكتب الشام ", "مكتب الشام", null)]
     [InlineData("   ", null, null)]
     [InlineData(null, null, null)]
-    public async Task Search_treats_only_E164_text_as_an_owner_phone(string? search, string? expectedName, string? expectedPhone)
+    public async Task Search_treats_only_an_address_as_an_owner(string? search, string? expectedName, string? expectedEmail)
     {
         var query = new RecordingQuery();
         var useCase = new SearchAgenciesForModerationUseCase(query, new FakeTimeProvider(Now));
@@ -30,7 +25,7 @@ public sealed class AgencyModerationTests
         Result<AgencyForModerationPage> result = await useCase.ExecuteAsync(search, 3);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal((expectedName, expectedPhone, 100, 50, Now), Assert.Single(query.Searches));
+        Assert.Equal((expectedName, expectedEmail, 100, 50, Now), Assert.Single(query.Searches));
     }
 
     [Theory]
@@ -61,10 +56,10 @@ public sealed class AgencyModerationTests
     {
         var query = new RecordingQuery();
         Agency agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب الشام", null, null, "دمشق");
-        query.Items.Add(new AgencyForModeration(agency, "+963944000010", null));
+        query.Items.Add(new AgencyForModeration(agency, "u963944000010@example.test", null));
         var useCase = new GetAgencyForModerationUseCase(query, new FakeTimeProvider(Now));
 
-        Assert.Equal("+963944000010", (await useCase.ExecuteAsync(agency.Id)).Value.OwnerPhoneNumber);
+        Assert.Equal("u963944000010@example.test", (await useCase.ExecuteAsync(agency.Id)).Value.OwnerEmail);
         Assert.Equal(AgencyModerationErrors.NotFound, (await useCase.ExecuteAsync(Guid.NewGuid())).Error);
         Assert.Equal(AgencyModerationErrors.NotFound, (await useCase.ExecuteAsync(Guid.Empty)).Error);
     }
@@ -73,11 +68,11 @@ public sealed class AgencyModerationTests
     {
         public List<AgencyForModeration> Items { get; } = [];
 
-        public List<(string? Name, string? Phone, int Skip, int Take, DateTimeOffset Now)> Searches { get; } = [];
+        public List<(string? Name, string? Email, int Skip, int Take, DateTimeOffset Now)> Searches { get; } = [];
 
-        public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerPhoneNumber, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default)
+        public Task<AgencyForModerationPage> SearchAsync(string? nameContains, string? ownerEmail, DateTimeOffset now, int skip, int take, CancellationToken cancellationToken = default)
         {
-            Searches.Add((nameContains, ownerPhoneNumber, skip, take, now));
+            Searches.Add((nameContains, ownerEmail, skip, take, now));
             return Task.FromResult(new AgencyForModerationPage([], false));
         }
 

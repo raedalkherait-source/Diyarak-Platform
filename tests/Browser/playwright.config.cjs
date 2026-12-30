@@ -4,17 +4,17 @@ const { randomBytes, randomInt } = require("node:crypto");
 const { defineConfig, devices } = require("playwright/test");
 
 // The processes that run the tests read this file again, and inherit these from the first one.
-process.env.MODERATOR_PHONE ??= `+96394${randomInt(1_000_000, 9_999_999)}`;
-// One for each test that signs a moderator in: a number gets only a few codes.
-process.env.SECOND_MODERATOR_PHONE ??= `+96393${randomInt(1_000_000, 9_999_999)}`;
-process.env.THIRD_MODERATOR_PHONE ??= `+96392${randomInt(1_000_000, 9_999_999)}`;
-process.env.FOURTH_MODERATOR_PHONE ??= `+96391${randomInt(1_000_000, 9_999_999)}`;
-process.env.FIFTH_MODERATOR_PHONE ??= `+96398${randomInt(1_000_000, 9_999_999)}`;
-process.env.SIXTH_MODERATOR_PHONE ??= `+96395${randomInt(1_000_000, 9_999_999)}`;
-process.env.SEVENTH_MODERATOR_PHONE ??= `+96399${randomInt(1_000_000, 9_999_999)}`;
-process.env.EIGHTH_MODERATOR_PHONE ??= `+96397${randomInt(1_000_000, 9_999_999)}`;
-process.env.NINTH_MODERATOR_PHONE ??= `+96396${randomInt(1_000_000, 9_999_999)}`;
-process.env.TENTH_MODERATOR_PHONE ??= `+96390${randomInt(1_000_000, 9_999_999)}`;
+process.env.MODERATOR_EMAIL ??= `moderator94${randomInt(1_000_000, 9_999_999)}@example.test`;
+// One for each test that signs a moderator in: an address gets only a few codes.
+process.env.SECOND_MODERATOR_EMAIL ??= `moderator93${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.THIRD_MODERATOR_EMAIL ??= `moderator92${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.FOURTH_MODERATOR_EMAIL ??= `moderator91${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.FIFTH_MODERATOR_EMAIL ??= `moderator98${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.SIXTH_MODERATOR_EMAIL ??= `moderator95${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.SEVENTH_MODERATOR_EMAIL ??= `moderator99${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.EIGHTH_MODERATOR_EMAIL ??= `moderator97${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.NINTH_MODERATOR_EMAIL ??= `moderator96${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.TENTH_MODERATOR_EMAIL ??= `moderator90${randomInt(1_000_000, 9_999_999)}@example.test`;
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
 const root = join(__dirname, "../..");
@@ -58,21 +58,21 @@ module.exports = defineConfig({
       env: {
         ASPNETCORE_ENVIRONMENT: "Development",
         ASPNETCORE_URLS: api,
-        Authentication__Phone__Enabled: "true",
-        Authentication__Phone__Issuer: api,
-        Authentication__Phone__Audience: "diyarak-api",
-        Authentication__Phone__SigningKey: randomBytes(48).toString("base64"),
-        Authentication__Phone__OtpSender: "DevelopmentLog",
-        Moderation__ModeratorPhoneNumbers__0: process.env.MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__1: process.env.SECOND_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__2: process.env.THIRD_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__3: process.env.FOURTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__4: process.env.FIFTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__5: process.env.SIXTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__6: process.env.SEVENTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__7: process.env.EIGHTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__8: process.env.NINTH_MODERATOR_PHONE,
-        Moderation__ModeratorPhoneNumbers__9: process.env.TENTH_MODERATOR_PHONE,
+        Authentication__Email__Enabled: "true",
+        Authentication__Email__Issuer: api,
+        Authentication__Email__Audience: "diyarak-api",
+        Authentication__Email__SigningKey: randomBytes(48).toString("base64"),
+        Authentication__Email__OtpSender: "DevelopmentLog",
+        Moderation__ModeratorEmails__0: process.env.MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__1: process.env.SECOND_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__2: process.env.THIRD_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__3: process.env.FOURTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__4: process.env.FIFTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__5: process.env.SIXTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__6: process.env.SEVENTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__7: process.env.EIGHTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__8: process.env.NINTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__9: process.env.TENTH_MODERATOR_EMAIL,
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",

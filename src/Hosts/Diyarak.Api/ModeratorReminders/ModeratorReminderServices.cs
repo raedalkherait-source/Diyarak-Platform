@@ -1,7 +1,7 @@
 using System.Globalization;
-using Diyarak.Api.Messaging;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Statistics;
+using Diyarak.Platform.Messaging.Smtp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Diyarak.Api.ModeratorReminders;
@@ -11,7 +11,7 @@ internal sealed class ModeratorReminderOptions
 {
     public const string SectionName = "ModeratorReminders";
 
-    /// <summary>Off by default: every reminder is a paid SMS.</summary>
+    /// <summary>Off by default, because it needs a mail server.</summary>
     public bool Enabled { get; init; }
 
     /// <summary>Local (Damascus) hours in which reminders may be sent, [start, end).</summary>
@@ -34,21 +34,24 @@ internal sealed class ModeratorReminderOptions
             throw new InvalidOperationException($"{SectionName}:PortalUrl must be an absolute URL.");
     }
 
-    /// <summary>Short enough for one Arabic SMS, which holds 70 characters. The page says what waits.</summary>
-    internal string Message(int waiting) =>
-        string.Create(CultureInfo.InvariantCulture, $"ديارك: ينتظر قرار المشرفين: {waiting}\n{new Uri(PortalUrl!, "/admin")}");
+    /// <summary>The page says what waits.</summary>
+    internal EmailMessage Message(int waiting) =>
+        new(
+            string.Create(CultureInfo.InvariantCulture, $"ينتظر قرار المشرفين: {waiting}"),
+            "تجد ما ينتظر في لوحة الإدارة:",
+            new Uri(PortalUrl!, "/admin"));
 }
 
-internal sealed partial class SmsModeratorReminderSender(
-    SmsGateway gateway,
+internal sealed partial class EmailModeratorReminderSender(
+    SmtpEmailSender sender,
     ModeratorReminderOptions options,
-    ILogger<SmsModeratorReminderSender> logger) : IModeratorReminderSender
+    ILogger<EmailModeratorReminderSender> logger) : IModeratorReminderSender
 {
-    public async Task<bool> SendAsync(PhoneNumber phoneNumber, int waiting, CancellationToken cancellationToken = default)
+    public async Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default)
     {
         try
         {
-            await gateway.SendTextAsync(phoneNumber, options.Message(waiting), cancellationToken);
+            await sender.SendAsync(email, options.Message(waiting), cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -62,19 +65,19 @@ internal sealed partial class SmsModeratorReminderSender(
     private static partial void LogFailure(ILogger logger, Exception exception);
 }
 
-/// <summary>Development stand-in: writes the reminder to the log instead of sending an SMS.</summary>
+/// <summary>Development stand-in: writes the reminder to the log instead of sending an email.</summary>
 internal sealed partial class LogModeratorReminderSender(
     ModeratorReminderOptions options,
     ILogger<LogModeratorReminderSender> logger) : IModeratorReminderSender
 {
-    public Task<bool> SendAsync(PhoneNumber phoneNumber, int waiting, CancellationToken cancellationToken = default)
+    public Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default)
     {
-        LogReminder(logger, phoneNumber.Value, options.Message(waiting));
+        LogReminder(logger, email.Value, options.Message(waiting).Subject);
         return Task.FromResult(true);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: reminder for {Phone}: {Message}")]
-    private static partial void LogReminder(ILogger logger, string phone, string message);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: reminder for {Email}: {Message}")]
+    private static partial void LogReminder(ILogger logger, string email, string message);
 }
 
 /// <summary>Looks every quarter of an hour inside the sending window. Safe on several instances: one of them takes the day.</summary>
@@ -135,12 +138,12 @@ internal static class ModeratorReminderServiceCollectionExtensions
             return services;
 
         services.AddSingleton(options);
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(SmsGateway)))
-            services.AddScoped<IModeratorReminderSender, SmsModeratorReminderSender>();
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(SmtpEmailSender)))
+            services.AddScoped<IModeratorReminderSender, EmailModeratorReminderSender>();
         else if (environment.IsDevelopment())
             services.AddScoped<IModeratorReminderSender, LogModeratorReminderSender>();
         else
-            throw new InvalidOperationException($"{ModeratorReminderOptions.SectionName} requires the HTTP SMS gateway (Authentication:Phone:OtpSender = HttpGateway).");
+            throw new InvalidOperationException($"{ModeratorReminderOptions.SectionName} requires a mail server (Authentication:Email:OtpSender = Smtp).");
 
         services.AddScoped<RemindModeratorsUseCase>();
         services.AddSingleton<ModeratorReminderWorker>();

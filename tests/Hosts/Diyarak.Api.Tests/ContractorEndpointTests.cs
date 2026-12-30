@@ -7,9 +7,6 @@ using Diyarak.Market.Application;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
-using Diyarak.Platform.BuildingBlocks;
-using Diyarak.Platform.Domain.Primitives;
-using Diyarak.Platform.Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -240,35 +237,6 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
-    public async Task Another_number_is_confirmed_by_a_code_before_it_is_published()
-    {
-        using var factory = new TestApiFactory();
-        var contractor = Contractor.Create(
-            Guid.NewGuid(), UserId, "Test Contractor", null, "Damascus", null, ContractorSpecialty.Painting, "+963944555666", DateTimeOffset.UtcNow);
-        factory.Contractors.Items[contractor.Id] = contractor;
-        using HttpClient owner = factory.ClientFor(UserId);
-        string route = $"/api/market/contractor/{contractor.Id}";
-
-        Assert.False(await IsConfirmedAsync());
-        using HttpResponseMessage refused = await owner.PutAsJsonAsync($"{route}/publish", new { contractor.Version, Publish = true });
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-        Assert.Contains("market.contractor.phone_not_confirmed", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-
-        Assert.Equal(HttpStatusCode.Accepted, (await owner.PostAsync($"{route}/phone-code", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await owner.PostAsync($"{route}/phone-code", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync($"{route}/phone-confirmation", new { code = "000000" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync($"{route}/phone-confirmation", new { code = "123456" })).StatusCode);
-        Assert.True(await IsConfirmedAsync());
-        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsync($"{route}/phone-code", null)).StatusCode);
-
-        async Task<bool> IsConfirmedAsync()
-        {
-            using JsonDocument body = JsonDocument.Parse(await owner.GetStringAsync("/api/market/contractor"));
-            return body.RootElement.GetProperty("isPhoneConfirmed").GetBoolean();
-        }
-    }
-
-    [Fact]
     public async Task Unpublishing_takes_the_profile_off_the_public_routes_at_once()
     {
         using var factory = new TestApiFactory();
@@ -480,29 +448,7 @@ public sealed class ContractorEndpointTests
             services.AddSingleton<IListingPhotoStorage>(new PhotoFiles());
             services.RemoveAll<IMarketTransactionRunner>();
             services.AddSingleton<IMarketTransactionRunner>(new PassThroughTransactionRunner());
-            services.RemoveAll<IPublisherPhoneLookup>();
-            services.AddSingleton<IPublisherPhoneLookup>(new Phones());
-            services.RemoveAll<IPhoneCodes>();
-            services.AddSingleton<IPhoneCodes>(new Codes());
         }
-    }
-
-    /// <summary>Every account signs in with the number of the seeded profiles.</summary>
-    private sealed class Phones : IPublisherPhoneLookup
-    {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PhoneNumber?>(PhoneNumber.Create("+963912345678"));
-    }
-
-    private sealed class Codes : IPhoneCodes
-    {
-        private int _sent;
-
-        public Task<Result> SendAsync(string phone, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_sent++ == 0 ? Result.Success() : Result.Failure(PhoneAuthenticationErrors.TooManyRequests));
-
-        public Task<Result> ConfirmAsync(string phone, string? code, CancellationToken cancellationToken = default) =>
-            Task.FromResult(code == "123456" ? Result.Success() : Result.Failure(PhoneAuthenticationErrors.VerificationFailed));
     }
 
     private sealed class InMemoryContractorRepository : IContractorRepository, IContractorDirectoryQuery

@@ -5,21 +5,23 @@ namespace Diyarak.Platform.Identity.Application.Tests;
 
 internal sealed class CapturingOtpSender : IOtpSender
 {
-    public List<(PhoneNumber Phone, string Code)> Sent { get; } = [];
+    public List<(EmailAddress Email, string Code)> Sent { get; } = [];
 
     public bool Fail { get; set; }
+
+    public bool RefuseRecipient { get; set; }
 
     /// <summary>Whether the last message could be cancelled with its request.</summary>
     public bool Cancellable { get; private set; }
 
-    public Task SendAsync(PhoneNumber phoneNumber, string code, CancellationToken cancellationToken = default)
+    public Task SendAsync(EmailAddress email, string code, CancellationToken cancellationToken = default)
     {
         Cancellable = cancellationToken.CanBeCanceled;
         if (Fail)
-            throw new OtpDeliveryException("gateway down");
+            throw new OtpDeliveryException("server down") { RecipientRefused = RefuseRecipient };
 
         lock (Sent)
-            Sent.Add((phoneNumber, code));
+            Sent.Add((email, code));
         return Task.CompletedTask;
     }
 }
@@ -42,21 +44,21 @@ internal sealed class FakeTokenIssuer : IAccessTokenIssuer
 /// Stages changes like the PostgreSQL adapter and only makes them visible after SaveChangesAsync.
 /// </summary>
 internal sealed class InMemoryIdentityStore
-    : IPhoneVerificationChallengeRepository,
-      IPhoneAccountRepository,
+    : IEmailVerificationChallengeRepository,
+      IEmailAccountRepository,
       IIdentityUnitOfWork,
       IUserSessionRepository,
-      IPhoneTransferRepository,
+      IEmailTransferRepository,
       ISignInDataRetentionStore
 {
-    public Dictionary<Guid, PhoneTransfer> Transfers { get; } = [];
+    public Dictionary<Guid, EmailTransfer> Transfers { get; } = [];
 
-    private readonly List<PhoneTransfer> _completed = [];
+    private readonly List<EmailTransfer> _completed = [];
 
-    public Task<PhoneTransfer?> FindForNumberAsync(PhoneNumber newNumber, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Transfers.Values.SingleOrDefault(transfer => transfer.NewNumber == newNumber));
+    public Task<EmailTransfer?> FindForEmailAsync(EmailAddress newEmail, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Transfers.Values.SingleOrDefault(transfer => transfer.NewEmail == newEmail));
 
-    public Task CompleteAsync(PhoneTransfer transfer, CancellationToken cancellationToken = default)
+    public Task CompleteAsync(EmailTransfer transfer, CancellationToken cancellationToken = default)
     {
         _completed.Add(transfer);
         return Task.CompletedTask;
@@ -106,12 +108,12 @@ internal sealed class InMemoryIdentityStore
                 .Where(session => session.UserId == userId && session.IsActive(now))
                 .OrderByDescending(session => session.LastRotatedAt)]);
 
-    private readonly List<PhoneVerificationChallenge> _stagedChallenges = [];
-    private readonly List<(PhoneAccount Account, ExternalIdentity Identity)> _stagedAccounts = [];
+    private readonly List<EmailVerificationChallenge> _stagedChallenges = [];
+    private readonly List<(EmailAccount Account, ExternalIdentity Identity)> _stagedAccounts = [];
 
-    public Dictionary<Guid, PhoneVerificationChallenge> Challenges { get; } = [];
+    public Dictionary<Guid, EmailVerificationChallenge> Challenges { get; } = [];
 
-    public Dictionary<string, PhoneAccount> Accounts { get; } = [];
+    public Dictionary<string, EmailAccount> Accounts { get; } = [];
 
     public Dictionary<ExternalIdentity, Guid> Mappings { get; } = [];
 
@@ -119,58 +121,58 @@ internal sealed class InMemoryIdentityStore
 
     public bool FailNextSave { get; set; }
 
-    public Task AddAsync(PhoneVerificationChallenge challenge, CancellationToken cancellationToken = default)
+    public Task AddAsync(EmailVerificationChallenge challenge, CancellationToken cancellationToken = default)
     {
         _stagedChallenges.Add(challenge);
         return Task.CompletedTask;
     }
 
-    public Task<PhoneVerificationChallenge?> GetLatestAsync(PhoneNumber phoneNumber, CancellationToken cancellationToken = default) =>
+    public Task<EmailVerificationChallenge?> GetLatestAsync(EmailAddress email, CancellationToken cancellationToken = default) =>
         Task.FromResult(
             Challenges.Values
-                .Where(challenge => challenge.PhoneNumber == phoneNumber)
+                .Where(challenge => challenge.Email == email)
                 .OrderByDescending(challenge => challenge.IssuedAt)
                 .FirstOrDefault());
 
-    public async Task<int> CountIssuedSinceAsync(PhoneNumber phoneNumber, DateTimeOffset since, CancellationToken cancellationToken = default)
+    public async Task<int> CountIssuedSinceAsync(EmailAddress email, DateTimeOffset since, CancellationToken cancellationToken = default)
     {
-        int count = Challenges.Values.Count(challenge => challenge.PhoneNumber == phoneNumber && challenge.IssuedAt >= since);
+        int count = Challenges.Values.Count(challenge => challenge.Email == email && challenge.IssuedAt >= since);
 
         // Lets requests at the same moment go on, as a database would, unless they wait for each other.
         await Task.Yield();
         return count;
     }
 
-    public Task<int> CountUnusedByNewNumbersSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+    public Task<int> CountUnusedByNewAddressesSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
         Task.FromResult(
             Challenges.Values.Count(
                 challenge => challenge is { DeliveryFailed: false, ConsumedAt: null } &&
                     challenge.IssuedAt >= since &&
-                    !Accounts.ContainsKey(challenge.PhoneNumber.Value)));
+                    !Accounts.ContainsKey(challenge.Email.Value)));
 
-    public Task UpdateAsync(PhoneVerificationChallenge challenge, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(EmailVerificationChallenge challenge, CancellationToken cancellationToken = default)
     {
         _stagedChallenges.Add(challenge);
         return Task.CompletedTask;
     }
 
-    public Task<PhoneAccount?> FindAsync(PhoneNumber phoneNumber, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Accounts.GetValueOrDefault(phoneNumber.Value));
+    public Task<EmailAccount?> FindAsync(EmailAddress email, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Accounts.GetValueOrDefault(email.Value));
 
-    public Task AddAsync(PhoneAccount account, ExternalIdentity tokenIdentity, CancellationToken cancellationToken = default)
+    public Task AddAsync(EmailAccount account, ExternalIdentity tokenIdentity, CancellationToken cancellationToken = default)
     {
         _stagedAccounts.Add((account, tokenIdentity));
         return Task.CompletedTask;
     }
 
-    public Task<PhoneAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+    public Task<EmailAccount?> FindByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Accounts.Values.SingleOrDefault(account => account.UserId == userId));
 
-    private readonly List<(PhoneAccount Account, PhoneNumber NewNumber)> _stagedNumbers = [];
+    private readonly List<(EmailAccount Account, EmailAddress NewEmail)> _stagedNumbers = [];
 
-    public Task ChangeNumberAsync(PhoneAccount account, PhoneNumber newNumber, CancellationToken cancellationToken = default)
+    public Task ChangeEmailAsync(EmailAccount account, EmailAddress newEmail, CancellationToken cancellationToken = default)
     {
-        _stagedNumbers.Add((account, newNumber));
+        _stagedNumbers.Add((account, newEmail));
         return Task.CompletedTask;
     }
 
@@ -196,7 +198,7 @@ internal sealed class InMemoryIdentityStore
     private readonly Lock _gate = new();
     private Task _previous = Task.CompletedTask;
 
-    public async Task<Result<T>> ExecuteAloneAsync<T>(PhoneNumber phoneNumber, Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default)
+    public async Task<Result<T>> ExecuteAloneAsync<T>(EmailAddress email, Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task previous;
@@ -229,26 +231,26 @@ internal sealed class InMemoryIdentityStore
             return Task.FromResult(false);
         }
 
-        foreach (PhoneVerificationChallenge challenge in _stagedChallenges)
+        foreach (EmailVerificationChallenge challenge in _stagedChallenges)
             Challenges[challenge.Id] = challenge;
 
         foreach (UserSession session in _stagedSessions)
             Sessions[session.Id] = session;
         _stagedSessions.Clear();
 
-        foreach ((PhoneAccount account, ExternalIdentity identity) in _stagedAccounts)
+        foreach ((EmailAccount account, ExternalIdentity identity) in _stagedAccounts)
         {
-            Accounts[account.PhoneNumber.Value] = account;
+            Accounts[account.Email.Value] = account;
             Mappings[identity] = account.UserId;
         }
 
-        foreach ((PhoneAccount account, PhoneNumber newNumber) in _stagedNumbers)
+        foreach ((EmailAccount account, EmailAddress newEmail) in _stagedNumbers)
         {
-            Accounts.Remove(account.PhoneNumber.Value);
-            Accounts[newNumber.Value] = account.WithNumber(newNumber);
+            Accounts.Remove(account.Email.Value);
+            Accounts[newEmail.Value] = account.WithEmail(newEmail);
         }
 
-        foreach (PhoneTransfer transfer in _completed)
+        foreach (EmailTransfer transfer in _completed)
             Transfers.Remove(transfer.UserId);
 
         _completed.Clear();

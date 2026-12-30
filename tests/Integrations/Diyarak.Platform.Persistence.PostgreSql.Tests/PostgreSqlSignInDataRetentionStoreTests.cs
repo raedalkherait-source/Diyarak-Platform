@@ -16,12 +16,12 @@ public sealed class PostgreSqlSignInDataRetentionStoreTests
     public async Task Challenges_issued_before_the_cutoff_are_deleted_up_to_the_limit()
     {
         string database = Guid.NewGuid().ToString();
-        PhoneVerificationChallenge atCutoff = Challenge(Cutoff);
-        PhoneVerificationChallenge recent = Challenge(Now);
+        EmailVerificationChallenge atCutoff = Challenge(Cutoff);
+        EmailVerificationChallenge recent = Challenge(Now);
 
         await using (PlatformDbContext context = Create(database))
         {
-            context.PhoneVerificationChallenges.AddRange(
+            context.EmailVerificationChallenges.AddRange(
                 Record(Challenge(Now.AddDays(-3))),
                 Record(Challenge(Now.AddDays(-2))),
                 Record(Challenge(Cutoff.AddTicks(-1))),
@@ -42,7 +42,7 @@ public sealed class PostgreSqlSignInDataRetentionStoreTests
         {
             Assert.Equal(
                 new[] { atCutoff.Id, recent.Id }.Order(),
-                (await context.PhoneVerificationChallenges.Select(challenge => challenge.Id).ToListAsync()).Order());
+                (await context.EmailVerificationChallenges.Select(challenge => challenge.Id).ToListAsync()).Order());
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class PostgreSqlSignInDataRetentionStoreTests
 
         await using (PlatformDbContext seed = Create(database))
         {
-            seed.PhoneVerificationChallenges.AddRange(Record(Challenge(Now.AddDays(-2))), Record(Challenge(Now.AddDays(-3))));
+            seed.EmailVerificationChallenges.AddRange(Record(Challenge(Now.AddDays(-2))), Record(Challenge(Now.AddDays(-3))));
             await seed.SaveChangesAsync();
         }
 
@@ -100,17 +100,17 @@ public sealed class PostgreSqlSignInDataRetentionStoreTests
         Assert.Equal(0, await new PostgreSqlSignInDataRetentionStore(context).DeleteChallengesIssuedBeforeAsync(Cutoff, limit: 10));
         Assert.Equal(2, Assert.Single(deletedByOther));
         Assert.Empty(context.ChangeTracker.Entries());
-        Assert.Equal(0, await context.PhoneVerificationChallenges.CountAsync());
+        Assert.Equal(0, await context.EmailVerificationChallenges.CountAsync());
     }
 
-    private static PhoneVerificationChallenge Challenge(DateTimeOffset issuedAt) =>
-        PhoneVerificationChallenge.Issue(Guid.NewGuid(), PhoneNumber.Create("+963912345678"), "hash", issuedAt, TimeSpan.FromMinutes(5));
+    private static EmailVerificationChallenge Challenge(DateTimeOffset issuedAt) =>
+        EmailVerificationChallenge.Issue(Guid.NewGuid(), EmailAddress.Create("u963912345678@example.test"), "hash", issuedAt, TimeSpan.FromMinutes(5));
 
-    private static PhoneVerificationChallengeRecord Record(PhoneVerificationChallenge challenge) =>
+    private static EmailVerificationChallengeRecord Record(EmailVerificationChallenge challenge) =>
         new()
         {
             Id = challenge.Id,
-            PhoneNumber = challenge.PhoneNumber.Value,
+            Email = challenge.Email.Value,
             CodeHash = challenge.CodeHash,
             IssuedAt = challenge.IssuedAt,
             ExpiresAt = challenge.ExpiresAt,

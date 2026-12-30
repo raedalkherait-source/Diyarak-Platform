@@ -101,9 +101,9 @@ public sealed class ListingStatisticsUseCaseTests
 
 
 
-    private sealed class Phones : IPublisherPhoneLookup
+    private sealed class Phones : IContactPhoneLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<PhoneNumber?> FindContactPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult<PhoneNumber?>(PhoneNumber.Create("+963912345678"));
     }
 

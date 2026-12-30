@@ -112,15 +112,15 @@ public sealed record ModerationLogEntry(
 }
 
 /// <param name="Entry">The recorded decision.</param>
-/// <param name="ModeratorPhoneNumber">The moderator's phone number, or null once their account is deleted.</param>
-/// <param name="SubjectPhoneNumber">
-/// For a <see cref="ModerationLogSubject.Moderator"/> or <see cref="ModerationLogSubject.Account"/> subject, their phone number, or null
+/// <param name="ModeratorEmail">The moderator's email address, or null once their account is deleted.</param>
+/// <param name="SubjectEmail">
+/// For a <see cref="ModerationLogSubject.Moderator"/> or <see cref="ModerationLogSubject.Account"/> subject, their email address, or null
 /// once their account is deleted. Read when listing, never stored in the entry.
 /// </param>
 public sealed record ModerationLogItem(
     ModerationLogEntry Entry,
-    string? ModeratorPhoneNumber,
-    string? SubjectPhoneNumber = null);
+    string? ModeratorEmail,
+    string? SubjectEmail = null);
 
 /// <param name="Items">Entries on this page, newest first.</param>
 /// <param name="HasMore">Whether an older page exists.</param>

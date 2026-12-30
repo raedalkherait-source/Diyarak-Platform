@@ -24,7 +24,7 @@ COPY src/Core/Diyarak.Platform.Relationship/Diyarak.Platform.Relationship.csproj
 COPY src/Core/Diyarak.Platform.Search/Diyarak.Platform.Search.csproj src/Core/Diyarak.Platform.Search/
 COPY src/Application/Diyarak.Market.Application/Diyarak.Market.Application.csproj src/Application/Diyarak.Market.Application/
 COPY src/Application/Diyarak.Platform.Identity.Application/Diyarak.Platform.Identity.Application.csproj src/Application/Diyarak.Platform.Identity.Application/
-COPY src/Integrations/Diyarak.Platform.Messaging.Http/Diyarak.Platform.Messaging.Http.csproj src/Integrations/Diyarak.Platform.Messaging.Http/
+COPY src/Integrations/Diyarak.Platform.Messaging.Smtp/Diyarak.Platform.Messaging.Smtp.csproj src/Integrations/Diyarak.Platform.Messaging.Smtp/
 COPY src/Integrations/Diyarak.Platform.Persistence.PostgreSql/Diyarak.Platform.Persistence.PostgreSql.csproj src/Integrations/Diyarak.Platform.Persistence.PostgreSql/
 COPY src/Integrations/Diyarak.Platform.Storage.FileSystem/Diyarak.Platform.Storage.FileSystem.csproj src/Integrations/Diyarak.Platform.Storage.FileSystem/
 COPY src/Modules/Diyarak.Market.Company/Diyarak.Market.Company.csproj src/Modules/Diyarak.Market.Company/

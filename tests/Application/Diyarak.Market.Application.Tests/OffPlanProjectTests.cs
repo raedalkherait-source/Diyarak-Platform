@@ -322,9 +322,9 @@ public sealed class OffPlanProjectTests
     }
 
 
-    private sealed class Phones(Guid owner) : IPublisherPhoneLookup
+    private sealed class Phones(Guid owner) : IContactPhoneLookup
     {
-        public Task<PhoneNumber?> FindVerifiedPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        public Task<PhoneNumber?> FindContactPhoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(userId == owner ? PhoneNumber.Create("+963912345678") : null);
     }
 

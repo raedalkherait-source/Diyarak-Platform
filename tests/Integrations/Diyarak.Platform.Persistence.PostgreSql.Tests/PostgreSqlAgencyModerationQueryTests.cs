@@ -12,7 +12,7 @@ public sealed class PostgreSqlAgencyModerationQueryTests
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Lists_agencies_by_name_with_owner_phone_and_the_package_that_sets_the_quota()
+    public async Task Lists_agencies_by_name_with_owner_email_and_the_package_that_sets_the_quota()
     {
         string database = Guid.NewGuid().ToString();
         Guid ownerA = Guid.NewGuid();
@@ -28,9 +28,9 @@ public sealed class PostgreSqlAgencyModerationQueryTests
                 Agency(beta, ownerB, "ب مكتب", AgencyVerificationStatus.Verified),
                 Agency(alpha, ownerA, "أ مكتب", AgencyVerificationStatus.Pending),
                 Agency(gamma, Guid.NewGuid(), "ج مكتب", AgencyVerificationStatus.None));
-            context.PhoneAccounts.AddRange(
-                new PhoneAccountRecord { PhoneNumber = "+963944000010", UserId = ownerA, CreatedAt = Now },
-                new PhoneAccountRecord { PhoneNumber = "+963944000020", UserId = ownerB, CreatedAt = Now });
+            context.EmailAccounts.AddRange(
+                new EmailAccountRecord { Email = "u963944000010@example.test", UserId = ownerA, CreatedAt = Now },
+                new EmailAccountRecord { Email = "u963944000020@example.test", UserId = ownerB, CreatedAt = Now });
             context.MarketAgencyPackages.AddRange(
                 Package(alpha, 20, Now.AddDays(10)),
                 Package(alpha, 50, Now.AddDays(20)),
@@ -50,7 +50,7 @@ public sealed class PostgreSqlAgencyModerationQueryTests
 
         Assert.True(first.HasMore);
         Assert.Equal([alpha, beta], first.Items.Select(item => item.Agency.Id));
-        Assert.Equal("+963944000010", first.Items[0].OwnerPhoneNumber);
+        Assert.Equal("u963944000010@example.test", first.Items[0].OwnerEmail);
         Assert.Equal((effective, 50), (first.Items[0].ActivePackage!.Id, first.Items[0].ActivePackage!.ListingQuota));
         Assert.Equal(AgencyVerificationStatus.Pending, first.Items[0].Agency.VerificationStatus);
         Assert.Null(first.Items[1].ActivePackage);
@@ -58,11 +58,11 @@ public sealed class PostgreSqlAgencyModerationQueryTests
         Assert.False(second.HasMore);
         AgencyForModeration orphan = Assert.Single(second.Items);
         Assert.Equal(gamma, orphan.Agency.Id);
-        Assert.Null(orphan.OwnerPhoneNumber);
+        Assert.Null(orphan.OwnerEmail);
     }
 
     [Fact]
-    public async Task Finds_an_agency_by_its_owner_phone_or_id()
+    public async Task Finds_an_agency_by_its_owner_email_or_id()
     {
         string database = Guid.NewGuid().ToString();
         Guid owner = Guid.NewGuid();
@@ -73,19 +73,19 @@ public sealed class PostgreSqlAgencyModerationQueryTests
             context.MarketAgencies.AddRange(
                 Agency(agencyId, owner, "مكتب الشام", AgencyVerificationStatus.Verified),
                 Agency(Guid.NewGuid(), Guid.NewGuid(), "مكتب آخر", AgencyVerificationStatus.None));
-            context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = "+963944000030", UserId = owner, CreatedAt = Now });
+            context.EmailAccounts.Add(new EmailAccountRecord { Email = "u963944000030@example.test", UserId = owner, CreatedAt = Now });
             await context.SaveChangesAsync();
         }
 
         await using PlatformDbContext reader = Create(database);
         var query = new PostgreSqlAgencyModerationQuery(reader);
 
-        AgencyForModerationPage byPhone = await query.SearchAsync(null, "+963944000030", Now, 0, 50);
-        Assert.Equal(agencyId, Assert.Single(byPhone.Items).Agency.Id);
-        Assert.Empty((await query.SearchAsync(null, "+963944000099", Now, 0, 50)).Items);
+        AgencyForModerationPage byEmail = await query.SearchAsync(null, "u963944000030@example.test", Now, 0, 50);
+        Assert.Equal(agencyId, Assert.Single(byEmail.Items).Agency.Id);
+        Assert.Empty((await query.SearchAsync(null, "u963944000099@example.test", Now, 0, 50)).Items);
 
         AgencyForModeration? found = await query.FindAsync(agencyId, Now);
-        Assert.Equal(("مكتب الشام", "+963944000030"), (found?.Agency.Name, found?.OwnerPhoneNumber));
+        Assert.Equal(("مكتب الشام", "u963944000030@example.test"), (found?.Agency.Name, found?.OwnerEmail));
         Assert.Null(await query.FindAsync(Guid.NewGuid(), Now));
     }
 

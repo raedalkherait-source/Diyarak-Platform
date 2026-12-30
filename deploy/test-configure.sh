@@ -26,13 +26,15 @@ bank='حوّل إلى الحساب 12345 # باسم "ديارك" بمبلغ 500 
 run <<END
 not-an-address
 ops@diyarak.example
-123
-٠٩٤٤ ١٢٣ ٤٥٦
-1
-not-a-number
-12345
+not-an-address
+admin@diyarak.example
+site@diyarak.example
+https://mail.example
+mail.diyarak.example
+25
+465
+short
 $secret
-Diyarak
 نعم
 abc
 750
@@ -45,23 +47,21 @@ END
 ok "every question is answered" "$status" 0
 ok "the check follows" "${output##*$'\n'}" checked
 ok "the address" "$(read_by_docker deploy/.env ACME_EMAIL)" ops@diyarak.example
-ok "a number as people write it" "$(api Moderation__ModeratorPhoneNumbers__0)" +963944123456
-ok "the provider" "$(api Messaging__Sms__Http__Endpoint)" https://portal.bulkgate.com/api/1.0/simple/transactional
-ok "the sender" "$(api Messaging__Sms__Http__Parameters__sender_id) $(api Messaging__Sms__Http__Parameters__sender_id_value)" "gText Diyarak"
-ok "the placeholders stay" "$(api Messaging__Sms__Http__Parameters__number) $(api Messaging__Sms__Http__Parameters__text) $(api Messaging__Sms__Http__Parameters__application_token)" "{phoneDigits} {message} {apiKey}"
-ok "nothing of the example provider is left" "$(api Messaging__Sms__Http__Parameters__key)" "(none)"
-ok "a secret with every kind of sign" "$(api Messaging__Sms__Http__ApiKey)" "$secret"
+ok "the administrator" "$(api Moderation__ModeratorEmails__0)" admin@diyarak.example
+ok "the mail server" "$(api Messaging__Email__Host) $(api Messaging__Email__Port) $(api Messaging__Email__Security)" "mail.diyarak.example 465 Tls"
+ok "the mailbox" "$(api Messaging__Email__From) $(api Messaging__Email__Username) $(api Messaging__Email__FromName)" "site@diyarak.example site@diyarak.example ديارك"
+ok "a secret with every kind of sign" "$(api Messaging__Email__Password)" "$secret"
 [[ "$output" != *"$secret"* ]] && ok "the secret is not shown" 1 1 || ok "the secret is not shown" 0 1
 ok "new publishers are reviewed" "$(api Moderation__ReviewBeforePublication)" NewPublishers
 ok "a new price, and one that stays" "$(api Payments__Products__FeaturedListing7Days__Amount) $(api Payments__Products__FeaturedListing30Days__Amount)" "750 1500"
 ok "what payers read" "$(api Payments__Methods__BankTransfer)" "$bank"
 ok "a method that is not used is gone" "$(api Payments__Methods__MtnCash)" "(none)"
 ok "nobody else reads the files" "$(stat -c %a deploy/.env deploy/api.env | sort -u)" 600
-ok "nothing else has changed" "$(api ListingExpiry__AfterDays) $(api Authentication__Phone__Enabled)" "60 true"
+ok "nothing else has changed" "$(api ListingExpiry__AfterDays) $(api Authentication__Email__Enabled)" "60 true"
 ok "no file is left behind" "$(find deploy -name '*.env.*' ! -name '*.example' | wc -l)" 0
 
 before=$(cat deploy/.env deploy/api.env)
-run <<< $'\n\n\n\n\n\n\n\n'
+run <<< $'\n\n\n\n\n\n\n\n\n\n\n\n'
 [ "$(cat deploy/.env deploy/api.env)" = "$before" ] && same=yes || same=no
 ok "Enter keeps everything" "$status $same" "0 yes"
 

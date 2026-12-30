@@ -11,7 +11,7 @@ public sealed class PostgreSqlModerationLogTests
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Appended_entries_are_listed_newest_first_with_the_moderators_phone()
+    public async Task Appended_entries_are_listed_newest_first_with_the_moderators_email()
     {
         string database = Guid.NewGuid().ToString();
         Guid moderator = Guid.NewGuid();
@@ -20,7 +20,7 @@ public sealed class PostgreSqlModerationLogTests
 
         await using (PlatformDbContext context = Create(database))
         {
-            context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = "+963911000001", UserId = moderator, CreatedAt = Now });
+            context.EmailAccounts.Add(new EmailAccountRecord { Email = "u963911000001@example.test", UserId = moderator, CreatedAt = Now });
             await context.SaveChangesAsync();
 
             var log = new PostgreSqlModerationLog(context);
@@ -36,14 +36,14 @@ public sealed class PostgreSqlModerationLogTests
         Assert.Equal(2, page.Items.Count);
 
         ModerationLogItem newest = page.Items[0];
-        Assert.Equal("+963911000001", newest.ModeratorPhoneNumber);
+        Assert.Equal("u963911000001@example.test", newest.ModeratorEmail);
         Assert.Equal((ModerationLogAction.ListingSuspended, ModerationLogSubject.Listing, listing), (newest.Entry.Action, newest.Entry.SubjectType, newest.Entry.SubjectId));
         Assert.Equal(("احتيال", "resolvedReports=2"), (newest.Entry.Note, newest.Entry.Details));
         Assert.Equal(Now.AddMinutes(5), newest.Entry.OccurredAt);
 
-        // A moderator whose account was deleted keeps their entries, without a phone number.
+        // A moderator whose account was deleted keeps their entries, without an email address.
         Assert.Equal(deletedModerator, page.Items[1].Entry.ModeratorUserId);
-        Assert.Null(page.Items[1].ModeratorPhoneNumber);
+        Assert.Null(page.Items[1].ModeratorEmail);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class PostgreSqlModerationLogTests
     {
         await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
         Guid moderator = Guid.NewGuid();
-        context.PhoneAccounts.Add(new PhoneAccountRecord { PhoneNumber = "+963911000001", UserId = moderator, CreatedAt = Now });
+        context.EmailAccounts.Add(new EmailAccountRecord { Email = "u963911000001@example.test", UserId = moderator, CreatedAt = Now });
         await context.SaveChangesAsync();
 
         var log = new PostgreSqlModerationLog(context);
@@ -86,7 +86,7 @@ public sealed class PostgreSqlModerationLogTests
         Assert.Equal(
             [ModerationLogAction.ListingReportsDismissed, ModerationLogAction.ListingReinstated, ModerationLogAction.ListingSuspended],
             history.Select(item => item.Entry.Action));
-        Assert.All(history, item => Assert.Equal("+963911000001", item.ModeratorPhoneNumber));
+        Assert.All(history, item => Assert.Equal("u963911000001@example.test", item.ModeratorEmail));
         Assert.Equal("صور مضللة", history[^1].Entry.Note);
         Assert.Equal([Now.AddMinutes(4), Now.AddMinutes(3)], latest.Select(item => item.Entry.OccurredAt));
     }

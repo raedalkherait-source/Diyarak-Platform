@@ -39,8 +39,8 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         moderation.MapPost("/{agencyId}/packages", AssignPackageAsync).WithTags("Agency Moderation").WithSummary("Assign a package to an agency").WithName("AssignAgencyPackage");
         moderation.MapDelete("/{agencyId}/packages/{packageId}", RevokePackageAsync).WithTags("Agency Moderation").WithSummary("Revoke an agency package").WithName("RevokeAgencyPackage");
         moderation.MapGet("/{agencyId}/packages", ListPackagesAsync).WithTags("Agency Moderation").WithSummary("List agency packages").WithName("ListAgencyPackages");
-        moderation.MapGet("/search", SearchForModerationAsync).WithTags("Agency Moderation").WithSummary("Find agencies by name or owner phone").WithName("SearchAgenciesForModeration");
-        moderation.MapGet("/{agencyId}", GetForModerationAsync).WithTags("Agency Moderation").WithSummary("Get an agency with its owner phone and active package").WithName("GetAgencyForModeration");
+        moderation.MapGet("/search", SearchForModerationAsync).WithTags("Agency Moderation").WithSummary("Find agencies by name or owner email").WithName("SearchAgenciesForModeration");
+        moderation.MapGet("/{agencyId}", GetForModerationAsync).WithTags("Agency Moderation").WithSummary("Get an agency with its owner email and active package").WithName("GetAgencyForModeration");
 
         endpoints.MapGet("/api/market/quota", GetQuotaAsync).RequireMappedUserManagement().WithTags("Agencies").WithSummary("Get my listing quota").WithName("GetMyListingQuota");
 
@@ -267,7 +267,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             item.Agency.VerifiedAt,
             item.Agency.SuspensionReason,
             item.Agency.ReviewRequestedAt,
-            item.OwnerPhoneNumber,
+            item.OwnerEmail,
             item.ActivePackage is { } package
                 ? new PackageResponse(package.Id, package.ListingQuota, package.ExpiresAt, package.Note, package.CreatedAt)
                 : null);
@@ -319,7 +319,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     /// <summary>Another agency with the same name, for moderators (ADR-0197).</summary>
     internal sealed record NamesakeResponse(Guid AgencyId, string Name, string City, string VerificationStatus, bool Suspended);
 
-    /// <summary>The moderators' view: the owner's phone and the package that sets the listing quota.</summary>
+    /// <summary>The moderators' view: the owner's email and the package that sets the listing quota.</summary>
     internal sealed record ModerationAgencyResponse(
         Guid AgencyId,
         string Name,
@@ -330,7 +330,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         DateTimeOffset? VerifiedAt,
         string? SuspensionReason,
         DateTimeOffset? ReviewRequestedAt,
-        string? OwnerPhoneNumber,
+        string? OwnerEmail,
         PackageResponse? ActivePackage)
     {
         /// <summary>Other agencies with the same name; only for a single agency.</summary>

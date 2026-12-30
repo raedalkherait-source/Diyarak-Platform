@@ -9,7 +9,8 @@ const space = (form) => form.evaluate((element) => {
 test("an agency adds a project, and visitors see its facts in order", async ({ page, browser }) => {
   test.setTimeout(80_000);
   await page.setViewportSize({ width: 390, height: 1300 });
-  const digits = (await signIn(page)).slice(-7);
+  const phone = await signIn(page);
+  const digits = phone.slice(-7);
   await page.goto("/my/contractor");
   expect(await space(page.locator("form", { has: page.locator("[name=specialty]") }))).toBeGreaterThanOrEqual(12);
 
@@ -23,6 +24,15 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await expect(page.locator("[name=registrationNumber]")).toBeVisible();
 
   await page.goto("/my/projects");
+  // Visitors would find no number (ADR-0290).
+  await page.getByRole("link", { name: "اكتبه في الإعدادات" }).click();
+  const contact = page.locator("#contact-phone form");
+  await ready(contact);
+  await contact.locator("[name=contactPhone]").fill(phone);
+  await contact.getByRole("button").click();
+  await expect(page.getByText("حفظنا رقم التواصل.")).toBeVisible();
+  await page.goto("/my/projects");
+  await expect(page.getByText("لم تكتب رقم تواصل بعد")).toHaveCount(0);
   const form = page.locator(".new-project form");
   await ready(form);
   expect(await space(form)).toBeGreaterThanOrEqual(12);
@@ -69,7 +79,7 @@ test("an agency adds a project, and visitors see its facts in order", async ({ p
   await expect(page.getByText("وصل بلاغك")).toBeVisible();
 
   const moderator = await (await browser.newContext()).newPage();
-  await signIn(moderator, process.env.FIFTH_MODERATOR_PHONE, "/admin");
+  await signIn(moderator, process.env.FIFTH_MODERATOR_EMAIL, "/admin");
   await moderator.getByRole("link", { name: /المشاريع · تنتظر قرارك/ }).click();
   const item = moderator.locator("li.moderation-item", { hasText: `أبراج ${digits}` });
   await expect(item).toHaveCount(1);

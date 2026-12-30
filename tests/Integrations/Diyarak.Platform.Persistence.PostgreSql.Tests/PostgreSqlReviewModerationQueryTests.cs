@@ -21,7 +21,7 @@ public sealed class PostgreSqlReviewModerationQueryTests
         await using (PlatformDbContext context = Create(database))
         {
             context.MarketAgencies.Add(new MarketAgencyRecord { Id = agencyId, OwnerUserId = Guid.NewGuid(), Name = "مكتب الشام", City = "دمشق" });
-            context.MarketContractors.Add(new MarketContractorRecord { Id = contractorId, OwnerUserId = Guid.NewGuid(), Name = "ورشة النور", Governorate = "Damascus", Specialty = 1, Phone = "+963944000003", IsPublished = true, CreatedAt = Now });
+            context.MarketContractors.Add(new MarketContractorRecord { Id = contractorId, OwnerUserId = Guid.NewGuid(), Name = "ورشة النور", Governorate = "Damascus", Specialty = 1, Phone = "+963944000001", IsPublished = true, CreatedAt = Now });
             context.MarketReviews.AddRange(
                 Review(agencyId, (int)ReviewSubjectType.Agency, Now.AddMinutes(1), "سيء جداً"),
                 Review(contractorId, (int)ReviewSubjectType.Contractor, Now.AddMinutes(3), null),

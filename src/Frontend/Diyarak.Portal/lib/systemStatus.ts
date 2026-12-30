@@ -8,11 +8,11 @@ export interface SystemStatus {
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
-  /** Phones, since the last sign-in code that was sent, or used (ADR-0120). */
-  failedCodePhones: number;
-  unusedCodePhones: number;
-  /** Codes of the last day sent to phones without an account that nobody used (ADR-0123). */
-  unusedNewNumberCodes: number;
+  /** Addresses, since the last sign-in code that was sent, or used (ADR-0120). */
+  failedCodeEmails: number;
+  unusedCodeEmails: number;
+  /** Codes of the last day sent to addresses without an account that nobody used (ADR-0123). */
+  unusedNewAddressCodes: number;
 }
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Damascus" });
@@ -23,19 +23,19 @@ function space(status: SystemStatus): string | null {
   return `${gigabytes(status.freeBytes)} غيغابايت حرة من ${gigabytes(status.totalBytes)}`;
 }
 
-/** "رقمين", "3 أرقام", "11 رقماً", after a preposition. */
-function phones(count: number): string {
-  if (count === 2) return "رقمين";
-  return count <= 10 ? `${count} أرقام` : `${count} رقماً`;
+/** "عنوانين", "3 عناوين", "11 عنواناً", after a preposition. */
+function addresses(count: number): string {
+  if (count === 2) return "عنوانين";
+  return count <= 10 ? `${count} عناوين` : `${count} عنواناً`;
 }
 
 /** What is wrong, in words for a person who then has to act on the server. */
 export function systemProblemTexts(status: SystemStatus): string[] {
   const last = (at: string | null) => (at ? dateFormat.format(new Date(at)) : "غير معروف");
   const texts: Record<string, string> = {
-    SignInCodesFailing: `رموز الدخول لا تُرسل، فلا يستطيع أحد تسجيل الدخول. تعذّر الإرسال إلى آخر ${phones(status.failedCodePhones)}. راجع مزوّد الرسائل ورصيدك عنده.`,
-    SignInCodesUnused: `طُلبت لآخر ${phones(status.unusedCodePhones)} رموز دخول ولم يُستعمل أي رمز. ربما لا تصل الرسائل رغم أن المزوّد يقبلها. جرّب الدخول برقمك من جهاز آخر.`,
-    SignInCodesWasted: `رموز دخول كثيرة أُرسلت إلى أرقام جديدة خلال آخر 24 ساعة ولم تُستعمل، وعددها ${status.unusedNewNumberCodes}. ربما يستنزف أحد رصيد الرسائل عمداً. راجع رصيدك عند المزوّد.`,
+    SignInCodesFailing: `رموز الدخول لا تُرسل، فلا يستطيع أحد تسجيل الدخول. تعذّر الإرسال إلى آخر ${addresses(status.failedCodeEmails)}. راجع إعدادات خادم البريد وكلمة مروره.`,
+    SignInCodesUnused: `طُلبت لآخر ${addresses(status.unusedCodeEmails)} رموز دخول ولم يُستعمل أي رمز. ربما تذهب الرسائل إلى البريد غير المرغوب فيه، أو لا تصل. جرّب الدخول ببريدك من جهاز آخر.`,
+    SignInCodesWasted: `رموز دخول كثيرة أُرسلت إلى عناوين جديدة خلال آخر 24 ساعة ولم تُستعمل، وعددها ${status.unusedNewAddressCodes}. ربما يرسلها أحد عمداً إلى عناوين غيره. راجع حد الإرسال في صندوق بريدك.`,
     DatabaseBackupMissing: "لم تُؤخذ أي نسخة احتياطية من قاعدة البيانات بعد.",
     DatabaseBackupLate: `النسخ الاحتياطي لقاعدة البيانات متوقف. آخر نسخة سليمة: ${last(status.databaseBackupAt)}.`,
     PhotoBackupMissing: "لم تُؤخذ أي نسخة احتياطية من الصور بعد.",

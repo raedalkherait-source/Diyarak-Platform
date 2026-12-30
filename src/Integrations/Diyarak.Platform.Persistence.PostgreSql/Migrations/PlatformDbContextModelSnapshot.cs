@@ -22,6 +22,112 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.EmailAccountRecord", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Email")
+                        .HasName("pk_email_accounts");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_email_accounts_user_id");
+
+                    b.ToTable("email_accounts", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_email_accounts_user_id_non_empty", "user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.EmailTransferRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("NewEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_email");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_email_transfers");
+
+                    b.HasIndex("NewEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ux_email_transfers_new_email");
+
+                    b.ToTable("email_transfers", "identity");
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.EmailVerificationChallengeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<bool>("DeliveryFailed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("delivery_failed");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_verification_challenges");
+
+                    b.HasIndex("Email", "IssuedAt")
+                        .HasDatabaseName("ix_email_verification_challenges_email_issued_at");
+
+                    b.ToTable("email_verification_challenges", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_email_verification_challenges_expiry_after_issue", "expires_at > issued_at");
+
+                            t.HasCheckConstraint("ck_email_verification_challenges_failed_attempts_range", "failed_attempts >= 0 AND failed_attempts <= 5");
+                        });
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.ErasedAccountRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -57,112 +163,6 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("external_identity_mappings", "identity", t =>
                         {
                             t.HasCheckConstraint("ck_external_identity_mappings_user_id_non_empty", "user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
-                        });
-                });
-
-            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.PhoneAccountRecord", b =>
-                {
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("text")
-                        .HasColumnName("phone_number");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("PhoneNumber")
-                        .HasName("pk_phone_accounts");
-
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_phone_accounts_user_id");
-
-                    b.ToTable("phone_accounts", "identity", t =>
-                        {
-                            t.HasCheckConstraint("ck_phone_accounts_user_id_non_empty", "user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
-                        });
-                });
-
-            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.PhoneTransferRecord", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<string>("NewPhoneNumber")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("new_phone_number");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
-
-                    b.HasKey("UserId")
-                        .HasName("pk_phone_transfers");
-
-                    b.HasIndex("NewPhoneNumber")
-                        .IsUnique()
-                        .HasDatabaseName("ux_phone_transfers_new_phone_number");
-
-                    b.ToTable("phone_transfers", "identity");
-                });
-
-            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Identity.PhoneVerificationChallengeRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("CodeHash")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("code_hash");
-
-                    b.Property<DateTimeOffset?>("ConsumedAt")
-                        .IsConcurrencyToken()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("consumed_at");
-
-                    b.Property<bool>("DeliveryFailed")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("delivery_failed");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<int>("FailedAttempts")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer")
-                        .HasColumnName("failed_attempts");
-
-                    b.Property<DateTimeOffset>("IssuedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("issued_at");
-
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("phone_number");
-
-                    b.HasKey("Id")
-                        .HasName("pk_phone_verification_challenges");
-
-                    b.HasIndex("PhoneNumber", "IssuedAt")
-                        .HasDatabaseName("ix_phone_verification_challenges_phone_number_issued_at");
-
-                    b.ToTable("phone_verification_challenges", "identity", t =>
-                        {
-                            t.HasCheckConstraint("ck_phone_verification_challenges_expiry_after_issue", "expires_at > issued_at");
-
-                            t.HasCheckConstraint("ck_phone_verification_challenges_failed_attempts_range", "failed_attempts >= 0 AND failed_attempts <= 5");
                         });
                 });
 
@@ -442,6 +442,23 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("backup_states", "market");
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketContactPhoneRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("phone_number");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_contact_phones");
+
+                    b.ToTable("contact_phones", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketContractorPhotoRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -545,12 +562,6 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("phone");
-
-                    b.Property<bool>("PhoneConfirmedByCode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("phone_confirmed_by_code");
 
                     b.Property<string>("PreviousName")
                         .HasColumnType("text")

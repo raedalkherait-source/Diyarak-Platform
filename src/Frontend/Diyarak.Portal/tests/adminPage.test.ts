@@ -31,9 +31,9 @@ const healthy = {
   freeBytes: 40 * 1024 ** 3,
   totalBytes: 80 * 1024 ** 3,
   stuckPhotoFiles: 0,
-  failedCodePhones: 0,
-  unusedCodePhones: 0,
-  unusedNewNumberCodes: 0,
+  failedCodeEmails: 0,
+  unusedCodeEmails: 0,
+  unusedNewAddressCodes: 0,
 };
 
 async function render(): Promise<string> {
@@ -101,11 +101,11 @@ describe("the review panel", () => {
 
     replies.set("/api/moderation/system", {
       ok: true,
-      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted"], failedCodePhones: 2, unusedCodePhones: 11, unusedNewNumberCodes: 140 },
+      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted"], failedCodeEmails: 2, unusedCodeEmails: 11, unusedNewAddressCodes: 140 },
     });
     const codes = await render();
-    expect(codes).toContain("تعذّر الإرسال إلى آخر رقمين.");
-    expect(codes).toContain("طُلبت لآخر 11 رقماً رموز دخول ولم يُستعمل أي رمز.");
+    expect(codes).toContain("تعذّر الإرسال إلى آخر عنوانين.");
+    expect(codes).toContain("طُلبت لآخر 11 عنواناً رموز دخول ولم يُستعمل أي رمز.");
     expect(codes).toContain("وعددها 140.");
 
     // The panel still works when the state cannot be read.

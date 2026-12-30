@@ -97,9 +97,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Storage.Fi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Storage.FileSystem.Tests", "tests\Integrations\Diyarak.Platform.Storage.FileSystem.Tests\Diyarak.Platform.Storage.FileSystem.Tests.csproj", "{D5473EDF-44D8-49C8-97B3-9D4F53F8F0EC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Messaging.Http", "src\Integrations\Diyarak.Platform.Messaging.Http\Diyarak.Platform.Messaging.Http.csproj", "{81B71154-1221-4733-8CBF-1A81B59BB9A8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Messaging.Smtp", "src\Integrations\Diyarak.Platform.Messaging.Smtp\Diyarak.Platform.Messaging.Smtp.csproj", "{81B71154-1221-4733-8CBF-1A81B59BB9A8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Messaging.Http.Tests", "tests\Integrations\Diyarak.Platform.Messaging.Http.Tests\Diyarak.Platform.Messaging.Http.Tests.csproj", "{E413270E-0C12-4170-959F-2E859622FE74}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Platform.Messaging.Smtp.Tests", "tests\Integrations\Diyarak.Platform.Messaging.Smtp.Tests\Diyarak.Platform.Messaging.Smtp.Tests.csproj", "{E413270E-0C12-4170-959F-2E859622FE74}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Diyarak.Market.Company.Tests", "tests\Modules\Diyarak.Market.Company.Tests\Diyarak.Market.Company.Tests.csproj", "{49CD5760-F805-4CE7-BFB2-AB7E9CE99A20}"
 EndProject
