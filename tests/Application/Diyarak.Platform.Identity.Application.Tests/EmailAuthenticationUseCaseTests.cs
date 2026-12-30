@@ -88,6 +88,13 @@ public sealed class EmailAuthenticationUseCaseTests
         Assert.Equal(EmailAuthenticationErrors.DailyLimitReached, (await useCase.ExecuteAsync(Email)).Error);
     }
 
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(50, 25)]
+    [InlineData(500, 100)]
+    public void Unused_codes_take_at_most_half_of_what_the_mailbox_sends(int mailboxHourlyLimit, int expected) =>
+        Assert.Equal(expected, SignInCodeBudget.Within(100, mailboxHourlyLimit).UnusedNewAddressCodesPerHour);
+
     [Fact]
     public async Task New_numbers_wait_while_too_many_codes_go_unused()
     {

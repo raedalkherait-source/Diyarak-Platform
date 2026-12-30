@@ -10,6 +10,10 @@ namespace Diyarak.Platform.Identity.Application;
 public sealed record SignInCodeBudget(int UnusedNewAddressCodesPerHour = SignInCodeBudget.DefaultUnusedNewAddressCodesPerHour)
 {
     public const int DefaultUnusedNewAddressCodesPerHour = 100;
+
+    /// <summary>Unused codes take at most half of what the mailbox sends in an hour (0 when nobody knows), so people with an account get theirs (ADR-0296).</summary>
+    public static SignInCodeBudget Within(int unusedNewAddressCodesPerHour, int mailboxHourlyLimit) =>
+        new(mailboxHourlyLimit == 0 ? unusedNewAddressCodesPerHour : Math.Min(unusedNewAddressCodesPerHour, Math.Max(1, mailboxHourlyLimit / 2)));
 }
 
 public sealed class RequestEmailVerificationUseCase
