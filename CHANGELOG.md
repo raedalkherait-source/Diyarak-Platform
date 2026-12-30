@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a link to every search alert that stops them without signing in (ADR-0291)
 - Change sign-in codes, notices and alerts from SMS to email (ADR-0290)
 - Change the notices to owners to shorter texts that cost fewer parts (ADR-0288)
 - Fix the offered provider of messages, since Twilio no longer delivers to Syria (ADR-0287)
