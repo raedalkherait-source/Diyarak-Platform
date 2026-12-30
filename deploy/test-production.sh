@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs the production stack with the commands of docs/runbooks/production-deployment.md and
-# visits it. For CI only: it writes deploy/.env and deploy/api.env (ADR-0171).
+# Installs the production stack with the commands of docs/runbooks/launch.md and visits it, then goes through
+# what docs/runbooks/production-deployment.md says about updates and backups. For CI only: it writes deploy/.env and
+# deploy/api.env (ADR-0171, ADR-0286).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,17 +31,33 @@ finish() {
 }
 trap finish EXIT
 
-# Caddy issues its own certificates for names under localhost.
-# The files and their secrets come from setup.sh, which says that the rest is still to be filled in (ADR-0187).
-bash deploy/setup.sh || true
-sed -i -e 's|=diyarak.app$|=diyarak.localhost|' -e 's|=api.diyarak.app$|=api.diyarak.localhost|' \
-  -e 's|^ACME_EMAIL=$|ACME_EMAIL=ops@diyarak.example|' deploy/.env
-sed -i -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
-  -e 's|+9639XXXXXXXX|+963900000000|' deploy/api.env
+# A clone on main, as a server has it, with the ports as above. Committed, since an update refuses files that were changed.
+clone=$(mktemp -d)
+server=$clone/server
+git clone -q --bare . "$clone/github"
+git -C "$clone/github" branch -f main HEAD
+git clone -q --branch main "$clone/github" "$server"
+sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|' "$server/deploy/compose.production.yaml"
+git -C "$server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
+git -C "$server" push -q origin main
 
-compose pull --ignore-buildable
-compose build --pull
-compose up -d
+# The questions (ADR-0284): address, number, another provider than Twilio, review, two prices, three ways to pay. The check
+# that follows them says that the rest is still to be done.
+printf '%s\n' ops@diyarak.example 0900000000 2 نعم "" "" "حوّل إلى الحساب 12345" - "" | bash "$server/deploy/configure.sh" || true
+# What this owner writes by hand: a provider that does not exist, and names for which Caddy issues its own certificates.
+sed -i -e 's|=diyarak.app$|=diyarak.localhost|' -e 's|=api.diyarak.app$|=api.diyarak.localhost|' "$server/deploy/.env"
+sed -i -e 's|^Messaging__Sms__Http__Endpoint=.*|Messaging__Sms__Http__Endpoint=https://sms.invalid/send|' \
+  -e 's|^Messaging__Sms__Http__ApiKey=$|Messaging__Sms__Http__ApiKey=ci-only|' \
+  -e 's|https://api.diyarak.app$|https://api.diyarak.localhost|' -e 's|https://diyarak.app$|https://diyarak.localhost|' "$server/deploy/api.env"
+cp "$server/deploy/.env" "$server/deploy/api.env" deploy/
+echo "127.0.0.1 diyarak.localhost www.diyarak.localhost api.diyarak.localhost" | sudo tee -a /etc/hosts > /dev/null
+
+# One command starts it (ADR-0285). Nobody trusts the certificates of Caddy here, and the program on 127.0.0.2 is not in the way.
+aside=$(mktemp -d)
+echo insecure > "$aside/.curlrc"
+printf '#!/bin/sh\n' > "$aside/ss"
+chmod +x "$aside/ss"
+CURL_HOME=$aside PATH=$aside:$PATH bash "$server/deploy/start.sh"
 
 # visit <address> <expected status> <expected text>
 visit() {
@@ -66,25 +83,11 @@ visit https://www.diyarak.localhost/faq 301 ""
 
 # The message that the owner tries first (ADR-0266). The provider of the example does not exist.
 ! trial=$(bash deploy/test-sms.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
-[[ "$trial" == *"لا يوجد خادم بالاسم sms-provider.example"* ]] || { echo "$trial"; exit 1; }
+[[ "$trial" == *"لا يوجد خادم بالاسم sms.invalid"* ]] || { echo "$trial"; exit 1; }
 echo "ok: a message that cannot be sent says why"
 
-# The owner's own check, with the names from deploy/.env. Nobody trusts the certificates of Caddy here (ADR-0250).
-settings=$(mktemp -d)
-echo insecure > "$settings/.curlrc"
-CURL_HOME=$settings bash deploy/check-live.sh
-
-# An update (section 4), in a clone on main, as a server has it (ADR-0263).
-clone=$(mktemp -d)
-git clone -q --bare . "$clone/github"
-git -C "$clone/github" branch -f main HEAD
-git clone -q --branch main "$clone/github" "$clone/server"
-# The ports as above. Committed, since an update refuses files that were changed.
-sed -i 's|ports: \["80:80", .*|ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]|' "$clone/server/deploy/compose.production.yaml"
-git -C "$clone/server" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "Ports of the test"
-git -C "$clone/server" push -q origin main
-cp deploy/.env deploy/api.env "$clone/server/deploy/"
-bash "$clone/server/deploy/update.sh"
+# An update (section 4, ADR-0263).
+bash "$server/deploy/update.sh"
 visit https://diyarak.localhost/search 200 "</html>"
 compose up -d
 rm -rf "$clone"
