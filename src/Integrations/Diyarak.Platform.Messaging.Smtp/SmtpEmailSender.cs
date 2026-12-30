@@ -18,11 +18,13 @@ namespace Diyarak.Platform.Messaging.Smtp;
 public sealed class SmtpEmailSender : IOtpSender
 {
     private readonly SmtpOptions _options;
+    private readonly SendingAllowance? _allowance;
 
-    public SmtpEmailSender(SmtpOptions options)
+    public SmtpEmailSender(SmtpOptions options, SendingAllowance? allowance = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _allowance = allowance;
     }
 
     public Task SendAsync(EmailAddress email, string code, CancellationToken cancellationToken = default)
@@ -79,6 +81,7 @@ public sealed class SmtpEmailSender : IOtpSender
             return Explain(exception)!;
         }
 
+        _allowance?.Record();
         try
         {
             await client.DisconnectAsync(quit: true, timeout.Token);

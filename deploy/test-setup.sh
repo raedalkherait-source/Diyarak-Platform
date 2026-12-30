@@ -79,6 +79,7 @@ broken "notices that lead elsewhere" deploy/api.env OwnerNotices__PortalUrl http
 broken "reminders that lead elsewhere" deploy/api.env ModeratorReminders__PortalUrl https://other.app "✗ ModeratorReminders__PortalUrl"
 broken "a moderator without an address" deploy/api.env Moderation__ModeratorEmails__0 0900000000 "بريد المشرف"
 broken "a port that does not go with its security" deploy/api.env Messaging__Email__Port 465 "لا يتفقان"
+broken "a daily limit that is no number" deploy/api.env Messaging__Email__DailyLimit many "✗ Messaging__Email__DailyLimit"
 broken "a mail server with https" deploy/api.env Messaging__Email__Host https://mail.test "✗ Messaging__Email__Host"
 broken "a sender without an address" deploy/api.env Messaging__Email__From Diyarak "✗ Messaging__Email__From"
 broken "a review the API does not know" deploy/api.env Moderation__ReviewBeforePublication New "✗ Moderation__ReviewBeforePublication"

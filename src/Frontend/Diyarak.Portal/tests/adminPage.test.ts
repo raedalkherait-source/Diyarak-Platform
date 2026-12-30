@@ -34,6 +34,8 @@ const healthy = {
   failedCodeEmails: 0,
   unusedCodeEmails: 0,
   unusedNewAddressCodes: 0,
+  sentEmails: 0,
+  dailyEmailLimit: 0,
 };
 
 async function render(): Promise<string> {
@@ -101,12 +103,13 @@ describe("the review panel", () => {
 
     replies.set("/api/moderation/system", {
       ok: true,
-      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted"], failedCodeEmails: 2, unusedCodeEmails: 11, unusedNewAddressCodes: 140 },
+      value: { ...healthy, problems: ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted", "MailAllowanceLow"], sentEmails: 351, dailyEmailLimit: 500, failedCodeEmails: 2, unusedCodeEmails: 11, unusedNewAddressCodes: 140 },
     });
     const codes = await render();
     expect(codes).toContain("تعذّر الإرسال إلى آخر عنوانين.");
     expect(codes).toContain("طُلبت لآخر 11 عنواناً رموز دخول ولم يُستعمل أي رمز.");
     expect(codes).toContain("وعددها 140.");
+    expect(codes).toContain("351 رسالة من 500");
 
     // The panel still works when the state cannot be read.
     replies.set("/api/moderation/system", { ok: false, status: 503, code: null });
