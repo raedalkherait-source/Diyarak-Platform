@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix the offered provider of messages, since Twilio no longer delivers to Syria (ADR-0287)
 - Change the test of the production stack to follow the launch guide (ADR-0286)
 - Add one command that starts the platform, and a short launch guide (ADR-0285)
 - Add a command that asks for the settings of a server in Arabic (ADR-0284)
