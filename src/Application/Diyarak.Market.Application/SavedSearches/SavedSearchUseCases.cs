@@ -46,6 +46,9 @@ public interface ISavedSearchStore
     /// <returns><c>false</c> when the search does not exist or belongs to someone else.</returns>
     public Task<bool> SetAlertsAsync(Guid userId, Guid searchId, bool enabled, CancellationToken cancellationToken = default);
 
+    /// <summary>Turns off the alerts of all the user's searches; also succeeds when none was on.</summary>
+    public Task StopAlertsAsync(Guid userId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Users with at least one alerting search who were not alerted after <paramref name="alertedBefore"/>,
     /// least recently checked first, so a capped run reaches every user in turn (ADR-0092).
@@ -92,6 +95,11 @@ public static class SavedSearchErrors
         Error.Conflict(
             "market.saved_search.duplicate",
             "This search is already saved.");
+
+    public static Error InvalidStopLink { get; } =
+        Error.Validation(
+            "market.saved_search.invalid_stop_link",
+            "The link to stop alerts is incomplete or no longer valid.");
 
     public static Error AlertsUnavailable { get; } =
         Error.Conflict(
@@ -219,6 +227,19 @@ public sealed class SetSavedSearchAlertsUseCase(ISavedSearchStore store)
         return await store.SetAlertsAsync(actorUserId, searchId, enabled, cancellationToken)
             ? Result.Success()
             : Result.Failure(SavedSearchErrors.NotFound);
+    }
+}
+
+/// <summary>Stops all alerts of whoever has a link from one of them, without signing in (ADR-0291).</summary>
+public sealed class StopSavedSearchAlertsUseCase(ISavedSearchStore store)
+{
+    public async Task<Result> ExecuteAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+            return Result.Failure(SavedSearchErrors.InvalidStopLink);
+
+        await store.StopAlertsAsync(userId, cancellationToken);
+        return Result.Success();
     }
 }
 

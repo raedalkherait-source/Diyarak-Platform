@@ -32,6 +32,24 @@ public sealed class SmtpEmailSenderTests
         Assert.Equal("auto-generated", mail.Headers["Auto-Submitted"]);
         Assert.Contains(server.Commands, command => command.StartsWith("AUTH PLAIN", StringComparison.Ordinal));
         Assert.Contains("EHLO diyarak.test", server.Commands);
+        // Nobody unsubscribes from the code that lets them in.
+        Assert.False(mail.Headers.Contains(HeaderId.ListUnsubscribe));
+    }
+
+    [Fact]
+    public async Task A_message_that_can_be_stopped_tells_the_mailbox_and_the_reader_how()
+    {
+        await using var server = new FakeSmtpServer();
+        string token = new('t', 64);
+        var stop = new EmailStop(new Uri($"https://diyarak.test/alerts/stop?t={token}"), new Uri($"https://diyarak.test/api/alerts/stop?t={token}"));
+
+        await new SmtpEmailSender(Options(server.Port)).SendAsync(Recipient, new EmailMessage("subject", "text", Stop: stop));
+
+        MimeMessage mail = Parse(Assert.Single(server.Messages));
+        Assert.Equal($"<{stop.OneClick}>", mail.Headers[HeaderId.ListUnsubscribe]);
+        Assert.Equal("List-Unsubscribe=One-Click", mail.Headers[HeaderId.ListUnsubscribePost]);
+        Assert.Contains($"href=\"{stop.Page}\"", mail.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains(stop.Page.AbsoluteUri, mail.TextBody, StringComparison.Ordinal);
     }
 
     [Fact]

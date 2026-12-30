@@ -1,3 +1,4 @@
+const { createHmac, hkdfSync } = require("node:crypto");
 const { ready, test, expect, enter, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
@@ -723,6 +724,13 @@ test("the last searches and the listings opened last can be erased from the brow
   await expect(page.locator(".search-history")).toHaveCount(0);
 });
 
+/** The address in an alert to whoever this session belongs to, as AlertStopTokens writes it. */
+function stopLink(session) {
+  const user = Buffer.from(JSON.parse(Buffer.from(session.split(".")[1], "base64url")).sub.replaceAll("-", ""), "hex");
+  const key = hkdfSync("sha256", Buffer.from(process.env.BROWSER_TEST_SIGNING_KEY, "base64"), "", "diyarak/stop-saved-search-alerts/1", 32);
+  return `/alerts/stop?t=${Buffer.concat([user, createHmac("sha256", Buffer.from(key)).update(user).digest()]).toString("base64url")}`;
+}
+
 test("what a visitor wanted to save is saved once they have signed in", async ({ browser, page }) => {
   await signIn(page);
   const headline = `شقة للحفظ ${Date.now()}`;
@@ -759,6 +767,29 @@ test("what a visitor wanted to save is saved once they have signed in", async ({
   await visitor.getByRole("button", { name: "نبّهني بالبريد" }).click();
   await expect(visitor.getByText("فُعّل التنبيه")).toBeVisible();
   await expect(visitor.getByRole("button", { name: "التنبيه مفعّل" })).toHaveCount(1);
+
+  // The link in an alert stops them without a sign-in, and only when asked (ADR-0291).
+  const cookies = await context.cookies();
+  const link = stopLink(cookies.find((cookie) => cookie.name === "diyarak_session").value);
+  await context.clearCookies();
+  await visitor.goto(`/api${link}`);
+  await visitor.waitForURL((url) => url.pathname === "/alerts/stop");
+  const state = async () => {
+    const page = await context.newPage();
+    await context.addCookies(cookies);
+    await page.goto("/my/searches");
+    const pressed = await page.locator(".saved-search button[aria-pressed]").getAttribute("aria-pressed");
+    await page.close();
+    await context.clearCookies();
+    return pressed;
+  };
+  expect(await state()).toBe("true");
+  await visitor.getByRole("button", { name: "أوقف التنبيهات" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "أوقفنا تنبيهات" })).toBeVisible();
+  expect(await state()).toBe("false");
+  await visitor.goto(link.slice(0, -1));
+  await visitor.getByRole("button", { name: "أوقف التنبيهات" }).click();
+  await expect(visitor.locator("form [role=alert]")).toContainText("الرابط ناقص");
   await context.close();
 });
 

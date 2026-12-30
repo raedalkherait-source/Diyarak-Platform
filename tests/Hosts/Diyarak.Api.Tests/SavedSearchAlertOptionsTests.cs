@@ -88,10 +88,12 @@ public sealed class SavedSearchAlertOptionsTests
     [Fact]
     public void Message_contains_count_and_portal_link()
     {
-        EmailMessage message = Valid().Message(5);
+        EmailMessage message = Valid().Message(5, "token");
 
         Assert.Contains("5", message.Subject, StringComparison.Ordinal);
         Assert.Equal("https://diyarak.app/my/searches", message.Link?.AbsoluteUri);
+        Assert.Equal("https://diyarak.app/alerts/stop?t=token", message.Stop?.Page.AbsoluteUri);
+        Assert.Equal("https://diyarak.app/api/alerts/stop?t=token", message.Stop?.OneClick.AbsoluteUri);
     }
 
     [Theory]
@@ -104,19 +106,19 @@ public sealed class SavedSearchAlertOptionsTests
     [InlineData(99, "+99 إعلاناً جديداً يطابق عمليات بحثك المحفوظة")]
     public void Message_uses_the_arabic_form_for_each_count(int count, string firstLine)
     {
-        Assert.Equal(firstLine, Valid().Message(count).Subject);
+        Assert.Equal(firstLine, Valid().Message(count, "token").Subject);
     }
 
     [Fact]
     public void Message_caps_at_99_plus()
     {
-        Assert.Contains("+99", Valid().Message(99).Subject);
+        Assert.Contains("+99", Valid().Message(99, "token").Subject);
     }
 
     [Fact]
     public void Message_below_cap_shows_exact_count()
     {
-        string message = Valid().Message(50).Subject;
+        string message = Valid().Message(50, "token").Subject;
         Assert.Contains("50", message);
         Assert.DoesNotContain("+99", message);
     }

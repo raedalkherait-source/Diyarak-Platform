@@ -187,6 +187,31 @@ public sealed class SavedSearchEndpointTests
     }
 
     [Fact]
+    public async Task A_link_from_an_alert_stops_all_alerts_of_its_user_without_signing_in()
+    {
+        const string stop = "/api/market/public/saved-search-alerts/stop";
+        using var factory = new TestApiFactory();
+        using var configured = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Singleton(new SavedSearchAlertOptions { Enabled = true }))));
+        using HttpClient visitor = configured.CreateClient();
+        var store = configured.Services.GetRequiredService<ISavedSearchStore>();
+        var tokens = configured.Services.GetRequiredService<AlertStopTokens>();
+        var other = Guid.NewGuid();
+        foreach (Guid user in new[] { UserId, UserId, other })
+            await store.TryAddAsync(new SavedSearch(Guid.NewGuid(), user, "x", $"q={Guid.NewGuid()}", default, default, AlertsEnabled: true));
+
+        foreach (string? wrong in new[] { null, "", "x", tokens.For(Guid.Empty), new AlertStopTokens(new byte[32]).For(UserId) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync(stop, new { Token = wrong })).StatusCode);
+        Assert.All(await store.ListAsync(UserId), search => Assert.True(search.AlertsEnabled));
+
+        // Twice, because mailboxes repeat a request.
+        for (int time = 0; time < 2; time++)
+            Assert.Equal(HttpStatusCode.NoContent, (await visitor.PostAsJsonAsync(stop, new { Token = tokens.For(UserId) })).StatusCode);
+        Assert.All(await store.ListAsync(UserId), search => Assert.False(search.AlertsEnabled));
+        Assert.True(Assert.Single(await store.ListAsync(other)).AlertsEnabled);
+    }
+
+    [Fact]
     public async Task Invalid_search_id_returns_400()
     {
         using var factory = new TestApiFactory();
@@ -263,6 +288,17 @@ public sealed class SavedSearchEndpointTests
             if (index < 0) return Task.FromResult(false);
             _searches[index] = _searches[index] with { AlertsEnabled = enabled };
             return Task.FromResult(true);
+        }
+
+        public Task StopAlertsAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            for (int index = 0; index < _searches.Count; index++)
+            {
+                if (_searches[index].UserId == userId)
+                    _searches[index] = _searches[index] with { AlertsEnabled = false };
+            }
+
+            return Task.CompletedTask;
         }
 
         public Task<IReadOnlyList<Guid>> ListUsersDueForAlertsAsync(DateTimeOffset alertedBefore, int take, CancellationToken cancellationToken = default) =>

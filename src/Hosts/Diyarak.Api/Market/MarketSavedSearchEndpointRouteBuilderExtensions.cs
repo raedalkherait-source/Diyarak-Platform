@@ -36,6 +36,8 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         endpoints.MapDelete($"{SavedSearchesPath}/{{searchId}}", DeleteAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Delete a saved search").WithName("DeleteSavedSearch");
         endpoints.MapPut($"{SavedSearchesPath}/{{searchId}}/alerts", SetAlertsAsync).RequireMappedUserManagement().WithTags("Saved Searches").WithSummary("Configure alert preferences").WithName("SetSavedSearchAlerts");
 
+        endpoints.MapPost("/api/market/public/saved-search-alerts/stop", StopAlertsAsync).AllowAnonymous().WithTags("Saved Searches").WithSummary("Stop all alerts with the link from one of them").WithName("StopSavedSearchAlerts");
+
         return endpoints;
     }
 
@@ -182,8 +184,20 @@ public static class MarketSavedSearchEndpointRouteBuilderExtensions
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
-    internal sealed record SetAlertsRequest(bool? Enabled);
+    internal static async Task<IResult> StopAlertsAsync(
+        StopAlertsRequest? request,
+        AlertStopTokens tokens,
+        StopSavedSearchAlertsUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(tokens.Read(request?.Token) ?? Guid.Empty, cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
 
+    internal sealed record StopAlertsRequest(string? Token);
+
+    internal sealed record SetAlertsRequest(bool? Enabled);
 
     internal sealed record CreateSavedSearchRequest(string? Name, string? Query);
 

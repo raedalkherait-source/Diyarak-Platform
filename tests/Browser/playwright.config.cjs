@@ -25,6 +25,9 @@ const api = "http://127.0.0.1:5199";
 if (!process.env.ConnectionStrings__Postgres) throw new Error("Set ConnectionStrings__Postgres to a database with the migrations.");
 mkdirSync(join(__dirname, "test-results"), { recursive: true });
 
+// The tests write links as the API does, so they need its key. They run in other processes, which get it from here.
+process.env.BROWSER_TEST_SIGNING_KEY ??= randomBytes(48).toString("base64");
+
 module.exports = defineConfig({
   testDir: __dirname,
   // The second run has the setting that is recommended for the launch (ADR-0259).
@@ -61,7 +64,7 @@ module.exports = defineConfig({
         Authentication__Email__Enabled: "true",
         Authentication__Email__Issuer: api,
         Authentication__Email__Audience: "diyarak-api",
-        Authentication__Email__SigningKey: randomBytes(48).toString("base64"),
+        Authentication__Email__SigningKey: process.env.BROWSER_TEST_SIGNING_KEY,
         Authentication__Email__OtpSender: "DevelopmentLog",
         Moderation__ModeratorEmails__0: process.env.MODERATOR_EMAIL,
         Moderation__ModeratorEmails__1: process.env.SECOND_MODERATOR_EMAIL,

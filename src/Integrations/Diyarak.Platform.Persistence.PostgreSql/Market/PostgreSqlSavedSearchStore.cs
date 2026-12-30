@@ -80,6 +80,11 @@ internal sealed class PostgreSqlSavedSearchStore
         return updated == 1;
     }
 
+    public Task StopAlertsAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        _context.MarketSavedSearches
+            .Where(search => search.UserId == userId && search.AlertsEnabled)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(search => search.AlertsEnabled, false), cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> ListUsersDueForAlertsAsync(DateTimeOffset alertedBefore, int take, CancellationToken cancellationToken = default)
     {
         return await _context.MarketSavedSearches

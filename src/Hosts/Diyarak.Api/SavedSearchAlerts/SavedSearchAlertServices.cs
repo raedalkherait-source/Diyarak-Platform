@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Diyarak.Api.Authentication.Email;
 using Diyarak.Api.Market;
 using Diyarak.Market.Application.SavedSearches;
 using Diyarak.Platform.Messaging.Smtp;
@@ -41,11 +43,12 @@ internal sealed class SavedSearchAlertOptions
             throw new InvalidOperationException($"{SectionName}:PortalUrl must be an absolute URL.");
     }
 
-    internal EmailMessage Message(int count) =>
+    internal EmailMessage Message(int count, string stopToken) =>
         new(
             $"{NewListingsPhrase(count)} عمليات بحثك المحفوظة",
-            "تجد الجديد في صفحة عمليات بحثك المحفوظة، ومنها توقف هذه التنبيهات متى شئت:",
-            new Uri(PortalUrl!, "/my/searches"));
+            "تجد الجديد في صفحة عمليات بحثك المحفوظة، ومنها تختار أي بحث تصلك تنبيهاته:",
+            new Uri(PortalUrl!, "/my/searches"),
+            Stop: new EmailStop(new Uri(PortalUrl!, $"/alerts/stop?t={stopToken}"), new Uri(PortalUrl!, $"/api/alerts/stop?t={stopToken}")));
 
     /// <summary>
     /// The count with the noun and verb forms Arabic uses for it: singular, dual, plural for 3 to 10,
@@ -66,6 +69,7 @@ internal sealed partial class EmailSavedSearchAlertNotifier(
     IAccountEmailLookup emails,
     SmtpEmailSender sender,
     SavedSearchAlertOptions options,
+    AlertStopTokens stopTokens,
     ILogger<EmailSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
     public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
@@ -74,7 +78,7 @@ internal sealed partial class EmailSavedSearchAlertNotifier(
         if (email is null)
             return false;
 
-        await sender.SendAsync(email, options.Message(newListingCount), cancellationToken);
+        await sender.SendAsync(email, options.Message(newListingCount, stopTokens.For(userId)), cancellationToken);
         LogSent(logger, userId, newListingCount);
         return true;
     }
@@ -87,6 +91,7 @@ internal sealed partial class EmailSavedSearchAlertNotifier(
 internal sealed partial class LogSavedSearchAlertNotifier(
     IAccountEmailLookup emails,
     SavedSearchAlertOptions options,
+    AlertStopTokens stopTokens,
     ILogger<LogSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
     public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
@@ -95,7 +100,7 @@ internal sealed partial class LogSavedSearchAlertNotifier(
         if (email is null)
             return false;
 
-        LogAlert(logger, email.Value, options.Message(newListingCount).PlainText);
+        LogAlert(logger, email.Value, options.Message(newListingCount, stopTokens.For(userId)).PlainText);
         return true;
     }
 
@@ -159,6 +164,9 @@ internal static class SavedSearchAlertServiceCollectionExtensions
             configuration.GetSection(SavedSearchAlertOptions.SectionName).Get<SavedSearchAlertOptions>() ?? new SavedSearchAlertOptions();
         options.Validate();
         services.AddSingleton(options);
+        // Also where alerts are off: links in earlier messages still answer. Without sign-in there is no key, and no link either.
+        services.AddSingleton(provider => new AlertStopTokens(
+            provider.GetService<EmailAuthenticationOptions>()?.SigningKeyBytes is { Length: > 0 } key ? key : RandomNumberGenerator.GetBytes(32)));
 
         if (!options.Enabled)
         {

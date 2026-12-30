@@ -133,6 +133,12 @@ public sealed class SmtpEmailSender : IOtpSender
         mail.To.Add(new MailboxAddress(string.Empty, email.Value));
         // No absence note comes back.
         mail.Headers.Add("Auto-Submitted", "auto-generated");
+        if (message.Stop is { } stop)
+        {
+            mail.Headers.Add(HeaderId.ListUnsubscribe, $"<{stop.OneClick.AbsoluteUri}>");
+            mail.Headers.Add(HeaderId.ListUnsubscribePost, "List-Unsubscribe=One-Click");
+        }
+
         return mail;
     }
 
@@ -150,6 +156,12 @@ public sealed class SmtpEmailSender : IOtpSender
         {
             string address = WebUtility.HtmlEncode(link.AbsoluteUri);
             html.Append("<p dir=\"ltr\" style=\"margin:0;text-align:right\"><a href=\"").Append(address).Append("\">").Append(address).Append("</a></p>");
+        }
+
+        if (message.Stop is { } stop)
+        {
+            html.Append("<p style=\"margin:24px 0 0;font-size:14px\"><a style=\"color:#57534e\" href=\"").Append(WebUtility.HtmlEncode(stop.Page.AbsoluteUri)).Append("\">")
+                .Append(EmailStop.Label).Append("</a></p>");
         }
 
         return html.Append("</body></html>").ToString();
