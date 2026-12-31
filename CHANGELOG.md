@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Change the fetching of images to try again when a download breaks off (ADR-0298)
 - Fix notices and alerts being lost when the mail server refuses for a while (ADR-0297)
 - Fix codes for made-up addresses using up a mailbox with a low hourly limit (ADR-0296)
 - Add an hourly limit for emails beside the daily one (ADR-0295)
