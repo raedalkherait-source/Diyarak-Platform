@@ -246,17 +246,42 @@ public sealed class EmailAuthenticationUseCaseTests
     }
 
     [Fact]
-    public async Task Verify_only_accepts_latest_code()
+    public async Task A_code_that_arrives_after_the_next_one_was_asked_for_works()
     {
-        string firstCode = await RequestCodeAsync();
-        _clock.Advance(TimeSpan.FromSeconds(30));
-        string secondCode = await RequestCodeAsync();
+        string first = await RequestCodeAsync();
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        await RequestCodeAsync();
+        _clock.Advance(TimeSpan.FromMinutes(5));
 
-        if (firstCode == secondCode)
-            return;
+        Assert.True((await CreateVerify().ExecuteAsync(Email, first)).IsSuccess);
+    }
 
-        Result<EmailSignInResult> stale = await CreateVerify().ExecuteAsync(Email, firstCode);
-        Assert.Equal(EmailAuthenticationErrors.VerificationFailed, stale.Error);
+    [Fact]
+    public async Task A_used_code_ends_all_that_were_sent_before_it_was_used()
+    {
+        string[] codes = await RequestDifferentCodesAsync(2, TimeSpan.FromMinutes(14));
+        VerifyEmailUseCase useCase = CreateVerify();
+        Assert.True((await useCase.ExecuteAsync(Email, codes[0])).IsSuccess);
+
+        // The used code is older than any that still works by now, and still counts.
+        _clock.Advance(TimeSpan.FromMinutes(14));
+        Assert.Equal(EmailAuthenticationErrors.VerificationFailed, (await useCase.ExecuteAsync(Email, codes[1])).Error);
+
+        Assert.True((await useCase.ExecuteAsync(Email, await RequestCodeAsync())).IsSuccess);
+    }
+
+    [Fact]
+    public async Task More_codes_do_not_give_more_guesses()
+    {
+        string[] codes = await RequestDifferentCodesAsync(3, TimeSpan.FromMinutes(1));
+        string wrong = Enumerable.Range(0, 4).Select(digit => new string((char)('0' + digit), 6)).First(guess => !codes.Contains(guess));
+        VerifyEmailUseCase useCase = CreateVerify();
+
+        for (int i = 0; i < EmailVerificationChallenge.MaximumFailedAttempts; i++)
+            await useCase.ExecuteAsync(Email, wrong);
+
+        foreach (string code in codes)
+            Assert.Equal(EmailAuthenticationErrors.VerificationFailed, (await useCase.ExecuteAsync(Email, code)).Error);
     }
 
     [Theory]
@@ -292,6 +317,21 @@ public sealed class EmailAuthenticationUseCaseTests
 
         Assert.Equal(EmailAuthenticationErrors.ConcurrentModification, result.Error);
         Assert.Empty(_store.Accounts);
+    }
+
+    private async Task<string[]> RequestDifferentCodesAsync(int count, TimeSpan apart)
+    {
+        var codes = new List<string>();
+        for (int i = 0; i < count; i++)
+        {
+            if (i > 0)
+                _clock.Advance(apart);
+            codes.Add(await RequestCodeAsync());
+        }
+
+        // Two codes are the same once in a million times.
+        Assert.Equal(count, codes.Distinct().Count());
+        return [.. codes];
     }
 
     private async Task<string> RequestCodeAsync()

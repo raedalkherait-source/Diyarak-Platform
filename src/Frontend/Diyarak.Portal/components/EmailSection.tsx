@@ -23,7 +23,7 @@ export function EmailSection({ email, codeSentTo }: { email: string; codeSentTo:
         {state.step === "code" ? (
           <>
             <p className="notice">
-              أرسلنا رمزاً من 6 أرقام إلى <bdi className="address" dir="ltr" translate="no">{state.email}</bdi>. الرمز صالح لمدة 5 دقائق من إرساله. إن لم تجده فابحث في مجلد الرسائل غير المرغوب فيها (Spam).
+              أرسلنا رمزاً من 6 أرقام إلى <bdi className="address" dir="ltr" translate="no">{state.email}</bdi>. الرمز صالح لمدة 15 دقيقة من إرساله، وقد يتأخر وصوله بضع دقائق. إن لم تجده فابحث في مجلد الرسائل غير المرغوب فيها (Spam).
             </p>
             <label className="field">
               رمز التحقق

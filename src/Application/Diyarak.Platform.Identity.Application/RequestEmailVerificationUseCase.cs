@@ -18,7 +18,8 @@ public sealed record SignInCodeBudget(int UnusedNewAddressCodesPerHour = SignInC
 
 public sealed class RequestEmailVerificationUseCase
 {
-    public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
+    /// <summary>A mail server that does not know the sender yet may hold a message back for some minutes (ADR-0300).</summary>
+    public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
 
     public static readonly TimeSpan ThrottleWindow = TimeSpan.FromMinutes(15);
 

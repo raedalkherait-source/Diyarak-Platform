@@ -804,15 +804,12 @@ public sealed class EmailAuthenticationEndpointTests
         public Task AddAsync(EmailVerificationChallenge challenge, CancellationToken cancellationToken = default) =>
             Stage(() => _challenges[challenge.Id] = challenge);
 
-        public Task<EmailVerificationChallenge?> GetLatestAsync(EmailAddress email, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<EmailVerificationChallenge>> GetIssuedSinceAsync(EmailAddress email, DateTimeOffset since, CancellationToken cancellationToken = default)
         {
             lock (_gate)
             {
-                return Task.FromResult(
-                    _challenges.Values
-                        .Where(challenge => challenge.Email == email)
-                        .OrderByDescending(challenge => challenge.IssuedAt)
-                        .FirstOrDefault());
+                return Task.FromResult<IReadOnlyList<EmailVerificationChallenge>>(
+                    [.. _challenges.Values.Where(challenge => challenge.Email == email && challenge.IssuedAt >= since).OrderByDescending(challenge => challenge.IssuedAt)]);
             }
         }
 

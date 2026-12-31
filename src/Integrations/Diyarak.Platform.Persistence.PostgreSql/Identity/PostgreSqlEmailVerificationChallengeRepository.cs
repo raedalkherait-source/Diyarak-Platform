@@ -27,22 +27,23 @@ internal sealed class PostgreSqlEmailVerificationChallengeRepository
         return Task.CompletedTask;
     }
 
-    public async Task<EmailVerificationChallenge?> GetLatestAsync(
+    public async Task<IReadOnlyList<EmailVerificationChallenge>> GetIssuedSinceAsync(
         EmailAddress email,
+        DateTimeOffset since,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(email);
 
         // Tracked on purpose: UpdateAsync compares the concurrency tokens against the values
         // observed here, so a concurrent consumption between load and save is detected.
-        EmailVerificationChallengeRecord? record =
+        List<EmailVerificationChallengeRecord> records =
             await _context.EmailVerificationChallenges
-                .Where(challenge => challenge.Email == email.Value)
+                .Where(challenge => challenge.Email == email.Value && challenge.IssuedAt >= since)
                 .OrderByDescending(challenge => challenge.IssuedAt)
                 .ThenByDescending(challenge => challenge.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+                .ToListAsync(cancellationToken);
 
-        return record is null ? null : ToDomain(record);
+        return [.. records.Select(ToDomain)];
     }
 
     public Task<int> CountIssuedSinceAsync(
