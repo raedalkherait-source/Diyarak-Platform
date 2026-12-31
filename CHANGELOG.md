@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix codes for made-up addresses using up a mailbox with a low hourly limit (ADR-0296)
 - Add an hourly limit for emails beside the daily one (ADR-0295)
 - Add a check of the mail records of the domain (ADR-0294)
 - Add a daily limit for emails that keeps part of it for sign-in codes (ADR-0293)
