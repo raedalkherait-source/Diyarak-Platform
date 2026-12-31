@@ -199,7 +199,7 @@ public sealed class OwnerNoticeTests
             if (notice.SubjectId == asked[1].Id)
                 _outbox.Items.Single(item => item.Id == notice.Id).ProcessedAt = _timeProvider.GetUtcNow();
         };
-        _notifier.Reachable = false;
+        _notifier.Delivery = MessageDelivery.Unreachable;
 
         Assert.Equal(new OwnerNoticeRun(0, 2, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
         Assert.Equal(2, _outbox.Items.Count(item => item.Outcome == OwnerNoticeOutcome.Unreachable));
@@ -345,10 +345,42 @@ public sealed class OwnerNoticeTests
     {
         MarketListing listing = AddSuspended();
         await Record(listing, OwnerNoticeKind.ListingSuspended);
-        _notifier.Reachable = false;
+        _notifier.Delivery = MessageDelivery.Unreachable;
 
         Assert.Equal(new OwnerNoticeRun(0, 1, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
         Assert.Equal(OwnerNoticeOutcome.Unreachable, Assert.Single(_outbox.Items).Outcome);
+    }
+
+    [Fact]
+    public async Task Notices_that_did_not_go_out_wait_again_and_a_server_that_takes_nothing_ends_the_run()
+    {
+        for (int index = 0; index < 5; index++)
+        {
+            await Record(AddSuspended(), OwnerNoticeKind.ListingSuspended);
+            _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        }
+        DateTimeOffset[] recorded = [.. _outbox.Waiting.Select(item => item.RecordedAt)];
+
+        _notifier.Delivery = MessageDelivery.Deferred;
+        Assert.Equal(new OwnerNoticeRun(0, 0, 0, 0, Deferred: 3), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal(3, _notifier.Tries);
+        Assert.Equal(recorded, _outbox.Waiting.Select(item => item.RecordedAt));
+
+        _notifier.Delivery = MessageDelivery.Sent;
+        Assert.Equal(new OwnerNoticeRun(5, 0, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+    }
+
+    [Fact]
+    public async Task All_notices_of_a_shared_message_wait_again()
+    {
+        MarketListing first = AddAsked();
+        MarketListing second = AddAsked(first.PublisherUserId);
+        await Record(first, OwnerNoticeKind.ListingConfirmationRequested);
+        await Record(second, OwnerNoticeKind.ListingConfirmationRequested);
+
+        _notifier.Delivery = MessageDelivery.Deferred;
+        Assert.Equal(new OwnerNoticeRun(0, 0, 0, 0, Deferred: 2), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal((1, 2), (_notifier.Tries, _outbox.Waiting.Count()));
     }
 
     [Fact]
@@ -630,7 +662,9 @@ public sealed class OwnerNoticeTests
     {
         public List<(Guid OwnerUserId, Guid SubjectId, OwnerNoticeKind Kind)> Sent { get; } = [];
 
-        public bool Reachable { get; set; } = true;
+        public MessageDelivery Delivery { get; set; } = MessageDelivery.Sent;
+
+        public int Tries { get; private set; }
 
         public Action<Guid>? OnNotify { get; set; }
 
@@ -638,18 +672,19 @@ public sealed class OwnerNoticeTests
 
         public List<OwnerNoticeItem> Items { get; } = [];
 
-        public Task<bool> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
+        public Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
         {
             Guid subjectId = items[0].PageId;
             OnNotify?.Invoke(subjectId);
-            if (Reachable)
+            Tries++;
+            if (Delivery == MessageDelivery.Sent)
             {
                 Sent.Add((ownerUserId, subjectId, kind));
                 Counts.Add(items.Count);
                 Items.AddRange(items);
             }
 
-            return Task.FromResult(Reachable);
+            return Task.FromResult(Delivery);
         }
     }
 

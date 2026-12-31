@@ -60,6 +60,12 @@ public interface ISavedSearchStore
 
     /// <summary>Records that a run checked the user and found nothing to send, which moves them to the back of the queue.</summary>
     public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes back an alert that did not go out: searches still marked with <paramref name="alertedAt"/> get the time they had when they were
+    /// read, <paramref name="before"/>. When the user was last checked stays, so others come first.
+    /// </summary>
+    public Task ReturnAlertAsync(IReadOnlyList<SavedSearch> before, DateTimeOffset alertedAt, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Turns a stored query into search criteria; owned by the API, which defines the query format.</summary>
@@ -246,11 +252,10 @@ public sealed class StopSavedSearchAlertsUseCase(ISavedSearchStore store)
 /// <summary>Delivers one alert to a user; implemented by the host (email, or a log in development).</summary>
 public interface ISavedSearchAlertNotifier
 {
-    /// <returns><c>false</c> when the user cannot be reached (e.g. no verified email).</returns>
-    public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default);
+    public Task<MessageDelivery> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default);
 }
 
-public sealed record SavedSearchAlertRun(int UsersChecked, int AlertsSent);
+public sealed record SavedSearchAlertRun(int UsersChecked, int AlertsSent, int Deferred = 0);
 
 /// <summary>
 /// One alert run (ADR-0070): for each due user, count Listings published since each alerting
@@ -274,13 +279,18 @@ public sealed class SendSavedSearchAlertsUseCase(
 
         DateTimeOffset now = timeProvider.GetUtcNow();
         IReadOnlyList<Guid> users = await store.ListUsersDueForAlertsAsync(now - MinimumInterval, maximumUsers, cancellationToken);
-        int sent = 0;
+        int sent = 0, deferred = 0, usersChecked = 0;
 
         foreach (Guid userId in users)
         {
-            int total = 0;
+            if (deferred == MessageRuns.MaximumDeferred)
+                break;
 
-            foreach (SavedSearch search in (await store.ListAsync(userId, cancellationToken)).Where(item => item.AlertsEnabled))
+            usersChecked++;
+            int total = 0;
+            SavedSearch[] searches = [.. (await store.ListAsync(userId, cancellationToken)).Where(item => item.AlertsEnabled)];
+
+            foreach (SavedSearch search in searches)
             {
                 if (parse(search.Query) is not { } criteria)
                     continue;
@@ -301,10 +311,19 @@ public sealed class SendSavedSearchAlertsUseCase(
 
             // Stamp first: a crash after sending must not lead to a second message.
             await store.MarkAlertedAsync(userId, now, cancellationToken);
-            if (await notifier.NotifyAsync(userId, Math.Min(total, SavedSearchErrors.NewListingCountCap), cancellationToken))
-                sent++;
+            switch (await notifier.NotifyAsync(userId, Math.Min(total, SavedSearchErrors.NewListingCountCap), cancellationToken))
+            {
+                case MessageDelivery.Sent:
+                    sent++;
+                    break;
+
+                case MessageDelivery.Deferred:
+                    await store.ReturnAlertAsync(searches, now, cancellationToken);
+                    deferred++;
+                    break;
+            }
         }
 
-        return new SavedSearchAlertRun(users.Count, sent);
+        return new SavedSearchAlertRun(usersChecked, sent, deferred);
     }
 }

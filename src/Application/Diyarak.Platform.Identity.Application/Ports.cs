@@ -22,6 +22,9 @@ public sealed class OtpDeliveryException : Exception
     /// <summary>The address is at fault, not the server: it refused this recipient for good.</summary>
     public bool RecipientRefused { get; init; }
 
+    /// <summary>The message certainly did not go out, and the same one may be taken later (ADR-0297).</summary>
+    public bool MayPass { get; init; }
+
     public OtpDeliveryException()
     {
     }

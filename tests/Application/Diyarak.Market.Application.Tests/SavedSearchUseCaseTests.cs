@@ -148,6 +148,28 @@ public sealed class SavedSearchUseCaseTests
     }
 
     [Fact]
+    public async Task An_alert_that_did_not_go_out_is_sent_later_with_the_same_listings()
+    {
+        var store = new Store();
+        DateTimeOffset seen = Now.AddDays(-3), alerted = Now.AddDays(-2);
+        for (int index = 0; index < 4; index++)
+            store.Items.Add(new SavedSearch(Guid.NewGuid(), Guid.NewGuid(), "s", "new", seen, seen, AlertsEnabled: true, LastAlertedAt: alerted));
+        var notifier = new Notifier { Delivery = MessageDelivery.Deferred };
+        var time = new FakeTimeProvider(Now);
+        var useCase = new SendSavedSearchAlertsUseCase(store, new CountingQuery(new Dictionary<string, int> { ["new"] = 1 }), notifier, time);
+        SavedSearchCriteriaParser parse = query => new PublishedListingSearchCriteria(Property: new PublishedPropertySearchCriteria(Location: new PublishedPropertyLocationSearchCriteria(query, null)));
+
+        // The mail server is at fault after three, and the fourth user is not tried.
+        Assert.Equal(new SavedSearchAlertRun(3, 0, Deferred: 3), await useCase.ExecuteAsync(parse, 10));
+        Assert.All(store.Items, item => Assert.Equal(alerted, item.LastAlertedAt));
+        Assert.Equal(3, store.Checked.Count);
+
+        time.Advance(TimeSpan.FromHours(1));
+        notifier.Delivery = MessageDelivery.Sent;
+        Assert.Equal(new SavedSearchAlertRun(4, 4), await useCase.ExecuteAsync(parse, 10));
+    }
+
+    [Fact]
     public void Alerts_count_from_the_later_of_last_visit_and_last_alert()
     {
         var visited = Now.AddDays(-3);
@@ -265,6 +287,14 @@ public sealed class SavedSearchUseCaseTests
             return Task.CompletedTask;
         }
 
+        public Task ReturnAlertAsync(IReadOnlyList<SavedSearch> before, DateTimeOffset alertedAt, CancellationToken cancellationToken = default)
+        {
+            foreach (SavedSearch search in before)
+                Items[Items.FindIndex(item => item.Id == search.Id && item.LastAlertedAt == alertedAt)] = search;
+
+            return Task.CompletedTask;
+        }
+
         public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default)
         {
             Checked[userId] = checkedAt;
@@ -274,13 +304,15 @@ public sealed class SavedSearchUseCaseTests
 
     private sealed class Notifier(bool reachable = true) : ISavedSearchAlertNotifier
     {
+        public MessageDelivery Delivery { get; set; } = reachable ? MessageDelivery.Sent : MessageDelivery.Unreachable;
+
         public List<(Guid UserId, int Count)> Sent { get; } = [];
 
-        public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
+        public Task<MessageDelivery> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
         {
-            if (reachable)
+            if (Delivery == MessageDelivery.Sent)
                 Sent.Add((userId, newListingCount));
-            return Task.FromResult(reachable);
+            return Task.FromResult(Delivery);
         }
     }
 }

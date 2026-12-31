@@ -73,15 +73,17 @@ internal sealed partial class EmailSavedSearchAlertNotifier(
     AlertStopTokens stopTokens,
     ILogger<EmailSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
-    public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
+    public async Task<MessageDelivery> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
     {
         EmailAddress? email = await emails.FindEmailAsync(userId, cancellationToken);
         if (email is null)
-            return false;
+            return MessageDelivery.Unreachable;
 
-        await sender.SendAsync(email, options.Message(newListingCount, stopTokens.For(userId)), cancellationToken);
-        LogSent(logger, userId, newListingCount);
-        return true;
+        MessageDelivery delivery = await sender.DeliverAsync(email, options.Message(newListingCount, stopTokens.For(userId)), logger, cancellationToken);
+        if (delivery == MessageDelivery.Sent)
+            LogSent(logger, userId, newListingCount);
+
+        return delivery;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved-search alert sent to user {UserId} for {Count} listings.")]
@@ -95,14 +97,14 @@ internal sealed partial class LogSavedSearchAlertNotifier(
     AlertStopTokens stopTokens,
     ILogger<LogSavedSearchAlertNotifier> logger) : ISavedSearchAlertNotifier
 {
-    public async Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
+    public async Task<MessageDelivery> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default)
     {
         EmailAddress? email = await emails.FindEmailAsync(userId, cancellationToken);
         if (email is null)
-            return false;
+            return MessageDelivery.Unreachable;
 
         LogAlert(logger, email.Value, options.Message(newListingCount, stopTokens.For(userId)).PlainText);
-        return true;
+        return MessageDelivery.Sent;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: saved-search alert for {Email}: {Message}")]
@@ -150,11 +152,11 @@ internal sealed partial class SavedSearchAlertWorker(
                 cancellationToken);
 
             if (run.UsersChecked > 0)
-                LogRun(logger, run.UsersChecked, run.AlertsSent);
+                LogRun(logger, run.UsersChecked, run.AlertsSent, run.Deferred);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A failed run (mail server or database outage) is retried on the next tick.
+            // Such as a database that does not answer: the next tick goes on.
             LogFailure(logger, exception);
         }
     }
@@ -162,8 +164,8 @@ internal sealed partial class SavedSearchAlertWorker(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Saved-search alerts wait: the mailbox has sent {SentLastHour} messages in an hour (limit {HourlyLimit}) and {Sent} in a day (limit {DailyLimit}); 0 is no limit.")]
     private static partial void LogNoRoom(ILogger logger, int sentLastHour, int hourlyLimit, int sent, int dailyLimit);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Saved-search alerts: {Checked} users checked, {Sent} alerts sent.")]
-    private static partial void LogRun(ILogger logger, int @checked, int sent);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saved-search alerts: {Checked} users checked, {Sent} alerts sent, {Deferred} wait again.")]
+    private static partial void LogRun(ILogger logger, int @checked, int sent, int deferred);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Saved-search alert run failed.")]
     private static partial void LogFailure(ILogger logger, Exception exception);

@@ -406,6 +406,8 @@ internal sealed class RecordingOwnerNoticeOutbox : Diyarak.Market.Application.Mo
     public Task<IReadOnlyList<Diyarak.Market.Application.Moderation.OwnerNotice>> ListWaitingAsync(int take, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Diyarak.Market.Application.Moderation.OwnerNotice>>([]);
 
+    public Task ReturnAsync(Guid noticeId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     public Task<bool> TryCompleteAsync(Diyarak.Market.Application.Moderation.OwnerNotice notice, Diyarak.Market.Application.Moderation.OwnerNoticeOutcome outcome, DateTimeOffset processedAt, CancellationToken cancellationToken = default) =>
         Task.FromResult(false);
 
@@ -415,8 +417,8 @@ internal sealed class RecordingOwnerNoticeOutbox : Diyarak.Market.Application.Mo
 
 internal sealed class NullAlertNotifier : ISavedSearchAlertNotifier
 {
-    public Task<bool> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default) =>
-        Task.FromResult(true);
+    public Task<Diyarak.Market.Application.MessageDelivery> NotifyAsync(Guid userId, int newListingCount, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Diyarak.Market.Application.MessageDelivery.Sent);
 }
 
 internal sealed class NullOtpSender : IOtpSender

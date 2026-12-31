@@ -28,6 +28,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     /// <summary>Takes the connection and says nothing.</summary>
     public bool Silent { get; init; }
 
+    /// <summary>Takes the message, and does not say so.</summary>
+    public bool SilentAfterMessage { get; init; }
+
     /// <summary>TLS from the first byte, with a certificate that nobody vouches for.</summary>
     public bool SelfSigned { get; init; }
 
@@ -111,6 +114,8 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                 case "DATA":
                     await writer.WriteLineAsync("354 go on");
                     Messages.Add(await ReadMessageAsync(reader));
+                    if (SilentAfterMessage)
+                        await Task.Delay(Timeout.Infinite, _stop.Token);
                     await writer.WriteLineAsync(Answers.GetValueOrDefault(".", "250 queued"));
                     break;
                 case "QUIT":

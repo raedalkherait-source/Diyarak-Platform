@@ -113,6 +113,18 @@ internal sealed class PostgreSqlSavedSearchStore
                 cancellationToken);
     }
 
+    public async Task ReturnAlertAsync(IReadOnlyList<SavedSearch> before, DateTimeOffset alertedAt, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+
+        foreach (SavedSearch search in before)
+        {
+            await _context.MarketSavedSearches
+                .Where(record => record.Id == search.Id && record.LastAlertedAt == alertedAt)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(record => record.LastAlertedAt, search.LastAlertedAt), cancellationToken);
+        }
+    }
+
     public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default)
     {
         return _context.MarketSavedSearches

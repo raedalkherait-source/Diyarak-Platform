@@ -69,6 +69,17 @@ internal sealed class InMemoryOwnerNoticeOutbox : IOwnerNoticeOutbox
         return Task.CompletedTask;
     }
 
+    public Task ReturnAsync(Guid noticeId, CancellationToken cancellationToken = default)
+    {
+        Item item = Items.Single(candidate => candidate.Id == noticeId);
+        if (Waiting.Any(candidate => candidate.SubjectId == item.SubjectId))
+            item.Outcome = OwnerNoticeOutcome.Outdated;
+        else
+            (item.ProcessedAt, item.Outcome) = (null, null);
+
+        return Task.CompletedTask;
+    }
+
     internal sealed class Item
     {
         public Guid Id { get; init; }

@@ -145,6 +145,38 @@ internal sealed class PostgreSqlOwnerNoticeOutbox
         _context.Entry(record).State = EntityState.Detached;
     }
 
+    public async Task ReturnAsync(Guid noticeId, CancellationToken cancellationToken = default)
+    {
+        MarketOwnerNoticeRecord? record = await _context.MarketOwnerNotices
+            .SingleOrDefaultAsync(item => item.Id == noticeId && item.ProcessedAt != null, cancellationToken);
+        if (record is null)
+            return;
+
+        bool newer = await _context.MarketOwnerNotices
+            .AnyAsync(item => item.SubjectId == record.SubjectId && item.ProcessedAt == null, cancellationToken);
+        if (!newer)
+        {
+            record.ProcessedAt = null;
+            record.Outcome = null;
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                // A decision came in between: only one notice may wait for a subject.
+            }
+            finally
+            {
+                _context.Entry(record).State = EntityState.Detached;
+            }
+        }
+
+        _context.Entry(record).State = EntityState.Detached;
+        await SetOutcomeAsync(noticeId, OwnerNoticeOutcome.Outdated, cancellationToken);
+    }
+
     private void Apply(
         MarketOwnerNoticeRecord? waiting,
         OwnerNoticeKind? merged,

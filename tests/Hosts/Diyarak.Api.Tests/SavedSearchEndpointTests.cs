@@ -307,6 +307,8 @@ public sealed class SavedSearchEndpointTests
         public Task MarkAlertedAsync(Guid userId, DateTimeOffset alertedAt, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public Task ReturnAlertAsync(IReadOnlyList<SavedSearch> before, DateTimeOffset alertedAt, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
         public Task MarkAlertCheckedAsync(Guid userId, DateTimeOffset checkedAt, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
     }

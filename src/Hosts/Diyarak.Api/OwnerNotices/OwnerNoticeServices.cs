@@ -156,15 +156,17 @@ internal sealed partial class EmailOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<EmailOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
+    public async Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
     {
         EmailAddress? email = await emails.FindEmailAsync(ownerUserId, cancellationToken);
         if (email is null)
-            return false;
+            return MessageDelivery.Unreachable;
 
-        await sender.SendAsync(email, options.Message(kind, items), cancellationToken);
-        LogSent(logger, kind, items[0].PageId);
-        return true;
+        MessageDelivery delivery = await sender.DeliverAsync(email, options.Message(kind, items), logger, cancellationToken);
+        if (delivery == MessageDelivery.Sent)
+            LogSent(logger, kind, items[0].PageId);
+
+        return delivery;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Owner notice {Kind} sent about {PageId}.")]
@@ -177,14 +179,14 @@ internal sealed partial class LogOwnerNoticeNotifier(
     OwnerNoticeOptions options,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
-    public async Task<bool> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
+    public async Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
     {
         EmailAddress? email = await emails.FindEmailAsync(ownerUserId, cancellationToken);
         if (email is null)
-            return false;
+            return MessageDelivery.Unreachable;
 
         LogNotice(logger, email.Value, options.Message(kind, items).PlainText);
-        return true;
+        return MessageDelivery.Sent;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "DEVELOPMENT ONLY: owner notice for {Email}: {Message}")]
@@ -234,12 +236,12 @@ internal sealed partial class OwnerNoticeWorker(
                 TimeSpan.FromHours(options.MaximumAgeHours),
                 cancellationToken);
 
-            if (run.Sent + run.Unreachable + run.Outdated + run.Expired > 0)
-                LogRun(logger, run.Sent, run.Unreachable, run.Outdated, run.Expired);
+            if (run.Sent + run.Unreachable + run.Outdated + run.Expired + run.Deferred > 0)
+                LogRun(logger, run.Sent, run.Unreachable, run.Outdated, run.Expired, run.Deferred);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A failed run (mail server or database outage) is retried on the next tick.
+            // Such as a database that does not answer: the next tick goes on.
             LogFailure(logger, exception);
         }
     }
@@ -247,8 +249,8 @@ internal sealed partial class OwnerNoticeWorker(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Owner notices wait: the mailbox has sent {SentLastHour} messages in an hour (limit {HourlyLimit}) and {Sent} in a day (limit {DailyLimit}); 0 is no limit.")]
     private static partial void LogNoRoom(ILogger logger, int sentLastHour, int hourlyLimit, int sent, int dailyLimit);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notices: {Sent} sent, {Unreachable} unreachable, {Outdated} outdated, {Expired} expired.")]
-    private static partial void LogRun(ILogger logger, int sent, int unreachable, int outdated, int expired);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Owner notices: {Sent} sent, {Unreachable} unreachable, {Outdated} outdated, {Expired} expired, {Deferred} wait again.")]
+    private static partial void LogRun(ILogger logger, int sent, int unreachable, int outdated, int expired, int deferred);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Owner notice run failed.")]
     private static partial void LogFailure(ILogger logger, Exception exception);

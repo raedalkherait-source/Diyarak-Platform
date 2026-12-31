@@ -116,6 +116,29 @@ public sealed class PostgreSqlOwnerNoticeOutboxTests
     }
 
     [Fact]
+    public async Task A_returned_notice_waits_again_as_old_as_it_was_unless_a_newer_decision_waits()
+    {
+        Guid quiet = Guid.NewGuid(), decided = Guid.NewGuid();
+        await using PlatformDbContext context = Create(Guid.NewGuid().ToString());
+        var outbox = new PostgreSqlOwnerNoticeOutbox(context);
+        await outbox.RecordAsync(quiet, OwnerNoticeKind.ListingSuspended, Now);
+        await outbox.RecordAsync(decided, OwnerNoticeKind.ListingSuspended, Now.AddMinutes(1));
+        IReadOnlyList<OwnerNotice> sent = await outbox.ListWaitingAsync(10);
+        foreach (OwnerNotice notice in sent)
+            Assert.True(await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Sent, Now.AddMinutes(2)));
+        await outbox.RecordAsync(decided, OwnerNoticeKind.ListingReinstated, Now.AddMinutes(3));
+
+        foreach (OwnerNotice notice in sent)
+            await outbox.ReturnAsync(notice.Id);
+
+        IReadOnlyList<OwnerNotice> waiting = await outbox.ListWaitingAsync(10);
+        Assert.Equal([(quiet, OwnerNoticeKind.ListingSuspended, Now), (decided, OwnerNoticeKind.ListingReinstated, Now.AddMinutes(3))], waiting.Select(notice => (notice.SubjectId, notice.Kind, notice.RecordedAt)));
+        Assert.Equal((int)OwnerNoticeOutcome.Outdated, (await context.MarketOwnerNotices.SingleAsync(record => record.Id == sent[1].Id)).Outcome);
+        // It can be sent like any other.
+        Assert.True(await outbox.TryCompleteAsync(waiting[0], OwnerNoticeOutcome.Sent, Now.AddMinutes(4)));
+    }
+
+    [Fact]
     public async Task A_notice_changed_by_a_decision_after_it_was_read_is_not_completed()
     {
         string database = Guid.NewGuid().ToString();

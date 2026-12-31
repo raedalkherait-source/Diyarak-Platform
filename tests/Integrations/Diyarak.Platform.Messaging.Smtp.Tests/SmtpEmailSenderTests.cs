@@ -68,13 +68,14 @@ public sealed class SmtpEmailSenderTests
     }
 
     [Theory]
-    [InlineData("AUTH", "535 5.7.8 wrong password", SmtpFailure.SignInRefused)]
-    [InlineData("MAIL", "550 5.7.1 not your address", SmtpFailure.SenderRefused)]
-    [InlineData("RCPT", "550 5.1.1 someone@example.test unknown", SmtpFailure.RecipientRefused)]
-    [InlineData("RCPT", "450 4.2.1 try later", SmtpFailure.MessageRefused)]
-    [InlineData("DATA", "554 5.7.0 too many messages", SmtpFailure.MessageRefused)]
-    [InlineData(".", "554 5.7.1 looks like spam", SmtpFailure.MessageRefused)]
-    public async Task A_refusal_says_where_it_stopped_and_logs_neither_address_nor_password(string command, string answer, SmtpFailure expected)
+    [InlineData("AUTH", "535 5.7.8 wrong password", SmtpFailure.SignInRefused, true)]
+    [InlineData("MAIL", "550 5.7.1 not your address", SmtpFailure.SenderRefused, true)]
+    [InlineData("RCPT", "550 5.1.1 someone@example.test unknown", SmtpFailure.RecipientRefused, false)]
+    [InlineData("RCPT", "450 4.2.1 try later", SmtpFailure.MessageRefused, true)]
+    [InlineData(".", "450-Requested mail action not taken: mailbox unavailable\r\n450 Mail send limit exceeded.", SmtpFailure.MessageRefused, true)]
+    [InlineData("DATA", "554 5.7.0 too many messages", SmtpFailure.MessageRefused, false)]
+    [InlineData(".", "554 5.7.1 looks like spam", SmtpFailure.MessageRefused, false)]
+    public async Task A_refusal_says_where_it_stopped_and_logs_neither_address_nor_password(string command, string answer, SmtpFailure expected, bool mayPass)
     {
         await using var server = new FakeSmtpServer();
         server.Answers[command] = answer;
@@ -82,10 +83,11 @@ public sealed class SmtpEmailSenderTests
 
         SmtpOutcome outcome = await sender.TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"));
         Assert.Equal(expected, outcome.Failure);
-        Assert.Contains(answer[4..], outcome.Answer, StringComparison.Ordinal);
+        Assert.Contains(answer[(answer.LastIndexOf('\n') + 5)..], outcome.Answer, StringComparison.Ordinal);
+        Assert.Equal(mayPass, outcome.MayPass);
 
         OtpDeliveryException exception = await Assert.ThrowsAsync<OtpDeliveryException>(() => sender.SendAsync(Recipient, "123456"));
-        Assert.Equal(expected == SmtpFailure.RecipientRefused, exception.RecipientRefused);
+        Assert.Equal((expected == SmtpFailure.RecipientRefused, mayPass), (exception.RecipientRefused, exception.MayPass));
         foreach (string secret in new[] { Recipient.Value, Password, "123456" })
             Assert.DoesNotContain(secret, exception.ToString(), StringComparison.Ordinal);
     }
@@ -122,13 +124,29 @@ public sealed class SmtpEmailSenderTests
         int port = ((IPEndPoint)closed.LocalEndpoint).Port;
         closed.Stop();
 
+        // None of them has the message.
         Assert.Equal(SmtpFailure.TimedOut, await FailureAsync(silent.Port, timeout: 1));
         // Windows takes two seconds to refuse a port that nobody listens on.
         Assert.Equal(SmtpFailure.NoConnection, await FailureAsync(port));
         Assert.Equal(SmtpFailure.HostNotFound, await FailureAsync(port, "missing.invalid"));
 
-        static async Task<SmtpFailure?> FailureAsync(int port, string host = "127.0.0.1", int timeout = 20) =>
-            (await new SmtpEmailSender(Options(port, host: host, timeout: timeout)).TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"))).Failure;
+        static async Task<SmtpFailure?> FailureAsync(int port, string host = "127.0.0.1", int timeout = 20)
+        {
+            SmtpOutcome outcome = await new SmtpEmailSender(Options(port, host: host, timeout: timeout)).TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"));
+            Assert.True(outcome.MayPass);
+            return outcome.Failure;
+        }
+    }
+
+    [Fact]
+    public async Task A_server_that_falls_silent_after_the_message_may_have_it()
+    {
+        await using var server = new FakeSmtpServer { SilentAfterMessage = true };
+
+        SmtpOutcome outcome = await new SmtpEmailSender(Options(server.Port, timeout: 1)).TryAsync(Recipient, SmtpEmailSender.CodeMessage("123456"));
+
+        Assert.Equal((SmtpFailure.TimedOut, false), (outcome.Failure, outcome.MayPass));
+        Assert.Single(server.Messages);
     }
 
     [Fact]
