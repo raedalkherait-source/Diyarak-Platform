@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a warning to the review panel while new visitors get no sign-in codes (ADR-0299)
 - Change the fetching of images to try again when a download breaks off (ADR-0298)
 - Fix notices and alerts being lost when the mail server refuses for a while (ADR-0297)
 - Fix codes for made-up addresses using up a mailbox with a low hourly limit (ADR-0296)
