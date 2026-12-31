@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Fix notices and alerts being lost when the mail server refuses for a while (ADR-0297)
 - Fix codes for made-up addresses using up a mailbox with a low hourly limit (ADR-0296)
 - Add an hourly limit for emails beside the daily one (ADR-0295)
 - Add a check of the mail records of the domain (ADR-0294)
