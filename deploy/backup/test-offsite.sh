@@ -8,6 +8,7 @@ runner=diyarak-offsite-test
 cleanup() { docker rm --force "$runner" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
+bash "$here/../get-images.sh" "$image" >/dev/null
 docker run --detach --name "$runner" --tmpfs /backups --tmpfs /place --env RESTIC_REPOSITORY=/place/copies --env RESTIC_PASSWORD=secret \
   --volume "$here:/scripts:ro" --entrypoint sleep "$image" 600 >/dev/null
 

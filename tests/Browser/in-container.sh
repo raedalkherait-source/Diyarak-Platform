@@ -11,8 +11,12 @@ version=$(node -p "require('./package.json').devDependencies.playwright")
 command=(npm test)
 [ $# = 0 ] || command=(npx playwright test "$@")
 
+image=mcr.microsoft.com/playwright:v$version-noble
+# Its download broke off twice before any test had begun (ADR-0298).
+docker image inspect "$image" > /dev/null 2>&1 || bash "$root/deploy/get-images.sh" "$image"
+
 exec docker run --rm --init --ipc host --network host --user "$(id -u):$(id -g)" \
   --volume "$root:$root" --volume "$dotnet:$dotnet:ro" --workdir "$PWD" \
   --env HOME=/tmp --env DOTNET="$dotnet" --env CI --env BROWSER --env REVIEW --env ConnectionStrings__Postgres \
-  "mcr.microsoft.com/playwright:v$version-noble" \
+  "$image" \
   bash -c 'export PATH="$PATH:$DOTNET"; exec "$@"' - "${command[@]}"

@@ -127,6 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Test the fetching of images
+        run: bash deploy/test-get-images.sh
       - name: Fetch the images that the others stand on
         run: bash deploy/get-images.sh
       - name: Build API image
