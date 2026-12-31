@@ -511,6 +511,26 @@ public sealed class EmailAuthenticationEndpointTests
         Assert.Equal(20, server.Commands.Count(line => line.StartsWith(command, StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public async Task Codes_that_nobody_uses_leave_half_of_the_mailbox_to_people_with_an_account()
+    {
+        await using var server = new FakeSmtpServer();
+        Dictionary<string, string?> settings = MailServer(server.Port, "None");
+        settings["Messaging:Email:HourlyLimit"] = "10";
+        using var factory = new TestApiFactory(otpSender: "Smtp", otpPermitLimit: 1000, extraSettings: settings, replaceSender: false);
+        using HttpClient client = factory.CreateClient();
+
+        for (int index = 0; index < 5; index++)
+            Assert.Equal(HttpStatusCode.Accepted, (await AskAsync(index)).StatusCode);
+
+        HttpResponseMessage sixth = await AskAsync(5);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, sixth.StatusCode);
+        await AssertProblemCodeAsync(sixth, "identity.email.new_addresses_paused");
+
+        Task<HttpResponseMessage> AskAsync(int index) =>
+            client.PostAsJsonAsync("/api/auth/email/request", new { email = $"user{index}@example.test" });
+    }
+
     private static Dictionary<string, string?> MailServer(int port, string security) => new()
     {
         ["Messaging:Email:Host"] = "127.0.0.1",

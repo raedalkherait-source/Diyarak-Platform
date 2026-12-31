@@ -31,7 +31,10 @@ internal static class EmailAuthenticationServiceCollectionExtensions
             EmailAuthenticationOptions.Load(configuration, environment);
 
         // The use cases are registered either way.
-        services.AddSingleton(new SignInCodeBudget(settings.UnusedNewAddressCodesPerHour));
+        int hourlyLimit = settings is { Enabled: true, OtpSender: EmailAuthenticationOptions.SmtpSender }
+            ? EmailSenderServiceCollectionExtensions.Load(configuration, environment.IsDevelopment()).HourlyLimit
+            : 0;
+        services.AddSingleton(SignInCodeBudget.Within(settings.UnusedNewAddressCodesPerHour, hourlyLimit));
         services.AddSingleton<IReservedEmails, AdministratorEmails>();
 
         if (!settings.Enabled)
