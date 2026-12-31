@@ -12,6 +12,8 @@ internal sealed class StubSystemStatusStore : ISystemStatusStore
 
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) => Task.FromResult(2);
 
+    public Task<int> CountUnusedNewAddressCodesAsync(DateTimeOffset since, CancellationToken cancellationToken = default) => Task.FromResult(100);
+
     public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
         Task.FromResult(new SignInCodeState(3, 7, 100));
 }

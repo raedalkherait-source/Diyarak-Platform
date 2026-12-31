@@ -270,7 +270,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             status.Mail?.Sent ?? 0,
             status.Mail?.DailyLimit ?? 0,
             status.Mail?.SentLastHour ?? 0,
-            status.Mail?.HourlyLimit ?? 0));
+            status.Mail?.HourlyLimit ?? 0,
+            status.UnusedNewAddressCodesLastHour));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -557,7 +558,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int SentEmails,
         int DailyEmailLimit,
         int SentEmailsLastHour,
-        int HourlyEmailLimit);
+        int HourlyEmailLimit,
+        int UnusedNewAddressCodesLastHour);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 

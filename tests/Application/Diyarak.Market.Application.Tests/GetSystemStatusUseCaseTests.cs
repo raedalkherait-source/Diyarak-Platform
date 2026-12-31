@@ -12,13 +12,24 @@ public sealed class GetSystemStatusUseCaseTests
     private static readonly BackupState Late = new(Now.AddHours(-27), Now.AddTicks(-1));
 
     [Theory]
+    [InlineData(24, false)]
+    [InlineData(25, true)]
+    public async Task It_says_when_new_visitors_get_no_codes_now(int lastHour, bool paused)
+    {
+        SystemStatus status = await new GetSystemStatusUseCase(
+            new Store(new BackupStates(null, null), 0, new SignInCodeState(0, 0, 0)) { LastHour = lastHour }, new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25)).ExecuteAsync();
+
+        Assert.Equal((paused, lastHour), (status.Problems.Contains(SystemProblem.NewAddressesPaused), status.UnusedNewAddressCodesLastHour));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task It_says_when_only_codes_still_go_out(bool wait)
     {
         var state = new MailAllowanceState(350, 500, 20, 50, wait);
         SystemStatus status = await new GetSystemStatusUseCase(
-            new Store(new BackupStates(null, null), 0, new SignInCodeState(0, 0, 0)), new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50), new Allowance(state)).ExecuteAsync();
+            new Store(new BackupStates(null, null), 0, new SignInCodeState(0, 0, 0)), new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25), new Allowance(state)).ExecuteAsync();
 
         Assert.Equal((wait, state), (status.Problems.Contains(SystemProblem.MailAllowanceLow), status.Mail));
     }
@@ -97,7 +108,7 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     private static Task<SystemStatus> RunAsync(BackupStates backups, StorageSpace? space, int stuck = 0, SignInCodeState? codes = null) =>
-        new GetSystemStatusUseCase(new Store(backups, stuck, codes ?? new SignInCodeState(0, 0, 0)), new Space(space), new FakeTimeProvider(Now), new SystemStatusLimits(50)).ExecuteAsync();
+        new GetSystemStatusUseCase(new Store(backups, stuck, codes ?? new SignInCodeState(0, 0, 0)), new Space(space), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25)).ExecuteAsync();
 
     private sealed class Store(BackupStates backups, int stuck, SignInCodeState codes) : ISystemStatusStore
     {
@@ -105,6 +116,11 @@ public sealed class GetSystemStatusUseCaseTests
 
         public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) =>
             Task.FromResult(queuedBefore == Now - GetSystemStatusUseCase.StuckAfter ? stuck : -1);
+
+        public Task<int> CountUnusedNewAddressCodesAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+            Task.FromResult(since == Now.AddHours(-1) ? LastHour : throw new ArgumentOutOfRangeException(nameof(since)));
+
+        public int LastHour { get; init; }
 
         public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
             Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-10)) ? codes : new SignInCodeState(99, 99, 99));

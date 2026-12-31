@@ -112,12 +112,15 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         {
             var repository = new PostgreSqlEmailVerificationChallengeRepository(context);
             Assert.Equal(5, await repository.CountUnusedByNewAddressesSinceAsync(Now.AddMinutes(-55)));
+            Assert.Equal(5, await new PostgreSqlSystemStatusStore(context).CountUnusedNewAddressCodesAsync(Now.AddMinutes(-55)));
             Assert.Equal(1, await repository.CountUnusedByNewAddressesSinceAsync(Now));
+            Assert.Equal(1, await new PostgreSqlSystemStatusStore(context).CountUnusedNewAddressCodesAsync(Now));
 
             var account = new EmailAccount(EmailAddress.Create("user3@example.test"), Guid.NewGuid(), Now);
             await new PostgreSqlEmailAccountRepository(context).AddAsync(account, new ExternalIdentity("https://issuer.test", account.UserId.ToString()));
             Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
             Assert.Equal(3, await repository.CountUnusedByNewAddressesSinceAsync(Now.AddMinutes(-55)));
+            Assert.Equal(3, await new PostgreSqlSystemStatusStore(context).CountUnusedNewAddressCodesAsync(Now.AddMinutes(-55)));
         }
 
         Assert.Equal(new SignInCodeState(0, 0, 1), await CountAsync());
