@@ -19,4 +19,7 @@ public enum SmtpFailure
 /// What the server answered when it refused. It can hold the recipient's address, so it never goes to a log.
 /// </param>
 /// <param name="Exception">What went wrong with the connection. It never holds an address or a password.</param>
-public sealed record SmtpOutcome(SmtpFailure? Failure, string? Answer = null, Exception? Exception = null);
+/// <param name="MayPass">
+/// The server certainly does not have the message, and the cause is neither the message nor its recipient, or the server said "not now".
+/// </param>
+public sealed record SmtpOutcome(SmtpFailure? Failure, string? Answer = null, Exception? Exception = null, bool MayPass = false);

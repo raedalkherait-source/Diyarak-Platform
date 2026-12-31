@@ -41,8 +41,8 @@ public sealed class SmtpEmailSender : IOtpSender
 
         string text = $"The mail server did not take a message: {failure}.";
         throw outcome.Exception is null
-            ? new OtpDeliveryException(text) { RecipientRefused = failure == SmtpFailure.RecipientRefused }
-            : new OtpDeliveryException(text, outcome.Exception);
+            ? new OtpDeliveryException(text) { RecipientRefused = failure == SmtpFailure.RecipientRefused, MayPass = outcome.MayPass }
+            : new OtpDeliveryException(text, outcome.Exception) { MayPass = outcome.MayPass };
     }
 
     /// <summary>The subject starts with the code, so a notification on the phone shows it.</summary>
@@ -68,17 +68,30 @@ public sealed class SmtpEmailSender : IOtpSender
             CheckCertificateRevocation = false,
         };
 
+        // From then on a connection that breaks leaves open whether the server has the message.
+        bool handedOver = false;
         try
         {
             await client.ConnectAsync(_options.Host, _options.Port, SocketOptions, timeout.Token);
             if (!string.IsNullOrWhiteSpace(_options.Username))
                 await client.AuthenticateAsync(new NetworkCredential(_options.Username, _options.Password), timeout.Token);
 
+            handedOver = true;
             await client.SendAsync(new SmtpSendRequest(mail), timeout.Token);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && Explain(exception) is not null)
         {
-            return Explain(exception)!;
+            SmtpOutcome outcome = Explain(exception)!;
+            return outcome with
+            {
+                MayPass = outcome.Failure switch
+                {
+                    SmtpFailure.RecipientRefused => false,
+                    SmtpFailure.MessageRefused => exception is SmtpCommandException { StatusCode: < (SmtpStatusCode)500 },
+                    SmtpFailure.NoConnection or SmtpFailure.TimedOut => !handedOver,
+                    _ => true,
+                },
+            };
         }
 
         _allowance?.Record();

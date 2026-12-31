@@ -74,6 +74,8 @@ public sealed class OwnerNoticeRegistrationTests
 
         public Task<bool> TryCompleteAsync(OwnerNotice notice, OwnerNoticeOutcome outcome, DateTimeOffset processedAt, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
+        public Task ReturnAsync(Guid noticeId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
         public Task SetOutcomeAsync(Guid noticeId, OwnerNoticeOutcome outcome, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

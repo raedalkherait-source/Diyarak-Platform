@@ -300,6 +300,12 @@ public interface IOwnerNoticeOutbox
 
     /// <summary>Corrects the outcome of a notice already completed as sent.</summary>
     public Task SetOutcomeAsync(Guid noticeId, OwnerNoticeOutcome outcome, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lets a notice completed as sent wait again, as old as it was. When a newer decision waits for the same subject already, that one is
+    /// told, and this notice is outdated.
+    /// </summary>
+    public Task ReturnAsync(Guid noticeId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>What a message tells about one listing, agency, package, project or contractor.</summary>
@@ -315,12 +321,11 @@ public sealed record OwnerNoticeItem(Guid PageId, string? Name = null, string? R
 /// </summary>
 public interface IOwnerNoticeNotifier
 {
-    /// <returns><c>false</c> when the owner cannot be reached (no verified email).</returns>
-    public Task<bool> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default);
+    public Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default);
 }
 
-/// <summary>How many messages were sent, and how many notices had nobody to tell, no longer applied or waited too long.</summary>
-public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int Expired);
+/// <summary>How many messages were sent, and how many notices had nobody to tell, no longer applied, waited too long or wait again.</summary>
+public sealed record OwnerNoticeRun(int Sent, int Unreachable, int Outdated, int Expired, int Deferred = 0);
 
 /// <summary>Sends waiting notices, oldest first, skipping those that expired or no longer apply.</summary>
 public sealed class SendOwnerNoticesUseCase(
@@ -344,11 +349,14 @@ public sealed class SendOwnerNoticesUseCase(
 
         DateTimeOffset now = timeProvider.GetUtcNow();
         int expired = await outbox.ExpireAsync(now - maximumAge, now, cancellationToken);
-        int sent = 0, unreachable = 0, outdated = 0;
+        int sent = 0, unreachable = 0, outdated = 0, deferred = 0, deferredMessages = 0;
         var shared = new Dictionary<(Guid OwnerUserId, OwnerNoticeKind Kind), List<(OwnerNotice Notice, OwnerNoticeItem Item)>>();
 
         foreach (OwnerNotice notice in await outbox.ListWaitingAsync(maximumNotices, cancellationToken))
         {
+            if (deferredMessages == MessageRuns.MaximumDeferred)
+                break;
+
             if (await FindRecipientIfStillAppliesAsync(notice, now, cancellationToken) is not { } recipient)
             {
                 if (await outbox.TryCompleteAsync(notice, OwnerNoticeOutcome.Outdated, now, cancellationToken))
@@ -370,9 +378,12 @@ public sealed class SendOwnerNoticesUseCase(
         }
 
         foreach (((Guid ownerUserId, _), List<(OwnerNotice Notice, OwnerNoticeItem Item)> group) in shared)
-            await SendAsync(ownerUserId, group);
+        {
+            if (deferredMessages < MessageRuns.MaximumDeferred)
+                await SendAsync(ownerUserId, group);
+        }
 
-        return new OwnerNoticeRun(sent, unreachable, outdated, expired);
+        return new OwnerNoticeRun(sent, unreachable, outdated, expired, deferred);
 
         async Task SendAsync(Guid ownerUserId, List<(OwnerNotice Notice, OwnerNoticeItem Item)> group)
         {
@@ -387,16 +398,27 @@ public sealed class SendOwnerNoticesUseCase(
             if (marked.Count == 0)
                 return;
 
-            if (await notifier.NotifyAsync(ownerUserId, marked[0].Notice.Kind, [.. marked.Select(entry => entry.Item)], cancellationToken))
+            switch (await notifier.NotifyAsync(ownerUserId, marked[0].Notice.Kind, [.. marked.Select(entry => entry.Item)], cancellationToken))
             {
-                sent++;
-                return;
+                case MessageDelivery.Unreachable:
+                    foreach ((OwnerNotice notice, _) in marked)
+                        await outbox.SetOutcomeAsync(notice.Id, OwnerNoticeOutcome.Unreachable, cancellationToken);
+
+                    unreachable += marked.Count;
+                    break;
+
+                case MessageDelivery.Deferred:
+                    foreach ((OwnerNotice notice, _) in marked)
+                        await outbox.ReturnAsync(notice.Id, cancellationToken);
+
+                    deferred += marked.Count;
+                    deferredMessages++;
+                    break;
+
+                default:
+                    sent++;
+                    break;
             }
-
-            foreach ((OwnerNotice notice, _) in marked)
-                await outbox.SetOutcomeAsync(notice.Id, OwnerNoticeOutcome.Unreachable, cancellationToken);
-
-            unreachable += marked.Count;
         }
     }
 
