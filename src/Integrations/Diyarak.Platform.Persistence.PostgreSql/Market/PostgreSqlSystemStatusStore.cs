@@ -25,6 +25,9 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
                 !context.MarketContractorPhotos.Any(photo => photo.StorageKey == record.StorageKey),
             cancellationToken);
 
+    public Task<int> CountUnusedNewAddressCodesAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        context.EmailVerificationChallenges.AsNoTracking().UnusedByNewAddresses(context).CountAsync(code => code.IssuedAt >= since, cancellationToken);
+
     public async Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default)
     {
         IQueryable<EmailVerificationChallengeRecord> codes = context.EmailVerificationChallenges.AsNoTracking();

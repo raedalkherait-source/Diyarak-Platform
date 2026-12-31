@@ -15,6 +15,7 @@ using Diyarak.Api.ReturnedAccounts;
 using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Platform.Identity.Application;
 using Diyarak.Platform.Persistence.PostgreSql;
 using Diyarak.Platform.Storage.FileSystem;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -173,8 +174,10 @@ builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 string mediaRoot = builder.Configuration["Media:FileSystem:RootPath"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "media");
 builder.Services.AddSingleton<IListingPhotoStorage>(_ => new FileSystemListingPhotoStorage(mediaRoot));
-// The hourly limit for new numbers, seen over a whole day (ADR-0123).
-builder.Services.AddSingleton(new SystemStatusLimits(emailAuthentication.UnusedNewAddressCodesPerHour));
+// The hourly limit for new addresses, seen over a whole day (ADR-0123), and as it holds in this hour (ADR-0299).
+builder.Services.AddSingleton(provider => new SystemStatusLimits(
+    emailAuthentication.UnusedNewAddressCodesPerHour,
+    provider.GetRequiredService<SignInCodeBudget>().UnusedNewAddressCodesPerHour));
 builder.Services.AddSingleton<IStorageSpaceReader>(_ => new FileSystemStorageSpaceReader(mediaRoot));
 
 var app = builder.Build();

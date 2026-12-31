@@ -17,7 +17,8 @@ public sealed record BackupStates(BackupState? Database, BackupState? Photos, Ba
 public sealed record SignInCodeState(int FailedEmails, int UnusedEmails, int UnusedNewAddressCodes);
 
 /// <param name="UnusedNewAddressCodes">So many in a day suggest that somebody spends the email credit on purpose.</param>
-public sealed record SystemStatusLimits(int UnusedNewAddressCodes);
+/// <param name="UnusedNewAddressCodesPerHour">So many in an hour, and new addresses get no codes until it has passed (ADR-0296).</param>
+public sealed record SystemStatusLimits(int UnusedNewAddressCodes, int UnusedNewAddressCodesPerHour);
 
 public sealed record StorageSpace(long FreeBytes, long TotalBytes);
 
@@ -33,6 +34,9 @@ public interface ISystemStatusStore
     /// one newer than <paramref name="usableBefore"/> may still be used.
     /// </summary>
     public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>Codes sent to emails without an account that nobody used yet, as the sign-in itself counts them.</summary>
+    public Task<int> CountUnusedNewAddressCodesAsync(DateTimeOffset since, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Space on the disk that holds the photos; on a single server also the database and backups.</summary>
@@ -70,6 +74,7 @@ public enum SystemProblem
     OutsideCopyMissing = 10,
     OutsideCopyLate = 11,
     MailAllowanceLow = 12,
+    NewAddressesPaused = 13,
 }
 
 public sealed record SystemStatus(
@@ -80,7 +85,8 @@ public sealed record SystemStatus(
     int StuckPhotoFiles,
     SignInCodeState SignInCodes,
     DateTimeOffset? OutsideCopyAt = null,
-    MailAllowanceState? Mail = null);
+    MailAllowanceState? Mail = null,
+    int UnusedNewAddressCodesLastHour = 0);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
 public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider, SystemStatusLimits limits, IMailAllowance? mail = null)
@@ -117,6 +123,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
 
         SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
 
+        int lastHour = await store.CountUnusedNewAddressCodesAsync(now.AddHours(-1), cancellationToken);
         MailAllowanceState? allowance = mail?.Read();
 
         List<SystemProblem> problems = [];
@@ -126,6 +133,8 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
             problems.Add(SystemProblem.SignInCodesUnused);
         if (codes.UnusedNewAddressCodes >= limits.UnusedNewAddressCodes)
             problems.Add(SystemProblem.SignInCodesWasted);
+        if (lastHour >= limits.UnusedNewAddressCodesPerHour)
+            problems.Add(SystemProblem.NewAddressesPaused);
         if (allowance is { NoticesWait: true })
             problems.Add(SystemProblem.MailAllowanceLow);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
@@ -139,7 +148,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance, lastHour);
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

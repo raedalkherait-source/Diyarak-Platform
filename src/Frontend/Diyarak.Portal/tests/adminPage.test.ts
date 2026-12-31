@@ -38,6 +38,7 @@ const healthy = {
   dailyEmailLimit: 0,
   sentEmailsLastHour: 0,
   hourlyEmailLimit: 0,
+  unusedNewAddressCodesLastHour: 0,
 };
 
 async function render(): Promise<string> {
@@ -115,9 +116,12 @@ describe("the review panel", () => {
 
     replies.set("/api/moderation/system", {
       ok: true,
-      value: { ...healthy, problems: ["MailAllowanceLow"], sentEmails: 90, dailyEmailLimit: 3000, sentEmailsLastHour: 36, hourlyEmailLimit: 50 },
+      value: { ...healthy, problems: ["NewAddressesPaused", "MailAllowanceLow"], unusedNewAddressCodesLastHour: 25, sentEmails: 90, dailyEmailLimit: 3000, sentEmailsLastHour: 36, hourlyEmailLimit: 50 },
     });
-    expect(await render()).toContain("حد الإرسال: 36 رسالة من 50 خلال آخر ساعة، و90 رسالة من 3000 خلال آخر 24 ساعة.");
+    const small = await render();
+    expect(small).toContain("لا يستطيع الزوار الجدد التسجيل الآن");
+    expect(small).toContain("وعددها 25.");
+    expect(small).toContain("حد الإرسال: 36 رسالة من 50 خلال آخر ساعة، و90 رسالة من 3000 خلال آخر 24 ساعة.");
 
     // The panel still works when the state cannot be read.
     replies.set("/api/moderation/system", { ok: false, status: 503, code: null });
