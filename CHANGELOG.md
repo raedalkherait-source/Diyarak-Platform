@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a warning in the review panel when work in the background fails 3 times in a row (ADR-0306)
 - Add a daily step that keeps the site monitor on, and a warning in the review panel when it stops (ADR-0305)
 - Add a reminder in the review panel when an update of the server is late (ADR-0304)
 - Add a check to the site monitor that sign-in codes go out (ADR-0303)
