@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Lead moderators from a review to the account that wrote it, and list the reviews of an account (ADR-0323)
 - Neither show nor count the reviews of an account that was stopped, for as long as it is (ADR-0322)
 - Bring back with one press the listings of an account that was stopped by mistake, without those that changed since (ADR-0321)
 - Tell moderators when photos of a stopped account or of a listing that was taken down are added to a listing after its publication (ADR-0320)
