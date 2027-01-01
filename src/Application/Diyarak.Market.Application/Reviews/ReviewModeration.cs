@@ -8,7 +8,8 @@ namespace Diyarak.Market.Application.Reviews;
 /// <summary>A review with the name of the contractor or agency it is about, for moderators.</summary>
 /// <param name="Review">The review.</param>
 /// <param name="SubjectName">The reviewed contractor or agency, or null when it no longer exists.</param>
-public sealed record ReviewForModeration(Review Review, string? SubjectName);
+/// <param name="AuthorIsStopped">Whether visitors do not see it, because its author is stopped (ADR-0322).</param>
+public sealed record ReviewForModeration(Review Review, string? SubjectName, bool AuthorIsStopped = false);
 
 public sealed record ReviewModerationPage(IReadOnlyList<ReviewForModeration> Items, bool HasMore);
 

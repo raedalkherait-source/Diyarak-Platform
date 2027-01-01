@@ -12,24 +12,33 @@ internal sealed class PostgreSqlReviewModerationQuery(PlatformDbContext db) : IR
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
 
         // One extra row tells whether an older page exists.
-        var rows = await db.MarketReviews.AsNoTracking()
+        IReadOnlyList<ReviewForModeration> rows = await ReadAsync(db, db.MarketReviews, skip, take + 1, cancellationToken);
+        return new ReviewModerationPage([.. rows.Take(take)], rows.Count > take);
+    }
+
+    /// <summary>The newest first.</summary>
+    internal static async Task<IReadOnlyList<ReviewForModeration>> ReadAsync(
+        PlatformDbContext db,
+        IQueryable<MarketReviewRecord> reviews,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var rows = await reviews.AsNoTracking()
             .OrderByDescending(record => record.CreatedAt)
             .ThenByDescending(record => record.Id)
             .Skip(skip)
-            .Take(take + 1)
+            .Take(take)
             .Select(record => new
             {
                 Record = record,
                 SubjectName = record.SubjectType == (int)ReviewSubjectType.Agency
                     ? db.MarketAgencies.Where(agency => agency.Id == record.SubjectId).Select(agency => agency.Name).FirstOrDefault()
                     : db.MarketContractors.Where(contractor => contractor.Id == record.SubjectId).Select(contractor => contractor.Name).FirstOrDefault(),
+                AuthorIsStopped = db.MarketPublishingStops.Any(stop => stop.UserId == record.AuthorUserId),
             })
             .ToListAsync(cancellationToken);
 
-        return new ReviewModerationPage(
-            [.. rows.Take(take).Select(row => new ReviewForModeration(
-                row.Record.ToReview(),
-                row.SubjectName))],
-            rows.Count > take);
+        return [.. rows.Select(row => new ReviewForModeration(row.Record.ToReview(), row.SubjectName, row.AuthorIsStopped))];
     }
 }

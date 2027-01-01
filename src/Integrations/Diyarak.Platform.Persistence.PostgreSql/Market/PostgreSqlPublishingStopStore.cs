@@ -109,6 +109,7 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
             await FindAsync(userId, cancellationToken),
             (await ListUnchangedAsync(userId, cancellationToken)).Count,
             await db.MarketReviews.CountAsync(review => review.AuthorUserId == userId, cancellationToken),
+            await PostgreSqlReviewModerationQuery.ReadAsync(db, db.MarketReviews.Where(review => review.AuthorUserId == userId), 0, PublisherAccount.ReviewsShown, cancellationToken),
             await ReadAsync(
                 db.MarketPublishingStops.AsNoTracking()
                     .Where(stop => db.MarketReusedNumbers.Any(reused => reused.UserId == userId && reused.StoppedUserId == stop.UserId)),

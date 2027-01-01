@@ -2,24 +2,14 @@ import { ActionForm } from "@/components/ActionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { dismissReviewReports, removeReview, removeReviewReply } from "../actions";
+import { ReviewSummary } from "@/components/ReviewSummary";
 import { label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
-import { moderationLogPage, reviewReportReasonLabels, reviewSubjectHref, reviewSubjectLabels } from "@/lib/moderation";
+import { moderationLogPage, reviewReportReasonLabels } from "@/lib/moderation";
 import { firstParams } from "@/lib/pageParams";
-import { reportCountText, type ReportedReviewsResponse } from "@/lib/reviewReports";
+import { reportCountText, type ModerationReview, type ReportedReviewsResponse } from "@/lib/reviewReports";
 
 export const metadata: Metadata = { title: "مراجعة التقييمات", robots: { index: false } };
-
-interface ModerationReview {
-  reviewId: string;
-  subjectType: string;
-  subjectId: string;
-  subjectName: string | null;
-  rating: number;
-  comment: string | null;
-  createdAt: string;
-  reply: string | null;
-}
 
 interface ModerationReviewsResponse {
   items: ModerationReview[];
@@ -31,45 +21,7 @@ type Props = { searchParams: Promise<{ page?: string }> };
 
 const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medium", timeStyle: "short" });
 
-type ShownReview = Pick<ModerationReview, "reviewId" | "subjectType" | "subjectId" | "subjectName" | "rating" | "comment" | "createdAt" | "reply">;
-
-function ReviewSummary({ review }: { review: ShownReview }) {
-  return (
-    <div className="moderation-log-item">
-      <div className="moderation-log-head">
-        <strong>
-          <span className="star-rating" role="img" aria-label={`${review.rating} من 5 نجوم`}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <span key={star} className={`star ${star <= review.rating ? "filled" : ""}`} aria-hidden="true">
-                {star <= review.rating ? "★" : "☆"}
-              </span>
-            ))}
-          </span>
-        </strong>
-        <time dateTime={review.createdAt} className="notice">{dateFormat.format(new Date(review.createdAt))}</time>
-      </div>
-      <p className="notice">
-        {label(reviewSubjectLabels, review.subjectType)}:{" "}
-        {review.subjectName ? (
-          <Link href={reviewSubjectHref(review.subjectType, review.subjectId)} target="_blank" rel="noopener noreferrer">
-            {review.subjectName}
-          </Link>
-        ) : (
-          "غير موجود"
-        )}
-      </p>
-      {review.comment ? <p className="moderation-log-note">{review.comment}</p> : <p className="notice">بدون تعليق.</p>}
-      {review.reply ? (
-        <div className="review-reply">
-          <strong>رد صاحب الملف</strong>
-          <p className="moderation-log-note">{review.reply}</p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function RemoveForm({ review: { reviewId, reply } }: { review: ShownReview }) {
+function RemoveForm({ review: { reviewId, reply } }: { review: ModerationReview }) {
   return (
     <div className="review-report-actions">
       <RemoveReviewForm reviewId={reviewId} />
@@ -121,7 +73,7 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
       <h1>مراجعة التقييمات</h1>
       <p className="notice">
         كل التقييمات المنشورة، الأحدث أولاً. احذف فقط ما فيه إساءة أو معلومات شخصية أو تقييم وهمي؛ يُسجَّل الحذف وسببه في{" "}
-        <Link href="/admin/log">سجل المراجعة</Link>.
+        <Link href="/admin/log">سجل المراجعة</Link>. إن تكرر ذلك من كاتب واحد فافتح «حساب الكاتب» وأوقفه.
       </p>
 
       {reported && !reported.ok ? <div className="form-error" role="alert">تعذّر تحميل البلاغات. حاول مرة أخرى بعد قليل.</div> : null}
@@ -133,7 +85,7 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
             {reportedItems.map((review) => (
               <li key={review.reviewId} className="panel moderation-item">
                 <div>
-                  <ReviewSummary review={review} />
+                  <ReviewSummary review={review} withAuthor />
                   <p className="review-report-count"><strong>{reportCountText(review.reportCount)}</strong></p>
                   <ul className="report-list" role="list">
                     {review.reports.map((report) => (
@@ -166,7 +118,7 @@ export default async function ReviewModerationPage({ searchParams }: Props) {
         <ul className="my-list" role="list">
           {reviews.value.items.map((review) => (
             <li key={review.reviewId} className="panel moderation-item">
-              <ReviewSummary review={review} />
+              <ReviewSummary review={review} withAuthor />
               <RemoveForm review={review} />
             </li>
           ))}

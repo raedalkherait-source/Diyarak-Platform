@@ -1,6 +1,7 @@
 using System.Globalization;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using Diyarak.Platform.Domain.Primitives;
@@ -45,6 +46,7 @@ public sealed record PublisherPage(Guid Id, string Name, bool IsVisible, bool Is
 /// <param name="Stop">Set while it may publish nothing.</param>
 /// <param name="Restorable">How many listings the stop took down and could bring back as they were (ADR-0321).</param>
 /// <param name="Reviews">How many reviews it wrote, which nobody sees while it is stopped (ADR-0322).</param>
+/// <param name="LatestReviews">The latest of them (ADR-0323).</param>
 /// <param name="SameNumber">Stopped accounts that had its number, until moderators say that it is somebody else (ADR-0311).</param>
 public sealed record PublisherAccount(
     Guid UserId,
@@ -57,7 +59,11 @@ public sealed record PublisherAccount(
     PublishingStop? Stop,
     int Restorable,
     int Reviews,
-    IReadOnlyList<PublishingStopItem> SameNumber);
+    IReadOnlyList<ReviewForModeration> LatestReviews,
+    IReadOnlyList<PublishingStopItem> SameNumber)
+{
+    public const int ReviewsShown = 20;
+}
 
 /// <summary>A listing that a stop took down, and that is still as it was then (ADR-0321).</summary>
 /// <param name="Id">The listing.</param>

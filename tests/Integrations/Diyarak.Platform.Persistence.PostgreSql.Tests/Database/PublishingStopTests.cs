@@ -385,8 +385,21 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         }
 
         await AssertSeenAsync(2, 3);
-        Assert.Equal(2, (await FindAsync(author)).Value.Account.Reviews);
+        PublisherAccount account = (await FindAsync(author)).Value.Account;
+        Assert.Equal(2, account.Reviews);
+        // The newest first, with what each is about (ADR-0323).
+        Assert.Equal([(agency.Id, agency.Name, false), (contractor.Id, contractor.Name, false)],
+            account.LatestReviews.Select(item => (item.Review.SubjectId, item.SubjectName, item.AuthorIsStopped)));
         Assert.True((await StopAsync(author)).IsSuccess);
+        Assert.All((await FindAsync(author)).Value.Account.LatestReviews, item => Assert.True(item.AuthorIsStopped));
+        ReviewReport report = new(Guid.NewGuid(), account.LatestReviews[0].Review.Id, ReviewReportReason.Fake, null, DateTimeOffset.UtcNow);
+        await InScopeAsync(async services =>
+        {
+            await services.GetRequiredService<IReviewReportRepository>().AddAsync(report);
+            return true;
+        });
+        Assert.True((await InScopeAsync(services => services.GetRequiredService<IReviewReportRepository>().ListReportedAsync(0, 1000))).Items
+            .Single(item => item.Review.Review.Id == report.ReviewId).Review.AuthorIsStopped);
         await AssertSeenAsync(1, 5);
         // Its author still has it in the copy of their data.
         Assert.Equal(2, (await InScopeAsync(services => services.GetRequiredService<IAccountDataExportStore>().ExportAsync(author, DateTimeOffset.UtcNow))).Reviews.Count);

@@ -54,7 +54,8 @@ public sealed class ReviewModerationEndpointTests
         Assert.Equal("مكتب الاختبار", item.GetProperty("subjectName").GetString());
         Assert.Equal(1, item.GetProperty("rating").GetInt32());
         Assert.Equal("خدمة سيئة", item.GetProperty("comment").GetString());
-        Assert.False(item.TryGetProperty("authorUserId", out _));
+        Assert.Equal(MemberId, item.GetProperty("authorUserId").GetGuid());
+        Assert.False(item.GetProperty("authorIsStopped").GetBoolean());
 
         Assert.Equal(HttpStatusCode.BadRequest, (await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/reviews?page=0")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await factory.ClientFor(ModeratorId).GetAsync("/api/moderation/reviews?page=x")).StatusCode);
@@ -161,7 +162,8 @@ public sealed class ReviewModerationEndpointTests
         Assert.Equal("مكتب الاختبار", item.GetProperty("subjectName").GetString());
         Assert.Equal("مكتب نصاب", item.GetProperty("comment").GetString());
         Assert.Equal(2, item.GetProperty("reportCount").GetInt32());
-        Assert.False(item.TryGetProperty("authorUserId", out _));
+        Assert.Equal(MemberId, item.GetProperty("authorUserId").GetGuid());
+        Assert.False(item.GetProperty("authorIsStopped").GetBoolean());
         JsonElement[] reports = [.. item.GetProperty("reports").EnumerateArray()];
         Assert.Equal(["Abusive", "Fake"], reports.Select(report => report.GetProperty("reason").GetString()));
         Assert.Equal("ليس عميلاً", reports[1].GetProperty("comment").GetString());

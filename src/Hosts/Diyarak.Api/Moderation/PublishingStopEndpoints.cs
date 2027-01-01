@@ -44,6 +44,7 @@ internal static class PublishingStopEndpoints
             account.Stop is { } stop ? new PublishingStopResponse(stop.StoppedAt, stop.Reason) : null,
             account.Restorable,
             account.Reviews,
+            [.. account.LatestReviews.Select(ModerationEndpointRouteBuilderExtensions.ModerationReviewResponse.From)],
             result.Value.IsModerator,
             [.. account.SameNumber.Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))]));
     }
@@ -112,6 +113,7 @@ internal static class PublishingStopEndpoints
         PublishingStopResponse? Stop,
         int Restorable,
         int Reviews,
+        IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReviewResponse> LatestReviews,
         bool IsModerator,
         IReadOnlyList<StoppedPublisherResponse> SameNumber);
 }

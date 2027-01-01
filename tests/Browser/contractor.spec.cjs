@@ -1,4 +1,4 @@
-const { test, expect, signIn, enter, ready, accessible, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready, accessible } = require("./helpers.cjs");
 
 test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ browser, page }) => {
   test.setTimeout(80_000);
@@ -133,17 +133,16 @@ test("reviews of a stopped account are not shown, and are back when it may publi
   await review.getByRole("radio", { name: "نجمة واحدة" }).check({ force: true });
   await review.getByRole("button", { name: "أرسل التقييم" }).click();
   await expect(author.getByText("تم إرسال تقييمك")).toBeVisible();
-  await openNewListing(author);
-  await fillListing(author, `مسودة ${phone.slice(-7)}`);
-  await save(author);
-  await author.waitForURL("**/my/listings/*");
   await page.reload();
   await expect(page.getByText("التقييمات (1)")).toBeVisible();
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.THIRTEENTH_MODERATOR_EMAIL, "/admin");
-  await moderator.goto(new URL(author.url()).pathname.replace("/my", "/admin"));
-  await moderator.getByRole("link", { name: "كل ما نشره المعلن" }).click();
+  // From the review to the account of its author (ADR-0323).
+  await moderator.goto("/admin/reviews");
+  const written = moderator.locator("li.moderation-item", { hasText: `سباك ${phone.slice(-7)}` });
+  await written.getByRole("link", { name: "حساب الكاتب" }).click();
+  await expect(moderator.getByRole("heading", { name: "التقييمات التي كتبها (1)" })).toBeVisible();
   await expect(moderator.getByText("تقييمات كتبها، عددها 1", { exact: false })).toBeVisible();
   const stop = moderator.locator("form", { has: moderator.locator("[name=note]") });
   await ready(stop);
@@ -154,6 +153,10 @@ test("reviews of a stopped account are not shown, and are back when it may publi
   await page.reload();
   await expect(page.getByText("التقييمات (0)")).toBeVisible();
 
+  const account = moderator.url();
+  await moderator.goto("/admin/reviews");
+  await expect(written).toContainText("لا يظهر للزوار: كاتبه موقوف.");
+  await moderator.goto(account);
   const allow = moderator.locator("form", { hasText: "السماح بالنشر من جديد" });
   await ready(allow);
   await allow.getByRole("button").click();

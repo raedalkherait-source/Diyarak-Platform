@@ -205,6 +205,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
                 item.Review.Review.Comment,
                 item.Review.Review.CreatedAt,
                 item.Review.Review.Reply?.Text,
+                item.Review.Review.AuthorUserId,
+                item.Review.AuthorIsStopped,
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationReportResponse(report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
             page,
@@ -318,15 +320,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
         return Results.Ok(new ModerationReviewsResponse(
-            [.. result.Value.Items.Select(item => new ModerationReviewResponse(
-                item.Review.Id,
-                item.Review.SubjectType,
-                item.Review.SubjectId,
-                item.SubjectName,
-                item.Review.Rating,
-                item.Review.Comment,
-                item.Review.CreatedAt,
-                item.Review.Reply?.Text))],
+            [.. result.Value.Items.Select(ModerationReviewResponse.From)],
             page,
             result.Value.HasMore));
     }
@@ -691,7 +685,22 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int Rating,
         string? Comment,
         DateTimeOffset CreatedAt,
-        string? Reply);
+        string? Reply,
+        Guid AuthorUserId,
+        bool AuthorIsStopped)
+    {
+        internal static ModerationReviewResponse From(ReviewForModeration item) => new(
+            item.Review.Id,
+            item.Review.SubjectType,
+            item.Review.SubjectId,
+            item.SubjectName,
+            item.Review.Rating,
+            item.Review.Comment,
+            item.Review.CreatedAt,
+            item.Review.Reply?.Text,
+            item.Review.AuthorUserId,
+            item.AuthorIsStopped);
+    }
 
     internal sealed record ModerationReviewsResponse(IReadOnlyList<ModerationReviewResponse> Items, int Page, bool HasMore);
 
@@ -704,6 +713,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         string? Comment,
         DateTimeOffset CreatedAt,
         string? Reply,
+        Guid AuthorUserId,
+        bool AuthorIsStopped,
         int ReportCount,
         IReadOnlyList<ModerationReportResponse> Reports);
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { allowPublishing, clearNumber, restorePublishing, stopPublishing } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ReviewSummary } from "@/components/ReviewSummary";
 import { isListingId } from "@/lib/contact";
 import { label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
@@ -46,7 +47,7 @@ export default async function PublisherModerationPage({ params, searchParams }: 
 }
 
 function PublisherDetails({ publisher, result }: { publisher: Publisher; result?: string }) {
-  const { agency, contractor, listings, listingCounts, stop, restorable, sameNumber, reviews } = publisher;
+  const { agency, contractor, listings, listingCounts, stop, restorable, sameNumber, reviews, latestReviews } = publisher;
   const total = Object.values(listingCounts).reduce((sum, count) => sum + count, 0);
   const effects = takenDown(publisher);
 
@@ -155,6 +156,18 @@ function PublisherDetails({ publisher, result }: { publisher: Publisher; result?
           </ul>
         ) : null}
       </section>
+
+      {reviews > 0 ? (
+        <section className="panel">
+          <h2>التقييمات التي كتبها ({reviews})</h2>
+          <p className="notice">
+            {latestReviews.length < reviews ? `هذه أحدث ${latestReviews.length}. ` : ""}تُحذف واحداً واحداً في <Link href="/admin/reviews">مراجعة التقييمات</Link>.
+          </p>
+          <ul className="report-list" role="list">
+            {latestReviews.map((review) => <li key={review.reviewId}><ReviewSummary review={review} /></li>)}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }
