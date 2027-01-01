@@ -21,18 +21,24 @@ public interface IModeratorReminderStore
 
 public interface IModeratorReminderSender
 {
+    /// <summary>The problems are those of the server, for those who can mend them, and none for the others (ADR-0307).</summary>
     /// <returns>Whether the message went out. A failure is logged and does not stop the others.</returns>
-    public Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default);
+    public Task<bool> SendAsync(EmailAddress email, int waiting, IReadOnlyList<SystemProblem> problems, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Waiting">How much waits.</param>
+/// <param name="Problems">How many problems the server has.</param>
 /// <param name="Sent">How many moderators were told.</param>
 /// <param name="Failed">How many messages did not go out.</param>
-public sealed record ModeratorReminderRun(int Waiting, int Sent, int Failed);
+public sealed record ModeratorReminderRun(int Waiting, int Problems, int Sent, int Failed);
 
-/// <summary>Tells every moderator, once a day at most, that something waits for them (ADR-0207).</summary>
+/// <summary>
+/// Tells every moderator, once a day at most, that something waits for them (ADR-0207), and those in the configuration, who have the
+/// server, also what is wrong with it (ADR-0307).
+/// </summary>
 public sealed class RemindModeratorsUseCase(
     IWaitingWorkQuery work,
+    GetSystemStatusUseCase system,
     IModeratorReminderStore reminders,
     IModeratorRepository moderators,
     IConfiguredModerators configured,
@@ -47,10 +53,12 @@ public sealed class RemindModeratorsUseCase(
             return null;
 
         int waiting = await work.CountAsync(cancellationToken);
-        if (waiting == 0)
+        SystemProblem[] problems = [.. (await system.ExecuteAsync(cancellationToken)).Problems.Where(NeedsSomebody)];
+        if (waiting == 0 && problems.Length == 0)
             return null;
 
-        IReadOnlyList<ModeratorItem> added = await moderators.ListAsync(cancellationToken);
+        // The others cannot mend the server, so without waiting work there is nothing to tell them.
+        IReadOnlyList<ModeratorItem> added = waiting == 0 ? [] : await moderators.ListAsync(cancellationToken);
         EmailAddress[] emails = [.. configured.Emails
             .Concat(added.Select(item => item.Email))
             .Distinct(StringComparer.Ordinal)
@@ -64,10 +72,14 @@ public sealed class RemindModeratorsUseCase(
         int sent = 0;
         foreach (EmailAddress email in emails)
         {
-            if (await sender.SendAsync(email, waiting, cancellationToken))
+            if (await sender.SendAsync(email, waiting, configured.Contains(email) ? problems : [], cancellationToken))
                 sent++;
         }
 
-        return new ModeratorReminderRun(waiting, sent, emails.Length - sent);
+        return new ModeratorReminderRun(waiting, problems.Length, sent, emails.Length - sent);
     }
+
+    /// <summary>These two pass by themselves within hours, often before anybody reads the message.</summary>
+    private static bool NeedsSomebody(SystemProblem problem) =>
+        problem is not (SystemProblem.NewAddressesPaused or SystemProblem.MailAllowanceLow);
 }

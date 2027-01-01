@@ -34,12 +34,47 @@ internal sealed class ModeratorReminderOptions
             throw new InvalidOperationException($"{SectionName}:PortalUrl must be an absolute URL.");
     }
 
-    /// <summary>The page says what waits.</summary>
-    internal EmailMessage Message(int waiting) =>
-        new(
-            string.Create(CultureInfo.InvariantCulture, $"ينتظر قرار المشرفين: {waiting}"),
-            "تجد ما ينتظر في لوحة الإدارة:",
-            new Uri(PortalUrl!, "/admin"));
+    /// <summary>The page says what waits, and what to do about each problem of the server (ADR-0307).</summary>
+    internal EmailMessage Message(int waiting, IReadOnlyList<SystemProblem> problems)
+    {
+        List<string> subject = [], text = [];
+        if (waiting > 0)
+            subject.Add(string.Create(CultureInfo.InvariantCulture, $"ينتظر قرار المشرفين: {waiting}"));
+        if (problems.Count > 0)
+        {
+            subject.Add(problems.Count == 1 ? "مشكلة في خادم الموقع" : string.Create(CultureInfo.InvariantCulture, $"مشكلات في خادم الموقع، عددها {problems.Count}"));
+            text.AddRange(problems.Select(problem => $"- {Name(problem)}"));
+            text.Add("تجد ما يلزم فعله في لوحة الإدارة:");
+        }
+        else
+        {
+            text.Add("تجد ما ينتظر في لوحة الإدارة:");
+        }
+
+        return new EmailMessage(string.Join(" - ", subject), string.Join('\n', text), new Uri(PortalUrl!, "/admin"));
+    }
+
+    /// <summary>In short. The panel has the times and the numbers.</summary>
+    internal static string Name(SystemProblem problem) => problem switch
+    {
+        SystemProblem.DatabaseBackupMissing => "لم تُؤخذ أي نسخة احتياطية من قاعدة البيانات بعد.",
+        SystemProblem.DatabaseBackupLate => "توقف النسخ الاحتياطي لقاعدة البيانات.",
+        SystemProblem.PhotoBackupMissing => "لم تُؤخذ أي نسخة احتياطية من الصور بعد.",
+        SystemProblem.PhotoBackupLate => "توقف النسخ الاحتياطي للصور.",
+        SystemProblem.OutsideCopyMissing => "لم تصل أي نسخة احتياطية إلى خارج الخادم بعد.",
+        SystemProblem.OutsideCopyLate => "لا تصل النسخ الاحتياطية إلى خارج الخادم.",
+        SystemProblem.DiskAlmostFull => "توشك مساحة الخادم أن تنفد.",
+        SystemProblem.PhotoFilesStuck => "تعذّر حذف ملفات صور من الخادم.",
+        SystemProblem.SignInCodesFailing => "رموز الدخول لا تُرسل.",
+        SystemProblem.SignInCodesUnused => "تُرسل رموز الدخول ولا يستعملها أحد، فربما لا تصل.",
+        SystemProblem.SignInCodesWasted => "أُرسلت رموز دخول كثيرة إلى عناوين جديدة ولم تُستعمل.",
+        SystemProblem.NewAddressesPaused => "لا يستطيع الزوار الجدد التسجيل الآن.",
+        SystemProblem.MailAllowanceLow => "اقترب صندوق البريد من حد الإرسال.",
+        SystemProblem.UpdateLate => "لم تُحدَّث المنصة منذ أكثر من شهر.",
+        SystemProblem.SiteMonitorStopped => "توقف فحص الموقع من خارج الخادم.",
+        SystemProblem.BackgroundWorkFailing => "يتكرر فشل عمل يجري في الخلفية.",
+        _ => problem.ToString(),
+    };
 }
 
 internal sealed partial class EmailModeratorReminderSender(
@@ -47,11 +82,11 @@ internal sealed partial class EmailModeratorReminderSender(
     ModeratorReminderOptions options,
     ILogger<EmailModeratorReminderSender> logger) : IModeratorReminderSender
 {
-    public async Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default)
+    public async Task<bool> SendAsync(EmailAddress email, int waiting, IReadOnlyList<SystemProblem> problems, CancellationToken cancellationToken = default)
     {
         try
         {
-            await sender.SendAsync(email, options.Message(waiting), cancellationToken);
+            await sender.SendAsync(email, options.Message(waiting, problems), cancellationToken);
             return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -70,9 +105,9 @@ internal sealed partial class LogModeratorReminderSender(
     ModeratorReminderOptions options,
     ILogger<LogModeratorReminderSender> logger) : IModeratorReminderSender
 {
-    public Task<bool> SendAsync(EmailAddress email, int waiting, CancellationToken cancellationToken = default)
+    public Task<bool> SendAsync(EmailAddress email, int waiting, IReadOnlyList<SystemProblem> problems, CancellationToken cancellationToken = default)
     {
-        LogReminder(logger, email.Value, options.Message(waiting).Subject);
+        LogReminder(logger, email.Value, options.Message(waiting, problems).Subject);
         return Task.FromResult(true);
     }
 
@@ -91,8 +126,12 @@ internal sealed partial class ModeratorReminderWorker(
     /// <summary>Its name in the review panel (ADR-0306).</summary>
     internal const string Work = "ModeratorReminders";
 
+    /// <summary>A new server has no backup until the first one has run, and the only message of a day would say so (ADR-0307).</summary>
+    internal static readonly TimeSpan Settling = TimeSpan.FromHours(1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await Task.Delay(Settling, timeProvider, stoppingToken);
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(15));
 
         do
@@ -112,7 +151,7 @@ internal sealed partial class ModeratorReminderWorker(
         {
             await using AsyncServiceScope scope = scopes.CreateAsyncScope();
             if (await scope.ServiceProvider.GetRequiredService<RemindModeratorsUseCase>().ExecuteAsync(cancellationToken) is { } run)
-                LogRun(logger, run.Waiting, run.Sent, run.Failed);
+                LogRun(logger, run.Waiting, run.Problems, run.Sent, run.Failed);
             runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -123,8 +162,8 @@ internal sealed partial class ModeratorReminderWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Moderator reminders: {Waiting} waiting, {Sent} sent, {Failed} failed.")]
-    private static partial void LogRun(ILogger logger, int waiting, int sent, int failed);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Moderator reminders: {Waiting} waiting, {Problems} problems of the server, {Sent} sent, {Failed} failed.")]
+    private static partial void LogRun(ILogger logger, int waiting, int problems, int sent, int failed);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Moderator reminder run failed.")]
     private static partial void LogFailure(ILogger logger, Exception exception);
