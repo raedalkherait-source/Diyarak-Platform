@@ -94,6 +94,12 @@ describe("the review panel", () => {
     expect(await render()).toMatch(/وآخر تحديث 20/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["UpdateLate"], updatedAt: "2026-11-10T01:00:00Z" } });
     expect(await render()).toMatch(/لم تُحدَّث المنصة منذ 10[^<]*bash deploy\/update\.sh/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, backupTestedAt: "2026-12-22T01:00:00Z" } });
+    expect(await render()).toMatch(/وآخر تجربة ناجحة لاستعادتها 22/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["BackupUntested"], backupTestedAt: "2026-12-10T01:00:00Z" } });
+    expect(await render()).toMatch(/لم تنجح تجربة استعادة النسخة الاحتياطية منذ 10[^<]*القسم 6/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["BackupUntested"], backupTestedAt: null } });
+    expect(await render()).toContain("لم تنجح أي تجربة لاستعادة النسخة الاحتياطية بعد، فقد");
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, monitoredAt: "2026-12-25T00:52:00Z" } });
     expect(await render()).toMatch(/وآخر فحص من خارج الخادم 25[^<]*3:52/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["SiteMonitorStopped"], monitoredAt: "2026-12-20T00:52:00Z" } });

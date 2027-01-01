@@ -274,7 +274,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             status.UnusedNewAddressCodesLastHour,
             status.UpdatedAt,
             status.MonitoredAt,
-            status.FailingWork ?? []));
+            status.FailingWork ?? [],
+            status.BackupTestedAt));
     }
 
     internal static async Task<IResult> LogAsync(
@@ -565,7 +566,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int UnusedNewAddressCodesLastHour,
         DateTimeOffset? UpdatedAt,
         DateTimeOffset? MonitoredAt,
-        IReadOnlyList<FailingWork> FailingWork);
+        IReadOnlyList<FailingWork> FailingWork,
+        DateTimeOffset? BackupTestedAt);
 
     internal sealed record ReportRequest(string? Reason, string? Comment);
 

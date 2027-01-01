@@ -1,7 +1,8 @@
 #!/bin/sh
 # PostgreSQL dumps and photo copies with retention (ADR-0117 to ADR-0119, ADR-0164). Runs inside postgres:17-alpine.
 #
-#   backup.sh                  back up now, then every BACKUP_INTERVAL_HOURS; a failed run is repeated after an hour
+#   backup.sh                  back up now, then every BACKUP_INTERVAL_HOURS; a failed run is repeated after an hour. Once a week
+#                              it also runs verify
 #   backup.sh once             back up now and exit, with an error if anything failed
 #   backup.sh check            fail unless the newest backups are recent (the container's health check)
 #   backup.sh verify           restore the newest dump into a temporary database, then drop it
@@ -16,6 +17,9 @@ BACKUP_DIR=/backups
 # Identifiers of deleted accounts, outside the database: a restored dump does not know the latest ones.
 ERASED=$BACKUP_DIR/erased-accounts
 MEDIA_DIR=/media
+# Touched when a dump was last restored to try it (ADR-0308).
+VERIFIED=$BACKUP_DIR/.verified
+VERIFY_DAYS=7
 
 log() { echo "$(date -u) $*"; }
 fail() { echo "$(date -u) $*" >&2; return 1; }
@@ -160,8 +164,23 @@ record_state() {
       VALUES ('$kind', to_timestamp($time), to_timestamp($((time + (BACKUP_INTERVAL_HOURS + 2) * 3600))))
       ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at" || return 1
   done
+  record_verified || return 1
   record_offsite || return 1
   share_erased "$PGDATABASE"
+}
+
+# When a dump was last restored to try it (ADR-0308). One that fails is tried again with the next backup, so the next one is due after
+# a week and two backups. Until the first one, the time is the epoch.
+record_verified() {
+  if [ -e "$VERIFIED" ]; then
+    time=$(stat -c %Y "$VERIFIED")
+    sql "$PGDATABASE" "INSERT INTO market.backup_states (kind, succeeded_at, due_at)
+      VALUES ('verify', to_timestamp($time), to_timestamp($((time + (VERIFY_DAYS * 24 + BACKUP_INTERVAL_HOURS * 2 + 2) * 3600))))
+      ON CONFLICT (kind) DO UPDATE SET succeeded_at = excluded.succeeded_at, due_at = excluded.due_at"
+  else
+    sql "$PGDATABASE" "INSERT INTO market.backup_states (kind, succeeded_at, due_at)
+      VALUES ('verify', to_timestamp(0), now() + interval '$((BACKUP_INTERVAL_HOURS * 2 + 2)) hours') ON CONFLICT (kind) DO NOTHING"
+  fi
 }
 
 # The same for the copies outside the server (ADR-0271). Until the first one has arrived, its time is the epoch.
@@ -206,12 +225,25 @@ restore_into() {
 }
 
 verify() {
+  exec 8>"$BACKUP_DIR/.verify-lock"
+  flock 8
   dump=$(newest db)
   [ -n "$dump" ] || fail "no database backup found"
+  # It is on the disk twice for a moment, with its log. A full disk would stop the site.
+  size=$(sql "$PGDATABASE" "SELECT pg_database_size(current_database()) / 1024")
+  free=$(df -Pk / | awk 'NR == 2 { print $4 }')
+  [ "$free" -gt $((size * 2 + 1048576)) ] || fail "${dump##*/} was not tried: too little free space"
   restore_into "$dump" "${PGDATABASE}_verify"
+  # The first backup of a new server may come before its tables, and says nothing about later ones.
+  tables=$(sql "${PGDATABASE}_verify" "SELECT to_regclass('market.backup_states')")
   dropdb "${PGDATABASE}_verify"
   log "${dump##*/} can be restored"
+  [ -n "$tables" ] || return 0
+  touch "$VERIFIED"
+  record_state || log "the backup state could not be recorded"
 }
+
+verify_is_due() { [ -z "$(find "$VERIFIED" -mmin -$((VERIFY_DAYS * 1440)) 2>/dev/null)" ]; }
 
 restore() {
   [ -f "$1" ] || fail "no such file: $1"
@@ -233,7 +265,12 @@ mkdir -p "$BACKUP_DIR/db" "$BACKUP_DIR/media"
 case "${1:-}" in
   "")
     minutes=$((BACKUP_INTERVAL_HOURS * 60))
-    backup_once || minutes=$BACKUP_RETRY_MINUTES
+    if ! backup_once; then
+      minutes=$BACKUP_RETRY_MINUTES
+    elif verify_is_due; then
+      # A process of its own, in which every error counts.
+      /bin/sh "$0" verify || log "the backup could not be restored to try it; the next one will be tried"
+    fi
     wait_minutes "$minutes"
     # Start over from the file, which an update may have replaced.
     exec /bin/sh "$0"
