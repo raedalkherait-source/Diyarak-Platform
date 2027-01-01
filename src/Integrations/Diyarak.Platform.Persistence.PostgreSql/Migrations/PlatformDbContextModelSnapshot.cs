@@ -1755,6 +1755,18 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToView("reused_numbers", "market");
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewEmailStopRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_market_review_email_stops");
+
+                    b.ToTable("review_email_stops", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewRecord", b =>
                 {
                     b.Property<Guid>("Id")

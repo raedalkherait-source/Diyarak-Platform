@@ -164,6 +164,14 @@ export async function saveContactPhone(_state: ContactPhoneState, form: FormData
   return { phone: phoneNumber, saved: true };
 }
 
+/** Emails about new reviews of the user's agency or contractor profile (ADR-0326). */
+export async function setReviewEmails(enabled: boolean, _form: FormData): Promise<{ error?: string }> {
+  const saved = await managementFetch("/api/market/review-emails", { method: "PUT", json: { enabled } });
+  if (!saved.ok) return { error: errorMessage(saved.code, saved.status) };
+  revalidatePath("/my/settings");
+  return {};
+}
+
 export interface SignOutDeviceState {
   error?: string;
 }

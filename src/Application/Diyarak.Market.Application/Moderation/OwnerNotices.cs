@@ -362,6 +362,7 @@ public sealed class SendOwnerNoticesUseCase(
     IContractorRepository contractors,
     IPublishingStopStore stops,
     IReviewRepository reviews,
+    IReviewEmailStore reviewEmails,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -499,7 +500,11 @@ public sealed class SendOwnerNoticesUseCase(
                     : null;
 
             case OwnerNoticeSubject.Review:
-                return await FindReviewedAsync(notice.SubjectId, cancellationToken);
+                // Whoever turned these emails off still sees the review on the site (ADR-0326).
+                return await FindReviewedAsync(notice.SubjectId, cancellationToken) is { } reviewed &&
+                    !await reviewEmails.AreStoppedAsync(reviewed.OwnerUserId, cancellationToken)
+                    ? reviewed
+                    : null;
 
             default:
                 AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);

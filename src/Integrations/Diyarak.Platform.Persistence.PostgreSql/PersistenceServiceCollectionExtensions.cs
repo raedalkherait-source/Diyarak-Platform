@@ -99,6 +99,7 @@ public static class PersistenceServiceCollectionExtensions
             IAccountEmailLookup,
             PostgreSqlAccountEmailLookup>();
 
+        services.AddScoped<Diyarak.Market.Application.Reviews.IReviewEmailStore, PostgreSqlReviewEmailStore>();
         services.AddScoped<IContactPhoneRepository, PostgreSqlContactPhoneRepository>();
         services.AddScoped<IContactPhoneLookup>(provider => provider.GetRequiredService<IContactPhoneRepository>());
 

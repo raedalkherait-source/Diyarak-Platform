@@ -1,4 +1,4 @@
-const { test, expect, signIn, enter, ready, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready, accessible, stopLink } = require("./helpers.cjs");
 
 test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ browser, page }) => {
   test.setTimeout(80_000);
@@ -105,6 +105,58 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await remove.getByRole("button").click();
   await expect(page.getByText("حُذف ملفك.")).toBeVisible();
   await expect(page.locator("#photos")).toHaveCount(0);
+});
+
+test("the owner turns emails about reviews off in the settings, or with the link of one of them (ADR-0326)", async ({ browser, page }) => {
+  const phone = await signIn(page);
+  await page.goto("/my/settings");
+  await expect(page.getByRole("heading", { name: "رقم التواصل" })).toBeVisible();
+  const section = page.locator("#review-emails");
+  // Nobody can review an account without a page.
+  await expect(section).toHaveCount(0);
+
+  await page.goto("/my/contractor");
+  const form = page.locator("form", { has: page.locator("[name=specialty]") });
+  await ready(form);
+  await form.locator("[name=name]").fill(`دهان ${phone.slice(-7)}`);
+  await form.locator("[name=specialty]").selectOption("Painting");
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=phone]").fill(phone);
+  await form.locator("button[type=submit]").click();
+  await expect(page.getByRole("button", { name: "انشر ملفك" })).toBeVisible();
+
+  await page.goto("/my/settings#review-emails");
+  const off = section.getByRole("button", { name: "أوقف رسائل التقييمات" });
+  const on = section.getByRole("button", { name: "فعّل رسائل التقييمات" });
+  await ready(section.locator("form"));
+  await off.click();
+  await expect(on).toBeVisible();
+  await page.reload();
+  await ready(section.locator("form"));
+  await on.click();
+  await expect(off).toBeVisible();
+
+  // The link needs no sign-in, and opening it alone stops nothing.
+  const session = (await page.context().cookies()).find((cookie) => cookie.name === "diyarak_session").value;
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const reader = await context.newPage();
+  await reader.goto(`/api${stopLink(session, "reviews")}`);
+  await reader.waitForURL((url) => url.pathname === "/alerts/stop/reviews");
+  await page.reload();
+  await expect(off).toBeVisible();
+  await accessible(reader, "stopping emails about reviews");
+  await ready(reader.locator("main form"));
+  await reader.getByRole("button", { name: "أوقف رسائل التقييمات" }).click();
+  await expect(reader.getByRole("status").filter({ hasText: "أوقفنا رسائل التقييمات" })).toBeVisible();
+  await page.reload();
+  await expect(on).toBeVisible();
+
+  // A link from an alert for a search is not one from these emails.
+  await reader.goto(stopLink(session).replace("/alerts/stop?", "/alerts/stop/reviews?"));
+  await ready(reader.locator("main form"));
+  await reader.getByRole("button", { name: "أوقف رسائل التقييمات" }).click();
+  await expect(reader.locator("form [role=alert]")).toContainText("الرابط ناقص");
+  await context.close();
 });
 
 test("reviews of a stopped account are not shown, and are back when it may publish again (ADR-0322)", async ({ browser, page }) => {

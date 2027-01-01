@@ -94,6 +94,28 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Emails_about_reviews_are_turned_off_and_on_however_often_it_is_asked()
+    {
+        Guid owner = Guid.NewGuid(), other = Guid.NewGuid();
+        await SetAsync(other, enabled: false);
+
+        Assert.Equal((false, true), await StoppedAsync());
+        foreach (bool enabled in new[] { false, true })
+        {
+            await Task.WhenAll(Enumerable.Range(0, Requests).Select(_ => SetAsync(owner, enabled)));
+            Assert.Equal((!enabled, true), await StoppedAsync());
+        }
+
+        async Task SetAsync(Guid user, bool enabled) =>
+            Assert.True((await InScopeAsync(services => new SetReviewEmailsUseCase(services.GetRequiredService<IReviewEmailStore>()).ExecuteAsync(user, enabled))).IsSuccess);
+
+        async Task<(bool Owner, bool Other)> StoppedAsync() =>
+            await InScopeAsync(async services => (
+                await services.GetRequiredService<IReviewEmailStore>().AreStoppedAsync(owner),
+                await services.GetRequiredService<IReviewEmailStore>().AreStoppedAsync(other)));
+    }
+
+    [PostgreSqlFact]
     public async Task A_button_pressed_several_times_saves_once_and_says_so()
     {
         Guid user = Guid.NewGuid(), owner = Guid.NewGuid();

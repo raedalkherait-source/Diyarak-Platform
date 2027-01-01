@@ -136,6 +136,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         var moderators = new InMemoryModerators();
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModeratorRepository>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModeratorRepository>(moderators);
+        services.RemoveAll<Diyarak.Market.Application.Reviews.IReviewEmailStore>();
+        services.AddSingleton<Diyarak.Market.Application.Reviews.IReviewEmailStore>(new InMemoryReviewEmails());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IPublishingStopStore>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IPublishingStopStore>(new InMemoryPublishingStops());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IPhotoCopyStore>();

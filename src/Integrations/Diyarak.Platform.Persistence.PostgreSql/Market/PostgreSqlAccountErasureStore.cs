@@ -132,6 +132,10 @@ internal sealed class PostgreSqlAccountErasureStore
             await _context.MarketContactPhones
                 .Where(phone => phone.UserId == userId)
                 .ToListAsync(cancellationToken));
+        _context.MarketReviewEmailStops.RemoveRange(
+            await _context.MarketReviewEmailStops
+                .Where(stop => stop.UserId == userId)
+                .ToListAsync(cancellationToken));
         _context.MarketPublishingStops.RemoveRange(
             await _context.MarketPublishingStops
                 .Where(stop => stop.UserId == userId)

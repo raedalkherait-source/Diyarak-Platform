@@ -97,6 +97,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
             Assert.Equal([user], await context.ErasedAccounts.Select(row => row.UserId).ToListAsync());
             Assert.Equal([mine.PhotoKey], await context.MarketPhotoFileDeletions.Select(queued => queued.StorageKey).ToListAsync());
             Assert.Equal([other], await context.EmailAccounts.Select(row => row.UserId).ToListAsync());
+            Assert.Equal([other], await context.MarketReviewEmailStops.Select(row => row.UserId).ToListAsync());
             Assert.Equal([other], await context.MarketContactPhones.Select(row => row.UserId).ToListAsync());
             Assert.Equal(["u963922222222@example.test"], await context.EmailVerificationChallenges.Select(row => row.Email).ToListAsync());
             Assert.Equal([other], await context.UserSessions.Select(row => row.UserId).ToListAsync());
@@ -172,6 +173,7 @@ public sealed class PostgreSqlAccountErasureStoreTests
         string photoKey = $"listings/{listingId}/photo.jpg";
 
         context.EmailAccounts.Add(new EmailAccountRecord { Email = email, UserId = userId, CreatedAt = Now });
+        context.MarketReviewEmailStops.Add(new MarketReviewEmailStopRecord { UserId = userId });
         context.MarketContactPhones.Add(new MarketContactPhoneRecord { UserId = userId, PhoneNumber = "+963944000001" });
         context.EmailVerificationChallenges.Add(new EmailVerificationChallengeRecord { Id = Guid.NewGuid(), Email = email, CodeHash = "hash", IssuedAt = Now, ExpiresAt = Now.AddMinutes(5) });
         context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30) });

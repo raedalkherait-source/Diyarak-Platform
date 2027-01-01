@@ -130,6 +130,17 @@ public sealed class OwnerNoticeOptionsTests
     }
 
     [Fact]
+    public void Only_a_message_about_reviews_can_be_stopped_with_a_link()
+    {
+        OwnerNoticeItem[] items = [new(ListingId, "ورشة النور")];
+        EmailMessage reviewed = Valid().Message(OwnerNoticeKind.ContractorReviewed, items, "token");
+
+        Assert.Equal("https://diyarak.app/alerts/stop/reviews?t=token", reviewed.Stop?.Page.AbsoluteUri);
+        Assert.Equal("https://diyarak.app/api/alerts/stop/reviews?t=token", reviewed.Stop?.OneClick.AbsoluteUri);
+        Assert.Null(Valid().Message(OwnerNoticeKind.ContractorSuspended, items, "token").Stop);
+    }
+
+    [Fact]
     public void A_message_about_reviews_says_how_many_stars_each_has()
     {
         EmailMessage one = Valid().Message(OwnerNoticeKind.ContractorReviewed, [new OwnerNoticeItem(ListingId, "ورشة النور", Rating: 2)]);

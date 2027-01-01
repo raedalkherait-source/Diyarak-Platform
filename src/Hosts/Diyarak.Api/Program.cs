@@ -387,6 +387,7 @@ if (emailAuthentication.Enabled ||
     app.MapMarketPropertyEndpoints();
     app.MapMarketListingEndpoints();
     app.MapContactPhoneEndpoints();
+    app.MapReviewEmailEndpoints();
     app.MapMarketListingPhotoManagementEndpoints();
     app.MapMarketFavoriteEndpoints();
     app.MapMarketAccountEndpoints();

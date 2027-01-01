@@ -104,6 +104,9 @@ public sealed class PlatformDbContext(
     internal DbSet<EmailTransferRecord> EmailTransfers =>
         Set<EmailTransferRecord>();
 
+    internal DbSet<MarketReviewEmailStopRecord> MarketReviewEmailStops =>
+        Set<MarketReviewEmailStopRecord>();
+
     internal DbSet<MarketContactPhoneRecord> MarketContactPhones =>
         Set<MarketContactPhoneRecord>();
 
@@ -245,6 +248,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketContactPhoneRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketReviewEmailStopRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketOwnerNoticeRecordConfiguration());

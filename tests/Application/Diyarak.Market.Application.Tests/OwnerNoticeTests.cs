@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.Listing;
@@ -22,6 +23,7 @@ public sealed class OwnerNoticeTests
     private readonly InMemoryPublishingStops _stops = new();
     private readonly ReviewTests.InMemoryReviewRepo _reviews = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
+    private readonly ReviewEmails _reviewEmails = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly PaymentUseCaseTests.Orders _orders = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero));
@@ -504,7 +506,7 @@ public sealed class OwnerNoticeTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _stops, _reviews, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _stops, _reviews, _reviewEmails, _notifier, _timeProvider);
 
     [Theory]
     [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]
@@ -590,6 +592,20 @@ public sealed class OwnerNoticeTests
             await _outbox.RecordAsync(review.Id, type == ReviewSubjectType.Agency ? OwnerNoticeKind.AgencyReviewed : OwnerNoticeKind.ContractorReviewed, review.CreatedAt);
             return review;
         }
+    }
+
+    [Fact]
+    public async Task Whoever_turned_emails_about_reviews_off_gets_only_the_others()
+    {
+        Agency agency = AddAgency(verify: true);
+        _reviewEmails.Stopped.Add(agency.OwnerUserId);
+        Review review = Review.Create(Guid.NewGuid(), Guid.NewGuid(), agency.Id, ReviewSubjectType.Agency, 1, null, _timeProvider.GetUtcNow());
+        await _reviews.TryAddAsync(review);
+        await _outbox.RecordAsync(review.Id, OwnerNoticeKind.AgencyReviewed, review.CreatedAt);
+        await _outbox.RecordAsync(agency.Id, OwnerNoticeKind.AgencyVerified, review.CreatedAt);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 1, 0), await CreateSend().ExecuteAsync(100, MaximumAge));
+        Assert.Equal(OwnerNoticeKind.AgencyVerified, Assert.Single(_notifier.Sent).Item3);
     }
 
     private Task Record(MarketListing listing, OwnerNoticeKind kind) => _outbox.RecordAsync(listing.Id, kind, _timeProvider.GetUtcNow());
@@ -711,6 +727,15 @@ public sealed class OwnerNoticeTests
             Asked = (now, endingBefore, assignedBefore, take);
             return Task.FromResult<IReadOnlyList<Guid>>(Found);
         }
+    }
+
+    private sealed class ReviewEmails : IReviewEmailStore
+    {
+        public HashSet<Guid> Stopped { get; } = [];
+
+        public Task<bool> AreStoppedAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(Stopped.Contains(userId));
+
+        public Task SetStoppedAsync(Guid userId, bool stopped, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class RecordingNotifier : IOwnerNoticeNotifier
