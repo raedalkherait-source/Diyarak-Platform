@@ -119,8 +119,8 @@ test("a moderator stops everything of an account, and its owner neither publishe
   await moderator.context().close();
 });
 
-test("an owner hears that the photos are in another listing, and those of one taken down wait (ADR-0319)", async ({ page, browser }) => {
-  test.setTimeout(90_000);
+test("an owner hears that the photos are in another listing, and those of one taken down wait (ADR-0319, ADR-0320)", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const digits = (await signIn(page)).slice(-7);
   const [home, copy] = await photoTwice(browser);
   const draft = async (headline, photo) => {
@@ -163,6 +163,18 @@ test("an owner hears that the photos are in another listing, and those of one ta
   await moderator.goto(second.replace("/my", "/admin"));
   await expect(moderator.getByText("نشر المعلن هذه الصور في إعلان أوقفته الإدارة", { exact: false })).toBeVisible();
   await expect(moderator.locator("li", { hasText: `الأصل ${digits}` })).toContainText("صور متشابهة: 1");
+  await accessible(moderator);
+
+  // Nor does it help to publish without photos and to add them afterwards (ADR-0320).
+  await openNewListing(page);
+  await fillListing(page, `بلا صور ${digits}`);
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+  await addPhoto(page, copy);
+  await moderator.goto("/admin");
+  await expect(moderator.locator("#changed ~ ul li", { hasText: `بلا صور ${digits}` })).toContainText("فيه صور إعلان أوقفته الإدارة للمعلن نفسه");
   await accessible(moderator);
   await moderator.context().close();
 });

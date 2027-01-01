@@ -26,7 +26,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
         ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
         services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>(), provider.GetRequiredService<IPublishingStopStore>(), provider.GetRequiredService<IPhotoCopyStore>()));
-        services.AddScoped(provider => new ListingChangeRecorder(review, provider.GetRequiredService<IListingChangeStore>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped(provider => new ListingChangeRecorder(review, provider.GetRequiredService<IListingChangeStore>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IPhotoCopyStore>()));
         services.AddSingleton(new Diyarak.Market.Application.OffPlanProjects.ProjectReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Contractors.ContractorReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Agencies.AgencyReviewPolicy(review));
@@ -393,11 +393,16 @@ internal static class ModerationEndpointRouteBuilderExtensions
             [.. own.Select(copy => copy.ListingId).Distinct()]));
     }
 
-    internal static async Task<IResult> ChangedAsync(ListChangedListingsUseCase useCase, CancellationToken cancellationToken)
+    internal static async Task<IResult> ChangedAsync(ListChangedListingsUseCase useCase, IPhotoCopyStore copies, CancellationToken cancellationToken)
     {
         IReadOnlyList<ChangedListing> listings = await useCase.ExecuteAsync(cancellationToken);
+        Guid[] ids = [.. listings.Select(item => item.Listing.Id)];
+        IReadOnlyList<StoppedPhotoUse> stopped = await copies.ListStoppedAsync(ids, cancellationToken);
+        IReadOnlyList<OwnPhotoCopy> own = await copies.ListOwnAsync(ids, onlyTakenDown: true, cancellationToken);
         return Results.Ok(new ChangedListingCollectionResponse(
-            [.. listings.Select(item => new ChangedListingResponse(ToListingResponse(item.Listing), ToChangesResponse(item.Changes)))]));
+            [.. listings.Select(item => new ChangedListingResponse(ToListingResponse(item.Listing), ToChangesResponse(item.Changes)))],
+            [.. stopped.Select(use => use.ListingId).Distinct()],
+            [.. own.Select(copy => copy.ListingId).Distinct()]));
     }
 
     internal static async Task<IResult> UnusualPricesAsync(ListUnusualPricesUseCase useCase, CancellationToken cancellationToken)
@@ -598,7 +603,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
 
     internal sealed record ChangedListingResponse(ModerationListingResponse Listing, ListingChangesResponse Changes);
 
-    internal sealed record ChangedListingCollectionResponse(IReadOnlyList<ChangedListingResponse> Items);
+    internal sealed record ChangedListingCollectionResponse(IReadOnlyList<ChangedListingResponse> Items, IReadOnlyList<Guid> WithStoppedPhotos, IReadOnlyList<Guid> WithPhotosTakenDown);
 
     internal sealed record ModerationReportResponse(Guid ReportId, string Reason, string? Comment, DateTimeOffset CreatedAt);
 

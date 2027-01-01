@@ -39,7 +39,7 @@ public sealed class UploadListingPhotoUseCase(
             return Result.Failure<ListingPhoto>(owned.Error);
 
         // Before the photo is added, so that none is ever public without moderators hearing of it (ADR-0204).
-        return await PhotoSteps.AddAsync(
+        Result<ListingPhoto> added = await PhotoSteps.AddAsync(
             photos, storage, transactionRunner, timeProvider, fileDeletions, fileRemover,
             listingId,
             ListingPhoto.CreateStorageKey,
@@ -48,6 +48,12 @@ public sealed class UploadListingPhotoUseCase(
             changes is null ? null : token => changes.RecordAsync(owned.Value, ListingChange.Photos, null, token),
             fingerprint,
             cancellationToken);
+
+        // Only the saved photo can be compared. When this fails, the sender tries again with the same id.
+        if (added.IsSuccess && fingerprint is not null && changes is not null)
+            await changes.RecordCopiedPhotosAsync(owned.Value, cancellationToken);
+
+        return added;
     }
 }
 

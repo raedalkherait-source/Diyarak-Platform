@@ -46,23 +46,37 @@ public interface IListingChangeStore
     public Task<bool> ForgetAsync(Guid listingId, DateTimeOffset? lastAt, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Notes for moderators what changes on listings that visitors saw already, unless review is off (ADR-0204).</summary>
-public sealed class ListingChangeRecorder(ReviewBeforePublicationMode mode, IListingChangeStore store, TimeProvider timeProvider)
+/// <summary>
+/// Notes for moderators what changes on listings that visitors saw already, unless review is off (ADR-0204).
+/// With <c>copies</c>, photos that would have held back a draft are noted in every mode (ADR-0320).
+/// </summary>
+public sealed class ListingChangeRecorder(ReviewBeforePublicationMode mode, IListingChangeStore store, TimeProvider timeProvider, IPhotoCopyStore? copies = null)
 {
     public Task RecordAsync(MarketListing listing, ListingChange what, string? previousHeadline, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(listing);
 
         // Moderators see a draft, a waiting and a suspended listing before visitors do.
-        return mode == ReviewBeforePublicationMode.Off || what == ListingChange.None || listing.Status is not (ListingStatus.Published or ListingStatus.Paused)
+        return mode == ReviewBeforePublicationMode.Off || what == ListingChange.None || !WasPublic(listing)
             ? Task.CompletedTask
             : store.RecordAsync(listing.Id, what, previousHeadline, timeProvider.GetUtcNow(), cancellationToken);
+    }
+
+    /// <summary>After a photo was added. With review on, it is noted already.</summary>
+    public async Task RecordCopiedPhotosAsync(MarketListing listing, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+
+        if (mode == ReviewBeforePublicationMode.Off && copies is not null && WasPublic(listing) && await copies.HasPhotosToReviewAsync(listing.Id, cancellationToken))
+            await store.RecordAsync(listing.Id, ListingChange.Photos, null, timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public Task RecordPropertyAsync(Guid propertyId, CancellationToken cancellationToken = default) =>
         mode == ReviewBeforePublicationMode.Off
             ? Task.CompletedTask
             : store.RecordPropertyAsync(propertyId, timeProvider.GetUtcNow(), cancellationToken);
+
+    private static bool WasPublic(MarketListing listing) => listing.Status is ListingStatus.Published or ListingStatus.Paused;
 
     /// <summary>The parts of a property that make it another one.</summary>
     internal static object Identity(MarketProperty property) => (property.Category, property.Address, property.LegalTitleType);

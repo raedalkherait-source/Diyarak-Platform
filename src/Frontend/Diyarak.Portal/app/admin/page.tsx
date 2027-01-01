@@ -40,7 +40,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/agency-reports?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[]; withStoppedPhotos: string[]; withPhotosTakenDown: string[] }>("/api/moderation/pending", { allowForbidden: true }),
-    managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[] }>("/api/moderation/changed", { allowForbidden: true }),
+    managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[]; withStoppedPhotos: string[]; withPhotosTakenDown: string[] }>("/api/moderation/changed", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/messages", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
     managementFetch<{ items: unknown[] }>("/api/moderation/unusual-prices", { allowForbidden: true }),
@@ -60,6 +60,8 @@ export default async function AdminPage() {
   const pendingListings = pending.ok ? pending.value.items : [];
   const withStoppedPhotos = new Set(pending.ok ? pending.value.withStoppedPhotos : []);
   const withPhotosTakenDown = new Set(pending.ok ? pending.value.withPhotosTakenDown : []);
+  const changedWithStoppedPhotos = new Set(changed.ok ? changed.value.withStoppedPhotos : []);
+  const changedWithPhotosTakenDown = new Set(changed.ok ? changed.value.withPhotosTakenDown : []);
   const changedListings = changed.ok ? changed.value.items : [];
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
@@ -369,6 +371,8 @@ export default async function AdminPage() {
             {changedListings.map(({ listing, changes }) => (
               <li key={listing.listingId} className="panel">
                 <h3><Link href={moderationListingHref(listing.listingId)}>{listing.headline ?? "بدون عنوان"}</Link></h3>
+                {changedWithPhotosTakenDown.has(listing.listingId) ? <p className="warning">فيه صور إعلان أوقفته الإدارة للمعلن نفسه. افتحه قبل أن تقرر.</p> : null}
+                {changedWithStoppedPhotos.has(listing.listingId) ? <p className="warning">فيه صور كانت عند حساب موقوف. افتحه قبل أن تقرر.</p> : null}
                 <ListingChangesPanel listingId={listing.listingId} changes={changes} />
               </li>
             ))}
