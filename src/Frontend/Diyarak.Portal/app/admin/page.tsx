@@ -39,7 +39,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/contractors?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/agency-reports?show=waiting&page=1", { allowForbidden: true }),
     managementFetch<{ administrator: boolean }>("/api/moderation/access", { allowForbidden: true }),
-    managementFetch<{ items: ModerationListing[]; withStoppedPhotos: string[] }>("/api/moderation/pending", { allowForbidden: true }),
+    managementFetch<{ items: ModerationListing[]; withStoppedPhotos: string[]; withPhotosTakenDown: string[] }>("/api/moderation/pending", { allowForbidden: true }),
     managementFetch<{ items: { listing: ModerationListing; changes: ListingChanges }[] }>("/api/moderation/changed", { allowForbidden: true }),
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/messages", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
@@ -59,6 +59,7 @@ export default async function AdminPage() {
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
   const pendingListings = pending.ok ? pending.value.items : [];
   const withStoppedPhotos = new Set(pending.ok ? pending.value.withStoppedPhotos : []);
+  const withPhotosTakenDown = new Set(pending.ok ? pending.value.withPhotosTakenDown : []);
   const changedListings = changed.ok ? changed.value.items : [];
   const pendingPayments = payments.ok ? payments.value.items : [];
   const items = queue.ok ? queue.value.items : [];
@@ -183,6 +184,7 @@ export default async function AdminPage() {
                       <>أُرسل <time dateTime={listing.reviewRequestedAt}>{dateFormat.format(new Date(listing.reviewRequestedAt))}</time></>
                     ) : null}
                   </p>
+                  {withPhotosTakenDown.has(listing.listingId) ? <p className="warning">فيه صور إعلان أوقفته الإدارة للمعلن نفسه. افتحه قبل أن تقرر.</p> : null}
                   {withStoppedPhotos.has(listing.listingId) ? <p className="warning">فيه صور كانت عند حساب موقوف. افتحه قبل أن تقرر.</p> : null}
                 </div>
                 <div className="moderation-actions">

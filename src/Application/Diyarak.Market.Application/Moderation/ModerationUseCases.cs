@@ -118,6 +118,7 @@ public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery que
 /// <param name="PublisherUsesStoppedNumber">Whether a stopped account had the number of its publisher (ADR-0311).</param>
 /// <param name="Copies">Listings of other accounts with the same photos (ADR-0313).</param>
 /// <param name="StoppedPhotos">Stopped accounts that had the same photos.</param>
+/// <param name="OwnCopies">Other listings of its publisher with the same photos (ADR-0319).</param>
 public sealed record ModerationListingDetail(
     MarketListing Listing,
     MarketProperty? Property,
@@ -128,7 +129,8 @@ public sealed record ModerationListingDetail(
     TimeSpan FeaturedTimePassed,
     bool PublisherUsesStoppedNumber,
     IReadOnlyList<PhotoCopy> Copies,
-    IReadOnlyList<StoppedPhotoUse> StoppedPhotos);
+    IReadOnlyList<StoppedPhotoUse> StoppedPhotos,
+    IReadOnlyList<OwnPhotoCopy> OwnCopies);
 
 public sealed class GetListingForModerationUseCase(
     IMarketListingRepository listings,
@@ -167,7 +169,8 @@ public sealed class GetListingForModerationUseCase(
                 : TimeSpan.Zero,
             stops is not null && await stops.UsesStoppedNumberAsync(listing.PublisherUserId, cancellationToken),
             copies is null ? [] : await copies.ListCopiesAsync(listingId, CopiesLimit, cancellationToken),
-            copies is null ? [] : await copies.ListStoppedAsync([listingId], cancellationToken)));
+            copies is null ? [] : await copies.ListStoppedAsync([listingId], cancellationToken),
+            copies is null ? [] : [.. (await copies.ListOwnAsync([listingId], cancellationToken: cancellationToken)).Take(CopiesLimit)]));
     }
 }
 

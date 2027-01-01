@@ -24,7 +24,8 @@ public interface IPublicationHistory
 
 /// <summary>
 /// Decides whether publishing a draft sends it to the moderators instead (ADR-0108). With <c>stops</c>, it does in every mode
-/// for an account with the number of a stopped one (ADR-0311); with <c>copies</c>, for a listing with photos of one (ADR-0313).
+/// for an account with the number of a stopped one (ADR-0311); with <c>copies</c>, for a listing with photos of one (ADR-0313), or of a
+/// listing of the same account that moderators took down (ADR-0319).
 /// </summary>
 public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mode, IPublicationHistory history, IPublishingStopStore? stops = null, IPhotoCopyStore? copies = null)
 {
@@ -39,5 +40,7 @@ public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mo
         Mode == ReviewBeforePublicationMode.All ||
         (Mode == ReviewBeforePublicationMode.NewPublishers && !await history.HasPublishedAsync(publisherUserId, cancellationToken)) ||
         (stops is not null && await stops.UsesStoppedNumberAsync(publisherUserId, cancellationToken)) ||
-        (copies is not null && listingId is { } draft && (await copies.ListStoppedAsync([draft], cancellationToken)).Count > 0);
+        (copies is not null && listingId is { } draft && (
+            (await copies.ListStoppedAsync([draft], cancellationToken)).Count > 0 ||
+            (await copies.ListOwnAsync([draft], onlyTakenDown: true, cancellationToken)).Count > 0));
 }

@@ -38,7 +38,7 @@ beforeEach(() => {
     [`${base}/photos`]: ok({ items: [] }),
     [`${base}/statistics?days=30`]: down,
     [`${base}/promotion`]: ok({ featuredUntil: null }),
-    [`/api/market/listings/review-before-publication?listingId=${id}`]: ok({ required: false }),
+    [`/api/market/listings/review-before-publication?listingId=${id}`]: ok({ required: false, ownCopies: [] }),
     "/api/market/payments/catalog": ok({ products: [{ product: "p", days: 7, amount: 5, currency: "USD" }], methods: [{ method: "SyriatelCash", instructions: "x" }] }),
     "/api/market/payments/orders": ok({ items: [] }),
     "/api/market/properties/p1": missing,
