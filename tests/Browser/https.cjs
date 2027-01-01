@@ -17,6 +17,10 @@ rmSync(folder, { recursive: true });
 https
   .createServer(certificate, (request, response) => {
     const headers = { ...request.headers, "x-forwarded-proto": "https", "x-forwarded-host": request.headers.host, "x-forwarded-for": "127.0.0.1" };
+    // As a browser once did of itself (ADR-0318).
+    if (headers["x-test-without-cookies"]) delete headers.cookie;
+    else if (headers["next-action"] && request.url.startsWith("/my") && !/diyarak_(session|refresh)=/.test(headers.cookie ?? ""))
+      console.error(`${request.method} ${request.url} came without a session. Its cookies: ${(headers.cookie ?? "none").replace(/=[^;]*/g, "")}`);
     const forwarded = http.request({ host: "127.0.0.1", port: target, path: request.url, method: request.method, headers }, (answer) => {
       response.writeHead(answer.statusCode, answer.headers);
       answer.pipe(response);

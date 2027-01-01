@@ -1,4 +1,4 @@
-const { test, expect, signIn, enter, ready } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 /** Ends the session from another device, as somebody does who lost their phone. */
 async function endSession(browser, page) {
@@ -138,4 +138,24 @@ test("a profile, a project and a review are not lost when the session ends befor
   await reply.getByRole("button", { name: "انشر الرد" }).click();
   await expect(page.getByText("نُشر ردك.")).toBeVisible();
   await expect(page.getByText(back)).toHaveCount(0);
+});
+
+test("a form that the browser once sent without the session asks for no new code (ADR-0318)", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "طلب بلا جلسة");
+  let sent = false;
+  await page.route("**/my/new", (route) => {
+    const request = route.request();
+    if (request.method() !== "POST" || sent) return route.fallback();
+    sent = true;
+    return route.continue({ headers: { ...request.headers(), "x-test-without-cookies": "1" } });
+  });
+  await save(page);
+  await expect(page.getByText("أعدنا ما كتبته في هذا النموذج ولم يُحفظ بعد.")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/my/new");
+  await expect(page.locator("[name=headline]")).toHaveValue("طلب بلا جلسة");
+  await ready(page.locator("form.listing-form"));
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
 });
