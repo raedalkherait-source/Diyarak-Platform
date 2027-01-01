@@ -41,13 +41,16 @@ go_back() { # <release>
   compose up -d && wait_for_site
 }
 
+# What the new version said when it did not work, readable by its owner only.
+reasons=deploy/failed-update.log
+
 # The new version does not work. An earlier one may not understand a database that the new one has changed, and only a backup
 # has the old one, without what people did since. That is for the owner to decide.
 failed() { # <what> <release> <kept> <schema before>
-  local by_hand="للرجوع إلى الإصدار السابق اتبع القسم 5 من الدليل، ورقمه: $2" reasons=deploy/failed-update.log now
+  local by_hand="للرجوع إلى الإصدار السابق اتبع القسم 5 من الدليل، ورقمه: $2" now
   echo "✗ $1"
   # Going back replaces the containers, and their logs go with them.
-  (umask 077; rm -f "$reasons"; compose logs --no-color --tail 200 migrations api portal > "$reasons" 2>&1) || true
+  compose logs --no-color --tail 200 migrations api portal >> "$reasons" 2>&1 || true
   echo "  السبب محفوظ في $reasons"
   [ -n "$3" ] || stop "لم يُحفظ الإصدار السابق، فلا أستطيع الرجوع إليه وحدي. $by_hand"
   now=$(schema)
@@ -80,8 +83,11 @@ update() {
   compose build --quiet --pull || stop "لم ينجح البناء. الموقع يعمل كما كان. تأكد من المساحة الحرة: df -h . ثم أعد الأمر."
   echo "5/5 تشغيل الجديد…"
   tables=$(schema)
-  compose up -d || failed "لم يكتمل تشغيل الجديد." "$before" "$kept" "$tables"
+  # A container that Docker cannot start at all has no log, so what the start says is kept too.
+  (umask 077; rm -f "$reasons"; : > "$reasons")
+  compose up -d 2>&1 | tee "$reasons" || failed "لم يكتمل تشغيل الجديد." "$before" "$kept" "$tables"
   wait_for_site || failed "شُغّل الجديد، لكن الموقع لا يجيب." "$before" "$kept" "$tables"
+  rm -f "$reasons"
   forget_kept
   # So that the review panel reminds the owner when the next one is late (ADR-0304). The backup container may just have been replaced.
   for i in $(seq 5); do

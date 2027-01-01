@@ -35,7 +35,7 @@ case "$*" in
 esac
 [ "$step" = health ] || echo "$step" >> "$WORK/steps"
 [ "$step" != up ] || [ "$(cat "$WORK/broken")" != new-changes ] || { echo "2|later" > "$WORK/schema"; exit 1; }
-case "$(cat "$WORK/broken")" in "new-$step") exit 1 ;; new-kept) [ "$step" != up ] || exit 1 ;; schema) [ "$step" != up ] || exit 1 ;; esac
+case "$(cat "$WORK/broken")" in "new-$step") [ "$step" != up ] || echo "Docker refuses" >&2; exit 1 ;; new-kept) [ "$step" != up ] || exit 1 ;; schema) [ "$step" != up ] || exit 1 ;; esac
 [ "$(cat "$WORK/broken")" != "$step" ] || { [ "$step" != pack ] || echo cut; exit 1; }
 [ "$step" != health ] || echo healthy
 [ "$step" != pack ] || tar -cf - -C "$WORK/backups" db/diyarak-1.dump media/media-1 erased-accounts
@@ -96,11 +96,13 @@ for step in new-up new-health; do
   run "$step" deploy/update.sh
   expect "the site goes back after $step" 1 "backup pull build up back back back up" "$back"; at "$first"
   [ "$(git branch --show-current)" = main ] || { echo "FAILED  the next update would be refused"; failed=1; }
-  [ "$(cat deploy/failed-update.log)" = "the reason" ] && [ "$(stat -c %a deploy/failed-update.log)" = 600 ] && [ -z "$(git status --porcelain)" ] ||
+  reason="the reason"; [ "$step" != new-up ] || reason="Docker refuses the reason"
+  [ "$(xargs < deploy/failed-update.log)" = "$reason" ] && [ "$(stat -c %a deploy/failed-update.log)" = 600 ] && [ -z "$(git status --porcelain)" ] ||
     { echo "FAILED  the reason is not kept"; git status --short; failed=1; }
 done
 run none deploy/update.sh
 expect "and the next update is taken" 0 "backup pull build up record prune prune" "الإصدار السابق: $first"
+[ ! -e deploy/failed-update.log ] || { echo "FAILED  the reason stays after an update that works"; failed=1; }
 for step in new-changes new-kept schema; do
   git reset -q --hard "$first"
   run "$step" deploy/update.sh
