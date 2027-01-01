@@ -12,6 +12,7 @@ import { SignInLink } from "@/components/SignInLink";
 import { reviewReportReasonLabels } from "@/lib/moderation";
 import { useFormAction } from "@/lib/formAction";
 import { readFields } from "@/lib/unsavedEdits";
+import { useChoice, type ChoiceField } from "@/lib/useChoice";
 import type { PublicReview, PublicReviewsPage } from "@/lib/api";
 import type { OwnReview } from "@/lib/ownReview";
 
@@ -26,7 +27,7 @@ function StarRating({ value }: { value: number }) {
 }
 
 /** Radio buttons behind the stars, so that the arrow keys work as people expect (ADR-0149). */
-function StarChoice({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+function StarChoice({ value, initial, field }: { value: number; initial: number; field: ChoiceField }) {
   return (
     <span className="star-rating" role="radiogroup" aria-label="تقييمك">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -36,8 +37,8 @@ function StarChoice({ value, onChange }: { value: number; onChange: (value: numb
             name="rating"
             value={star}
             className="sr-only"
-            checked={star === value}
-            onChange={() => onChange(star)}
+            defaultChecked={star === initial}
+            {...field}
             aria-label={["نجمة واحدة", "نجمتان", "3 نجوم", "4 نجوم", "5 نجوم"][star - 1]}
           />
           <span aria-hidden="true">{star <= value ? "★" : "☆"}</span>
@@ -81,7 +82,9 @@ function ReviewFields({ subjectId, subjectType, onSent, values, onSaved }: Revie
     }
     return next;
   }, (formError) => ({ formError }));
-  const [rating, setRating] = useState(Number(values.rating) || 0);
+  const initial = Number(values.rating) || 0;
+  const { chosen, field } = useChoice(String(initial));
+  const rating = Number(chosen);
 
   if (state.success) return null;
   return (
@@ -90,7 +93,7 @@ function ReviewFields({ subjectId, subjectType, onSent, values, onSaved }: Revie
       <input type="hidden" name="subjectType" value={subjectType} />
       <div className="review-field">
         <span className="review-label">تقييمك:</span>
-        <StarChoice value={rating} onChange={setRating} />
+        <StarChoice value={rating} initial={initial} field={field} />
       </div>
       <div className="review-field">
         <label htmlFor="review-comment">تعليق (اختياري):</label>

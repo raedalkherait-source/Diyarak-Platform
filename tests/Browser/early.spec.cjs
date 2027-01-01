@@ -196,3 +196,71 @@ test("a photo chosen before React has started is uploaded (ADR-0316)", async ({ 
   arrive();
   await expect(page.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
 });
+
+test("a report that was sent before the page was ready arrives, and its text stays out of the address (ADR-0317)", async ({ page, browser }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "بلاغ قبل الأوان");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const path = new URL(page.url()).pathname.replace("/my/", "/");
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.locator(".status-published")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  const sent = [];
+  visitor.on("request", (request) => request.url().includes("/api/report/") && sent.push(request.postDataJSON()));
+  const arrive = await openEarly(visitor, path);
+  await visitor.getByText("الإبلاغ عن هذا الإعلان").click();
+  await visitor.locator(".report-form [name=reason]").selectOption({ index: 1 });
+  await visitor.locator(".report-form [name=comment]").fill("الصور ليست لهذا البيت");
+  const button = visitor.locator(".report-form [type=submit]");
+  await button.click();
+  await button.click();
+  await expect(visitor.locator(".report-form")).toHaveAttribute("aria-busy", "true");
+  arrive();
+  await expect(visitor.getByText("شكراً، وصل بلاغك")).toBeVisible();
+  expect(sent.map((report) => report.comment)).toEqual(["الصور ليست لهذا البيت"]);
+  expect(new URL(visitor.url()).search).toBe("");
+  await visitor.context().close();
+});
+
+test("all drafts are chosen although the button was pressed before the page was ready (ADR-0317)", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "مسودة للاختيار");
+  await save(page);
+  await page.waitForURL("**/my/listings/*");
+  const arrive = await openEarly(page, "/my");
+  await page.getByRole("button", { name: /اختر كل مسودات الصفحة/ }).click();
+  arrive();
+  await expect(page.locator("[name=draft]")).toBeChecked();
+});
+
+test("a contractor is rated with the star that was chosen before the page was ready (ADR-0317)", async ({ page, browser }) => {
+  test.setTimeout(80_000);
+  const phone = await signIn(page);
+  await page.goto("/my/contractor");
+  const form = page.locator("form", { has: page.locator("[name=specialty]") });
+  await ready(form);
+  await form.locator("[name=name]").fill(`كهربائي ${phone.slice(-7)}`);
+  await form.locator("[name=specialty]").selectOption("Electrical");
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=phone]").fill(phone);
+  await form.locator("button[type=submit]").click();
+  const publish = page.locator("form", { hasText: "انشر ملفك" });
+  await ready(publish);
+  await publish.getByRole("button").click();
+  const path = await page.getByRole("link", { name: "عرض صفحتك العامة" }).getAttribute("href");
+
+  const customer = await (await browser.newContext()).newPage();
+  await signIn(customer);
+  const arrive = await openEarly(customer, path);
+  const review = customer.locator(".review-form");
+  await review.getByRole("radio", { name: "4 نجوم" }).check({ force: true });
+  arrive();
+  await expect(review.locator(".star.filled")).toHaveCount(4);
+  await review.getByRole("button", { name: "أرسل التقييم" }).click();
+  await expect(customer.getByText("تم إرسال تقييمك")).toBeVisible();
+  await customer.context().close();
+});

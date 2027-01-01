@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useEarlyPress } from "@/lib/useEarlyPress";
 
 interface ReportFormProps {
   /** The same-origin route the report is posted to. */
@@ -16,6 +17,7 @@ interface ReportFormProps {
 export function ReportForm({ url, reasons, summary, className = "report" }: ReportFormProps) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "limited">("idle");
   const id = useId();
+  const early = useEarlyPress<HTMLFormElement>();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +40,7 @@ export function ReportForm({ url, reasons, summary, className = "report" }: Repo
   return (
     <details className={className}>
       <summary>{summary}</summary>
-      <form onSubmit={submit} className="report-form">
+      <form ref={early} data-early="" onSubmit={submit} className="report-form">
         <label className="field" htmlFor={`${id}-reason`}>
           السبب
           <select id={`${id}-reason`} name="reason" required defaultValue="">
