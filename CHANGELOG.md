@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Change sign-in codes to work for 15 minutes, also when a newer one was asked for (ADR-0300)
 - Add a warning to the review panel while new visitors get no sign-in codes (ADR-0299)
 - Change the fetching of images to try again when a download breaks off (ADR-0298)
 - Fix notices and alerts being lost when the mail server refuses for a while (ADR-0297)
