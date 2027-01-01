@@ -49,4 +49,9 @@ public interface IPhotoCopyStore
     /// <param name="onlyTakenDown">Leaves out the others, which are many more.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public Task<IReadOnlyList<OwnPhotoCopy>> ListOwnAsync(IReadOnlyCollection<Guid> listingIds, bool onlyTakenDown = false, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether a listing has photos that moderators look at first: of a stopped account, or of a listing of the same account that they took down.</summary>
+    public async Task<bool> HasPhotosToReviewAsync(Guid listingId, CancellationToken cancellationToken = default) =>
+        (await ListStoppedAsync([listingId], cancellationToken)).Count > 0 ||
+        (await ListOwnAsync([listingId], onlyTakenDown: true, cancellationToken)).Count > 0;
 }

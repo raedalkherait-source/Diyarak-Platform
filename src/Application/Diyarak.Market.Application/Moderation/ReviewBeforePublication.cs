@@ -40,7 +40,5 @@ public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mo
         Mode == ReviewBeforePublicationMode.All ||
         (Mode == ReviewBeforePublicationMode.NewPublishers && !await history.HasPublishedAsync(publisherUserId, cancellationToken)) ||
         (stops is not null && await stops.UsesStoppedNumberAsync(publisherUserId, cancellationToken)) ||
-        (copies is not null && listingId is { } draft && (
-            (await copies.ListStoppedAsync([draft], cancellationToken)).Count > 0 ||
-            (await copies.ListOwnAsync([draft], onlyTakenDown: true, cancellationToken)).Count > 0));
+        (copies is not null && listingId is { } draft && await copies.HasPhotosToReviewAsync(draft, cancellationToken));
 }

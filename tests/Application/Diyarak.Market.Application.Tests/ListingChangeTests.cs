@@ -15,12 +15,7 @@ public sealed class ListingChangeTests
     [InlineData(ReviewBeforePublicationMode.All, false, false)]
     public async Task Only_what_visitors_saw_already_is_noted_and_only_with_review_on(ReviewBeforePublicationMode mode, bool published, bool noted)
     {
-        var listing = new MarketListing(Guid.NewGuid(), Guid.NewGuid(), new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
-        listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
-        listing.SetHeadline(new ListingHeadline("شقة"));
-        listing.SetPrice(ListingPrice.OnRequest());
-        if (published)
-            listing.Publish(DateTimeOffset.UtcNow);
+        MarketListing listing = Create(published);
         var store = new InMemoryListingChanges();
         var recorder = new ListingChangeRecorder(mode, store, TimeProvider.System);
 
@@ -28,6 +23,45 @@ public sealed class ListingChangeTests
         Assert.Empty(store.Recorded);
         await recorder.RecordAsync(listing, ListingChange.Photos, null);
         Assert.Equal(noted ? [(listing.Id, ListingChange.Photos)] : [], store.Recorded);
+    }
+
+    [Theory]
+    [InlineData(ReviewBeforePublicationMode.Off, true, true, true)]
+    [InlineData(ReviewBeforePublicationMode.Off, true, false, false)]
+    [InlineData(ReviewBeforePublicationMode.Off, false, true, false)]
+    // Noted before the photo was added.
+    [InlineData(ReviewBeforePublicationMode.All, true, true, false)]
+    public async Task Photos_that_would_have_held_back_a_draft_are_noted_also_with_review_off(ReviewBeforePublicationMode mode, bool published, bool takenDown, bool noted)
+    {
+        MarketListing listing = Create(published);
+        var store = new InMemoryListingChanges();
+
+        await new ListingChangeRecorder(mode, store, TimeProvider.System, new Copies(takenDown)).RecordCopiedPhotosAsync(listing);
+
+        Assert.Equal(noted ? [(listing.Id, ListingChange.Photos)] : [], store.Recorded);
+    }
+
+    private static MarketListing Create(bool published)
+    {
+        var listing = new MarketListing(Guid.NewGuid(), Guid.NewGuid(), new ListingSubjectReference(Guid.NewGuid(), MarketListingSubjectTypes.Property));
+        listing.SetContext(new ListingContext(PublishingRole.Owner, TransactionIntent.Sell));
+        listing.SetHeadline(new ListingHeadline("شقة"));
+        listing.SetPrice(ListingPrice.OnRequest());
+        if (published)
+            listing.Publish(DateTimeOffset.UtcNow);
+        return listing;
+    }
+
+    private sealed class Copies(bool takenDown) : IPhotoCopyStore
+    {
+        public Task<IReadOnlyList<PhotoCopy>> ListCopiesAsync(Guid listingId, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PhotoCopy>>([]);
+
+        public Task<IReadOnlyList<StoppedPhotoUse>> ListStoppedAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<StoppedPhotoUse>>([]);
+
+        public Task<IReadOnlyList<OwnPhotoCopy>> ListOwnAsync(IReadOnlyCollection<Guid> listingIds, bool onlyTakenDown = false, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OwnPhotoCopy>>(takenDown ? [new(listingIds.Single(), Guid.NewGuid(), null, ListingStatus.Suspended, true, 1)] : []);
     }
 }
 
