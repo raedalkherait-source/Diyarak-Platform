@@ -107,6 +107,9 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketContactPhoneRecord> MarketContactPhones =>
         Set<MarketContactPhoneRecord>();
 
+    internal DbSet<MarketPublishingStopRecord> MarketPublishingStops =>
+        Set<MarketPublishingStopRecord>();
+
     internal DbSet<MarketModeratorRecord> MarketModerators =>
         Set<MarketModeratorRecord>();
 
@@ -216,6 +219,9 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketModerationLogRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketPublishingStopRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketModeratorRecordConfiguration());

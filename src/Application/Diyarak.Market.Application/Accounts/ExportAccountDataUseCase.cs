@@ -26,6 +26,7 @@ namespace Diyarak.Market.Application.Accounts;
 /// <param name="Contractors">Contractor profiles the user owns.</param>
 /// <param name="Agency">The agency the user owns, if any.</param>
 /// <param name="PaymentOrders">Payment orders the user placed.</param>
+/// <param name="PublishingStop">Set while moderators let the account publish nothing (ADR-0310).</param>
 public sealed record AccountDataExport(
     DateTimeOffset GeneratedAt,
     Guid UserId,
@@ -40,7 +41,14 @@ public sealed record AccountDataExport(
     IReadOnlyList<ExportedReviewReply> ReviewReplies,
     IReadOnlyList<ExportedContractor> Contractors,
     ExportedAgency? Agency,
-    IReadOnlyList<ExportedPaymentOrder> PaymentOrders);
+    IReadOnlyList<ExportedPaymentOrder> PaymentOrders,
+    ExportedPublishingStop? PublishingStop = null);
+
+/// <param name="StoppedAt">Since when.</param>
+/// <param name="Reason">What the moderators gave as the reason.</param>
+public sealed record ExportedPublishingStop(
+    DateTimeOffset StoppedAt,
+    string Reason);
 
 /// <param name="Email">The verified address.</param>
 /// <param name="CreatedAt">When the address was first verified.</param>

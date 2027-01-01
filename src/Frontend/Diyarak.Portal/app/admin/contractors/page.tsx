@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "مراجعة المقاولين", ro
 
 interface ModerationContractor {
   contractorId: string;
+  ownerUserId: string;
   name: string;
   description: string | null;
   governorate: string;
@@ -52,6 +53,7 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
           {" · "}{[label(governorateLabels, contractor.governorate), contractor.district].filter(Boolean).join(" — ")}
           {" · "}<a href={contractorTelHref(contractor.phone)} dir="ltr" translate="no">{contractor.phone}</a>
           {" · "}<time dateTime={contractor.createdAt}>{dateFormat.format(new Date(contractor.createdAt))}</time>
+          {" · "}<Link href={`/admin/publishers/${contractor.ownerUserId}`}>كل ما نشره الحساب</Link>
         </p>
         {contractor.suspensionReason ? <p className="warning">السبب: {contractor.suspensionReason}</p> : null}
         {contractor.reviewRequestedAt ? (

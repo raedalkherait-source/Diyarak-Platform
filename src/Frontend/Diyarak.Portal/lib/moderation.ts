@@ -67,6 +67,8 @@ export const moderationLogActionLabels: Record<string, string> = {
   unusualPriceAccepted: "قبول سعر غير معتاد",
   accountTransferStarted: "بدء نقل حساب إلى بريد آخر",
   accountTransferStopped: "إيقاف نقل حساب",
+  publishingStopped: "إيقاف النشر من حساب",
+  publishingAllowed: "السماح لحساب بالنشر",
   listingApproved: "موافقة على نشر إعلان",
   listingRejected: "رفض نشر إعلان",
   projectSuspended: "إيقاف مشروع",
@@ -117,6 +119,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
 
 const detailLabels: Record<string, string> = {
   resolvedReports: "بلاغات أُغلقت",
+  listings: "إعلانات أُوقفت",
   featuredHoursReturned: "ما أُعيد من مدة التمييز",
   packageId: "الباقة",
   listingQuota: "حد الإعلانات",

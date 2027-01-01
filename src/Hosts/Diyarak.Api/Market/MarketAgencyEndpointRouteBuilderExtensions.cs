@@ -1,6 +1,7 @@
 using System.Globalization;
 using Diyarak.Api.Moderation;
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using AgencyPackage = Diyarak.Market.Company.AgencyPackage;
 
 namespace Diyarak.Api.Market;
@@ -164,9 +165,10 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
         return result.IsSuccess ? Results.Ok(ToOwnerResponse(result.Value)) : ErrorResultMapper.ToProblemResult(result.Error, http);
     }
 
-    internal static async Task<IResult> GetQuotaAsync(IAuthenticatedActorAccessor actor, GetListingQuotaUseCase useCase, HttpContext http, CancellationToken token)
+    internal static async Task<IResult> GetQuotaAsync(IAuthenticatedActorAccessor actor, GetListingQuotaUseCase useCase, IPublishingStopStore stops, HttpContext http, CancellationToken token)
     {
         ListingQuotaInfo info = await useCase.ExecuteAsync(actor.GetRequiredUserId(), token);
+        PublishingStop? stop = await stops.FindAsync(actor.GetRequiredUserId(), token);
         http.Response.Headers.CacheControl = "no-store";
 
         return Results.Ok(new QuotaResponse(
@@ -175,7 +177,8 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
             info.Remaining,
             info.ActivePackage is { } package
                 ? new PackageResponse(package.Id, package.ListingQuota, package.ExpiresAt, package.Note, package.CreatedAt)
-                : null));
+                : null,
+            stop is null ? null : new PublishingStopEndpoints.PublishingStopResponse(stop.StoppedAt, stop.Reason)));
     }
 
     internal static async Task<IResult> AssignPackageAsync(
@@ -259,6 +262,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     private static ModerationAgencyResponse ToModerationResponse(AgencyForModeration item) =>
         new(
             item.Agency.Id,
+            item.Agency.OwnerUserId,
             item.Agency.Name,
             item.Agency.Governorate,
             item.Agency.City,
@@ -322,6 +326,7 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
     /// <summary>The moderators' view: the owner's email and the package that sets the listing quota.</summary>
     internal sealed record ModerationAgencyResponse(
         Guid AgencyId,
+        Guid OwnerUserId,
         string Name,
         string? Governorate,
         string City,
@@ -379,5 +384,5 @@ public static class MarketAgencyEndpointRouteBuilderExtensions
 
     internal sealed record PackageListResponse(IReadOnlyList<PackageDetailResponse> Items);
 
-    internal sealed record QuotaResponse(int Quota, int ActiveListings, int Remaining, PackageResponse? ActivePackage);
+    internal sealed record QuotaResponse(int Quota, int ActiveListings, int Remaining, PackageResponse? ActivePackage, PublishingStopEndpoints.PublishingStopResponse? PublishingStop);
 }

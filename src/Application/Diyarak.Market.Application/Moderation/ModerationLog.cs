@@ -60,6 +60,10 @@ public enum ModerationLogAction
 
     /// <summary>A price is right although it is far from comparable ones (ADR-0272).</summary>
     UnusualPriceAccepted = 41,
+
+    /// <summary>An account may publish nothing, and what it had published is down (ADR-0310).</summary>
+    PublishingStopped = 42,
+    PublishingAllowed = 43,
 }
 
 public enum ModerationLogSubject

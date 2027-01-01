@@ -122,13 +122,15 @@ public sealed class ModerateAgencyUseCase(
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result> ExecuteAsync(
         Guid agencyId,
         Guid moderatorUserId,
         AgencyModerationAction action,
         string? reason = null,
+        bool tellOwner = true,
         CancellationToken cancellationToken = default)
     {
         if (agencyId == Guid.Empty ||
@@ -145,6 +147,12 @@ public sealed class ModerateAgencyUseCase(
                 Agency? agency = await agencies.FindByIdAsync(agencyId, token);
                 if (agency is null)
                     return Result.Failure(AgencyErrors.NotFound);
+
+                if (action is AgencyModerationAction.Approve or AgencyModerationAction.Reinstate && stops is not null &&
+                    await stops.FindAsync(agency.OwnerUserId, token) is not null)
+                {
+                    return Result.Failure(PublishingStopErrors.OwnerStopped);
+                }
 
                 if (action != AgencyModerationAction.DismissReports)
                 {
@@ -205,7 +213,7 @@ public sealed class ModerateAgencyUseCase(
                         closed == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"resolvedReports={closed}")),
                     token);
 
-                if (action != AgencyModerationAction.DismissReports)
+                if (tellOwner && action != AgencyModerationAction.DismissReports)
                 {
                     await notices.RecordAsync(
                         agencyId,

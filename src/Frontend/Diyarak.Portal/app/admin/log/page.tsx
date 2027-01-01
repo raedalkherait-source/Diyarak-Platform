@@ -74,7 +74,9 @@ export default async function ModerationLogPage({ searchParams }: Props) {
                   {href ? (
                     <Link href={href} target="_blank" rel="noopener noreferrer">{subject}</Link>
                   ) : item.subjectType === "moderator" || item.subjectType === "account" ? (
-                    <>{subject} {item.subjectEmail ? <bdi className="address" dir="ltr" translate="no">{item.subjectEmail}</bdi> : "(حساب محذوف)"}</>
+                    <>{subject} {!item.subjectEmail ? "(حساب محذوف)" : item.action.startsWith("publishing") ? (
+                      <Link href={`/admin/publishers/${item.subjectId}`}><bdi className="address" dir="ltr" translate="no">{item.subjectEmail}</bdi></Link>
+                    ) : <bdi className="address" dir="ltr" translate="no">{item.subjectEmail}</bdi>}</>
                   ) : (
                     <>{subject} <span dir="ltr" translate="no" title={item.subjectId}>{shortenId(item.subjectId)}</span></>
                   )}

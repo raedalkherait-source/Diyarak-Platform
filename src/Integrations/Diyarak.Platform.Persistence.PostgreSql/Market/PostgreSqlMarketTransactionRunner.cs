@@ -43,6 +43,10 @@ internal sealed class PostgreSqlMarketTransactionRunner
     {
         ArgumentNullException.ThrowIfNull(operation);
 
+        // A decision made of several others (ADR-0310): the outer one commits all of them, or none.
+        if (_context.Database.CurrentTransaction is not null)
+            return await operation(cancellationToken);
+
         var executionStrategy =
             _context.Database.CreateExecutionStrategy();
 

@@ -1,4 +1,5 @@
 using Diyarak.Market.Application.Agencies;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
@@ -167,7 +168,8 @@ public sealed class PublishOffPlanProjectUseCase(
     IAgencyRepository agencies,
     IOffPlanProjectRepository projects,
     ProjectReviewPolicy review,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, Guid projectId, long expectedVersion, bool publish, CancellationToken cancellationToken = default)
     {
@@ -188,6 +190,9 @@ public sealed class PublishOffPlanProjectUseCase(
         // Visitors would not see it (ADR-0196).
         if (publish && agency.IsSuspended)
             return Result.Failure<OffPlanProject>(OffPlanProjectErrors.AgencySuspended);
+
+        if (publish && stops is not null && await stops.FindAsync(actorUserId, cancellationToken) is not null)
+            return Result.Failure<OffPlanProject>(PublishingStopErrors.Stopped);
 
         try
         {

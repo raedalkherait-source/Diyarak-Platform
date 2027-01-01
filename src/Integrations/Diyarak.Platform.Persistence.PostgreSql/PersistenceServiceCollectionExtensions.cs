@@ -255,6 +255,10 @@ public static class PersistenceServiceCollectionExtensions
             PostgreSqlModeratorRepository>();
 
         services.AddScoped<
+            Diyarak.Market.Application.Moderation.IPublishingStopStore,
+            PostgreSqlPublishingStopStore>();
+
+        services.AddScoped<
             Diyarak.Market.Application.Moderation.IAccountDirectory,
             PostgreSqlAccountDirectory>();
 

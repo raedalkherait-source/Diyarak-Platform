@@ -86,6 +86,12 @@ public enum OwnerNoticeKind
 
     /// <summary>Visitors see the agency under its new name (ADR-0203).</summary>
     AgencyApproved = 28,
+
+    /// <summary>The account may publish nothing, and what it had published is down (ADR-0310).</summary>
+    PublishingStopped = 29,
+
+    /// <summary>The account may publish again (ADR-0310).</summary>
+    PublishingAllowed = 30,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
@@ -97,6 +103,9 @@ public enum OwnerNoticeSubject
     PaymentOrder = 4,
     Project = 5,
     Contractor = 6,
+
+    /// <summary>The owner's account; the subject id is their user id (ADR-0310).</summary>
+    Account = 7,
 }
 
 /// <summary>How a notice was handled.</summary>
@@ -135,6 +144,7 @@ public static class OwnerNoticeRules
             or OwnerNoticeKind.ProjectReinstated or OwnerNoticeKind.ProjectApproved or OwnerNoticeKind.ProjectRejected => OwnerNoticeSubject.Project,
         OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended
             or OwnerNoticeKind.ContractorReinstated or OwnerNoticeKind.ContractorApproved or OwnerNoticeKind.ContractorRejected => OwnerNoticeSubject.Contractor,
+        OwnerNoticeKind.PublishingStopped or OwnerNoticeKind.PublishingAllowed => OwnerNoticeSubject.Account,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -151,7 +161,7 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.ProjectSuspended or OwnerNoticeKind.ProjectKeptSuspended or OwnerNoticeKind.ProjectRejected or
         OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended or OwnerNoticeKind.ContractorRejected or
         OwnerNoticeKind.AgencySuspended or OwnerNoticeKind.AgencyKeptSuspended or OwnerNoticeKind.AgencyRejected or
-        OwnerNoticeKind.PaymentRejected;
+        OwnerNoticeKind.PaymentRejected or OwnerNoticeKind.PublishingStopped;
 
     /// <summary>
     /// The notice to keep waiting for a subject after a new decision, given the notice already waiting
@@ -179,6 +189,7 @@ public static class OwnerNoticeRules
             (OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyKeptSuspended) => OwnerNoticeKind.AgencySuspended,
             (OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyReinstated) => null,
             (OwnerNoticeKind.AgencyPackageAssigned, OwnerNoticeKind.AgencyPackageRevoked) => null,
+            (OwnerNoticeKind.PublishingStopped, OwnerNoticeKind.PublishingAllowed) => null,
             _ => decision,
         };
     }
@@ -336,6 +347,7 @@ public sealed class SendOwnerNoticesUseCase(
     IPaymentOrderStore orders,
     IOffPlanProjectRepository projects,
     IContractorRepository contractors,
+    IPublishingStopStore stops,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -464,6 +476,12 @@ public sealed class SendOwnerNoticesUseCase(
                 Contractor? contractor = await contractors.FindByIdAsync(notice.SubjectId, cancellationToken);
                 return contractor is not null && OwnerNoticeRules.StillApplies(notice.Kind, contractor)
                     ? (contractor.OwnerUserId, new OwnerNoticeItem(contractor.Id, contractor.Name, hasReason ? contractor.SuspensionReason ?? contractor.RejectionReason : null))
+                    : null;
+
+            case OwnerNoticeSubject.Account:
+                PublishingStop? stop = await stops.FindAsync(notice.SubjectId, cancellationToken);
+                return stop is not null == (notice.Kind == OwnerNoticeKind.PublishingStopped)
+                    ? (notice.SubjectId, new OwnerNoticeItem(notice.SubjectId, Reason: stop?.Reason))
                     : null;
 
             default:

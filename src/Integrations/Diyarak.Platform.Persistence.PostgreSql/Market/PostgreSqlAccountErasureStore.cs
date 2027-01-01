@@ -96,7 +96,7 @@ internal sealed class PostgreSqlAccountErasureStore
         List<MarketPaymentOrderRecord> orders = await _context.MarketPaymentOrders
             .Where(order => order.UserId == userId)
             .ToListAsync(cancellationToken);
-        List<Guid> noticeSubjectIds = [.. listingIds, .. contractorIds, .. orders.Select(order => order.Id)];
+        List<Guid> noticeSubjectIds = [userId, .. listingIds, .. contractorIds, .. orders.Select(order => order.Id)];
         _context.MarketOwnerNotices.RemoveRange(
             await _context.MarketOwnerNotices
                 .Where(notice => noticeSubjectIds.Contains(notice.SubjectId))
@@ -131,6 +131,10 @@ internal sealed class PostgreSqlAccountErasureStore
         _context.MarketContactPhones.RemoveRange(
             await _context.MarketContactPhones
                 .Where(phone => phone.UserId == userId)
+                .ToListAsync(cancellationToken));
+        _context.MarketPublishingStops.RemoveRange(
+            await _context.MarketPublishingStops
+                .Where(stop => stop.UserId == userId)
                 .ToListAsync(cancellationToken));
         // A moderator role ends with the account (ADR-0107).
         _context.MarketModerators.RemoveRange(

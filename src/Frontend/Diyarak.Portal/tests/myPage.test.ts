@@ -41,7 +41,7 @@ beforeEach(() => {
   mostInFlight = 0;
   replies.clear();
   replies.set("/api/moderation/waiting", { ok: false, status: 403, code: null });
-  replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null } });
+  replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null, publishingStop: null } });
   replies.set("/api/market/listings?pageSize=20", { ok: true, value: { items: [], hasMore: false, total: 0, statusCounts: {}, foundCounts: {} } });
   replies.set("/api/market/reviews/news", { ok: true, value: { received: [], answers: [] } });
   replies.set("/api/market/favorites/news", { ok: true, value: { priceChanges: [], ended: [] } });
@@ -72,6 +72,12 @@ describe("the account page", () => {
     ]);
     expect(mostInFlight).toBe(12);
     expect(managementFetch).toHaveBeenCalledWith("/api/moderation/waiting", { allowForbidden: true });
+  });
+
+  it("says why the account may publish nothing (ADR-0310)", async () => {
+    expect(await render()).not.toContain("أوقفت الإدارة النشر");
+    replies.set("/api/market/quota", { ok: true, value: { quota: 5, activeListings: 0, remaining: 5, activePackage: null, publishingStop: { stoppedAt: "2027-01-01T08:00:00Z", reason: "إعلانات احتيالية" } } });
+    expect(await render()).toContain("السبب: إعلانات احتيالية");
   });
 
   it("says when visitors have no number to call (ADR-0290)", async () => {

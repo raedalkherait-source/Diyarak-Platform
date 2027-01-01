@@ -55,7 +55,8 @@ public sealed class SaveMyAgencyUseCase(
     IAgencyNameQuery names,
     IMarketTransactionRunner transactionRunner,
     AgencyReviewPolicy review,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result<Agency>> ExecuteAsync(Guid actorUserId, SaveAgencyCommand command, CancellationToken cancellationToken = default)
     {
@@ -78,6 +79,10 @@ public sealed class SaveMyAgencyUseCase(
                     {
                         if (command.ExpectedVersion is not null)
                             return Result.Failure<Agency>(AgencyErrors.NotFound);
+
+                        // Visitors see a new agency at once (ADR-0310).
+                        if (stops is not null && await stops.FindAsync(actorUserId, token) is not null)
+                            return Result.Failure<Agency>(PublishingStopErrors.Stopped);
 
                         Agency created = Agency.Create(Guid.NewGuid(), actorUserId, command.Name, command.Description, command.Governorate, command.City);
                         if (await IsTakenAsync(created, token))

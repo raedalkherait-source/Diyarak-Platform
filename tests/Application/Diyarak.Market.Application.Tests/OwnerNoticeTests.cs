@@ -19,6 +19,7 @@ public sealed class OwnerNoticeTests
     private readonly Packages _packages = new();
     private readonly OffPlanProjectTests.InMemoryProjectRepo _projects = new();
     private readonly ContractorTests.InMemoryContractorRepo _contractors = new();
+    private readonly InMemoryPublishingStops _stops = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly PaymentUseCaseTests.Orders _orders = new();
@@ -47,6 +48,7 @@ public sealed class OwnerNoticeTests
     [InlineData(OwnerNoticeKind.AgencySuspended, OwnerNoticeKind.AgencyReinstated, null)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectSuspended)]
     [InlineData(OwnerNoticeKind.ProjectSuspended, OwnerNoticeKind.ProjectReinstated, null)]
+    [InlineData(OwnerNoticeKind.PublishingStopped, OwnerNoticeKind.PublishingAllowed, null)]
     [InlineData(OwnerNoticeKind.ProjectKeptSuspended, OwnerNoticeKind.ProjectReinstated, OwnerNoticeKind.ProjectReinstated)]
     public void A_new_decision_merges_into_the_waiting_notice(OwnerNoticeKind? waiting, OwnerNoticeKind decision, OwnerNoticeKind? expected) =>
         Assert.Equal(expected, OwnerNoticeRules.Merge(waiting, decision));
@@ -476,13 +478,32 @@ public sealed class OwnerNoticeTests
     }
 
     [Fact]
+    public async Task The_owner_of_a_stopped_account_hears_why_and_later_that_it_may_publish_again()
+    {
+        Guid owner = Guid.NewGuid();
+        _stops.Stops[owner] = new PublishingStop(owner, _timeProvider.GetUtcNow(), "احتيال");
+        await _outbox.RecordAsync(owner, OwnerNoticeKind.PublishingStopped, _timeProvider.GetUtcNow());
+        Assert.Equal(new OwnerNoticeRun(1, 0, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+        Assert.Equal((owner, owner, OwnerNoticeKind.PublishingStopped), Assert.Single(_notifier.Sent));
+        Assert.Equal("احتيال", Assert.Single(_notifier.Items).Reason);
+
+        // Stopped again before the message went out: the account may not publish after all.
+        await _outbox.RecordAsync(owner, OwnerNoticeKind.PublishingAllowed, _timeProvider.GetUtcNow());
+        Assert.Equal(new OwnerNoticeRun(0, 0, 1, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+
+        _stops.Stops.Clear();
+        await _outbox.RecordAsync(owner, OwnerNoticeKind.PublishingAllowed, _timeProvider.GetUtcNow());
+        Assert.Equal(new OwnerNoticeRun(1, 0, 0, 0), await CreateSend().ExecuteAsync(10, MaximumAge));
+    }
+
+    [Fact]
     public async Task Run_limits_must_be_positive()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(0, MaximumAge));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _stops, _notifier, _timeProvider);
 
     [Theory]
     [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]

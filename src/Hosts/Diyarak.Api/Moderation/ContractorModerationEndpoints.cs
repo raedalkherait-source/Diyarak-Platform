@@ -79,6 +79,7 @@ internal static class ContractorModerationEndpoints
         return Results.Ok(new ContractorsResponse(
             [.. result.Value.Items.Select(item => new ContractorResponse(
                 item.Contractor.Id,
+                item.Contractor.OwnerUserId,
                 item.Contractor.Name,
                 item.Contractor.Description,
                 item.Contractor.Governorate,
@@ -108,12 +109,13 @@ internal static class ContractorModerationEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        Result result = await useCase.ExecuteAsync(contractorId, actor.GetRequiredUserId(), action, note, cancellationToken);
+        Result result = await useCase.ExecuteAsync(contractorId, actor.GetRequiredUserId(), action, note, cancellationToken: cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
     private sealed record ContractorResponse(
         Guid ContractorId,
+        Guid OwnerUserId,
         string Name,
         string? Description,
         string Governorate,

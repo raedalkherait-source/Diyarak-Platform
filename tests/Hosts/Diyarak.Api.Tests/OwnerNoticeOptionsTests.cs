@@ -88,6 +88,8 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.AgencySuspended, "أوقفنا صفحة مكتبك", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyKeptSuspended, "راجعنا مكتبك وبقي موقوفاً", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.AgencyReinstated, "راجعنا مكتبك وأعدنا إظهاره", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.PublishingStopped, "أوقفنا النشر من حسابك", "https://diyarak.app/contact")]
+    [InlineData(OwnerNoticeKind.PublishingAllowed, "عاد النشر متاحاً لحسابك", "https://diyarak.app/my")]
     [InlineData(OwnerNoticeKind.AgencyApproved, "وافقنا على اسم مكتبك", "https://diyarak.app/my/agency")]
     [InlineData(OwnerNoticeKind.PaymentConfirmed, "أكّدنا دفعتك وميّزنا إعلانك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
     [InlineData(OwnerNoticeKind.PaymentRejected, "لم نؤكد دفعتك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
