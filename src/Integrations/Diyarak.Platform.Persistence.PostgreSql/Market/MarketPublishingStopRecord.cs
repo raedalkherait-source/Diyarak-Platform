@@ -20,6 +20,38 @@ internal sealed class MarketPublishingStopRecord
     public long[] PhotoFingerprints { get; set; } = [];
 }
 
+/// <summary>A listing that a stop took down, and how it looked then (ADR-0321).</summary>
+internal sealed class MarketStoppedListingRecord
+{
+    public Guid ListingId { get; set; }
+
+    public Guid UserId { get; set; }
+
+    public bool WasPaused { get; set; }
+
+    /// <summary>As <c>market.listing_content</c> gives it.</summary>
+    public string Content { get; set; } = string.Empty;
+}
+
+internal sealed class MarketStoppedListingRecordConfiguration
+    : IEntityTypeConfiguration<MarketStoppedListingRecord>
+{
+    public void Configure(EntityTypeBuilder<MarketStoppedListingRecord> builder)
+    {
+        builder.ToTable("stopped_listings", "market");
+        builder.HasKey(record => record.ListingId).HasName("pk_market_stopped_listings");
+        builder.HasIndex(record => record.UserId).HasDatabaseName("ix_market_stopped_listings_user_id");
+        builder.HasOne<MarketListingRecord>().WithMany().HasForeignKey(record => record.ListingId)
+            .HasConstraintName("fk_market_stopped_listings_listing").OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<MarketPublishingStopRecord>().WithMany().HasForeignKey(record => record.UserId)
+            .HasConstraintName("fk_market_stopped_listings_stop").OnDelete(DeleteBehavior.Cascade);
+        builder.Property(record => record.ListingId).HasColumnName("listing_id").HasColumnType("uuid").ValueGeneratedNever();
+        builder.Property(record => record.UserId).HasColumnName("user_id").HasColumnType("uuid");
+        builder.Property(record => record.WasPaused).HasColumnName("was_paused").HasColumnType("boolean");
+        builder.Property(record => record.Content).HasColumnName("content").HasColumnType("character varying(32)").HasMaxLength(32);
+    }
+}
+
 internal sealed class MarketPublishingStopRecordConfiguration
     : IEntityTypeConfiguration<MarketPublishingStopRecord>
 {

@@ -107,6 +107,7 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
                 contractor.SuspensionReason is null && contractor.ReviewRequestedAt is not null,
                 contractor.SuspensionReason is not null),
             await FindAsync(userId, cancellationToken),
+            (await ListUnchangedAsync(userId, cancellationToken)).Count,
             await ReadAsync(
                 db.MarketPublishingStops.AsNoTracking()
                     .Where(stop => db.MarketReusedNumbers.Any(reused => reused.UserId == userId && reused.StoppedUserId == stop.UserId)),
@@ -150,6 +151,34 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
             db.MarketAgencies.Any(agency => agency.OwnerUserId == reused.UserId && agency.SuspensionReason == null) ||
             db.MarketContractors.Any(contractor => contractor.OwnerUserId == reused.UserId &&
                 (contractor.IsPublished || (contractor.SuspensionReason == null && contractor.ReviewRequestedAt != null))));
+
+    public async Task RecordStoppedListingsAsync(Guid userId, IReadOnlyCollection<StoppedListing> listings, CancellationToken cancellationToken = default)
+    {
+        Guid[] ids = [.. listings.Select(listing => listing.Id)];
+        bool[] paused = [.. listings.Select(listing => listing.WasPaused)];
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO market.stopped_listings (listing_id, user_id, was_paused, content)
+            SELECT listing.id, {userId}, listing.paused, market.listing_content(listing.id)
+            FROM unnest({ids}, {paused}) AS listing (id, paused)
+            """,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StoppedListing>> ListUnchangedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await db.Database.SqlQuery<StoppedListing>(
+            $"""
+            SELECT stopped.listing_id AS "Id", stopped.was_paused AS "WasPaused"
+            FROM market.stopped_listings AS stopped
+            JOIN market.publishing_stops AS stop ON stop.user_id = stopped.user_id
+            WHERE stopped.user_id = {userId} AND stopped.content = market.listing_content(stopped.listing_id)
+                -- A moderator who keeps it down may give the same reason again.
+                AND NOT EXISTS (
+                    SELECT FROM market.moderation_log AS entry
+                    WHERE entry.subject_type = {(int)ModerationLogSubject.Listing} AND entry.subject_id = stopped.listing_id
+                        AND entry.action = {(int)ModerationLogAction.ListingKeptSuspended} AND entry.occurred_at >= stop.stopped_at)
+            ORDER BY stopped.listing_id
+            """).ToListAsync(cancellationToken);
 
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default) =>
         ReadAsync(

@@ -1914,6 +1914,35 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketStoppedListingRecord", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("WasPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_paused");
+
+                    b.HasKey("ListingId")
+                        .HasName("pk_market_stopped_listings");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_market_stopped_listings_user_id");
+
+                    b.ToTable("stopped_listings", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketSupportMessageRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1978,6 +2007,23 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_market_listing_changes_listing");
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketStoppedListingRecord", b =>
+                {
+                    b.HasOne("Diyarak.Platform.Persistence.PostgreSql.Market.MarketListingRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_stopped_listings_listing");
+
+                    b.HasOne("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPublishingStopRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_stopped_listings_stop");
                 });
 #pragma warning restore 612, 618
         }

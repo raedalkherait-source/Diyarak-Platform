@@ -22,6 +22,12 @@ internal sealed class InMemoryPublishingStops : IPublishingStopStore
     public Task<PublisherAccount?> FindAccountAsync(Guid userId, int listings, CancellationToken cancellationToken = default) =>
         Task.FromResult(Accounts.GetValueOrDefault(userId) is { } account ? account with { Stop = Stops.GetValueOrDefault(userId) } : null);
 
+    public Task RecordStoppedListingsAsync(Guid userId, IReadOnlyCollection<StoppedListing> listings, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<IReadOnlyList<StoppedListing>> ListUnchangedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StoppedListing>>([]);
+
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PublisherListing>>([.. Accounts[userId].Listings]);
 

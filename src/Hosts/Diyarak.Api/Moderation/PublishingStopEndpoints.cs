@@ -40,6 +40,7 @@ internal static class PublishingStopEndpoints
             account.Agency,
             account.Contractor,
             account.Stop is { } stop ? new PublishingStopResponse(stop.StoppedAt, stop.Reason) : null,
+            account.Restorable,
             result.Value.IsModerator,
             [.. account.SameNumber.Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))]));
     }
@@ -58,12 +59,13 @@ internal static class PublishingStopEndpoints
 
     private static async Task<IResult> AllowAsync(
         Guid userId,
+        AllowPublishingRequest? request,
         IAuthenticatedActorAccessor actor,
         AllowPublishingUseCase useCase,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), cancellationToken);
+        Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), request?.Restore == true, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -77,6 +79,9 @@ internal static class PublishingStopEndpoints
         Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
+
+    /// <param name="Restore">Whether the stop was a mistake, and its listings come back (ADR-0321).</param>
+    internal sealed record AllowPublishingRequest(bool? Restore);
 
     /// <summary>Also part of the owner's quota, so that their page says it.</summary>
     internal sealed record PublishingStopResponse(DateTimeOffset StoppedAt, string Reason);
@@ -96,6 +101,7 @@ internal static class PublishingStopEndpoints
         PublisherPage? Agency,
         PublisherPage? Contractor,
         PublishingStopResponse? Stop,
+        int Restorable,
         bool IsModerator,
         IReadOnlyList<StoppedPublisherResponse> SameNumber);
 }

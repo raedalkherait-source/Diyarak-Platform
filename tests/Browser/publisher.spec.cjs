@@ -15,7 +15,7 @@ async function addPhoto(owner, buffer) {
   await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
 }
 
-test("a moderator stops everything of an account, and its owner neither publishes nor comes back unseen (ADR-0310, ADR-0311)", async ({ page, browser }) => {
+test("a moderator stops everything of an account, and its owner neither publishes nor comes back unseen (ADR-0310, ADR-0311, ADR-0321)", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const phone = await signIn(page);
   const digits = phone.slice(-7);
@@ -116,6 +116,23 @@ test("a moderator stops everything of an account, and its owner neither publishe
 
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+
+  // A stop by mistake gives back what it took (ADR-0321).
+  const second = new URL(page.url()).pathname.replace("/my", "");
+  await moderator.reload();
+  await ready(decision);
+  await decision.locator("[name=note]").fill("بالخطأ");
+  await decision.getByRole("button", { name: "إيقاف النشر وإخفاء كل ما سبق" }).click();
+  await expect(moderator.getByText("أُوقف النشر من الحساب", { exact: false })).toBeVisible();
+  expect((await page.goto(second)).status()).toBe(404);
+  const restore = moderator.locator("form", { hasText: "كان الإيقاف خطأً" });
+  await expect(moderator.getByText("وعددها 1", { exact: false })).toBeVisible();
+  await accessible(moderator);
+  await ready(restore);
+  await restore.getByRole("button").click();
+  await expect(moderator.getByText("وعادت إعلاناته كما كانت قبل الإيقاف", { exact: false })).toBeVisible();
+  await accessible(moderator);
+  expect((await page.goto(second)).status()).toBe(200);
   await moderator.context().close();
 });
 

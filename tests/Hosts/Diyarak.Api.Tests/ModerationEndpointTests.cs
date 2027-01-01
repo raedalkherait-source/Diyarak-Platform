@@ -535,6 +535,12 @@ public sealed class ModerationEndpointTests
         await AssertProblemAsync(await moderator.PostAsync($"{publishers}{PublisherId}/allow", null), HttpStatusCode.NotFound, "moderation.publishing.not_stopped");
         Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"/api/moderation/listings/{listing.Id}/reinstate", null)).StatusCode);
 
+        // Or the stop was a mistake (ADR-0321).
+        factory.Stops.Stops[PublisherId] = new PublishingStop(PublisherId, DateTimeOffset.UtcNow, "احتيال");
+        Assert.Equal(0, (await moderator.GetFromJsonAsync<JsonElement>($"{publishers}{PublisherId}")).GetProperty("restorable").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"{publishers}{PublisherId}/allow", new { restore = true })).StatusCode);
+        Assert.Empty(factory.Stops.Stops);
+
         // Somebody with the number of a stopped account is looked at, and then is somebody else (ADR-0311).
         factory.Stops.Stops[PublisherId] = new PublishingStop(PublisherId, DateTimeOffset.UtcNow, "احتيال");
         factory.Stops.WithStoppedNumber.Add(AddedModeratorId);
@@ -549,7 +555,7 @@ public sealed class ModerationEndpointTests
         Assert.False((await other.GetFromJsonAsync<JsonElement>(reviewed)).GetProperty("required").GetBoolean());
 
         static PublisherAccount Account(Guid user, string email, params PublisherListing[] listings) =>
-            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null, []);
+            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null, 0, []);
     }
 
     [Fact]
