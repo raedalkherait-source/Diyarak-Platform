@@ -74,6 +74,8 @@ export interface ModerationListingDetail {
   description: string | null;
   /** Paid featured time that passed while the listing has been suspended (ADR-0274). */
   featuredHoursPassed: number;
+  /** A stopped account had the number of this publisher (ADR-0311). */
+  publisherUsesStoppedNumber: boolean;
 }
 
 /** How many suspended listings wait for the review their owner asked for. */

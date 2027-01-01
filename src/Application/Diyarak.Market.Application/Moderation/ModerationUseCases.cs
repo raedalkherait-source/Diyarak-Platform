@@ -115,6 +115,7 @@ public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery que
 /// <param name="History">The latest moderator decisions about it, newest first.</param>
 /// <param name="Changes">What its owner changed after publication and nobody has looked at (ADR-0204), or null.</param>
 /// <param name="FeaturedTimePassed">Paid featured time that passed while it has been suspended (ADR-0274), or zero.</param>
+/// <param name="PublisherUsesStoppedNumber">Whether a stopped account had the number of its publisher (ADR-0311).</param>
 public sealed record ModerationListingDetail(
     MarketListing Listing,
     MarketProperty? Property,
@@ -122,7 +123,8 @@ public sealed record ModerationListingDetail(
     IReadOnlyList<ListingReport> OpenReports,
     IReadOnlyList<ModerationLogItem> History,
     ListingChanges? Changes,
-    TimeSpan FeaturedTimePassed);
+    TimeSpan FeaturedTimePassed,
+    bool PublisherUsesStoppedNumber);
 
 public sealed class GetListingForModerationUseCase(
     IMarketListingRepository listings,
@@ -132,7 +134,8 @@ public sealed class GetListingForModerationUseCase(
     IModerationLog log,
     IListingChangeStore changes,
     IListingPromotionStore promotions,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public const int HistoryLimit = 20;
 
@@ -154,7 +157,8 @@ public sealed class GetListingForModerationUseCase(
             await changes.FindAsync(listingId, cancellationToken),
             listing.Status == ListingStatus.Suspended
                 ? await FeaturedTime.FindPassedAsync(log, promotions, listingId, timeProvider.GetUtcNow(), cancellationToken)
-                : TimeSpan.Zero));
+                : TimeSpan.Zero,
+            stops is not null && await stops.UsesStoppedNumberAsync(listing.PublisherUserId, cancellationToken)));
     }
 }
 

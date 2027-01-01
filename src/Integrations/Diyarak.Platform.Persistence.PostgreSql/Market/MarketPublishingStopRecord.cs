@@ -12,6 +12,9 @@ internal sealed class MarketPublishingStopRecord
     public DateTimeOffset StoppedAt { get; set; }
 
     public string Reason { get; set; } = string.Empty;
+
+    /// <summary>The numbers that the account had then, as <c>market.number_key</c> gives them (ADR-0311).</summary>
+    public string[] NumberKeys { get; set; } = [];
 }
 
 internal sealed class MarketPublishingStopRecordConfiguration
@@ -24,5 +27,6 @@ internal sealed class MarketPublishingStopRecordConfiguration
         builder.Property(record => record.UserId).HasColumnName("user_id").HasColumnType("uuid").ValueGeneratedNever();
         builder.Property(record => record.StoppedAt).HasColumnName("stopped_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.Reason).HasColumnName("reason").HasMaxLength(StopPublishingUseCase.MaximumReasonLength);
+        builder.Property(record => record.NumberKeys).HasColumnName("number_keys").HasColumnType("text[]").HasDefaultValueSql("'{}'");
     }
 }

@@ -88,7 +88,7 @@ public sealed class SaveMyAgencyUseCase(
                         if (await IsTakenAsync(created, token))
                             return Result.Failure<Agency>(AgencyErrors.NameTaken);
 
-                        if (review.HoldsNewNames)
+                        if (review.HoldsNewNames || (stops is not null && await stops.UsesStoppedNumberAsync(actorUserId, token)))
                             created.HoldForApproval(timeProvider.GetUtcNow());
 
                         return await agencies.TryAddAsync(created, token)

@@ -200,7 +200,8 @@ public sealed class PublishOffPlanProjectUseCase(
                 project.WithdrawFromReview();
             else if (!publish)
                 project.Unpublish();
-            else if (review.RequiresReview(agency, project, await projects.ListByAgencyAsync(agency.Id, cancellationToken)))
+            else if (review.RequiresReview(agency, project, await projects.ListByAgencyAsync(agency.Id, cancellationToken)) ||
+                (!project.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(actorUserId, cancellationToken)))
                 project.SubmitForReview(timeProvider.GetUtcNow());
             else
                 project.Publish();

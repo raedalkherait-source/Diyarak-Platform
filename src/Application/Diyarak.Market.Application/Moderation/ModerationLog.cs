@@ -64,6 +64,9 @@ public enum ModerationLogAction
     /// <summary>An account may publish nothing, and what it had published is down (ADR-0310).</summary>
     PublishingStopped = 42,
     PublishingAllowed = 43,
+
+    /// <summary>An account with the number of a stopped one is somebody else (ADR-0311).</summary>
+    PublishingNumberCleared = 44,
 }
 
 public enum ModerationLogSubject

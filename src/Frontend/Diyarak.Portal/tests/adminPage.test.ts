@@ -55,16 +55,17 @@ beforeEach(() => {
   mostInFlight = 0;
   replies.clear();
   replies.set("/api/moderation/system", { ok: true, value: healthy });
+  replies.set("/api/moderation/publishers/stopped", { ok: true, value: { items: [], reusedNumbers: [] } });
 });
 
 describe("the review panel", () => {
-  it("makes its fourteen API calls at once", async () => {
+  it("makes its fifteen API calls at once", async () => {
     replies.set("/api/moderation/access", { ok: true, value: { administrator: false } });
 
     await render();
 
-    expect(calls).toHaveLength(14);
-    expect(mostInFlight).toBe(14);
+    expect(calls).toHaveLength(15);
+    expect(mostInFlight).toBe(15);
   });
 
   it("does not say that nothing waits when a list could not be loaded (ADR-0201)", async () => {
@@ -182,6 +183,12 @@ describe("the review panel", () => {
       .flatMap((path) => [...readFileSync(join(api, path), "utf8").matchAll(/internal const string Work = "(\w+)";/g)].map((match) => match[1]!));
     expect(works).toHaveLength(7);
     for (const work of works) expect(workNames).toHaveProperty(work);
+  });
+
+  it("counts an account once, however many stopped ones had its number (ADR-0311)", async () => {
+    const reused = ["s1", "s2"].map((stoppedUserId) => ({ userId: "u1", email: null, stoppedUserId, stoppedEmail: null }));
+    replies.set("/api/moderation/publishers/stopped", { ok: true, value: { items: [], reusedNumbers: reused } });
+    expect(await render()).toContain("للنظر فيها: 1</strong>");
   });
 
   it("says how many unusual prices nobody has looked at (ADR-0273)", async () => {

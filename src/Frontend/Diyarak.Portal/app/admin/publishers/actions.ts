@@ -16,7 +16,12 @@ export async function allowPublishing(userId: string): Promise<ActionAnswer> {
   return decide(userId, "allow");
 }
 
-async function decide(userId: string, decision: "stop" | "allow", json?: { note: string }): Promise<ActionAnswer> {
+/** Whoever has the number of a stopped account is somebody else (ADR-0311). */
+export async function clearNumber(userId: string): Promise<ActionAnswer> {
+  return decide(userId, "clear-number");
+}
+
+async function decide(userId: string, decision: "stop" | "allow" | "clear-number", json?: { note: string }): Promise<ActionAnswer> {
   if (!isListingId(userId)) return { error: errorMessage("moderation.publishing.account_not_found") };
 
   const response = await managementFetch<null>(`/api/moderation/publishers/${userId}/${decision}`, { method: "POST", json, allowForbidden: true });

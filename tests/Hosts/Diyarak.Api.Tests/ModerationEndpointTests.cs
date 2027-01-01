@@ -535,8 +535,21 @@ public sealed class ModerationEndpointTests
         await AssertProblemAsync(await moderator.PostAsync($"{publishers}{PublisherId}/allow", null), HttpStatusCode.NotFound, "moderation.publishing.not_stopped");
         Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"/api/moderation/listings/{listing.Id}/reinstate", null)).StatusCode);
 
+        // Somebody with the number of a stopped account is looked at, and then is somebody else (ADR-0311).
+        factory.Stops.Stops[PublisherId] = new PublishingStop(PublisherId, DateTimeOffset.UtcNow, "احتيال");
+        factory.Stops.WithStoppedNumber.Add(AddedModeratorId);
+        HttpClient other = factory.ClientFor(AddedModeratorId);
+        const string reviewed = "/api/market/listings/review-before-publication";
+        Assert.True((await other.GetFromJsonAsync<JsonElement>(reviewed)).GetProperty("required").GetBoolean());
+        JsonElement reused = Assert.Single((await moderator.GetFromJsonAsync<JsonElement>($"{publishers}stopped")).GetProperty("reusedNumbers").EnumerateArray());
+        Assert.Equal((AddedModeratorId, PublisherId), (reused.GetProperty("userId").GetGuid(), reused.GetProperty("stoppedUserId").GetGuid()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsync($"{publishers}{AddedModeratorId}/clear-number", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"{publishers}{AddedModeratorId}/clear-number", null)).StatusCode);
+        await AssertProblemAsync(await moderator.PostAsync($"{publishers}{AddedModeratorId}/clear-number", null), HttpStatusCode.NotFound, "moderation.publishing.no_stopped_number");
+        Assert.False((await other.GetFromJsonAsync<JsonElement>(reviewed)).GetProperty("required").GetBoolean());
+
         static PublisherAccount Account(Guid user, string email, params PublisherListing[] listings) =>
-            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null);
+            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null, []);
     }
 
     [Fact]

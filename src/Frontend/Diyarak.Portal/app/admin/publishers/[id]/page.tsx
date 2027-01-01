@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { allowPublishing, stopPublishing } from "../actions";
+import { allowPublishing, clearNumber, stopPublishing } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
 import { isListingId } from "@/lib/contact";
 import { label } from "@/lib/labels";
@@ -46,7 +46,7 @@ export default async function PublisherModerationPage({ params, searchParams }: 
 }
 
 function PublisherDetails({ publisher, result }: { publisher: Publisher; result?: string }) {
-  const { agency, contractor, listings, listingCounts, stop } = publisher;
+  const { agency, contractor, listings, listingCounts, stop, sameNumber } = publisher;
   const total = Object.values(listingCounts).reduce((sum, count) => sum + count, 0);
   const effects = takenDown(publisher);
 
@@ -60,6 +60,26 @@ function PublisherDetails({ publisher, result }: { publisher: Publisher; result?
       {/* Only while it is true: the address of the page keeps the answer of an earlier press. */}
       {result === "stop" && stop ? <p className="success" role="status" data-answer>أُوقف النشر من الحساب، واختفى ما كان ظاهراً منه. ستصل صاحبه رسالة واحدة بالسبب.</p> : null}
       {result === "allow" && !stop ? <p className="success" role="status" data-answer>يستطيع الحساب النشر من جديد. ما أُوقف يبقى موقوفاً حتى تعيده واحداً واحداً.</p> : null}
+
+      {result === "clear-number" && sameNumber.length === 0 && !stop ? <p className="success" role="status" data-answer>سُجّل أنه شخص آخر. ينشر من الآن كغيره، وما ينتظر الموافقة يبقى منتظراً قرارك.</p> : null}
+
+      {sameNumber.length > 0 ? (
+        <section className="panel moderation-actions">
+          <h2>رقمه رقم حساب موقوف</h2>
+          <p>قد يكون الشخص نفسه عاد ببريد آخر، وقد يكون قريباً له أو من اشترى الرقم بعده. ما ينشره ينتظر الموافقة حتى تقرر.</p>
+          <ul>
+            {sameNumber.map((item) => (
+              <li key={item.userId}>
+                <Link href={`/admin/publishers/${item.userId}`}><bdi className="address" dir="ltr" translate="no">{item.email ?? "—"}</bdi></Link> · السبب: {item.reason}
+              </li>
+            ))}
+          </ul>
+          <p className="notice">إن كان الشخص نفسه فأوقف النشر أدناه.</p>
+          <ActionForm action={clearNumber.bind(null, publisher.userId)}>
+            <button className="button secondary" type="submit">هذا شخص آخر</button>
+          </ActionForm>
+        </section>
+      ) : null}
 
       <section className="panel moderation-actions">
         <h2>النشر من الحساب</h2>

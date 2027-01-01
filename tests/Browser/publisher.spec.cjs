@@ -1,8 +1,9 @@
-const { test, expect, signIn, ready, openNewListing, fillListing, save, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, newPhone, emailOf, ready, openNewListing, fillListing, save, accessible } = require("./helpers.cjs");
 
-test("a moderator stops everything of an account, and its owner reads why and publishes nothing (ADR-0310)", async ({ page, browser }) => {
+test("a moderator stops everything of an account, and its owner neither publishes nor comes back unseen (ADR-0310, ADR-0311)", async ({ page, browser }) => {
   test.setTimeout(120_000);
-  const digits = (await signIn(page)).slice(-7);
+  const phone = await signIn(page);
+  const digits = phone.slice(-7);
   const publish = async (headline) => {
     await openNewListing(page);
     await fillListing(page, headline);
@@ -34,15 +35,42 @@ test("a moderator stops everything of an account, and its owner reads why and pu
   await publish(`ثان ${digits}`);
   await expect(page.getByText("أوقفت الإدارة النشر من حسابك. السبب في صفحة «إعلاناتي».")).toBeVisible();
 
+  // Somebody with the same number and another address waits, and is somebody else after all.
+  const back = await (await browser.newContext()).newPage();
+  const other = emailOf(newPhone());
+  await signIn(back, other);
+  await openNewListing(back);
+  await fillListing(back, `عاد ${digits}`);
+  await back.fill("[name=contactPhone]", `0${phone.slice(4)}`);
+  await save(back);
+  await back.waitForURL("**/my/listings/*");
+  await back.getByRole("button", { name: "إرسال للمراجعة" }).click();
+  await expect(back.getByText("بانتظار موافقة الإدارة").first()).toBeVisible();
+  await moderator.goto(`/admin${new URL(back.url()).pathname.replace("/my", "")}`);
+  await expect(moderator.getByText("رقم هذا المعلن هو رقم حساب أوقفنا نشره", { exact: false })).toBeVisible();
+  await moderator.goto("/admin");
+  await expect(moderator.getByRole("link", { name: /حسابات أوقف نشرها · للنظر فيها/ })).toBeVisible();
   await moderator.goto("/admin/publishers");
+  await accessible(moderator);
+  await moderator.getByRole("link", { name: other }).click();
+  await moderator.waitForURL("**/admin/publishers/*");
+  await accessible(moderator);
+  const clear = moderator.locator("form", { hasText: "هذا شخص آخر" });
+  await ready(clear);
+  await clear.getByRole("button").click();
+  await expect(moderator.getByText("سُجّل أنه شخص آخر", { exact: false })).toBeVisible();
+  await back.context().close();
+
+  await moderator.goto("/admin/publishers");
+  await expect(moderator.getByText(other)).toHaveCount(0);
   await expect(moderator.locator("li.moderation-item", { hasText: "إعلانات احتيالية" }).first()).toBeVisible();
   await moderator.goto("/admin/log");
   await expect(moderator.locator(".moderation-log-item", { hasText: "إيقاف النشر من حساب" }).first()).toContainText("إعلانات احتيالية");
   await moderator.goBack();
   await moderator.goto(`/admin${listing}`);
-  const back = moderator.locator("form", { hasText: "إعادة النشر" });
-  await ready(back);
-  await back.getByRole("button", { name: "إعادة النشر" }).click();
+  const reinstate = moderator.locator("form", { hasText: "إعادة النشر" });
+  await ready(reinstate);
+  await reinstate.getByRole("button", { name: "إعادة النشر" }).click();
   await expect(moderator.getByText("اسمح له بالنشر أولاً", { exact: false })).toBeVisible();
   await moderator.getByRole("link", { name: "كل ما نشره المعلن" }).click();
   const allow = moderator.locator("form", { hasText: "السماح بالنشر من جديد" });

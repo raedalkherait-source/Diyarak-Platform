@@ -10,6 +10,19 @@ export interface PublisherPage {
   isSuspended: boolean;
 }
 
+export interface StoppedPublisher {
+  userId: string;
+  email: string | null;
+  stoppedAt: string;
+  reason: string;
+}
+
+/** GET /api/moderation/publishers/stopped */
+export interface StoppedPublishers {
+  items: StoppedPublisher[];
+  reusedNumbers: { userId: string; email: string | null; stoppedUserId: string; stoppedEmail: string | null }[];
+}
+
 /** What an account has published, as moderators see it (ADR-0310). */
 export interface Publisher {
   userId: string;
@@ -22,6 +35,8 @@ export interface Publisher {
   contractor: PublisherPage | null;
   stop: { stoppedAt: string; reason: string } | null;
   isModerator: boolean;
+  /** Stopped accounts that had its number, until a moderator says that it is somebody else (ADR-0311). */
+  sameNumber: StoppedPublisher[];
 }
 
 export const publisherPageState = (page: PublisherPage): string =>

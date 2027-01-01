@@ -110,6 +110,12 @@ public sealed class PlatformDbContext(
     internal DbSet<MarketPublishingStopRecord> MarketPublishingStops =>
         Set<MarketPublishingStopRecord>();
 
+    internal DbSet<MarketReusedNumberRecord> MarketReusedNumbers =>
+        Set<MarketReusedNumberRecord>();
+
+    internal DbSet<MarketClearedNumberRecord> MarketClearedNumbers =>
+        Set<MarketClearedNumberRecord>();
+
     internal DbSet<MarketModeratorRecord> MarketModerators =>
         Set<MarketModeratorRecord>();
 
@@ -222,6 +228,12 @@ public sealed class PlatformDbContext(
 
         modelBuilder.ApplyConfiguration(
             new MarketPublishingStopRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketReusedNumberRecordConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MarketClearedNumberRecordConfiguration());
 
         modelBuilder.ApplyConfiguration(
             new MarketModeratorRecordConfiguration());

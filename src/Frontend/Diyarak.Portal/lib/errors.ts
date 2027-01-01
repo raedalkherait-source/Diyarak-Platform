@@ -89,6 +89,7 @@ const messages: Record<string, string> = {
   "moderation.publishing.moderator": "هذا حساب مشرف. أزل إشرافه أولاً.",
   "moderation.publishing.already_stopped": "النشر من هذا الحساب موقوف من قبل. حدّث الصفحة.",
   "moderation.publishing.owner_stopped": "النشر من هذا الحساب موقوف. اسمح له بالنشر أولاً من «كل ما نشره».",
+  "moderation.publishing.no_stopped_number": "لم يعد رقم هذا الحساب رقم حساب موقوف. حدّث الصفحة.",
   "moderation.publishing.not_stopped": "النشر من هذا الحساب غير موقوف. حدّث الصفحة.",
   "market.offplan.agency_suspended": "أوقفت الإدارة مكتبك، فلا يمكن نشر مشاريعه. السبب في صفحة «مكتبي العقاري».",
   "moderation.agency_report.invalid_transition": "تغيّرت حالة المكتب قبل قرارك. حدّث الصفحة.",

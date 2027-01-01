@@ -448,6 +448,27 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.ToTable("backup_states", "market");
                 });
 
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketClearedNumberRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("NumberKey")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("number_key");
+
+                    b.Property<DateTimeOffset>("ClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleared_at");
+
+                    b.HasKey("UserId", "NumberKey")
+                        .HasName("pk_market_cleared_numbers");
+
+                    b.ToTable("cleared_numbers", "market");
+                });
+
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketContactPhoneRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1120,7 +1141,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 43");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 44");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 9");
                         });
@@ -1676,6 +1697,13 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.PrimitiveCollection<string[]>("NumberKeys")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("number_keys")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1690,6 +1718,26 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasName("pk_market_publishing_stops");
 
                     b.ToTable("publishing_stops", "market");
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReusedNumberRecord", b =>
+                {
+                    b.Property<string>("NumberKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("number_key");
+
+                    b.Property<Guid>("StoppedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stopped_user_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("reused_numbers", "market");
                 });
 
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewRecord", b =>

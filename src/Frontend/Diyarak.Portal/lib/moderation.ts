@@ -69,6 +69,7 @@ export const moderationLogActionLabels: Record<string, string> = {
   accountTransferStopped: "إيقاف نقل حساب",
   publishingStopped: "إيقاف النشر من حساب",
   publishingAllowed: "السماح لحساب بالنشر",
+  publishingNumberCleared: "حساب برقم حساب موقوف: شخص آخر",
   listingApproved: "موافقة على نشر إعلان",
   listingRejected: "رفض نشر إعلان",
   projectSuspended: "إيقاف مشروع",

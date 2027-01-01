@@ -21,7 +21,7 @@ describe("moderation log labels", () => {
       "listingSuspended", "listingReinstated", "listingReportsDismissed",
       "agencyVerified", "agencyRejected", "agencyPackageAssigned", "agencyPackageRevoked",
       "paymentConfirmed", "paymentRejected", "reviewRemoved", "listingKeptSuspended",
-      "reviewReportsDismissed", "reviewReplyRemoved", "moderatorAdded", "moderatorRemoved", "unusualPriceAccepted", "accountTransferStarted", "accountTransferStopped", "publishingStopped", "publishingAllowed", "listingApproved", "listingRejected",
+      "reviewReportsDismissed", "reviewReplyRemoved", "moderatorAdded", "moderatorRemoved", "unusualPriceAccepted", "accountTransferStarted", "accountTransferStopped", "publishingStopped", "publishingAllowed", "publishingNumberCleared", "listingApproved", "listingRejected",
       "supportMessageClosed", "projectChangesAccepted", "contractorChangesAccepted", "agencyApproved", "listingChangesAccepted", "agencySuspended", "agencyKeptSuspended", "agencyReinstated", "agencyReportsDismissed",
       "contractorApproved", "contractorRejected", "contractorSuspended", "contractorKeptSuspended", "contractorReinstated", "contractorReportsDismissed",
       "projectSuspended", "projectApproved", "projectRejected", "projectKeptSuspended", "projectReinstated", "projectReportsDismissed",

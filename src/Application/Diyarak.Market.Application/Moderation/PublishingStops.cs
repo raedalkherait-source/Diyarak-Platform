@@ -17,6 +17,13 @@ public sealed record PublishingStop(Guid UserId, DateTimeOffset StoppedAt, strin
 /// <param name="Email">The account's email address.</param>
 public sealed record PublishingStopItem(PublishingStop Stop, string? Email);
 
+/// <summary>An account whose number a stopped account had (ADR-0311).</summary>
+/// <param name="UserId">The account.</param>
+/// <param name="Email">Its email address.</param>
+/// <param name="StoppedUserId">The stopped account.</param>
+/// <param name="StoppedEmail">The email address of that one.</param>
+public sealed record ReusedNumber(Guid UserId, string? Email, Guid StoppedUserId, string? StoppedEmail);
+
 public sealed record PublisherListing(Guid Id, string? Headline, ListingStatus Status);
 
 /// <summary>An agency or a contractor profile of an account.</summary>
@@ -36,6 +43,7 @@ public sealed record PublisherPage(Guid Id, string Name, bool IsVisible, bool Is
 /// <param name="Agency">Its agency, if it has one.</param>
 /// <param name="Contractor">Its contractor profile, if it has one.</param>
 /// <param name="Stop">Set while it may publish nothing.</param>
+/// <param name="SameNumber">Stopped accounts that had its number, until moderators say that it is somebody else (ADR-0311).</param>
 public sealed record PublisherAccount(
     Guid UserId,
     EmailAddress Email,
@@ -44,7 +52,8 @@ public sealed record PublisherAccount(
     IReadOnlyList<PublisherListing> Listings,
     PublisherPage? Agency,
     PublisherPage? Contractor,
-    PublishingStop? Stop);
+    PublishingStop? Stop,
+    IReadOnlyList<PublishingStopItem> SameNumber);
 
 public interface IPublishingStopStore
 {
@@ -65,6 +74,18 @@ public interface IPublishingStopStore
 
     /// <summary>Listings that visitors see, that are paused, or that wait for moderators.</summary>
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the account has a number that a stopped one had when it was stopped. What it publishes then waits for moderators,
+    /// whatever the setting is, until they say that it is somebody else (ADR-0311).
+    /// </summary>
+    public Task<bool> UsesStoppedNumberAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Accounts like that with something that visitors see, or that waits for moderators.</summary>
+    public Task<IReadOnlyList<ReusedNumber>> ListReusedNumbersAsync(CancellationToken cancellationToken = default);
+
+    /// <returns>Whether there was such a number.</returns>
+    public Task<bool> ClearNumberAsync(Guid userId, DateTimeOffset at, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Account">The account.</param>
@@ -203,6 +224,28 @@ public sealed class AllowPublishingUseCase(
             cancellationToken);
 }
 
+/// <summary>
+/// A moderator says that an account with the number of a stopped one is somebody else, such as a relative or a later owner of
+/// the number (ADR-0311). It then publishes as everybody does.
+/// </summary>
+public sealed class ClearNumberUseCase(IPublishingStopStore stops, IMarketTransactionRunner transactionRunner, IModerationLog log, TimeProvider timeProvider)
+{
+    public Task<Result> ExecuteAsync(Guid userId, Guid moderatorUserId, CancellationToken cancellationToken = default) =>
+        transactionRunner.ExecuteAsync(
+            async token =>
+            {
+                DateTimeOffset now = timeProvider.GetUtcNow();
+                if (!await stops.ClearNumberAsync(userId, now, token))
+                    return Result.Failure(PublishingStopErrors.NoStoppedNumber);
+
+                await log.AppendAsync(
+                    ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.PublishingNumberCleared, ModerationLogSubject.Account, userId),
+                    token);
+                return Result.Success();
+            },
+            cancellationToken);
+}
+
 public static class PublishingStopErrors
 {
     /// <summary>What the owner gets when publishing anything.</summary>
@@ -227,4 +270,7 @@ public static class PublishingStopErrors
 
     public static Error NotStopped { get; } =
         Error.NotFound("moderation.publishing.not_stopped", "This account is not stopped.");
+
+    public static Error NoStoppedNumber { get; } =
+        Error.NotFound("moderation.publishing.no_stopped_number", "No stopped account has the number of this one.");
 }

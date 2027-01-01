@@ -154,7 +154,8 @@ public sealed class ToggleContractorPublishUseCase(
             contractor.WithdrawFromReview();
         else if (!publish)
             contractor.Unpublish();
-        else if (review.RequiresReview(contractor))
+        else if (review.RequiresReview(contractor) ||
+            (!contractor.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(userId, cancellationToken)))
             contractor.SubmitForReview(timeProvider.GetUtcNow());
         else
             contractor.Publish();
