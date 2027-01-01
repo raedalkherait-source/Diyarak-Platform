@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Diyarak.Api.ListingExpiry;
+using Diyarak.Api.Moderation;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -152,6 +153,7 @@ public static class MarketListingEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         ReviewBeforePublicationPolicy policy,
         IMarketListingRepository listings,
+        IPhotoCopyStore copies,
         HttpContext httpContext,
         Guid? listingId,
         CancellationToken cancellationToken)
@@ -161,7 +163,12 @@ public static class MarketListingEndpointRouteBuilderExtensions
         bool own = listingId is { } id && (await listings.FindByIdAsync(id, cancellationToken))?.PublisherUserId == actor;
         bool required = await policy.RequiresReviewAsync(actor, own ? listingId : null, cancellationToken);
         httpContext.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new ReviewBeforePublicationResponse(required));
+        return Results.Ok(new ReviewBeforePublicationResponse(
+            required,
+            own
+                ? [.. (await copies.ListOwnAsync([listingId!.Value], cancellationToken: cancellationToken)).Take(GetListingForModerationUseCase.CopiesLimit)
+                    .Select(copy => new ModerationEndpointRouteBuilderExtensions.OwnPhotoCopyResponse(copy.OtherId, copy.Headline, copy.Status.ToString(), copy.TakenDown, copy.Photos))]
+                : []));
     }
 
     /// <summary>The publisher of a suspended listing says it is fixed (ADR-0093).</summary>
@@ -613,5 +620,5 @@ public static class MarketListingEndpointRouteBuilderExtensions
         Guid ListingId,
         long Version);
 
-    internal sealed record ReviewBeforePublicationResponse(bool Required);
+    internal sealed record ReviewBeforePublicationResponse(bool Required, IReadOnlyList<ModerationEndpointRouteBuilderExtensions.OwnPhotoCopyResponse> OwnCopies);
 }

@@ -80,6 +80,17 @@ export interface ModerationListingDetail {
   photoCopies: PhotoCopy[];
   /** Stopped accounts that had the same photos. */
   stoppedPhotos: { userId: string; email: string | null }[];
+  /** Other listings of the publisher with the same photos (ADR-0319). */
+  ownCopies: OwnPhotoCopy[];
+}
+
+export interface OwnPhotoCopy {
+  listingId: string;
+  headline: string | null;
+  status: string;
+  /** By moderators, also when the owner has withdrawn it since. */
+  takenDown: boolean;
+  photos: number;
 }
 
 export interface PhotoCopy {

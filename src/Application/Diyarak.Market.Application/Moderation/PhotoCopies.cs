@@ -17,6 +17,15 @@ public sealed record PhotoCopy(Guid ListingId, string? Headline, ListingStatus S
 /// <param name="StoppedEmail">The email address of that one.</param>
 public sealed record StoppedPhotoUse(Guid ListingId, Guid StoppedUserId, string? StoppedEmail);
 
+/// <summary>Another listing of the same account with the same photos (ADR-0319).</summary>
+/// <param name="ListingId">The listing that was asked about.</param>
+/// <param name="OtherId">The other one.</param>
+/// <param name="Headline">Its headline.</param>
+/// <param name="Status">Its status.</param>
+/// <param name="TakenDown">Whether moderators took it down, also when its owner has withdrawn it since.</param>
+/// <param name="Photos">How many photos of the listing asked about it has, too.</param>
+public sealed record OwnPhotoCopy(Guid ListingId, Guid OtherId, string? Headline, ListingStatus Status, bool TakenDown, int Photos);
+
 /// <summary>Finds photos that look the same, by their fingerprints (ADR-0313).</summary>
 public interface IPhotoCopyStore
 {
@@ -31,4 +40,13 @@ public interface IPhotoCopyStore
 
     /// <summary>Which of the listings have photos of accounts that are stopped now, other than their own publisher.</summary>
     public Task<IReadOnlyList<StoppedPhotoUse>> ListStoppedAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Other listings of the same accounts with the same photos: those that moderators took down, and those for the same kind of offer
+    /// that are published, paused or waiting for review. Those taken down first, then those with the most photos.
+    /// </summary>
+    /// <param name="listingIds">The listings that are asked about.</param>
+    /// <param name="onlyTakenDown">Leaves out the others, which are many more.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public Task<IReadOnlyList<OwnPhotoCopy>> ListOwnAsync(IReadOnlyCollection<Guid> listingIds, bool onlyTakenDown = false, CancellationToken cancellationToken = default);
 }

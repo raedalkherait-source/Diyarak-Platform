@@ -1,3 +1,5 @@
+import { OwnCopies } from "@/components/OwnCopies";
+import type { OwnPhotoCopy } from "@/lib/listingModeration";
 import { RulesLink } from "@/components/RulesLink";
 import { ForgetUnsentListing } from "@/components/ForgetUnsentListing";
 import { ActionForm } from "@/components/ActionForm";
@@ -72,7 +74,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   // A draft's publish button says beforehand whether it publishes or sends for review (ADR-0109).
   const [photos, review] = await Promise.all([
     managementFetch<{ items: ManagementPhoto[] }>(`/api/market/listings/${id}/photos`),
-    value.status === "Draft" ? managementFetch<{ required: boolean }>(`/api/market/listings/review-before-publication?listingId=${id}`) : null,
+    value.status === "Draft" ? managementFetch<{ required: boolean; ownCopies: OwnPhotoCopy[] }>(`/api/market/listings/review-before-publication?listingId=${id}`) : null,
   ]);
   const items = photos.ok ? photos.value.items : [];
   const reviewBeforePublication = review?.ok === true && review.value.required === true;
@@ -278,6 +280,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
       {value.status === "Draft" ? (
         <section className="panel">
           <h2>النشر</h2>
+          <OwnCopies copies={review?.ok ? review.value.ownCopies : []} />
           <PublishButton listingId={id} version={value.version} photoCount={photos.ok ? items.length : null} reviewBeforePublication={reviewBeforePublication} />
           <p className="notice">يمكنك تعديل الإعلان وتفاصيل العقار أدناه قبل النشر أو بعده. ما كتبته هناك ولم تحفظه نحفظه عند النشر.</p>
           <details className="close-listing">

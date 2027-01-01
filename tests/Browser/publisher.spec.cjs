@@ -1,20 +1,25 @@
 const { test, expect, signIn, newPhone, emailOf, ready, openNewListing, fillListing, save, accessible } = require("./helpers.cjs");
 
+/** A photo as it is and after another app. Unlike the photos of other tests, which run at the same time. */
+async function photoTwice(browser) {
+  const canvas = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
+  await canvas.setContent(`<body style="margin:0;background:#999">${Array.from({ length: 8 }, () =>
+    `<i style="position:absolute;left:${Math.random() * 600}px;top:${Math.random() * 400}px;width:${100 + Math.random() * 400}px;height:${100 + Math.random() * 300}px;background:hsl(${Math.random() * 360} 50% ${Math.random() * 100}%)"></i>`).join("")}`);
+  const photos = [await canvas.screenshot({ type: "jpeg" }), await canvas.screenshot({ type: "jpeg", quality: 30 })];
+  await canvas.context().close();
+  return photos;
+}
+
+async function addPhoto(owner, buffer) {
+  await owner.setInputFiles("input[type=file]", { name: "home.jpg", mimeType: "image/jpeg", buffer });
+  await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+}
+
 test("a moderator stops everything of an account, and its owner neither publishes nor comes back unseen (ADR-0310, ADR-0311)", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const phone = await signIn(page);
   const digits = phone.slice(-7);
-  // Unlike the photos of other tests, which run at the same time.
-  const canvas = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
-  await canvas.setContent(`<body style="margin:0;background:#999">${Array.from({ length: 8 }, () =>
-    `<i style="position:absolute;left:${Math.random() * 600}px;top:${Math.random() * 400}px;width:${100 + Math.random() * 400}px;height:${100 + Math.random() * 300}px;background:hsl(${Math.random() * 360} 50% ${Math.random() * 100}%)"></i>`).join("")}`);
-  const home = await canvas.screenshot({ type: "jpeg" });
-  const copy = await canvas.screenshot({ type: "jpeg", quality: 30 });
-  await canvas.context().close();
-  const addPhoto = async (owner, buffer) => {
-    await owner.setInputFiles("input[type=file]", { name: "home.jpg", mimeType: "image/jpeg", buffer });
-    await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
-  };
+  const [home, copy] = await photoTwice(browser);
   const publish = async (headline) => {
     await openNewListing(page);
     await fillListing(page, headline);
@@ -111,5 +116,53 @@ test("a moderator stops everything of an account, and its owner neither publishe
 
   await page.getByRole("button", { name: "نشر الإعلان" }).click();
   await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+  await moderator.context().close();
+});
+
+test("an owner hears that the photos are in another listing, and those of one taken down wait (ADR-0319)", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const digits = (await signIn(page)).slice(-7);
+  const [home, copy] = await photoTwice(browser);
+  const draft = async (headline, photo) => {
+    await openNewListing(page);
+    await fillListing(page, headline);
+    await save(page);
+    await page.waitForURL("**/my/listings/*");
+    await expect(page.getByRole("button", { name: "نشر الإعلان" })).toBeVisible();
+    await addPhoto(page, photo);
+    return new URL(page.url()).pathname;
+  };
+  const first = await draft(`الأصل ${digits}`, home);
+  await expect(page.getByText("موجودة في إعلان آخر لك", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "نشر الإعلان" }).click();
+  await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
+
+  const second = await draft(`المكرر ${digits}`, copy);
+  await expect(page.getByText("صور هذا الإعلان موجودة في إعلان آخر لك", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: `الأصل ${digits}` })).toHaveAttribute("href", first);
+  await expect(page.getByRole("button", { name: "نشر الإعلان" })).toBeVisible();
+  await accessible(page);
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.TWELFTH_MODERATOR_EMAIL, "/admin");
+  await moderator.goto(first.replace("/my", "/admin"));
+  const decision = moderator.locator("form.suspend-form");
+  await ready(decision);
+  await decision.locator("[name=note]").fill("السعر غير صحيح");
+  await decision.getByRole("button", { name: "إيقاف الإعلان" }).click();
+  await expect(moderator.getByText("سبب الإيقاف: السعر غير صحيح")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("صور من إعلان لك أوقفته الإدارة", { exact: false })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "إرسال للمراجعة" }).click();
+  await expect(page.getByText("بانتظار موافقة الإدارة").first()).toBeVisible();
+
+  await moderator.goto("/admin");
+  await expect(moderator.locator("#pending ~ ul li", { hasText: `المكرر ${digits}` })).toContainText("فيه صور إعلان أوقفته الإدارة للمعلن نفسه");
+  await moderator.goto(second.replace("/my", "/admin"));
+  await expect(moderator.getByText("نشر المعلن هذه الصور في إعلان أوقفته الإدارة", { exact: false })).toBeVisible();
+  await expect(moderator.locator("li", { hasText: `الأصل ${digits}` })).toContainText("صور متشابهة: 1");
+  await accessible(moderator);
   await moderator.context().close();
 });

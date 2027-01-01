@@ -386,9 +386,11 @@ internal static class ModerationEndpointRouteBuilderExtensions
     {
         IReadOnlyList<MarketListing> listings = await useCase.ExecuteAsync(cancellationToken);
         IReadOnlyList<StoppedPhotoUse> stopped = await copies.ListStoppedAsync([.. listings.Select(listing => listing.Id)], cancellationToken);
+        IReadOnlyList<OwnPhotoCopy> own = await copies.ListOwnAsync([.. listings.Select(listing => listing.Id)], onlyTakenDown: true, cancellationToken);
         return Results.Ok(new PendingListingCollectionResponse(
             [.. listings.Select(ToListingResponse)],
-            [.. stopped.Select(use => use.ListingId).Distinct()]));
+            [.. stopped.Select(use => use.ListingId).Distinct()],
+            [.. own.Select(copy => copy.ListingId).Distinct()]));
     }
 
     internal static async Task<IResult> ChangedAsync(ListChangedListingsUseCase useCase, CancellationToken cancellationToken)
@@ -483,7 +485,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             detail.PublisherUsesStoppedNumber,
             [.. detail.Copies.Select(copy => new PhotoCopyResponse(
                 copy.ListingId, copy.Headline, copy.Status.ToString(), copy.PublisherUserId, copy.PublisherStopped, copy.Photos))],
-            [.. detail.StoppedPhotos.Select(use => new StoppedPhotoResponse(use.StoppedUserId, use.StoppedEmail))]));
+            [.. detail.StoppedPhotos.Select(use => new StoppedPhotoResponse(use.StoppedUserId, use.StoppedEmail))],
+            [.. detail.OwnCopies.Select(copy => new OwnPhotoCopyResponse(copy.OtherId, copy.Headline, copy.Status.ToString(), copy.TakenDown, copy.Photos))]));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -611,7 +614,11 @@ internal static class ModerationEndpointRouteBuilderExtensions
         int FeaturedHoursPassed,
         bool PublisherUsesStoppedNumber,
         IReadOnlyList<PhotoCopyResponse> PhotoCopies,
-        IReadOnlyList<StoppedPhotoResponse> StoppedPhotos);
+        IReadOnlyList<StoppedPhotoResponse> StoppedPhotos,
+        IReadOnlyList<OwnPhotoCopyResponse> OwnCopies);
+
+    /// <summary>Another listing of the same publisher with the same photos (ADR-0319).</summary>
+    internal sealed record OwnPhotoCopyResponse(Guid ListingId, string? Headline, string Status, bool TakenDown, int Photos);
 
     /// <summary>A listing of another account with the same photos (ADR-0313).</summary>
     internal sealed record PhotoCopyResponse(Guid ListingId, string? Headline, string Status, Guid PublisherUserId, bool PublisherStopped, int Photos);
@@ -650,7 +657,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ModerationQueueResponse(IReadOnlyList<ModerationItemResponse> Items);
 
     /// <summary>With the listings that have photos of a stopped account (ADR-0313).</summary>
-    internal sealed record PendingListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items, IReadOnlyList<Guid> WithStoppedPhotos);
+    internal sealed record PendingListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items, IReadOnlyList<Guid> WithStoppedPhotos, IReadOnlyList<Guid> WithPhotosTakenDown);
 
     internal sealed record ModerationListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items);
 

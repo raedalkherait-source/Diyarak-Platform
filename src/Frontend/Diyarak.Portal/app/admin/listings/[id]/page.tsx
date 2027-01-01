@@ -84,6 +84,9 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
           . قد يكون صاحبه عاد ببريد آخر، أو كان هو من أخذ صور غيره.
         </p>
       ) : null}
+      {detail.ownCopies.some((copy) => copy.takenDown) ? (
+        <p className="warning">نشر المعلن هذه الصور في إعلان أوقفته الإدارة. افتح ذلك الإعلان من قسم «الصور» واقرأ سبب إيقافه قبل أن تقرر.</p>
+      ) : null}
       {listing.status === "Suspended" && listing.moderationNote ? (
         <p className="moderation-log-note">سبب الإيقاف: {listing.moderationNote}</p>
       ) : null}
@@ -147,6 +150,22 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
                   <span className="notice">
                     {" · "}{label(listingStatusLabels, copy.status)} · صور متشابهة: {copy.photos}
                     {copy.publisherStopped ? " · حساب موقوف" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {detail.ownCopies.length > 0 ? (
+          <>
+            <h3>إعلانات أخرى للمعلن نفسه بهذه الصور</h3>
+            <ul className="report-list" role="list">
+              {detail.ownCopies.map((copy) => (
+                <li key={copy.listingId}>
+                  <Link href={moderationListingHref(copy.listingId)}>{copy.headline ?? "بدون عنوان"}</Link>
+                  <span className="notice">
+                    {" · "}{label(listingStatusLabels, copy.status)} · صور متشابهة: {copy.photos}
+                    {copy.takenDown && copy.status !== "Suspended" ? " · أوقفته الإدارة قبل أن يسحبه صاحبه" : ""}
                   </span>
                 </li>
               ))}

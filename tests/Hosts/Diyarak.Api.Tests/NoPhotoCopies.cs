@@ -10,4 +10,7 @@ internal sealed class NoPhotoCopies : IPhotoCopyStore
 
     public Task<IReadOnlyList<StoppedPhotoUse>> ListStoppedAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<StoppedPhotoUse>>([]);
+
+    public Task<IReadOnlyList<OwnPhotoCopy>> ListOwnAsync(IReadOnlyCollection<Guid> listingIds, bool onlyTakenDown = false, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<OwnPhotoCopy>>([]);
 }

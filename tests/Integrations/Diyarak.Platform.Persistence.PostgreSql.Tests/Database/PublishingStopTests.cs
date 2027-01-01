@@ -261,6 +261,61 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Photos_of_a_listing_that_was_taken_down_wait_and_other_repetitions_are_only_told()
+    {
+        // Of this test alone: the database is shared.
+        long look = BitConverter.ToInt64(Guid.NewGuid().ToByteArray());
+        Guid owner = await AddAccountAsync();
+        Guid other = await AddAccountAsync();
+        IReadOnlyList<MarketListing> listings = await ImportAsync(owner, 5, withoutAgency: true);
+        (Guid first, Guid again, Guid third, Guid plain, Guid last) = (listings[0].Id, listings[1].Id, listings[2].Id, listings[3].Id, listings[4].Id);
+        Guid foreign = (await ImportAsync(other, 1, withoutAgency: true))[0].Id;
+        foreach (Guid listing in new[] { first, again, third, foreign })
+            await AddPhotoAsync(listing, look);
+        await AddPhotoAsync(plain, ~look);
+
+        // A draft is not shown to anybody yet.
+        Assert.Empty(await OwnAsync(again));
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(owner, first)).Value);
+        OwnPhotoCopy shown = Assert.Single(await OwnAsync(again, plain, foreign));
+        Assert.Equal((again, first, ListingStatus.Published, false, 1), (shown.ListingId, shown.OtherId, shown.Status, shown.TakenDown, shown.Photos));
+
+        Assert.Empty(await InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListOwnAsync([again], onlyTakenDown: true)));
+
+        // The same home for rent is another offer.
+        await SetIntentAsync(again, TransactionIntent.Rent);
+        Assert.Empty(await OwnAsync(again));
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(owner, again)).Value);
+
+        // Once moderators have taken it down, every offer with these photos waits, also when the owner withdraws the listing.
+        Assert.True((await ModerateAsync(first, ModerationAction.Suspend)).IsSuccess);
+        Assert.True(Assert.Single(await OwnAsync(third), copy => copy.OtherId == first).TakenDown);
+        await CloseAsync(first);
+        OwnPhotoCopy withdrawn = Assert.Single(await OwnAsync(third), copy => copy.OtherId == first);
+        Assert.Equal((ListingStatus.Closed, true), (withdrawn.Status, withdrawn.TakenDown));
+        Assert.Equal(ListingStatus.PendingReview, (await PublishAsync(owner, third)).Value);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(owner, plain)).Value);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(other, foreign)).Value);
+
+        // One that came back and was ended by its owner later is no reason.
+        Assert.True((await ModerateAsync(plain, ModerationAction.Suspend)).IsSuccess);
+        Assert.True((await ModerateAsync(plain, ModerationAction.Reinstate)).IsSuccess);
+        await CloseAsync(plain);
+        await AddPhotoAsync(last, ~look);
+        Assert.Empty(await OwnAsync(last));
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(owner, last)).Value);
+
+        Task SetIntentAsync(Guid listing, TransactionIntent intent) => InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().Database
+            .ExecuteSqlAsync($"UPDATE market.listings SET transaction_intent = {(int)intent} WHERE id = {listing}"));
+
+        async Task CloseAsync(Guid listing) => Assert.True((await InScopeAsync(services => new ChangeListingStatusUseCase(
+            services.GetRequiredService<IMarketListingRepository>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(listing, owner, ListingStatusChange.Close, ListingClosureReason.Withdrawn))).IsSuccess);
+    }
+
+    [PostgreSqlFact]
     public async Task A_moderator_is_not_stopped()
     {
         Guid moderator = await AddAccountAsync();
@@ -304,6 +359,9 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
 
     private Task<IReadOnlyList<PhotoCopy>> CopiesAsync(Guid listing) =>
         InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListCopiesAsync(listing, 10));
+
+    private Task<IReadOnlyList<OwnPhotoCopy>> OwnAsync(params Guid[] listings) =>
+        InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListOwnAsync(listings));
 
     private Task<IReadOnlyList<StoppedPhotoUse>> StoppedPhotosAsync(params Guid[] listings) =>
         InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListStoppedAsync(listings));
@@ -382,8 +440,8 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         services.GetRequiredService<IOwnerNoticeOutbox>(),
         TimeProvider.System).ExecuteAsync(owner, Moderator));
 
-    private Task<Result> ModerateAsync(Guid listing) =>
-        InScopeAsync(services => Listings(services).ExecuteAsync(listing, Moderator, ModerationAction.Reinstate));
+    private Task<Result> ModerateAsync(Guid listing, ModerationAction action = ModerationAction.Reinstate) =>
+        InScopeAsync(services => Listings(services).ExecuteAsync(listing, Moderator, action, Reason));
 
     private Task<IReadOnlyList<ModerationLogItem>> LogAsync(Guid owner) =>
         InScopeAsync(services => services.GetRequiredService<IModerationLog>().ListForSubjectAsync(ModerationLogSubject.Account, owner, 10));
