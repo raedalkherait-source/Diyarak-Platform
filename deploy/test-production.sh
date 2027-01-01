@@ -101,6 +101,23 @@ bash "$server/deploy/update.sh"
 visit https://diyarak.localhost/search 200 "</html>"
 [ "$(recorded)" = t ] || { echo "The update was not recorded."; exit 1; }
 echo "ok: the first start and the update are recorded for the reminder"
+# A release that does not start. The site goes back by itself, and the next update is taken (ADR-0309).
+git clone -q --branch main "$clone/github" "$clone/writer"
+release() { git -C "$clone/writer" -c user.name=ci -c user.email=ci@diyarak.example commit -qam "$1"; git -C "$clone/writer" push -q origin main; }
+good=$(git -C "$server" rev-parse HEAD)
+sed -i 's|^ENTRYPOINT .*Diyarak.Api.dll.*|ENTRYPOINT ["dotnet", "Missing.dll"]|' "$clone/writer/deploy/Dockerfile.api"
+release "A release that does not start"
+! taken=$(bash "$server/deploy/update.sh" 2>&1) || { echo "A release that does not start was accepted."; exit 1; }
+echo "$taken"
+[[ "$taken" == *"ورجع الموقع كما كان ويعمل الآن"* ]] && [ "$(git -C "$server" rev-parse HEAD)" = "$good" ] || { echo "The site did not go back."; exit 1; }
+grep -q "Missing.dll" "$server/deploy/failed-update.log" || { echo "The reason was not kept:"; cat "$server/deploy/failed-update.log"; exit 1; }
+visit https://api.diyarak.localhost/health/ready 200 ""
+visit https://diyarak.localhost/search 200 "</html>"
+git -C "$clone/writer" checkout -q "$good" -- deploy/Dockerfile.api
+release "And its correction"
+bash "$server/deploy/update.sh"
+visit https://api.diyarak.localhost/health/ready 200 ""
+echo "ok: a release that does not start is taken back, and its correction is not"
 compose up -d
 rm -rf "$clone"
 
