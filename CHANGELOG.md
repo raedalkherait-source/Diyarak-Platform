@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Limit an account to five reviews in 24 hours, and say why a review was refused (ADR-0324)
 - Lead moderators from a review to the account that wrote it, and list the reviews of an account (ADR-0323)
 - Neither show nor count the reviews of an account that was stopped, for as long as it is (ADR-0322)
 - Bring back with one press the listings of an account that was stopped by mistake, without those that changed since (ADR-0321)
