@@ -147,6 +147,7 @@ export default async function AdminPage() {
           {prices.ok && prices.value.items.length > 0 ? <strong> · للنظر فيها: {prices.value.items.length}{prices.value.items.length >= unusualPricesShown ? "+" : ""}</strong> : null}
         </Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
+        <Link className="chip" href="/admin/publishers">حسابات أوقف نشرها</Link>
         {access.ok && access.value.administrator ? <><Link className="chip" href="/admin/moderators">المشرفون</Link><Link className="chip" href="/admin/transfers">نقل الحسابات</Link></> : null}
       </nav>
       {/* The queues follow each other, so the last ones are far down (ADR-0185). */}

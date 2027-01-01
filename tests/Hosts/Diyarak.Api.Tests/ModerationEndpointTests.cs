@@ -505,6 +505,41 @@ public sealed class ModerationEndpointTests
     }
 
     [Fact]
+    public async Task A_moderator_stops_everything_of_an_account_and_allows_it_again()
+    {
+        const string publishers = "/api/moderation/publishers/";
+        using var factory = new TestApiFactory([ModeratorEmail]);
+        MarketListing listing = factory.AddListing(publish: true);
+        factory.Stops.Accounts[PublisherId] = Account(PublisherId, "u963922000222@example.test", new PublisherListing(listing.Id, "شقة", ListingStatus.Published));
+        factory.Stops.Accounts[ModeratorId] = Account(ModeratorId, ModeratorEmail);
+        HttpClient moderator = factory.ClientFor(ModeratorId), owner = factory.ClientFor(PublisherId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync($"{publishers}{PublisherId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsync($"{publishers}{PublisherId}/allow", null)).StatusCode);
+        JsonElement seen = await moderator.GetFromJsonAsync<JsonElement>($"{publishers}{PublisherId}");
+        Assert.Equal(1, seen.GetProperty("listingCounts").GetProperty("Published").GetInt32());
+        Assert.Equal(("Published", JsonValueKind.Null), (seen.GetProperty("listings")[0].GetProperty("status").GetString(), seen.GetProperty("stop").ValueKind));
+        Assert.Equal(JsonValueKind.Null, (await owner.GetFromJsonAsync<JsonElement>("/api/market/quota")).GetProperty("publishingStop").ValueKind);
+
+        await AssertProblemAsync(await moderator.PostAsJsonAsync($"{publishers}{PublisherId}/stop", new { note = " " }), HttpStatusCode.BadRequest, "moderation.publishing.invalid_request");
+        await AssertProblemAsync(await moderator.PostAsJsonAsync($"{publishers}{ModeratorId}/stop", new { note = "احتيال" }), HttpStatusCode.Conflict, "moderation.publishing.moderator");
+        await AssertProblemAsync(await moderator.PostAsJsonAsync($"{publishers}{Guid.NewGuid()}/stop", new { note = "احتيال" }), HttpStatusCode.NotFound, "moderation.publishing.account_not_found");
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsJsonAsync($"{publishers}{PublisherId}/stop", new { note = "احتيال" })).StatusCode);
+
+        Assert.Equal((ListingStatus.Suspended, "احتيال"), (listing.Status, listing.ModerationNote));
+        Assert.Equal("احتيال", (await owner.GetFromJsonAsync<JsonElement>("/api/market/quota")).GetProperty("publishingStop").GetProperty("reason").GetString());
+        Assert.Contains(PublisherId.ToString(), await moderator.GetStringAsync($"{publishers}stopped"), StringComparison.Ordinal);
+        await AssertProblemAsync(await moderator.PostAsync($"/api/moderation/listings/{listing.Id}/reinstate", null), HttpStatusCode.Conflict, "moderation.publishing.owner_stopped");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"{publishers}{PublisherId}/allow", null)).StatusCode);
+        await AssertProblemAsync(await moderator.PostAsync($"{publishers}{PublisherId}/allow", null), HttpStatusCode.NotFound, "moderation.publishing.not_stopped");
+        Assert.Equal(HttpStatusCode.NoContent, (await moderator.PostAsync($"/api/moderation/listings/{listing.Id}/reinstate", null)).StatusCode);
+
+        static PublisherAccount Account(Guid user, string email, params PublisherListing[] listings) =>
+            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null);
+    }
+
+    [Fact]
     public async Task Only_administrators_let_another_number_open_an_account()
     {
         const string transfers = "/api/moderation/transfers/";
@@ -664,6 +699,8 @@ public sealed class ModerationEndpointTests
             Emails = new Dictionary<Guid, string> { [ModeratorId] = ModeratorEmail, [AddedModeratorId] = AddedModeratorEmail },
         };
 
+        public InMemoryPublishingStops Stops { get; } = new();
+
         public InMemoryModerators Moderators { get; } = new()
         {
             Accounts = { [ModeratorEmail] = ModeratorId, [AddedModeratorEmail] = AddedModeratorId, ["u963922000222@example.test"] = PublisherId },
@@ -741,6 +778,8 @@ public sealed class ModerationEndpointTests
             services.AddSingleton<IModerationLog>(Log);
             services.RemoveAll<IModeratorRepository>();
             services.AddSingleton<IModeratorRepository>(Moderators);
+            services.RemoveAll<IPublishingStopStore>();
+            services.AddSingleton<IPublishingStopStore>(Stops);
             services.RemoveAll<IAccountDirectory>();
             services.AddSingleton<IAccountDirectory>(Moderators);
             services.RemoveAll<IOwnerNoticeOutbox>();

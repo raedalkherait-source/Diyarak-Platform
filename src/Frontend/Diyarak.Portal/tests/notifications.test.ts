@@ -78,7 +78,7 @@ describe("the bell (ADR-0257)", () => {
   });
 
   it("tells of a package in its last week", () => {
-    const quota = (expiresAt: string) => from([], none, noFavorites, { items: [] }, { items: [] }, { items: [], total: 0 }, { quota: 20, activeListings: 3, remaining: 17, activePackage: { packageId: "p1", listingQuota: 20, expiresAt } }, now);
+    const quota = (expiresAt: string) => from([], none, noFavorites, { items: [] }, { items: [] }, { items: [], total: 0 }, { quota: 20, activeListings: 3, remaining: 17, publishingStop: null, activePackage: { packageId: "p1", listingQuota: 20, expiresAt } }, now);
     expect(quota("2027-01-02T10:00:00Z")).toMatchObject([{ title: "باقة مكتبك تنتهي قريباً", href: "/contact" }]);
     expect(quota("2027-01-20T10:00:00Z")).toEqual([]);
   });

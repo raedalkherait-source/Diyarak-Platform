@@ -130,13 +130,15 @@ public sealed class ModerateContractorUseCase(
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result> ExecuteAsync(
         Guid contractorId,
         Guid moderatorUserId,
         ContractorModerationAction action,
         string? reason = null,
+        bool tellOwner = true,
         CancellationToken cancellationToken = default)
     {
         if (contractorId == Guid.Empty ||
@@ -153,6 +155,12 @@ public sealed class ModerateContractorUseCase(
                 Contractor? contractor = await contractors.FindByIdAsync(contractorId, token);
                 if (contractor is null)
                     return Result.Failure(ContractorErrors.NotFound);
+
+                if (action is ContractorModerationAction.Approve or ContractorModerationAction.Reinstate && stops is not null &&
+                    await stops.FindAsync(contractor.OwnerUserId, token) is not null)
+                {
+                    return Result.Failure(PublishingStopErrors.OwnerStopped);
+                }
 
                 if (action != ContractorModerationAction.DismissReports)
                 {
@@ -217,7 +225,7 @@ public sealed class ModerateContractorUseCase(
                         closed == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"resolvedReports={closed}")),
                     token);
 
-                if (action != ContractorModerationAction.DismissReports)
+                if (tellOwner && action != ContractorModerationAction.DismissReports)
                 {
                     await notices.RecordAsync(
                         contractorId,

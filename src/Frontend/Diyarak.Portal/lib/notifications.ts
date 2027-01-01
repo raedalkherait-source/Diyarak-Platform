@@ -67,6 +67,8 @@ export interface QuotaInfo {
   activeListings: number;
   remaining: number;
   activePackage: { packageId: string; listingQuota: number; expiresAt: string } | null;
+  /** Set while moderators let the account publish nothing (ADR-0310). */
+  publishingStop: { stoppedAt: string; reason: string } | null;
 }
 
 /** Said when the package ends within a week; its owner gets an email then too (ADR-0163). */

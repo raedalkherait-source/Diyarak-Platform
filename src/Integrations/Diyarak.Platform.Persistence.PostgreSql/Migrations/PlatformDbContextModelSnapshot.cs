@@ -1120,7 +1120,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("moderation_log", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 41");
+                            t.HasCheckConstraint("ck_market_moderation_log_action", "action BETWEEN 1 AND 43");
 
                             t.HasCheckConstraint("ck_market_moderation_log_subject_type", "subject_type BETWEEN 1 AND 9");
                         });
@@ -1323,7 +1323,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
 
                     b.ToTable("owner_notices", "market", t =>
                         {
-                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 28");
+                            t.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 30");
 
                             t.HasCheckConstraint("ck_market_owner_notices_outcome", "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");
                         });
@@ -1668,6 +1668,28 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         {
                             t.HasCheckConstraint("ck_market_properties_owner_user_id_non_empty", "owner_user_id IS NULL OR owner_user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         });
+                });
+
+            modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketPublishingStopRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("StoppedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stopped_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_market_publishing_stops");
+
+                    b.ToTable("publishing_stops", "market");
                 });
 
             modelBuilder.Entity("Diyarak.Platform.Persistence.PostgreSql.Market.MarketReviewRecord", b =>

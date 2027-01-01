@@ -183,7 +183,8 @@ public sealed class ModerateListingUseCase(
     IOwnerNoticeOutbox notices,
     TimeProvider timeProvider,
     IListingChangeStore changes,
-    IListingPromotionStore promotions)
+    IListingPromotionStore promotions,
+    IPublishingStopStore? stops = null)
 {
     /// <summary>Applies the decision.</summary>
     /// <param name="listingId">The listing.</param>
@@ -194,6 +195,7 @@ public sealed class ModerateListingUseCase(
     /// For reinstating: whether the paid featured time that passed during the suspension is given back, because the suspension
     /// was a mistake (ADR-0274). When such time passed, it has to be said.
     /// </param>
+    /// <param name="tellOwner">Not when the owner hears of a decision about the whole account (ADR-0310).</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -201,6 +203,7 @@ public sealed class ModerateListingUseCase(
         ModerationAction action,
         string? note = null,
         bool? returnFeaturedTime = null,
+        bool tellOwner = true,
         CancellationToken cancellationToken = default)
     {
         if (listingId == Guid.Empty ||
@@ -218,6 +221,12 @@ public sealed class ModerateListingUseCase(
                 MarketListing? listing = await listings.FindByIdAsync(listingId, token);
                 if (listing is null)
                     return Result.Failure(ModerationErrors.ListingNotFound);
+
+                if (action is ModerationAction.Approve or ModerationAction.Reinstate && stops is not null &&
+                    await stops.FindAsync(listing.PublisherUserId, token) is not null)
+                {
+                    return Result.Failure(PublishingStopErrors.OwnerStopped);
+                }
 
                 IReadOnlyList<ListingReport> open = await reports.ListOpenByListingAsync(listingId, token);
                 DateTimeOffset now = timeProvider.GetUtcNow();
@@ -295,7 +304,8 @@ public sealed class ModerateListingUseCase(
                 }
 
                 // The publisher hears of the decision later, from the notice worker (ADR-0094).
-                await notices.RecordAsync(listingId, NoticeFor(action), now, token);
+                if (tellOwner)
+                    await notices.RecordAsync(listingId, NoticeFor(action), now, token);
                 return Result.Success();
             },
             cancellationToken);

@@ -70,6 +70,7 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
         {listing.status === "Published" ? (
           <> · <Link href={`/listings/${listing.listingId}`} target="_blank" rel="noopener noreferrer">الصفحة العامة</Link></>
         ) : null}
+        {" · "}<Link href={`/admin/publishers/${listing.publisherUserId}`}>كل ما نشره المعلن</Link>
       </p>
       {listing.status === "Suspended" && listing.moderationNote ? (
         <p className="moderation-log-note">سبب الإيقاف: {listing.moderationNote}</p>

@@ -93,6 +93,14 @@ export default async function MyListingsPage({ searchParams }: Props) {
         </div>
       </div>
 
+      {quota?.publishingStop ? (
+        <div className="warning" role="status">
+          <p><strong>أوقفت الإدارة النشر من حسابك، وما كان ظاهراً لم يعد يظهر للزوار.</strong></p>
+          <p>السبب: {quota.publishingStop.reason}</p>
+          <p>إن كان في الأمر خطأ <Link href="/contact">فراسلنا</Link>.</p>
+        </div>
+      ) : null}
+
       {owned > 0 ? (() => {
         const published = statusCounts.Published ?? 0;
         const totalViews = [...totalsById.values()].reduce((sum, item) => sum + item.views, 0);

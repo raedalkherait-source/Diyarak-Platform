@@ -118,6 +118,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         group.MapContractorModerationEndpoints();
         group.MapProfileChangeEndpoints();
         group.MapAgencyReportEndpoints();
+        group.MapPublishingStopEndpoints();
         group.MapSupportMessageEndpoints();
         endpoints.MapModeratorManagementEndpoints();
         endpoints.MapAccountTransferEndpoints();
@@ -520,7 +521,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         if (!Guid.TryParse(listingId, out Guid parsedListingId) || actorAccessor.UserId is not { } moderator)
             return ErrorResultMapper.ToProblemResult(ModerationErrors.InvalidRequest, httpContext);
 
-        Result result = await useCase.ExecuteAsync(parsedListingId, moderator, action, note, returnFeaturedTime, cancellationToken);
+        Result result = await useCase.ExecuteAsync(parsedListingId, moderator, action, note, returnFeaturedTime, cancellationToken: cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 

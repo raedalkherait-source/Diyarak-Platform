@@ -51,9 +51,10 @@ export function NotificationBell({ notifications, account, waiting }: { notifica
 
   return (
     <div className="notification-center" ref={ref}>
-      <button ref={bellRef} type="button" onClick={handleOpen} className="notification-bell" aria-expanded={open} aria-haspopup="true" aria-label={unread > 0 ? `الإشعارات (${unread} جديدة)` : "الإشعارات"}>
-        🔔
-        {unread > 0 ? <span className="notification-badge">{unread}</span> : null}
+      <button ref={bellRef} type="button" onClick={handleOpen} className="notification-bell" aria-expanded={open} aria-haspopup="true">
+        <span className="sr-only">{unread > 0 ? `الإشعارات (${unread} جديدة)` : "الإشعارات"}</span>
+        <span aria-hidden="true">🔔</span>
+        {unread > 0 ? <span className="notification-badge" aria-hidden="true">{unread}</span> : null}
       </button>
       {open ? (
         <div className="notification-dropdown" role="region" aria-label="الإشعارات">

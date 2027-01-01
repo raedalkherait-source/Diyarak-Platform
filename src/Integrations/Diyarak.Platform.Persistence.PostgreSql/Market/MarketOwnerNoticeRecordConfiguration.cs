@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,7 +14,7 @@ internal sealed class MarketOwnerNoticeRecordConfiguration
             "market",
             tableBuilder =>
             {
-                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", "kind BETWEEN 1 AND 28");
+                tableBuilder.HasCheckConstraint("ck_market_owner_notices_kind", $"kind BETWEEN 1 AND {(int)Enum.GetValues<OwnerNoticeKind>().Max()}");
                 tableBuilder.HasCheckConstraint(
                     "ck_market_owner_notices_outcome",
                     "(outcome IS NULL) = (processed_at IS NULL) AND (outcome IS NULL OR outcome BETWEEN 1 AND 4)");

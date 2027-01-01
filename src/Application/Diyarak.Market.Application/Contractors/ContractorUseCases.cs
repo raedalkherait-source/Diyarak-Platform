@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
@@ -125,7 +126,8 @@ public sealed class UpdateContractorUseCase(
 public sealed class ToggleContractorPublishUseCase(
     IContractorRepository repository,
     ContractorReviewPolicy review,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result<Contractor>> ExecuteAsync(
         Guid userId,
@@ -140,6 +142,9 @@ public sealed class ToggleContractorPublishUseCase(
 
         if (publish && contractor.SuspensionReason is not null)
             return Result.Failure<Contractor>(ContractorErrors.Suspended);
+
+        if (publish && stops is not null && await stops.FindAsync(userId, cancellationToken) is not null)
+            return Result.Failure<Contractor>(PublishingStopErrors.Stopped);
 
         // Sent already, for example by a second press or from another page.
         if (publish && contractor.IsAwaitingApproval)

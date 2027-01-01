@@ -1,3 +1,4 @@
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -49,11 +50,13 @@ public sealed class ChangeListingStatusUseCase
     private readonly IMarketListingRepository _listingRepository;
     private readonly IMarketTransactionRunner _transactionRunner;
     private readonly TimeProvider _timeProvider;
+    private readonly IPublishingStopStore? _stops;
 
     public ChangeListingStatusUseCase(
         IMarketListingRepository listingRepository,
         IMarketTransactionRunner transactionRunner,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IPublishingStopStore? stops = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(transactionRunner);
@@ -62,6 +65,7 @@ public sealed class ChangeListingStatusUseCase
         _listingRepository = listingRepository;
         _transactionRunner = transactionRunner;
         _timeProvider = timeProvider;
+        _stops = stops;
     }
 
     /// <returns>The Listing's new version.</returns>
@@ -90,6 +94,10 @@ public sealed class ChangeListingStatusUseCase
                 // Missing and non-owned Listings are indistinguishable (ADR-0023).
                 if (listing is null || listing.PublisherUserId != actorUserId)
                     return Result.Failure<long>(ChangeListingStatusErrors.NotFound);
+
+                // The stop took down what was paused; this is for one that was paused at the same moment (ADR-0310).
+                if (change == ListingStatusChange.Resume && _stops is not null && await _stops.FindAsync(actorUserId, transactionalCancellationToken) is not null)
+                    return Result.Failure<long>(PublishingStopErrors.Stopped);
 
                 long expectedVersion = listing.Version;
 

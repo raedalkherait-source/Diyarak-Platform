@@ -101,7 +101,7 @@ internal static class AgencyReportEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        Result result = await useCase.ExecuteAsync(agencyId, actor.GetRequiredUserId(), action, note, cancellationToken);
+        Result result = await useCase.ExecuteAsync(agencyId, actor.GetRequiredUserId(), action, note, cancellationToken: cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 

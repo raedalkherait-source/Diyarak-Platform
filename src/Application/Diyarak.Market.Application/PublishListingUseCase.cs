@@ -17,10 +17,11 @@ public sealed class PublishListingUseCase
     private readonly IAgencyPackageRepository _packages;
     private readonly TimeProvider _timeProvider;
     private readonly ReviewBeforePublicationPolicy? _reviewPolicy;
+    private readonly IPublishingStopStore? _stops;
 
     /// <summary>
     /// Without <c>reviewPolicy</c>, every ready draft is published at once; with it, some go to the
-    /// moderators first (ADR-0108).
+    /// moderators first (ADR-0108). With <c>stops</c>, accounts that moderators stopped publish nothing (ADR-0310).
     /// </summary>
     public PublishListingUseCase(
         IMarketListingRepository listingRepository,
@@ -30,7 +31,8 @@ public sealed class PublishListingUseCase
         IAgencyRepository agencies,
         IAgencyPackageRepository packages,
         TimeProvider? timeProvider = null,
-        ReviewBeforePublicationPolicy? reviewPolicy = null)
+        ReviewBeforePublicationPolicy? reviewPolicy = null,
+        IPublishingStopStore? stops = null)
     {
         ArgumentNullException.ThrowIfNull(listingRepository);
         ArgumentNullException.ThrowIfNull(propertyExistenceChecker);
@@ -47,6 +49,7 @@ public sealed class PublishListingUseCase
         _packages = packages;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _reviewPolicy = reviewPolicy;
+        _stops = stops;
     }
 
     /// <returns>
@@ -103,6 +106,10 @@ public sealed class PublishListingUseCase
 
                 int activeCount = await _activeListingCounter
                     .HoldAndCountActiveAsync(actorUserId, transactionalCancellationToken);
+
+                // After the line above, which waits for moderators who are stopping the account now.
+                if (_stops is not null && await _stops.FindAsync(actorUserId, transactionalCancellationToken) is not null)
+                    return Result.Failure<ListingStatus>(PublishingStopErrors.Stopped);
 
                 int quota = await ResolveQuotaAsync(actorUserId, transactionalCancellationToken);
 
