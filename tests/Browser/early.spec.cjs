@@ -175,3 +175,24 @@ test("the calculators count with what was typed before their scripts arrived", a
   await page.locator("input[inputmode=numeric]").fill("60000");
   await expect(page.getByText("أدخل المبلغ بالأرقام، مثل 50000.")).toHaveCount(0);
 });
+
+test("a photo chosen before React has started is uploaded (ADR-0316)", async ({ page }) => {
+  await signIn(page);
+  await openNewListing(page);
+  await fillListing(page, "صورة قبل الأوان");
+  await save(page);
+  await page.waitForURL((url) => /^\/my\/listings\/[0-9a-f-]{36}$/.test(url.pathname));
+  const photo = await page.screenshot();
+
+  // On a slow line the button is there long before the scripts are.
+  let arrive;
+  const chosen = new Promise((resolve) => (arrive = resolve));
+  await page.route((url) => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"), async (route) => {
+    await chosen;
+    await route.fallback();
+  });
+  await page.goto(page.url(), { waitUntil: "commit" });
+  await page.locator("input[type=file]").setInputFiles({ name: "home.png", mimeType: "image/png", buffer: photo });
+  arrive();
+  await expect(page.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+});
