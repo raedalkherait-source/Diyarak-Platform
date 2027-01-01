@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Tell owners before publishing that another listing of theirs has the same photos, and have drafts with photos of one that was taken down wait for a moderator (ADR-0319)
 - Lead back to the form, with what was typed, when a browser that is signed in sent it without its session (ADR-0318)
 - Keep reports, review stars and choices that were made before the page was ready, and keep the text of reports out of the address (ADR-0317)
 - Upload photos that were chosen before the page was ready, instead of dropping them without a word (ADR-0316)
