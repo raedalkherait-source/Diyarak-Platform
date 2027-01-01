@@ -218,3 +218,57 @@ test("reviews of a stopped account are not shown, and are back when it may publi
   await author.context().close();
   await moderator.context().close();
 });
+
+test("moderators see that two contractors show the same photo of their work (ADR-0327)", async ({ browser, page }) => {
+  test.setTimeout(80_000);
+  // A picture that no other test and no earlier run shows.
+  const draw = (size, squares) => page.evaluate(([width, shades]) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height: width });
+    const context = canvas.getContext("2d");
+    const side = width / 8;
+    shades.forEach((shade, index) => {
+      context.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+      context.fillRect((index % 8) * side, Math.floor(index / 8) * side, side, side);
+    });
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  }, [size, squares]).then((text) => Buffer.from(text, "base64"));
+  const shades = Array.from({ length: 64 }, () => Math.floor(Math.random() * 256));
+  const original = await draw(960, shades);
+  const smaller = await draw(480, shades);
+
+  const publish = async (owner, trade, buffer) => {
+    const phone = await signIn(owner);
+    const name = `${trade} ${phone.slice(-7)}`;
+    await owner.goto("/my/contractor");
+    const form = owner.locator("form", { has: owner.locator("[name=specialty]") });
+    await ready(form);
+    await form.locator("[name=name]").fill(name);
+    await form.locator("[name=specialty]").selectOption("Carpentry");
+    await form.locator("[name=governorate]").selectOption("Homs");
+    await form.locator("[name=phone]").fill(phone);
+    await form.locator("button[type=submit]").click();
+    await expect(owner.getByRole("button", { name: "انشر ملفك" })).toBeVisible();
+    await owner.setInputFiles("input[type=file]", { name: "work.jpg", mimeType: "image/jpeg", buffer });
+    await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+    const send = owner.locator("form", { hasText: "انشر ملفك" });
+    await ready(send);
+    await send.getByRole("button").click();
+    await expect(owner.getByRole("link", { name: "عرض صفحتك العامة" })).toBeVisible();
+    return name;
+  };
+  const first = await publish(page, "نجار", original);
+  const other = await (await browser.newContext()).newPage();
+  const second = await publish(other, "نجارة", smaller);
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.FOURTEENTH_MODERATOR_EMAIL, "/admin");
+  await moderator.goto("/admin/contractors");
+  for (const [name, twin] of [[first, second], [second, first]]) {
+    const item = moderator.locator("li.moderation-item", { has: moderator.getByRole("heading", { name, exact: true }) });
+    await expect(item).toContainText("مقاولون آخرون لديهم الصور نفسها");
+    await expect(item.locator(".report-list li")).toHaveText([`${twin} · منشور · الصور المتشابهة: 1`]);
+  }
+  await accessible(moderator, "contractors with the same photo");
+  await other.context().close();
+  await moderator.context().close();
+});

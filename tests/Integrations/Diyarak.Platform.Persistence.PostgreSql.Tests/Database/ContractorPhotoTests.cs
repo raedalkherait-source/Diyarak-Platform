@@ -16,7 +16,7 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Tests.Database;
 [Collection(DatabaseTests.Name)]
 public sealed class ContractorPhotoTests(PostgreSqlDatabase database)
 {
-    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+    internal static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
     private readonly PhotoFiles _files = new();
 
     [PostgreSqlFact]

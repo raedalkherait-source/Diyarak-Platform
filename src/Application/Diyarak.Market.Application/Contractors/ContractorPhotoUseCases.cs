@@ -15,14 +15,17 @@ public sealed class UploadContractorPhotoUseCase(
     IPhotoFileDeletionStore fileDeletions,
     PhotoFileRemover fileRemover,
     ContractorReviewPolicy review,
-    IProfileChangeStore changes)
+    IProfileChangeStore changes,
+    IContractorPhotoCopyStore? copies = null)
 {
     // The sender chooses requestedId, so that a photo whose answer was lost is not added twice (ADR-0146).
+    // The fingerprint is what the sender makes of the photo, to find copies of it (ADR-0313, ADR-0327).
     public async Task<Result<ListingPhoto>> ExecuteAsync(
         Guid contractorId,
         Guid actorUserId,
         Stream content,
         Guid? requestedId = null,
+        long? fingerprint = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -33,6 +36,10 @@ public sealed class UploadContractorPhotoUseCase(
         if (!await ContractorPhotoAccess.IsOwnerAsync(contractors, contractorId, actorUserId, cancellationToken))
             return Result.Failure<ListingPhoto>(ContractorErrors.NotFound);
 
+        // A photo that a stopped account had is looked at in every mode, as for listings (ADR-0320).
+        bool notes = review.NotesChanges ||
+            (fingerprint is { } look && copies is not null && await copies.WasStoppedAsync(look, actorUserId, cancellationToken));
+
         // Before the photo is added, so that none is ever public without moderators hearing of it (ADR-0208).
         return await PhotoSteps.AddAsync(
             photos, storage, transactionRunner, timeProvider, fileDeletions, fileRemover,
@@ -40,8 +47,8 @@ public sealed class UploadContractorPhotoUseCase(
             ListingPhoto.CreateContractorStorageKey,
             content,
             requestedId,
-            review.NotesChanges ? token => changes.NoteContractorPhotosAsync(contractorId, timeProvider.GetUtcNow(), token) : null,
-            fingerprint: null,
+            notes ? token => changes.NoteContractorPhotosAsync(contractorId, timeProvider.GetUtcNow(), token) : null,
+            fingerprint,
             cancellationToken);
     }
 }

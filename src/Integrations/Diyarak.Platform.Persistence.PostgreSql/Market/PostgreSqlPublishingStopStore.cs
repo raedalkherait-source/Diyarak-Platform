@@ -54,11 +54,13 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
                     SELECT market.number_key(phone_number) AS "Value" FROM market.contact_phones WHERE user_id = {stop.UserId}
                     UNION SELECT market.number_key(phone) FROM market.contractors WHERE owner_user_id = {stop.UserId}
                     """).Where(key => key != null).ToListAsync(cancellationToken)],
-                // Likewise: the photos can be deleted afterwards (ADR-0313).
+                // Likewise: the photos can be deleted afterwards (ADR-0313, ADR-0327).
                 PhotoFingerprints = [.. await db.MarketListingPhotos
                     .Where(photo => photo.Fingerprint != null && db.MarketListings.Any(listing => listing.Id == photo.ListingId && listing.PublisherUserId == stop.UserId))
                     .Select(photo => photo.Fingerprint!.Value)
-                    .Distinct()
+                    .Union(db.MarketContractorPhotos
+                        .Where(photo => photo.Fingerprint != null && db.MarketContractors.Any(contractor => contractor.Id == photo.ListingId && contractor.OwnerUserId == stop.UserId))
+                        .Select(photo => photo.Fingerprint!.Value))
                     .ToListAsync(cancellationToken)],
             },
             cancellationToken);
