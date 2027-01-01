@@ -27,6 +27,7 @@ const publisher: Publisher = {
   contractor: null,
   stop: null,
   restorable: 0,
+  reviews: 0,
   isModerator: false,
   sameNumber: [],
 };
@@ -49,7 +50,7 @@ describe("everything an account has published (ADR-0310)", () => {
       "إعلانات تنتظر الموافقة، عددها 1: تعود مسودات.",
       "المكتب: يختفي مع مشاريعه، ويفقد شارة التوثيق.",
     ]);
-    expect(takenDown({ ...publisher, listingCounts: { Draft: 1 }, agency: { ...page, isVisible: false, isSuspended: true }, contractor: { ...page, isVisible: false, isWaiting: true } })).toEqual(["ملف المقاول: يعود مسودة."]);
+    expect(takenDown({ ...publisher, listingCounts: { Draft: 1 }, agency: { ...page, isVisible: false, isSuspended: true }, contractor: { ...page, isVisible: false, isWaiting: true }, reviews: 3 })).toEqual(["ملف المقاول: يعود مسودة.", "تقييمات كتبها، عددها 3: لا تظهر ولا تُحسب ما دام موقوفاً."]);
   });
 
   it("offers the stop, or the way back, and neither for a moderator", async () => {
@@ -63,6 +64,8 @@ describe("everything an account has published (ADR-0310)", () => {
     expect(stopped).toContain("السماح بالنشر من جديد");
     expect(stopped).toContain("أُوقف النشر من الحساب");
     expect(stopped).not.toContain("إيقاف النشر وإخفاء");
+    expect(stopped).not.toContain("كتب تقييمات");
+    expect(await render({ ...publisher, reviews: 2, stop: { stoppedAt: "2027-01-01T09:00:00Z", reason: "احتيال" } })).toContain("كتب تقييمات عددها 2");
 
     expect(await render({ ...publisher, isModerator: true })).not.toContain("<form");
   });

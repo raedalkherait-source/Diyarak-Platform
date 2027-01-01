@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
 
@@ -11,8 +12,10 @@ public interface IReviewRepository
 
     public Task<Review?> FindByAuthorAndSubjectAsync(Guid authorUserId, Guid subjectId, CancellationToken cancellationToken = default);
 
+    /// <summary>What visitors see: without those of stopped accounts (ADR-0322).</summary>
     public Task<IReadOnlyList<Review>> ListBySubjectAsync(Guid subjectId, int offset, int take, CancellationToken cancellationToken = default);
 
+    /// <summary>Of the same reviews.</summary>
     public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -45,13 +48,18 @@ public sealed class CreateReviewUseCase(
     IReviewRepository reviews,
     IContractorRepository contractors,
     IAgencyRepository agencies,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     public async Task<Result<Review>> ExecuteAsync(
         Guid authorUserId,
         CreateReviewCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Whoever may publish nothing says nothing about others either (ADR-0322).
+        if (stops is not null && await stops.FindAsync(authorUserId, cancellationToken) is not null)
+            return Result.Failure<Review>(PublishingStopErrors.Stopped);
+
         Guid subjectOwnerUserId;
 
         if (command.SubjectType == ReviewSubjectType.Contractor)
@@ -125,7 +133,8 @@ public sealed class ReplyToReviewUseCase(
     IReviewRepository reviews,
     IContractorRepository contractors,
     IAgencyRepository agencies,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IPublishingStopStore? stops = null)
 {
     /// <param name="ownerUserId">Who answers.</param>
     /// <param name="reviewId">The review.</param>
@@ -141,6 +150,8 @@ public sealed class ReplyToReviewUseCase(
             _ => null,
         };
         if (review is null || owner != ownerUserId) return Result.Failure(ReviewErrors.NotFound);
+        if (text is not null && stops is not null && await stops.FindAsync(ownerUserId, cancellationToken) is not null)
+            return Result.Failure(PublishingStopErrors.Stopped);
 
         try
         {

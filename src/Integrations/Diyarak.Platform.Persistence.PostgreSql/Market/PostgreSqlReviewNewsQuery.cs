@@ -16,10 +16,11 @@ internal sealed class PostgreSqlReviewNewsQuery(PlatformDbContext db) : IReviewN
                 .Where(agency => agency.SuspensionReason == null && agency.ReviewRequestedAt == null)
                 .Select(agency => new { agency.Id, agency.OwnerUserId, agency.Name }));
 
+        IQueryable<MarketReviewRecord> shown = db.ShownReviews();
         var received = await profiles
             .Where(profile => profile.OwnerUserId == userId)
             .Join(
-                db.MarketReviews.AsNoTracking().Where(review => review.CreatedAt >= since && review.Reply == null),
+                shown.Where(review => review.CreatedAt >= since && review.Reply == null),
                 profile => profile.Id,
                 review => review.SubjectId,
                 (profile, review) => new { Review = review, profile.Name })

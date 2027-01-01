@@ -28,8 +28,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
     public async Task<IReadOnlyList<Review>> ListBySubjectAsync(
         Guid subjectId, int offset, int take, CancellationToken cancellationToken)
     {
-        var records = await db.MarketReviews
-            .AsNoTracking()
+        var records = await db.ShownReviews()
             .Where(r => r.SubjectId == subjectId)
             .OrderByDescending(r => r.CreatedAt)
             .ThenBy(r => r.Id)
@@ -43,8 +42,7 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
     public async Task<(double Average, int Count)?> GetSubjectAverageAsync(
         Guid subjectId, CancellationToken cancellationToken)
     {
-        var stats = await db.MarketReviews
-            .AsNoTracking()
+        var stats = await db.ShownReviews()
             .Where(r => r.SubjectId == subjectId)
             .GroupBy(_ => 1)
             .Select(g => new { Average = g.Average(r => (double)r.Rating), Count = g.Count() })
@@ -104,4 +102,14 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
         Comment = review.Comment,
         CreatedAt = review.CreatedAt,
     };
+}
+
+internal static class ReviewVisibility
+{
+    /// <summary>
+    /// Reviews of an account that moderators stopped are neither shown nor counted for as long as it is stopped (ADR-0322). Nothing is
+    /// stored for that, so they are back when the stop ends.
+    /// </summary>
+    internal static IQueryable<MarketReviewRecord> ShownReviews(this PlatformDbContext db) =>
+        db.MarketReviews.AsNoTracking().Where(review => !db.MarketPublishingStops.Any(stop => stop.UserId == review.AuthorUserId));
 }

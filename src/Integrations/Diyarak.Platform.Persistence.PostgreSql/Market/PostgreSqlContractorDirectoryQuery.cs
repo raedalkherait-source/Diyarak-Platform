@@ -46,12 +46,13 @@ internal sealed class PostgreSqlContractorDirectoryQuery(PlatformDbContext db) :
 
         // One extra row tells whether another page exists. The reviews of each contractor are looked up in their index:
         // joined to a grouped list of all reviews, PostgreSQL went through that list once for each contractor.
+        IQueryable<MarketReviewRecord> reviews = db.ShownReviews();
         var rows = await contractors
             .Select(contractor => new
             {
                 Contractor = contractor,
-                Total = db.MarketReviews.Where(review => review.SubjectId == contractor.Id).Sum(review => review.Rating),
-                Count = db.MarketReviews.Count(review => review.SubjectId == contractor.Id),
+                Total = reviews.Where(review => review.SubjectId == contractor.Id).Sum(review => review.Rating),
+                Count = reviews.Count(review => review.SubjectId == contractor.Id),
             })
             .OrderByDescending(row => (row.Total + (AssumedReviews * AssumedRating)) / (double)(row.Count + AssumedReviews))
             .ThenByDescending(row => row.Contractor.CreatedAt)

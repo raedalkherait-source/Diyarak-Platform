@@ -7,6 +7,7 @@ using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Payments;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -362,6 +363,54 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
 
         Task ExecuteAsync(FormattableString statement) =>
             InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().Database.ExecuteSqlAsync(statement));
+    }
+
+    [PostgreSqlFact]
+    public async Task Reviews_of_a_stopped_account_are_neither_shown_nor_counted_until_it_is_allowed_again()
+    {
+        Guid author = await AddAccountAsync();
+        Guid owner = await AddAccountAsync();
+        string word = owner.ToString("N");
+        var contractor = Contractor.Create(Guid.NewGuid(), owner, $"دهان {word}", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944310322", DateTimeOffset.UtcNow);
+        contractor.Publish();
+        Agency agency = Agency.Create(Guid.NewGuid(), owner, $"مكتب {word}", null, "Aleppo", "حلب");
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().TryAddAsync(contractor)));
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IAgencyRepository>().TryAddAsync(agency)));
+        // The directory lists an agency with something published.
+        Assert.True((await PublishAsync(owner, (await ImportAsync(owner, 1))[0].Id)).IsSuccess);
+        foreach ((Guid subject, ReviewSubjectType type) in new[] { (contractor.Id, ReviewSubjectType.Contractor), (agency.Id, ReviewSubjectType.Agency) })
+        {
+            await AddAsync(author, subject, type, 1);
+            await AddAsync(Guid.NewGuid(), subject, type, 5);
+        }
+
+        await AssertSeenAsync(2, 3);
+        Assert.Equal(2, (await FindAsync(author)).Value.Account.Reviews);
+        Assert.True((await StopAsync(author)).IsSuccess);
+        await AssertSeenAsync(1, 5);
+        // Its author still has it in the copy of their data.
+        Assert.Equal(2, (await InScopeAsync(services => services.GetRequiredService<IAccountDataExportStore>().ExportAsync(author, DateTimeOffset.UtcNow))).Reviews.Count);
+        Assert.True((await AllowAsync(author)).IsSuccess);
+        await AssertSeenAsync(2, 3);
+
+        async Task AssertSeenAsync(int count, double average)
+        {
+            foreach (Guid subject in new[] { contractor.Id, agency.Id })
+            {
+                Assert.Equal(count, (await InScopeAsync(services => services.GetRequiredService<IReviewRepository>().ListBySubjectAsync(subject, 0, 10))).Count);
+                Assert.Equal((average, count), await InScopeAsync(services => services.GetRequiredService<IReviewRepository>().GetSubjectAverageAsync(subject)));
+            }
+
+            ContractorWithRating listed = Assert.Single((await InScopeAsync(services => services.GetRequiredService<IContractorDirectoryQuery>().ListAsync(null, null, [word], 0, 5))).Items);
+            Assert.Equal((average, count), (listed.AverageRating, listed.ReviewCount));
+            AgencyInDirectory office = Assert.Single((await InScopeAsync(services => services.GetRequiredService<IAgencyDirectoryQuery>().ListAsync(null, [word], 0, 5))).Items);
+            Assert.Equal((average, count), (office.AverageRating, office.ReviewCount));
+            Assert.Equal(2 * count, (await InScopeAsync(services => services.GetRequiredService<IReviewNewsQuery>().ListAsync(owner, DateTimeOffset.UtcNow.AddDays(-1), 10))).Received.Count);
+        }
+
+        async Task AddAsync(Guid by, Guid subject, ReviewSubjectType type, int rating) =>
+            Assert.True(await InScopeAsync(services => services.GetRequiredService<IReviewRepository>()
+                .TryAddAsync(Review.Create(Guid.NewGuid(), by, subject, type, rating, null, DateTimeOffset.UtcNow))));
     }
 
     [PostgreSqlFact]

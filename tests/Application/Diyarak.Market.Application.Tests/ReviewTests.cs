@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Company;
 using Diyarak.Platform.BuildingBlocks;
@@ -47,6 +48,29 @@ public sealed class ReviewTests
         Assert.Equal(5, result.Value.Rating);
         Assert.Equal("عمل ممتاز", result.Value.Comment);
         Assert.Single(reviewRepo.Items);
+    }
+
+    [Fact]
+    public async Task A_stopped_account_writes_neither_reviews_nor_answers_but_takes_answers_back()
+    {
+        var contractorRepo = new InMemoryContractorRepo();
+        Contractor contractor = CreatePublishedContractor(ContractorOwnerUserId);
+        await contractorRepo.TryAddAsync(contractor);
+        var reviewRepo = new InMemoryReviewRepo();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var stops = new InMemoryPublishingStops();
+        stops.Stops[AuthorUserId] = new PublishingStop(AuthorUserId, clock.GetUtcNow(), "احتيال");
+        var create = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, stops);
+        var reply = new ReplyToReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, stops);
+
+        Assert.Equal(PublishingStopErrors.Stopped, (await create.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id))).Error);
+        Assert.Empty(reviewRepo.Items);
+
+        stops.Stops.Clear();
+        Review review = (await create.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id))).Value;
+        stops.Stops[ContractorOwnerUserId] = new PublishingStop(ContractorOwnerUserId, clock.GetUtcNow(), "احتيال");
+        Assert.Equal(PublishingStopErrors.Stopped, (await reply.ExecuteAsync(ContractorOwnerUserId, review.Id, "شكراً")).Error);
+        Assert.True((await reply.ExecuteAsync(ContractorOwnerUserId, review.Id, null)).IsSuccess);
     }
 
     [Fact]
