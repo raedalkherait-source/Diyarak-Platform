@@ -36,6 +36,7 @@ internal sealed class PostgreSqlAgencyDirectoryQuery(PlatformDbContext db) : IAg
         }
 
         // One extra row tells whether another page exists.
+        IQueryable<MarketReviewRecord> reviews = db.ShownReviews();
         var rows = await agencies
             .Select(agency => new
             {
@@ -55,8 +56,8 @@ internal sealed class PostgreSqlAgencyDirectoryQuery(PlatformDbContext db) : IAg
             {
                 row.Agency,
                 row.Published,
-                Average = db.MarketReviews.Where(review => review.SubjectId == row.Agency.Id).Average(review => (double?)review.Rating),
-                Reviews = db.MarketReviews.Count(review => review.SubjectId == row.Agency.Id),
+                Average = reviews.Where(review => review.SubjectId == row.Agency.Id).Average(review => (double?)review.Rating),
+                Reviews = reviews.Count(review => review.SubjectId == row.Agency.Id),
             })
             .ToListAsync(cancellationToken);
 

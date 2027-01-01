@@ -36,6 +36,8 @@ export interface Publisher {
   stop: { stoppedAt: string; reason: string } | null;
   /** How many listings the stop took down and could bring back as they were (ADR-0321). */
   restorable: number;
+  /** How many reviews it wrote, which nobody sees while it is stopped (ADR-0322). */
+  reviews: number;
   isModerator: boolean;
   /** Stopped accounts that had its number, until a moderator says that it is somebody else (ADR-0311). */
   sameNumber: StoppedPublisher[];
@@ -52,7 +54,7 @@ export const listingCountsText = (counts: Record<string, number>): string =>
     .join("، ");
 
 /** What a stop takes down now, so that nobody presses the button without knowing. */
-export function takenDown({ listingCounts, agency, contractor }: Publisher): string[] {
+export function takenDown({ listingCounts, agency, contractor, reviews }: Publisher): string[] {
   const shown = (listingCounts.Published ?? 0) + (listingCounts.Paused ?? 0);
   const waiting = listingCounts.PendingReview ?? 0;
   return [
@@ -60,5 +62,6 @@ export function takenDown({ listingCounts, agency, contractor }: Publisher): str
     waiting > 0 ? `إعلانات تنتظر الموافقة، عددها ${waiting}: تعود مسودات.` : null,
     agency && !agency.isSuspended ? "المكتب: يختفي مع مشاريعه، ويفقد شارة التوثيق." : null,
     contractor?.isVisible ? "ملف المقاول: يختفي." : contractor?.isWaiting ? "ملف المقاول: يعود مسودة." : null,
+    reviews > 0 ? `تقييمات كتبها، عددها ${reviews}: لا تظهر ولا تُحسب ما دام موقوفاً.` : null,
   ].filter((line) => line !== null);
 }

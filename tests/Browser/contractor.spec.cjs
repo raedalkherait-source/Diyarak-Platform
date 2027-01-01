@@ -1,4 +1,4 @@
-const { test, expect, signIn, enter, ready, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, enter, ready, accessible, openNewListing, fillListing, save } = require("./helpers.cjs");
 
 test("a contractor shows photos of the work, and takes them along when the profile goes", async ({ browser, page }) => {
   test.setTimeout(80_000);
@@ -105,4 +105,61 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await remove.getByRole("button").click();
   await expect(page.getByText("حُذف ملفك.")).toBeVisible();
   await expect(page.locator("#photos")).toHaveCount(0);
+});
+
+test("reviews of a stopped account are not shown, and are back when it may publish again (ADR-0322)", async ({ browser, page }) => {
+  test.setTimeout(90_000);
+  const phone = await signIn(page);
+  const form = page.locator("form", { has: page.locator("[name=specialty]") });
+  await page.goto("/my/contractor");
+  await ready(form);
+  await form.locator("[name=name]").fill(`سباك ${phone.slice(-7)}`);
+  await form.locator("[name=specialty]").selectOption("Plumbing");
+  await form.locator("[name=governorate]").selectOption("Aleppo");
+  await form.locator("[name=phone]").fill(phone);
+  await form.locator("button[type=submit]").click();
+  const publish = page.locator("form", { hasText: "انشر ملفك" });
+  await ready(publish);
+  await publish.getByRole("button").click();
+  await page.getByRole("link", { name: "عرض صفحتك العامة" }).click();
+  await page.waitForURL("**/contractors/*");
+  const profile = new URL(page.url()).pathname;
+
+  const author = await (await browser.newContext()).newPage();
+  await signIn(author);
+  await author.goto(profile);
+  const review = author.locator(".review-form");
+  await ready(review);
+  await review.getByRole("radio", { name: "نجمة واحدة" }).check({ force: true });
+  await review.getByRole("button", { name: "أرسل التقييم" }).click();
+  await expect(author.getByText("تم إرسال تقييمك")).toBeVisible();
+  await openNewListing(author);
+  await fillListing(author, `مسودة ${phone.slice(-7)}`);
+  await save(author);
+  await author.waitForURL("**/my/listings/*");
+  await page.reload();
+  await expect(page.getByText("التقييمات (1)")).toBeVisible();
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.THIRTEENTH_MODERATOR_EMAIL, "/admin");
+  await moderator.goto(new URL(author.url()).pathname.replace("/my", "/admin"));
+  await moderator.getByRole("link", { name: "كل ما نشره المعلن" }).click();
+  await expect(moderator.getByText("تقييمات كتبها، عددها 1", { exact: false })).toBeVisible();
+  const stop = moderator.locator("form", { has: moderator.locator("[name=note]") });
+  await ready(stop);
+  await stop.locator("[name=note]").fill("تقييمات كاذبة");
+  await stop.getByRole("button").click();
+  await expect(moderator.getByText("كتب تقييمات عددها 1", { exact: false })).toBeVisible();
+  await accessible(moderator);
+  await page.reload();
+  await expect(page.getByText("التقييمات (0)")).toBeVisible();
+
+  const allow = moderator.locator("form", { hasText: "السماح بالنشر من جديد" });
+  await ready(allow);
+  await allow.getByRole("button").click();
+  await expect(moderator.getByText("يستطيع الحساب النشر من جديد", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("التقييمات (1)")).toBeVisible();
+  await author.context().close();
+  await moderator.context().close();
 });

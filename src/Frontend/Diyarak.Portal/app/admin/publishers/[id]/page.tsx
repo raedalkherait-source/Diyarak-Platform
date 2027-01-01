@@ -46,7 +46,7 @@ export default async function PublisherModerationPage({ params, searchParams }: 
 }
 
 function PublisherDetails({ publisher, result }: { publisher: Publisher; result?: string }) {
-  const { agency, contractor, listings, listingCounts, stop, restorable, sameNumber } = publisher;
+  const { agency, contractor, listings, listingCounts, stop, restorable, sameNumber, reviews } = publisher;
   const total = Object.values(listingCounts).reduce((sum, count) => sum + count, 0);
   const effects = takenDown(publisher);
 
@@ -93,6 +93,7 @@ function PublisherDetails({ publisher, result }: { publisher: Publisher; result?
           <>
             <p><strong>موقوف</strong> منذ <time dateTime={stop.stoppedAt}>{dateFormat.format(new Date(stop.stoppedAt))}</time></p>
             <p>السبب: {stop.reason}</p>
+            {reviews > 0 ? <p className="notice">كتب تقييمات عددها {reviews}. لا تظهر الآن، وتعود إذا سمحت له بالنشر.</p> : null}
             <ActionForm action={allowPublishing.bind(null, publisher.userId)}>
               <button className="button" type="submit">السماح بالنشر من جديد</button>
             </ActionForm>

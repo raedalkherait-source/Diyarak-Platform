@@ -1,4 +1,6 @@
+using Diyarak.Api.Market;
 using Diyarak.Market.Application.Moderation;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace Diyarak.Api.Moderation;
 
@@ -41,6 +43,7 @@ internal static class PublishingStopEndpoints
             account.Contractor,
             account.Stop is { } stop ? new PublishingStopResponse(stop.StoppedAt, stop.Reason) : null,
             account.Restorable,
+            account.Reviews,
             result.Value.IsModerator,
             [.. account.SameNumber.Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))]));
     }
@@ -50,10 +53,13 @@ internal static class PublishingStopEndpoints
         ModerationEndpointRouteBuilderExtensions.SuspendRequest? request,
         IAuthenticatedActorAccessor actor,
         StopPublishingUseCase useCase,
+        IOutputCacheStore cache,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), request?.Note, cancellationToken);
+        // The reviews of the account are gone, or back (ADR-0322).
+        await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -62,10 +68,13 @@ internal static class PublishingStopEndpoints
         AllowPublishingRequest? request,
         IAuthenticatedActorAccessor actor,
         AllowPublishingUseCase useCase,
+        IOutputCacheStore cache,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), request?.Restore == true, cancellationToken);
+        // The reviews of the account are gone, or back (ADR-0322).
+        await cache.EvictByTagAsync(MarketReviewEndpointRouteBuilderExtensions.CacheTag, cancellationToken);
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -102,6 +111,7 @@ internal static class PublishingStopEndpoints
         PublisherPage? Contractor,
         PublishingStopResponse? Stop,
         int Restorable,
+        int Reviews,
         bool IsModerator,
         IReadOnlyList<StoppedPublisherResponse> SameNumber);
 }

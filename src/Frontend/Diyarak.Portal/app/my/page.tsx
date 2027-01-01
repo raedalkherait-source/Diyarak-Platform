@@ -95,7 +95,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
 
       {quota?.publishingStop ? (
         <div className="warning" role="status">
-          <p><strong>أوقفت الإدارة النشر من حسابك، وما كان ظاهراً لم يعد يظهر للزوار.</strong></p>
+          <p><strong>أوقفت الإدارة النشر من حسابك، وما كان ظاهراً لم يعد يظهر للزوار، ومنه التقييمات التي كتبتها.</strong></p>
           <p>السبب: {quota.publishingStop.reason}</p>
           <p>إن كان في الأمر خطأ <Link href="/contact">فراسلنا</Link>.</p>
         </div>

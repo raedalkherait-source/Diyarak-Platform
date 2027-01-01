@@ -101,7 +101,8 @@ test("a moderator stops everything of an account, and its owner neither publishe
   await expect(moderator.getByText(other)).toHaveCount(0);
   await expect(moderator.locator("li.moderation-item", { hasText: "إعلانات احتيالية" }).first()).toBeVisible();
   await moderator.goto("/admin/log");
-  await expect(moderator.locator(".moderation-log-item", { hasText: "إيقاف النشر من حساب" }).first()).toContainText("إعلانات احتيالية");
+  // Another test may stop an account at the same moment.
+  await expect(moderator.locator(".moderation-log-item", { hasText: "إيقاف النشر من حساب" }).filter({ hasText: "إعلانات احتيالية" }).first()).toBeVisible();
   await moderator.goBack();
   await moderator.goto(`/admin${listing}`);
   const reinstate = moderator.locator("form", { hasText: "إعادة النشر" });

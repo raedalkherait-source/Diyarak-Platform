@@ -16,6 +16,7 @@ process.env.EIGHTH_MODERATOR_EMAIL ??= `moderator97${randomInt(1_000_000, 9_999_
 process.env.NINTH_MODERATOR_EMAIL ??= `moderator96${randomInt(1_000_000, 9_999_999)}@example.test`;
 process.env.ELEVENTH_MODERATOR_EMAIL ??= `moderator91${randomInt(1_000_000, 9_999_999)}@example.test`;
 process.env.TWELFTH_MODERATOR_EMAIL ??= `moderator92${randomInt(1_000_000, 9_999_999)}@example.test`;
+process.env.THIRTEENTH_MODERATOR_EMAIL ??= `moderator93${randomInt(1_000_000, 9_999_999)}@example.test`;
 process.env.TENTH_MODERATOR_EMAIL ??= `moderator90${randomInt(1_000_000, 9_999_999)}@example.test`;
 process.env.API_LOG ??= join(__dirname, "test-results", "api.log");
 
@@ -80,6 +81,7 @@ module.exports = defineConfig({
         Moderation__ModeratorEmails__9: process.env.TENTH_MODERATOR_EMAIL,
         Moderation__ModeratorEmails__10: process.env.ELEVENTH_MODERATOR_EMAIL,
         Moderation__ModeratorEmails__11: process.env.TWELFTH_MODERATOR_EMAIL,
+        Moderation__ModeratorEmails__12: process.env.THIRTEENTH_MODERATOR_EMAIL,
         Payments__Products__FeaturedListing7Days__Amount: "50000",
         Payments__Products__FeaturedListing7Days__Currency: "SYP",
         Payments__Methods__SyriatelCash: "أرسل المبلغ ثم أدخل رقم العملية.",
