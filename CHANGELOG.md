@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Neither show nor count the reviews of an account that was stopped, for as long as it is (ADR-0322)
 - Bring back with one press the listings of an account that was stopped by mistake, without those that changed since (ADR-0321)
 - Tell moderators when photos of a stopped account or of a listing that was taken down are added to a listing after its publication (ADR-0320)
 - Tell owners before publishing that another listing of theirs has the same photos, and have drafts with photos of one that was taken down wait for a moderator (ADR-0319)
