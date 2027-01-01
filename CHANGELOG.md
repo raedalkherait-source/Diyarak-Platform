@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add advice against fraud beside every number and a page with safety tips, and bring who signs in to review to the reviews (ADR-0312)
 - Add a look by moderators at accounts with the phone number of a stopped one (ADR-0311)
 - Add stopping an account from publishing, which takes down everything it had published (ADR-0310)
 - Add going back to the earlier version by itself when an update does not work (ADR-0309)
