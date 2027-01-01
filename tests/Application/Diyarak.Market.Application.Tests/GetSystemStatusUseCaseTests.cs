@@ -57,6 +57,22 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     [Fact]
+    public async Task A_platform_that_was_not_updated_for_long_is_a_problem()
+    {
+        var updated = new BackupState(Now.AddDays(-39), Now);
+        SystemStatus current = await RunAsync(new BackupStates(Current, Current, Update: updated), null);
+        Assert.Empty(current.Problems);
+        Assert.Equal(updated.SucceededAt, current.UpdatedAt);
+
+        Assert.Equal([SystemProblem.UpdateLate], (await RunAsync(new BackupStates(Current, Current, Update: updated with { DueAt = Now.AddTicks(-1) }), null)).Problems);
+
+        // Until a start has recorded one, nothing is known.
+        SystemStatus unknown = await RunAsync(new BackupStates(Current, Current), null);
+        Assert.Empty(unknown.Problems);
+        Assert.Null(unknown.UpdatedAt);
+    }
+
+    [Fact]
     public async Task Copies_outside_the_server_are_a_problem_only_when_they_were_set_up()
     {
         Assert.Null((await RunAsync(new BackupStates(Current, Current), null)).OutsideCopyAt);

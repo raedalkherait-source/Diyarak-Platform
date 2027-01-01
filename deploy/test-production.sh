@@ -79,6 +79,11 @@ visit https://diyarak.localhost/ 200 "ديارك"
 visit https://diyarak.localhost/search 200 "</html>"
 visit https://www.diyarak.localhost/faq 301 ""
 
+# The first start counts as an update, and so does each update, for the reminder in the review panel (ADR-0304).
+recorded() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "SELECT due_at > now() + interval '39 days' FROM market.backup_states WHERE kind = 'update'"; }
+[ "$(recorded)" = t ] || { echo "The first start was not recorded as an update."; exit 1; }
+compose exec -T backup psql -q -v ON_ERROR_STOP=1 -c "UPDATE market.backup_states SET succeeded_at = now() - interval '50 days', due_at = now() - interval '10 days' WHERE kind = 'update'"
+
 # The message that the owner tries first (ADR-0266). The provider of the example does not exist.
 ! trial=$(bash deploy/test-email.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
 [[ "$trial" == *"لا يوجد خادم بالاسم mail.invalid"* ]] || { echo "$trial"; exit 1; }
@@ -87,6 +92,8 @@ echo "ok: a message that cannot be sent says why"
 # An update (section 4, ADR-0263).
 bash "$server/deploy/update.sh"
 visit https://diyarak.localhost/search 200 "</html>"
+[ "$(recorded)" = t ] || { echo "The update was not recorded."; exit 1; }
+echo "ok: the first start and the update are recorded for the reminder"
 compose up -d
 rm -rf "$clone"
 

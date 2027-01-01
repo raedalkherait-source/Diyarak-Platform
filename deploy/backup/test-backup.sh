@@ -64,6 +64,18 @@ expect "the dump is recorded for the review panel" current "$(state db)"
 expect "and the photos" current "$(state media)"
 expect "the next one is due after the interval and two hours" "1 day 02:00:00" "$(sql "select due_at - succeeded_at from market.backup_states where kind = 'db'")"
 
+# The reminder to update (ADR-0304).
+updated() { sql "select (due_at - succeeded_at) || case when succeeded_at > now() - interval '1 minute' then ' now' else ' earlier' end from market.backup_states where kind = 'update'"; }
+expect "a first start counts as an update" ok "$(result run sh /scripts/record-update.sh first)"
+expect "and the next one is due after 40 days" "40 days now" "$(updated)"
+sql "update market.backup_states set succeeded_at = now() - interval '50 days', due_at = now() - interval '10 days' where kind = 'update'"
+run sh /scripts/record-update.sh first
+expect "a start again with other settings is no update" "40 days earlier" "$(updated)"
+run sh /scripts/record-update.sh
+expect "an update is" "40 days now" "$(updated)"
+run sh /scripts/backup.sh once >/dev/null 2>&1
+expect "and a backup leaves it as it is" "40 days now" "$(updated)"
+
 outside() { sql "select extract(epoch from succeeded_at)::bigint || case when due_at > now() then ' current' else ' late' end from market.backup_states where kind = 'offsite'"; }
 once() { docker exec --env "OFFSITE_REPOSITORY=$1" "$runner" sh /scripts/backup.sh once >/dev/null 2>&1; }
 expect "nothing is said about copies outside the server that nobody set up" "" "$(outside)"

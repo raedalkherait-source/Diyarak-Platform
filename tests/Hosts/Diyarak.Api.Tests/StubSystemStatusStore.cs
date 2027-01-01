@@ -8,7 +8,7 @@ internal sealed class StubSystemStatusStore : ISystemStatusStore
     public static readonly DateTimeOffset BackupAt = new(2020, 1, 1, 3, 0, 0, TimeSpan.Zero);
 
     public Task<BackupStates> GetBackupsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(new BackupStates(new BackupState(BackupAt, BackupAt.AddHours(26)), null));
+        Task.FromResult(new BackupStates(new BackupState(BackupAt, BackupAt.AddHours(26)), null, Update: new BackupState(BackupAt, BackupAt.AddDays(40))));
 
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) => Task.FromResult(2);
 

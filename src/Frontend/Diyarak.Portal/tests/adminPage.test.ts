@@ -27,6 +27,7 @@ const healthy = {
   problems: [] as string[],
   databaseBackupAt: "2026-12-25T01:00:00Z",
   outsideCopyAt: null as string | null,
+  updatedAt: null as string | null,
   photoBackupAt: "2026-12-25T01:00:00Z",
   freeBytes: 40 * 1024 ** 3,
   totalBytes: 80 * 1024 ** 3,
@@ -86,6 +87,10 @@ describe("the review panel", () => {
 
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, outsideCopyAt: "2026-12-24T01:00:00Z" } });
     expect(await render()).toMatch(/وآخر نسخة خارج الخادم 24/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, updatedAt: "2026-12-20T01:00:00Z" } });
+    expect(await render()).toMatch(/وآخر تحديث 20/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["UpdateLate"], updatedAt: "2026-11-10T01:00:00Z" } });
+    expect(await render()).toMatch(/لم تُحدَّث المنصة منذ 10[^<]*bash deploy\/update\.sh/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["OutsideCopyLate", "OutsideCopyMissing"], outsideCopyAt: "2026-12-24T01:00:00Z" } });
     expect(await render()).toMatch(/لا تصل إلى خارج الخادم\. آخر نسخة وصلت: 24.*لم تصل أي نسخة احتياطية إلى المكان/s);
 

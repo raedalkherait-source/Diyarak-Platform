@@ -22,6 +22,7 @@ case "$*" in
   *" pull "*) step=pull ;;
   *" build "*) step=build ;;
   *" up -d"*) step=up ;;
+  *record-update*) step=record ;;
   "inspect "*) step=health ;;
   *prune*) step=prune ;;
   *) exit 0 ;;
@@ -56,7 +57,9 @@ expect() {
 at() { [ "$(git rev-parse HEAD)" = "$1" ] || { echo "FAILED  the release is not $1"; failed=1; }; }
 
 run none deploy/update.sh
-expect "an update without a new release" 0 "backup pull build up prune prune" "لا إصدار جديد"
+expect "an update without a new release" 0 "backup pull build up record prune prune" "لا إصدار جديد"
+run record deploy/update.sh
+expect "an update that cannot be recorded still ends well" 0 "backup pull build up record record record record record prune prune" "لم يُسجَّل"
 release
 run backup deploy/update.sh
 expect "nothing changes when the backup fails" 1 "backup" "لم يبدأ التحديث"; at "$first"
@@ -73,7 +76,7 @@ run none deploy/update.sh
 expect "GitHub cannot be reached" 1 "backup" "أعد الأمر"; at "$first"
 mv "$work/away" "$work/github"
 run none deploy/update.sh
-expect "a new release, although it replaces the running file" 0 "backup pull build up prune prune" "الإصدار السابق: $first"
+expect "a new release, although it replaces the running file" 0 "backup pull build up record prune prune" "الإصدار السابق: $first"
 at "$(git -C "$work/github" rev-parse HEAD)"
 
 for step in pull build up health; do
