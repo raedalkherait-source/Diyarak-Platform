@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Show moderators when two contractors have the same photos of their work, and let a profile with photos of a stopped account wait for them (ADR-0327)
 - Let owners of agencies and contractor profiles turn emails about new reviews off, in the settings or from the message (ADR-0326)
 - Tell owners of agencies and contractor profiles of new reviews by email (ADR-0325)
 - Limit an account to five reviews in 24 hours, and say why a review was refused (ADR-0324)
