@@ -3,6 +3,8 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Ask again for a style sheet that got lost before the page could notice, as happened on slow devices (ADR-0314)
+- Hold listings with photos of a stopped account for moderators, and show them other listings with the same photos (ADR-0313)
 - Add advice against fraud beside every number and a page with safety tips, and bring who signs in to review to the reviews (ADR-0312)
 - Add a look by moderators at accounts with the phone number of a stopped one (ADR-0311)
 - Add stopping an account from publishing, which takes down everything it had published (ADR-0310)
