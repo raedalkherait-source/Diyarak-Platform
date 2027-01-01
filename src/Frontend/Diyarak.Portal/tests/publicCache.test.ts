@@ -157,6 +157,7 @@ describe("changes that public pages show", () => {
     expect(usersOf(/refreshPublicPages\(\);/).sort()).toEqual(
       [
         "app/admin/actions.ts",
+        "app/admin/publishers/actions.ts",
         "app/my/actions.ts",
         "app/my/listings/[id]/status/route.ts",
         "app/my/listings/bulk/route.ts",

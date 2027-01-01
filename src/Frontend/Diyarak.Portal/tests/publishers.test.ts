@@ -5,14 +5,14 @@ import { takenDown, type Publisher } from "@/lib/publishers";
 const managementFetch = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/managementApi", () => ({ managementFetch }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect ${path}`); },
   notFound: () => { throw new Error("not found"); },
   useRouter: () => ({}),
 }));
 
-const { allowPublishing, clearNumber, stopPublishing } = await import("@/app/admin/publishers/actions");
+const { allowPublishing, clearNumber, restorePublishing, stopPublishing } = await import("@/app/admin/publishers/actions");
 const { default: PublisherPage } = await import("@/app/admin/publishers/[id]/page");
 
 const userId = "0b7f4f0e-3c55-4a0a-9a51-8f9c7b2d1e10";
@@ -26,6 +26,7 @@ const publisher: Publisher = {
   agency: page,
   contractor: null,
   stop: null,
+  restorable: 0,
   isModerator: false,
   sameNumber: [],
 };
@@ -64,6 +65,20 @@ describe("everything an account has published (ADR-0310)", () => {
     expect(stopped).not.toContain("إيقاف النشر وإخفاء");
 
     expect(await render({ ...publisher, isModerator: true })).not.toContain("<form");
+  });
+
+  it("brings back the listings of a mistaken stop, when there are any (ADR-0321)", async () => {
+    const stop = { stoppedAt: "2027-01-01T09:00:00Z", reason: "احتيال" };
+    expect(await render({ ...publisher, stop })).not.toContain("كان الإيقاف خطأً");
+    const html = await render({ ...publisher, stop, restorable: 12 });
+    expect(html).toContain("كان الإيقاف خطأً: السماح وإعادة الإعلانات");
+    expect(html).toContain("وعددها 12");
+    expect(await render(publisher, "restore")).toContain("وعادت إعلاناته كما كانت");
+    expect(await render({ ...publisher, agency: { ...page, isSuspended: true } }, "restore")).toContain("أعد المكتب");
+
+    managementFetch.mockResolvedValue({ ok: true, value: null });
+    await expect(restorePublishing(userId)).rejects.toThrow("result=restore");
+    expect(managementFetch).toHaveBeenLastCalledWith(`/api/moderation/publishers/${userId}/allow`, { method: "POST", json: { restore: true }, allowForbidden: true });
   });
 
   it("shows whose number it is, and asks whether it is somebody else (ADR-0311)", async () => {

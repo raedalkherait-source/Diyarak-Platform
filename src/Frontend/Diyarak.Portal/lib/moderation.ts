@@ -121,6 +121,7 @@ export const moderationLogSubjectLabels: Record<string, string> = {
 const detailLabels: Record<string, string> = {
   resolvedReports: "بلاغات أُغلقت",
   listings: "إعلانات أُوقفت",
+  restoredListings: "إعلانات أُعيدت",
   featuredHoursReturned: "ما أُعيد من مدة التمييز",
   packageId: "الباقة",
   listingQuota: "حد الإعلانات",

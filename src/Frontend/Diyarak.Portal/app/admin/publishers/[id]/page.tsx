@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { allowPublishing, clearNumber, stopPublishing } from "../actions";
+import { allowPublishing, clearNumber, restorePublishing, stopPublishing } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
 import { isListingId } from "@/lib/contact";
 import { label } from "@/lib/labels";
@@ -46,7 +46,7 @@ export default async function PublisherModerationPage({ params, searchParams }: 
 }
 
 function PublisherDetails({ publisher, result }: { publisher: Publisher; result?: string }) {
-  const { agency, contractor, listings, listingCounts, stop, sameNumber } = publisher;
+  const { agency, contractor, listings, listingCounts, stop, restorable, sameNumber } = publisher;
   const total = Object.values(listingCounts).reduce((sum, count) => sum + count, 0);
   const effects = takenDown(publisher);
 
@@ -60,6 +60,12 @@ function PublisherDetails({ publisher, result }: { publisher: Publisher; result?
       {/* Only while it is true: the address of the page keeps the answer of an earlier press. */}
       {result === "stop" && stop ? <p className="success" role="status" data-answer>أُوقف النشر من الحساب، واختفى ما كان ظاهراً منه. ستصل صاحبه رسالة واحدة بالسبب.</p> : null}
       {result === "allow" && !stop ? <p className="success" role="status" data-answer>يستطيع الحساب النشر من جديد. ما أُوقف يبقى موقوفاً حتى تعيده واحداً واحداً.</p> : null}
+      {result === "restore" && !stop ? (
+        <p className="success" role="status" data-answer>
+          يستطيع الحساب النشر من جديد، وعادت إعلاناته كما كانت قبل الإيقاف. ما تغيّر بعده يبقى موقوفاً حتى تنظر فيه.
+          {agency?.isSuspended || contractor?.isSuspended ? " وأعد المكتب أو ملف المقاول من الروابط أدناه." : ""}
+        </p>
+      ) : null}
 
       {result === "clear-number" && sameNumber.length === 0 && !stop ? <p className="success" role="status" data-answer>سُجّل أنه شخص آخر. ينشر من الآن كغيره، وما ينتظر الموافقة يبقى منتظراً قرارك.</p> : null}
 
@@ -90,6 +96,17 @@ function PublisherDetails({ publisher, result }: { publisher: Publisher; result?
             <ActionForm action={allowPublishing.bind(null, publisher.userId)}>
               <button className="button" type="submit">السماح بالنشر من جديد</button>
             </ActionForm>
+            {restorable > 0 ? (
+              <>
+                <p>
+                  إن كان الإيقاف خطأً، فأعد معه الإعلانات التي أخفاها، وعددها {restorable}: يعود المنشور منشوراً والمتوقف مؤقتاً متوقفاً، ويعود
+                  ما فات من وقت التمييز المدفوع. لا يشمل ذلك ما عُدّل بعد الإيقاف ولا ما أُوقف قبله.
+                </p>
+                <ActionForm action={restorePublishing.bind(null, publisher.userId)}>
+                  <button className="button secondary" type="submit">كان الإيقاف خطأً: السماح وإعادة الإعلانات</button>
+                </ActionForm>
+              </>
+            ) : null}
           </>
         ) : publisher.isModerator ? (
           <p className="notice">هذا حساب مشرف، فلا يمكن إيقافه.</p>

@@ -212,6 +212,7 @@ public sealed class ModerateListingUseCase(
     /// was a mistake (ADR-0274). When such time passed, it has to be said.
     /// </param>
     /// <param name="tellOwner">Not when the owner hears of a decision about the whole account (ADR-0310).</param>
+    /// <param name="asPaused">For reinstating: whether the owner had paused it, so that it is not public again (ADR-0321).</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     public async Task<Result> ExecuteAsync(
         Guid listingId,
@@ -220,6 +221,7 @@ public sealed class ModerateListingUseCase(
         string? note = null,
         bool? returnFeaturedTime = null,
         bool tellOwner = true,
+        bool asPaused = false,
         CancellationToken cancellationToken = default)
     {
         if (listingId == Guid.Empty ||
@@ -286,6 +288,8 @@ public sealed class ModerateListingUseCase(
                             break;
                         default:
                             listing.Reinstate(now);
+                            if (asPaused)
+                                listing.Pause();
                             break;
                     }
                 }

@@ -316,6 +316,55 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task A_mistaken_stop_gives_back_what_it_took_and_nothing_that_changed()
+    {
+        Guid owner = await AddAccountAsync();
+        IReadOnlyList<MarketListing> listings = await ImportAsync(owner, 9, withoutAgency: true);
+        Guid[] ids = [.. listings.Select(listing => listing.Id)];
+        (Guid shown, Guid paused, Guid earlier, Guid edited, Guid moved, Guid photographed, Guid looked, Guid asked, Guid draft) =
+            (ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[7], ids[8]);
+        // More than an account publishes without a package.
+        Guid agency = (await FindAsync(owner)).Value.Account.Agency!.Id;
+        Assert.True((await InScopeAsync(services => new AssignAgencyPackageUseCase(
+            services.GetRequiredService<IAgencyRepository>(),
+            services.GetRequiredService<IAgencyPackageRepository>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            services.GetRequiredService<IOwnerNoticeOutbox>(),
+            TimeProvider.System).ExecuteAsync(agency, Moderator, 50, 30, null))).IsSuccess);
+        foreach (Guid id in ids.Where(id => id != draft))
+            Assert.Equal(ListingStatus.Published, (await PublishAsync(owner, id)).Value);
+        Assert.True((await ChangeAsync(owner, paused, ListingStatusChange.Pause)).IsSuccess);
+        Assert.True((await ModerateAsync(earlier, ModerationAction.Suspend)).IsSuccess);
+
+        Assert.True((await StopAsync(owner)).IsSuccess);
+        Assert.Equal(7, (await FindAsync(owner)).Value.Account.Restorable);
+
+        await ExecuteAsync($"UPDATE market.listings SET price_amount = 1, version = version + 1 WHERE id = {edited}");
+        await ExecuteAsync($"UPDATE market.properties SET street = 'شارع آخر' WHERE id = (SELECT subject_id FROM market.listings WHERE id = {moved})");
+        await AddPhotoAsync(photographed, null);
+        Assert.True((await ModerateAsync(looked, ModerationAction.KeepSuspended)).IsSuccess);
+        Assert.True((await InScopeAsync(services => new RequestListingReviewUseCase(
+            services.GetRequiredService<IMarketListingRepository>(), services.GetRequiredService<IMarketTransactionRunner>(), TimeProvider.System).ExecuteAsync(asked, owner))).IsSuccess);
+        Assert.Equal(3, (await FindAsync(owner)).Value.Account.Restorable);
+
+        Assert.True((await AllowAsync(owner, restore: true)).IsSuccess);
+
+        Dictionary<Guid, ListingStatus> now = (await ListingsAsync(owner)).ToDictionary(listing => listing.Id, listing => listing.Status);
+        Assert.Equal((ListingStatus.Published, ListingStatus.Paused, ListingStatus.Published, ListingStatus.Draft), (now[shown], now[paused], now[asked], now[draft]));
+        Assert.All(new[] { earlier, edited, moved, photographed, looked }, id => Assert.Equal(ListingStatus.Suspended, now[id]));
+        Assert.Equal((ModerationLogAction.PublishingAllowed, "restoredListings=3"), ((await LogAsync(owner))[0].Entry.Action, (await LogAsync(owner))[0].Entry.Details));
+        Assert.Equal(0, (await FindAsync(owner)).Value.Account.Restorable);
+
+        // The next stop starts anew, also for what came back.
+        Assert.True((await StopAsync(owner)).IsSuccess);
+        Assert.Equal(3, (await FindAsync(owner)).Value.Account.Restorable);
+
+        Task ExecuteAsync(FormattableString statement) =>
+            InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().Database.ExecuteSqlAsync(statement));
+    }
+
+    [PostgreSqlFact]
     public async Task A_moderator_is_not_stopped()
     {
         Guid moderator = await AddAccountAsync();
@@ -433,12 +482,13 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
 
     private Task<Result> StopAsync(Guid owner, string reason = Reason) => InScopeAsync(services => Stop(services).ExecuteAsync(owner, Moderator, reason));
 
-    private Task<Result> AllowAsync(Guid owner) => InScopeAsync(services => new AllowPublishingUseCase(
+    private Task<Result> AllowAsync(Guid owner, bool restore = false) => InScopeAsync(services => new AllowPublishingUseCase(
         services.GetRequiredService<IPublishingStopStore>(),
+        Listings(services),
         services.GetRequiredService<IMarketTransactionRunner>(),
         services.GetRequiredService<IModerationLog>(),
         services.GetRequiredService<IOwnerNoticeOutbox>(),
-        TimeProvider.System).ExecuteAsync(owner, Moderator));
+        TimeProvider.System).ExecuteAsync(owner, Moderator, restore));
 
     private Task<Result> ModerateAsync(Guid listing, ModerationAction action = ModerationAction.Reinstate) =>
         InScopeAsync(services => Listings(services).ExecuteAsync(listing, Moderator, action, Reason));

@@ -34,6 +34,8 @@ export interface Publisher {
   agency: PublisherPage | null;
   contractor: PublisherPage | null;
   stop: { stoppedAt: string; reason: string } | null;
+  /** How many listings the stop took down and could bring back as they were (ADR-0321). */
+  restorable: number;
   isModerator: boolean;
   /** Stopped accounts that had its number, until a moderator says that it is somebody else (ADR-0311). */
   sameNumber: StoppedPublisher[];

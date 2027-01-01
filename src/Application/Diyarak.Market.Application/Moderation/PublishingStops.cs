@@ -43,6 +43,7 @@ public sealed record PublisherPage(Guid Id, string Name, bool IsVisible, bool Is
 /// <param name="Agency">Its agency, if it has one.</param>
 /// <param name="Contractor">Its contractor profile, if it has one.</param>
 /// <param name="Stop">Set while it may publish nothing.</param>
+/// <param name="Restorable">How many listings the stop took down and could bring back as they were (ADR-0321).</param>
 /// <param name="SameNumber">Stopped accounts that had its number, until moderators say that it is somebody else (ADR-0311).</param>
 public sealed record PublisherAccount(
     Guid UserId,
@@ -53,7 +54,13 @@ public sealed record PublisherAccount(
     PublisherPage? Agency,
     PublisherPage? Contractor,
     PublishingStop? Stop,
+    int Restorable,
     IReadOnlyList<PublishingStopItem> SameNumber);
+
+/// <summary>A listing that a stop took down, and that is still as it was then (ADR-0321).</summary>
+/// <param name="Id">The listing.</param>
+/// <param name="WasPaused">Whether its owner had paused it.</param>
+public sealed record StoppedListing(Guid Id, bool WasPaused);
 
 public interface IPublishingStopStore
 {
@@ -71,6 +78,15 @@ public interface IPublishingStopStore
     public Task<bool> RemoveAsync(Guid userId, CancellationToken cancellationToken = default);
 
     public Task<PublisherAccount?> FindAccountAsync(Guid userId, int listings, CancellationToken cancellationToken = default);
+
+    /// <summary>Remembers what the stop took down, and how it looked, after it was suspended.</summary>
+    public Task RecordStoppedListingsAsync(Guid userId, IReadOnlyCollection<StoppedListing> listings, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Those of them that are still suspended, and that neither their owner nor a moderator has changed since. The listing, its property
+    /// and its photos count; asking for a review does not.
+    /// </summary>
+    public Task<IReadOnlyList<StoppedListing>> ListUnchangedAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>Listings that visitors see, that are paused, or that wait for moderators.</summary>
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -158,6 +174,11 @@ public sealed class StopPublishingUseCase(
                         return decided;
                 }
 
+                await stops.RecordStoppedListingsAsync(
+                    userId,
+                    [.. open.Where(listing => listing.Status != ListingStatus.PendingReview).Select(listing => new StoppedListing(listing.Id, listing.Status == ListingStatus.Paused))],
+                    token);
+
                 if (found.Value.Account.Agency is { IsSuspended: false } agency)
                 {
                     Result decided = await moderateAgency.ExecuteAsync(
@@ -198,25 +219,41 @@ public sealed class StopPublishingUseCase(
 
 /// <summary>
 /// Lets an account publish again. What was taken down stays down until moderators show it again or its owner publishes it anew:
-/// each needs a look of its own.
+/// each needs a look of its own. When the stop was a mistake, its listings come back as they were, without those that changed (ADR-0321).
 /// </summary>
 public sealed class AllowPublishingUseCase(
     IPublishingStopStore stops,
+    ModerateListingUseCase moderateListing,
     IMarketTransactionRunner transactionRunner,
     IModerationLog log,
     IOwnerNoticeOutbox notices,
     TimeProvider timeProvider)
 {
-    public Task<Result> ExecuteAsync(Guid userId, Guid moderatorUserId, CancellationToken cancellationToken = default) =>
+    /// <param name="userId">The account.</param>
+    /// <param name="moderatorUserId">Who decides.</param>
+    /// <param name="restore">Whether the stop was a mistake, and its listings come back.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    public Task<Result> ExecuteAsync(Guid userId, Guid moderatorUserId, bool restore = false, CancellationToken cancellationToken = default) =>
         transactionRunner.ExecuteAsync(
             async token =>
             {
+                // Read before the stop is removed, which forgets them.
+                IReadOnlyList<StoppedListing> unchanged = restore ? await stops.ListUnchangedAsync(userId, token) : [];
                 if (!await stops.RemoveAsync(userId, token))
                     return Result.Failure(PublishingStopErrors.NotStopped);
 
+                foreach (StoppedListing stopped in unchanged)
+                {
+                    Result decided = await moderateListing.ExecuteAsync(
+                        stopped.Id, moderatorUserId, ModerationAction.Reinstate, returnFeaturedTime: true, tellOwner: false, asPaused: stopped.WasPaused, cancellationToken: token);
+                    if (decided.IsFailure)
+                        return decided;
+                }
+
                 DateTimeOffset now = timeProvider.GetUtcNow();
                 await log.AppendAsync(
-                    ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.PublishingAllowed, ModerationLogSubject.Account, userId),
+                    ModerationLogEntries.Create(now, moderatorUserId, ModerationLogAction.PublishingAllowed, ModerationLogSubject.Account, userId,
+                        details: restore ? string.Create(CultureInfo.InvariantCulture, $"restoredListings={unchanged.Count}") : null),
                     token);
                 await notices.RecordAsync(userId, OwnerNoticeKind.PublishingAllowed, now, token);
                 return Result.Success();
