@@ -108,6 +108,9 @@ public sealed class AccountEndpointTests
 
         public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
+        public Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<bool> TryDeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();

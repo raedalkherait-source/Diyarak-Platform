@@ -54,6 +54,12 @@ internal sealed class PostgreSqlReviewRepository(PlatformDbContext db) : IReview
         return (stats.Average, stats.Count);
     }
 
+    public async Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await AdvisoryLock.HoldAsync(db, $"market.review_author:{authorUserId:D}", cancellationToken);
+        return await db.MarketReviews.CountAsync(review => review.AuthorUserId == authorUserId && review.CreatedAt > since, cancellationToken);
+    }
+
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken) =>
         db.TryInsertAsync(FromDomain(review), cancellationToken);
 

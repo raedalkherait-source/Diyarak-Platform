@@ -609,12 +609,7 @@ export async function submitReview(
   });
 
   if (!result.ok) {
-    const messages: Record<string, string> = {
-      "market.review.already_reviewed": "لقد قمت بتقييم هذا المقاول/المكتب مسبقاً.",
-      "market.review.cannot_review_own": "لا يمكنك تقييم ملفك الشخصي.",
-      "market.review.subject_not_found": "لم يتم العثور على الملف المطلوب.",
-    };
-    return { formError: messages[result.code ?? ""] ?? "حدث خطأ أثناء إرسال التقييم." };
+    return { formError: errorMessage(result.code, result.status) };
   }
 
   refreshPublicPages();
@@ -641,7 +636,7 @@ export async function replyToReview(reviewId: string, form: FormData): Promise<A
   if (!text) return { error: "اكتب ردك أولاً." };
 
   const result = await managementFetch(`/api/market/reviews/${reviewId}/reply`, { method: "PUT", json: { text } });
-  if (!result.ok) return { error: result.status === 404 ? "لم يعد هذا التقييم موجوداً. حدّث الصفحة." : "تعذّر نشر ردك. حاول مجدداً." };
+  if (!result.ok) return { error: result.status === 404 ? "لم يعد هذا التقييم موجوداً. حدّث الصفحة." : `تعذّر نشر ردك. ${errorMessage(result.code, result.status)}` };
   refreshPublicPages();
   return {};
 }
