@@ -21,7 +21,11 @@ https
       response.writeHead(answer.statusCode, answer.headers);
       answer.pipe(response);
     });
-    forwarded.on("error", () => response.destroy());
+    forwarded.on("error", (error) => {
+      // Somebody who left a page ends its requests too: that is no fault.
+      if (!response.destroyed) console.error(`${request.method} ${request.url} got no answer from the portal: ${error.message}`);
+      response.destroy();
+    });
     response.on("close", () => forwarded.destroy());
     request.pipe(forwarded);
   })
