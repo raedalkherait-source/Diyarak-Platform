@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
+import { SafetyAdvice } from "@/components/SafetyAdvice";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getContractor, getSubjectRating, listReviews, orNull, orUnavailable, unavailable } from "@/lib/api";
@@ -105,6 +106,7 @@ export default async function ContractorPage({ params, searchParams }: Props) {
               <a className="button whatsapp" href={whatsApp} target="_blank" rel="noopener noreferrer">واتساب</a>
             ) : null}
           </div>
+          <SafetyAdvice about="contractor" />
         </div>
       </header>
 

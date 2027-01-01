@@ -45,7 +45,8 @@ test("a translated page shows what changes on it", async ({ page }) => {
 
 test("a translated text can be taken away, and something put before it", async ({ page }) => {
   await page.goto("/faq");
-  await ready(page.locator(".mobile-nav-toggle"));
+  // React takes the page over after its header, and would throw away a line that it does not know.
+  await ready(page.locator("main .breadcrumbs a"));
   await page.evaluate(() => {
     const line = document.createElement("p");
     line.id = "line";

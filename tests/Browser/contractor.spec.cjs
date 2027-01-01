@@ -68,6 +68,8 @@ test("a contractor shows photos of the work, and takes them along when the profi
   const review = customer.locator(".review-form");
   await ready(review);
   await expect(review).toBeInViewport();
+  // The page went there, and is not only short enough to show it (ADR-0312).
+  await expect.poll(() => customer.locator("#reviews").evaluate((section) => Math.round(section.getBoundingClientRect().top))).toBeLessThan(200);
   await review.getByRole("radio", { name: "4 نجوم" }).check({ force: true });
   await review.getByRole("button", { name: "أرسل التقييم" }).click();
   await expect(customer.getByText("تم إرسال تقييمك")).toBeVisible();

@@ -577,7 +577,7 @@ form[aria-busy="true"] .button { opacity: 0.6; cursor: progress; }
 .contact-bar .contact-failure .button { display: block; margin-bottom: 8px; text-align: center; }
 .contact-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .contact-bar-row .price { margin: 0; }
-.contact-bar-row a.button { flex: 1; padding-left: 8px; padding-right: 8px; text-align: center; }
+.contact-bar-row a.button { flex: 1 0 auto; white-space: nowrap; padding-left: 8px; padding-right: 8px; text-align: center; }
 .compare-bar { background: var(--surface); border-top: 2px solid var(--accent); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 100; box-shadow: 0 -2px 8px rgba(0,0,0,.1); }
 .compare-bar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .compare-bar-items { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
