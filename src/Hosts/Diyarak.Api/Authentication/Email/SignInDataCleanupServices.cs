@@ -26,8 +26,12 @@ internal sealed class SignInDataCleanupOptions
 internal sealed partial class SignInDataCleanupWorker(
     IServiceScopeFactory scopes,
     SignInDataCleanupOptions options,
+    BackgroundWorkRuns runs,
     ILogger<SignInDataCleanupWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "SignInDataCleanup";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.IntervalMinutes));
@@ -47,11 +51,13 @@ internal sealed partial class SignInDataCleanupWorker(
 
             if (purge.Challenges + purge.Sessions + purge.Transfers > 0)
                 LogPurge(logger, purge.Challenges, purge.Sessions, purge.Transfers);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // A database outage is retried on the next tick.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

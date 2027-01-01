@@ -117,8 +117,12 @@ internal sealed partial class SavedSearchAlertWorker(
     SavedSearchAlertOptions options,
     SendingAllowance allowance,
     TimeProvider timeProvider,
+    BackgroundWorkRuns runs,
     ILogger<SavedSearchAlertWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "SavedSearchAlerts";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.IntervalMinutes));
@@ -153,11 +157,13 @@ internal sealed partial class SavedSearchAlertWorker(
 
             if (run.UsersChecked > 0)
                 LogRun(logger, run.UsersChecked, run.AlertsSent, run.Deferred);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Such as a database that does not answer: the next tick goes on.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

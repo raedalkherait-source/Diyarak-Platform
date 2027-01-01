@@ -199,8 +199,12 @@ internal sealed partial class OwnerNoticeWorker(
     OwnerNoticeOptions options,
     SendingAllowance allowance,
     TimeProvider timeProvider,
+    BackgroundWorkRuns runs,
     ILogger<OwnerNoticeWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "OwnerNotices";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.IntervalMinutes));
@@ -238,11 +242,13 @@ internal sealed partial class OwnerNoticeWorker(
 
             if (run.Sent + run.Unreachable + run.Outdated + run.Expired + run.Deferred > 0)
                 LogRun(logger, run.Sent, run.Unreachable, run.Outdated, run.Expired, run.Deferred);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Such as a database that does not answer: the next tick goes on.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

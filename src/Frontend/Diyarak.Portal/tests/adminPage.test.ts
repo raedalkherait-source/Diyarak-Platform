@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,6 +30,7 @@ const healthy = {
   outsideCopyAt: null as string | null,
   updatedAt: null as string | null,
   monitoredAt: null as string | null,
+  failingWork: [] as { name: string; failures: number; since: string }[],
   photoBackupAt: "2026-12-25T01:00:00Z",
   freeBytes: 40 * 1024 ** 3,
   totalBytes: 80 * 1024 ** 3,
@@ -96,6 +98,31 @@ describe("the review panel", () => {
     expect(await render()).toMatch(/وآخر فحص من خارج الخادم 25[^<]*3:52/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["SiteMonitorStopped"], monitoredAt: "2026-12-20T00:52:00Z" } });
     expect(await render()).toMatch(/توقف فحص الموقع من خارج الخادم، وآخر فحص كان 20[^<]*Site monitor/);
+    replies.set("/api/moderation/system", {
+      ok: true,
+      value: {
+        ...healthy,
+        problems: ["BackgroundWorkFailing"],
+        failingWork: [
+          { name: "SignInDataCleanup", failures: 3, since: "2026-12-25T01:00:00Z" },
+          { name: "SavedSearchAlerts", failures: 12, since: "2026-12-25T02:00:00Z" },
+          { name: "Later", failures: 4, since: "2026-12-25T03:00:00Z" },
+        ],
+      },
+    });
+    expect(await render()).toMatch(
+      /تتعطل أعمال تجري في الخلفية: حذف رموز الدخول والجلسات القديمة \(فشل التشغيل 3 مرات متتالية منذ 25[^<]*4:00[^<]*\)، وتنبيهات عمليات البحث المحفوظة \(فشل التشغيل 12 مرة متتالية[^<]*\)، وLater \(فشل التشغيل 4 مرات/,
+    );
+    replies.set("/api/moderation/system", {
+      ok: true,
+      value: { ...healthy, problems: ["BackgroundWorkFailing"], failingWork: [{ name: "PhotoFileCleanup", failures: 3, since: "2026-12-25T01:00:00Z" }] },
+    });
+    const one = await render();
+    expect(one).toContain("يتعطل عمل يجري في الخلفية: حذف ملفات الصور المحذوفة (فشل التشغيل 3 مرات متتالية منذ");
+    expect(one).toContain("بعد أول تشغيل ناجح له.");
+    // An API older than ADR-0306, as for a moment in an update.
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, failingWork: undefined, problems: ["UpdateLate"] } });
+    expect(await render()).toContain("لم تُحدَّث المنصة منذ");
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["OutsideCopyLate", "OutsideCopyMissing"], outsideCopyAt: "2026-12-24T01:00:00Z" } });
     expect(await render()).toMatch(/لا تصل إلى خارج الخادم\. آخر نسخة وصلت: 24.*لم تصل أي نسخة احتياطية إلى المكان/s);
 
@@ -139,6 +166,16 @@ describe("the review panel", () => {
     expect(unknown).toContain("سجل المراجعة");
     expect(unknown).not.toContain('role="alert"');
     expect(unknown).not.toContain("الخادم سليم");
+  });
+
+  it("names every background work of the API (ADR-0306)", async () => {
+    const { workNames } = await import("@/lib/systemStatus");
+    const api = "../../Hosts/Diyarak.Api";
+    const works = readdirSync(api, { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith(".cs") && !/^(bin|obj)[\\/]/.test(path))
+      .flatMap((path) => [...readFileSync(join(api, path), "utf8").matchAll(/internal const string Work = "(\w+)";/g)].map((match) => match[1]!));
+    expect(works).toHaveLength(7);
+    for (const work of works) expect(workNames).toHaveProperty(work);
   });
 
   it("says how many unusual prices nobody has looked at (ADR-0273)", async () => {
