@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Let owners of agencies and contractor profiles turn emails about new reviews off, in the settings or from the message (ADR-0326)
 - Tell owners of agencies and contractor profiles of new reviews by email (ADR-0325)
 - Limit an account to five reviews in 24 hours, and say why a review was refused (ADR-0324)
 - Lead moderators from a review to the account that wrote it, and list the reviews of an account (ADR-0323)
