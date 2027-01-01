@@ -20,6 +20,7 @@ public sealed class OwnerNoticeTests
     private readonly OffPlanProjectTests.InMemoryProjectRepo _projects = new();
     private readonly ContractorTests.InMemoryContractorRepo _contractors = new();
     private readonly InMemoryPublishingStops _stops = new();
+    private readonly ReviewTests.InMemoryReviewRepo _reviews = new();
     private readonly InMemoryOwnerNoticeOutbox _outbox = new();
     private readonly RecordingNotifier _notifier = new();
     private readonly PaymentUseCaseTests.Orders _orders = new();
@@ -503,7 +504,7 @@ public sealed class OwnerNoticeTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateSend().ExecuteAsync(1, TimeSpan.Zero));
     }
 
-    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _stops, _notifier, _timeProvider);
+    private SendOwnerNoticesUseCase CreateSend() => new(_outbox, _listings, _agencies, _packages, _orders, _projects, _contractors, _stops, _reviews, _notifier, _timeProvider);
 
     [Theory]
     [InlineData(PaymentOrderStatus.Paid, OwnerNoticeKind.PaymentConfirmed)]
@@ -556,6 +557,39 @@ public sealed class OwnerNoticeTests
         AgencyPackage package = AgencyPackage.Create(Guid.NewGuid(), agency.Id, 50, now.AddDays(days), null, now);
         _packages.Items[package.Id] = package;
         return package;
+    }
+
+    [Fact]
+    public async Task Reviews_that_came_close_together_are_one_message_about_those_that_visitors_see()
+    {
+        Guid owner = Guid.NewGuid(), stopped = Guid.NewGuid();
+        Agency agency = Agency.Create(Guid.NewGuid(), owner, "مكتب النور", null, "Aleppo", "حلب");
+        _agencies.Items[agency.Id] = agency;
+        Contractor draft = Contractor.Create(Guid.NewGuid(), owner, "ورشة", null, "Aleppo", null, ContractorSpecialty.Painting, "+963912345678", _timeProvider.GetUtcNow());
+        await _contractors.TryAddAsync(draft);
+        _stops.Stops[stopped] = new PublishingStop(stopped, _timeProvider.GetUtcNow(), "احتيال");
+
+        await ReviewAsync(agency.Id, 1);
+        await ReviewAsync(agency.Id, 5);
+        (await ReviewAsync(agency.Id, 2)).SetReply("شكراً", _timeProvider.GetUtcNow());
+        await ReviewAsync(agency.Id, 3, stopped);
+        _reviews.Items.Remove(await ReviewAsync(agency.Id, 4));
+        await ReviewAsync(draft.Id, 4, type: ReviewSubjectType.Contractor);
+
+        OwnerNoticeRun run = await CreateSend().ExecuteAsync(100, MaximumAge);
+
+        Assert.Equal(new OwnerNoticeRun(1, 0, 4, 0), run);
+        Assert.Equal((owner, agency.Id, OwnerNoticeKind.AgencyReviewed), Assert.Single(_notifier.Sent));
+        Assert.Equal([("مكتب النور", 1), ("مكتب النور", 5)], _notifier.Items.Select(item => (item.Name, item.Rating ?? 0)));
+
+        async Task<Review> ReviewAsync(Guid subject, int rating, Guid? author = null, ReviewSubjectType type = ReviewSubjectType.Agency)
+        {
+            _timeProvider.Advance(TimeSpan.FromMinutes(1));
+            Review review = Review.Create(Guid.NewGuid(), author ?? Guid.NewGuid(), subject, type, rating, null, _timeProvider.GetUtcNow());
+            await _reviews.TryAddAsync(review);
+            await _outbox.RecordAsync(review.Id, type == ReviewSubjectType.Agency ? OwnerNoticeKind.AgencyReviewed : OwnerNoticeKind.ContractorReviewed, review.CreatedAt);
+            return review;
+        }
     }
 
     private Task Record(MarketListing listing, OwnerNoticeKind kind) => _outbox.RecordAsync(listing.Id, kind, _timeProvider.GetUtcNow());

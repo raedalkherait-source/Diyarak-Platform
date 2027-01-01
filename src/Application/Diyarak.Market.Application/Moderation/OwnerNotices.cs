@@ -2,6 +2,7 @@ using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Application.Reviews;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using MarketListing = Diyarak.Market.Listing.Listing;
@@ -92,6 +93,12 @@ public enum OwnerNoticeKind
 
     /// <summary>The account may publish again (ADR-0310).</summary>
     PublishingAllowed = 30,
+
+    /// <summary>Somebody reviewed the agency (ADR-0325).</summary>
+    AgencyReviewed = 31,
+
+    /// <summary>Somebody reviewed the contractor (ADR-0325).</summary>
+    ContractorReviewed = 32,
 }
 
 /// <summary>What a notice is about; its subject id is the id of that listing, agency, package, payment order, project or contractor.</summary>
@@ -106,6 +113,9 @@ public enum OwnerNoticeSubject
 
     /// <summary>The owner's account; the subject id is their user id (ADR-0310).</summary>
     Account = 7,
+
+    /// <summary>A review of the owner's agency or contractor profile (ADR-0325).</summary>
+    Review = 8,
 }
 
 /// <summary>How a notice was handled.</summary>
@@ -145,15 +155,17 @@ public static class OwnerNoticeRules
         OwnerNoticeKind.ContractorSuspended or OwnerNoticeKind.ContractorKeptSuspended
             or OwnerNoticeKind.ContractorReinstated or OwnerNoticeKind.ContractorApproved or OwnerNoticeKind.ContractorRejected => OwnerNoticeSubject.Contractor,
         OwnerNoticeKind.PublishingStopped or OwnerNoticeKind.PublishingAllowed => OwnerNoticeSubject.Account,
+        OwnerNoticeKind.AgencyReviewed or OwnerNoticeKind.ContractorReviewed => OwnerNoticeSubject.Review,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>
     /// Whether several of these for one owner become one message with their number: an agency's
-    /// listings come due together, and nobody wants an email for each (ADR-0163).
+    /// listings come due together, and nobody wants an email for each (ADR-0163). So do reviews that came close together (ADR-0325).
     /// </summary>
     public static bool SharesMessage(OwnerNoticeKind kind) =>
-        kind is OwnerNoticeKind.ListingConfirmationRequested or OwnerNoticeKind.ListingExpired;
+        kind is OwnerNoticeKind.ListingConfirmationRequested or OwnerNoticeKind.ListingExpired
+            or OwnerNoticeKind.AgencyReviewed or OwnerNoticeKind.ContractorReviewed;
 
     /// <summary>Whether the decision came with a reason that its owner has to read (ADR-0292).</summary>
     public static bool HasReason(OwnerNoticeKind kind) => kind is
@@ -324,7 +336,8 @@ public interface IOwnerNoticeOutbox
 /// <param name="Name">What its owner calls it: a listing's headline, or the name of the agency, project or contractor.</param>
 /// <param name="Reason">What the moderator wrote, when the decision needs one (<see cref="OwnerNoticeRules.HasReason"/>).</param>
 /// <param name="Until">When a package ends.</param>
-public sealed record OwnerNoticeItem(Guid PageId, string? Name = null, string? Reason = null, DateTimeOffset? Until = null);
+/// <param name="Rating">The stars of a review. What its author wrote stays on the page, where it can be reported.</param>
+public sealed record OwnerNoticeItem(Guid PageId, string? Name = null, string? Reason = null, DateTimeOffset? Until = null, int? Rating = null);
 
 /// <summary>
 /// Delivers one message to an owner; implemented by the host (email, or a log in development). Only kinds that share a
@@ -348,6 +361,7 @@ public sealed class SendOwnerNoticesUseCase(
     IOffPlanProjectRepository projects,
     IContractorRepository contractors,
     IPublishingStopStore stops,
+    IReviewRepository reviews,
     IOwnerNoticeNotifier notifier,
     TimeProvider timeProvider)
 {
@@ -484,6 +498,9 @@ public sealed class SendOwnerNoticesUseCase(
                     ? (notice.SubjectId, new OwnerNoticeItem(notice.SubjectId, Reason: stop?.Reason))
                     : null;
 
+            case OwnerNoticeSubject.Review:
+                return await FindReviewedAsync(notice.SubjectId, cancellationToken);
+
             default:
                 AgencyPackage? package = await packages.FindByIdAsync(notice.SubjectId, cancellationToken);
                 if (package is null || !OwnerNoticeRules.StillApplies(notice.Kind, package, now))
@@ -499,5 +516,23 @@ public sealed class SendOwnerNoticesUseCase(
                 Agency? owner = await agencies.FindByIdAsync(package.AgencyId, cancellationToken);
                 return owner is null ? null : (owner.OwnerUserId, new OwnerNoticeItem(package.Id, owner.Name, Until: package.IsRevoked ? null : package.ExpiresAt));
         }
+    }
+    /// <summary>Nobody is told of a review that they answered already, that visitors do not see, or on a page that is down (ADR-0325).</summary>
+    private async Task<(Guid OwnerUserId, OwnerNoticeItem Item)?> FindReviewedAsync(Guid reviewId, CancellationToken cancellationToken)
+    {
+        Review? review = await reviews.FindByIdAsync(reviewId, cancellationToken);
+        if (review is null || review.Reply is not null || await stops.FindAsync(review.AuthorUserId, cancellationToken) is not null)
+            return null;
+
+        if (review.SubjectType == ReviewSubjectType.Agency)
+        {
+            return await agencies.FindByIdAsync(review.SubjectId, cancellationToken) is { IsPublic: true } agency
+                ? (agency.OwnerUserId, new OwnerNoticeItem(agency.Id, agency.Name, Rating: review.Rating))
+                : null;
+        }
+
+        return await contractors.FindByIdAsync(review.SubjectId, cancellationToken) is { IsPublished: true } contractor
+            ? (contractor.OwnerUserId, new OwnerNoticeItem(contractor.Id, contractor.Name, Rating: review.Rating))
+            : null;
     }
 }

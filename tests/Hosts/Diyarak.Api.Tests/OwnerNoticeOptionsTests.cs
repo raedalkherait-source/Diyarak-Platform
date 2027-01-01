@@ -91,6 +91,8 @@ public sealed class OwnerNoticeOptionsTests
     [InlineData(OwnerNoticeKind.PublishingStopped, "أوقفنا النشر من حسابك", "https://diyarak.app/contact")]
     [InlineData(OwnerNoticeKind.PublishingAllowed, "عاد النشر متاحاً لحسابك", "https://diyarak.app/my")]
     [InlineData(OwnerNoticeKind.AgencyApproved, "وافقنا على اسم مكتبك", "https://diyarak.app/my/agency")]
+    [InlineData(OwnerNoticeKind.AgencyReviewed, "وصل مكتبك تقييم جديد", "https://diyarak.app/agencies/042ecc0e-8025-4104-948b-3d89c06756ed#reviews")]
+    [InlineData(OwnerNoticeKind.ContractorReviewed, "وصل ملفك تقييم جديد", "https://diyarak.app/contractors/042ecc0e-8025-4104-948b-3d89c06756ed#reviews")]
     [InlineData(OwnerNoticeKind.PaymentConfirmed, "أكّدنا دفعتك وميّزنا إعلانك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
     [InlineData(OwnerNoticeKind.PaymentRejected, "لم نؤكد دفعتك", "https://diyarak.app/my/listings/042ecc0e-8025-4104-948b-3d89c06756ed")]
     public void Each_decision_has_its_subject_and_leads_to_the_page_that_shows_it(OwnerNoticeKind kind, string subject, string link)
@@ -125,6 +127,17 @@ public sealed class OwnerNoticeOptionsTests
         Assert.Equal(
             ["أوقفت الإدارة إعلانك.", "الإعلان: شقة في حلب", "السبب: الصور لعقار آخر.", "أضف صور شقتك.", "صحّح ما يلزم واطلب مراجعته من صفحته:"],
             message.Text.Split('\n'));
+    }
+
+    [Fact]
+    public void A_message_about_reviews_says_how_many_stars_each_has()
+    {
+        EmailMessage one = Valid().Message(OwnerNoticeKind.ContractorReviewed, [new OwnerNoticeItem(ListingId, "ورشة النور", Rating: 2)]);
+        Assert.Contains("الملف: ورشة النور\nالتقييم: 2 من 5 نجوم\n", one.Text, StringComparison.Ordinal);
+
+        EmailMessage two = Valid().Message(OwnerNoticeKind.AgencyReviewed, [new OwnerNoticeItem(ListingId, "مكتب النور", Rating: 1), new OwnerNoticeItem(ListingId, "مكتب النور", Rating: 5)]);
+        Assert.Equal("وصلت مكتبك تقييمات جديدة، عددها 2", two.Subject);
+        Assert.Equal(["• 1 من 5 نجوم", "• 5 من 5 نجوم"], two.Text.Split('\n')[1..3]);
     }
 
     [Fact]

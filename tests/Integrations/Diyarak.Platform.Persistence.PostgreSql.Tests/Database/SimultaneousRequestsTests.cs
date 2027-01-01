@@ -81,10 +81,16 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
                 services.GetRequiredService<IContractorRepository>(),
                 services.GetRequiredService<IAgencyRepository>(),
                 TimeProvider.System,
-                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(author, new CreateReviewCommand(profile, ReviewSubjectType.Contractor, 1, null)))));
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                notices: services.GetRequiredService<IOwnerNoticeOutbox>()).ExecuteAsync(author, new CreateReviewCommand(profile, ReviewSubjectType.Contractor, 1, null)))));
 
         Assert.Equal(CreateReviewUseCase.MaximumPerDay, results.Count(result => result.IsSuccess));
         Assert.All(results.Where(result => result.IsFailure), result => Assert.Equal(ReviewErrors.TooManyToday, result.Error));
+
+        // The owners hear of those that were saved (ADR-0325).
+        IReadOnlyList<OwnerNotice> waiting = await InScopeAsync(services => services.GetRequiredService<IOwnerNoticeOutbox>().ListWaitingAsync(1000));
+        Assert.All(results.Where(result => result.IsSuccess), result =>
+            Assert.Equal(OwnerNoticeKind.ContractorReviewed, Assert.Single(waiting, notice => notice.SubjectId == result.Value.Id).Kind));
     }
 
     [PostgreSqlFact]

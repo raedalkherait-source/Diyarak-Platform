@@ -88,6 +88,10 @@ internal sealed class OwnerNoticeOptions
             OwnerNoticeKind.AgencyApproved => ("وافقنا على اسم مكتبك", "وافقت الإدارة على اسم مكتبك، وتظهر صفحته الآن للزوار.", "تجد مكتبك هنا:", "/my/agency"),
             OwnerNoticeKind.PublishingStopped => ("أوقفنا النشر من حسابك", "أوقفت الإدارة النشر من حسابك وأخفت ما نشرته. تبقى بياناتك محفوظة، ويمكنك الدخول إلى حسابك.", "إن كان في الأمر خطأ فراسلنا من صفحة التواصل:", "/contact"),
             OwnerNoticeKind.PublishingAllowed => ("عاد النشر متاحاً لحسابك", "سمحت الإدارة لحسابك بالنشر من جديد. ما أُوقف من إعلاناتك يبقى موقوفاً حتى تراجعه الإدارة.", "اطلب مراجعته من صفحته:", "/my"),
+            OwnerNoticeKind.AgencyReviewed when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"وصلت مكتبك تقييمات جديدة، عددها {count}"), "وصلت مكتبك تقييمات جديدة:", ReadReviews, $"/agencies/{items[0].PageId:D}#reviews"),
+            OwnerNoticeKind.ContractorReviewed when count > 1 => (string.Create(CultureInfo.InvariantCulture, $"وصلت ملفك تقييمات جديدة، عددها {count}"), "وصلت ملفك كمقاول تقييمات جديدة:", ReadReviews, $"/contractors/{items[0].PageId:D}#reviews"),
+            OwnerNoticeKind.AgencyReviewed => ("وصل مكتبك تقييم جديد", "قيّم أحد الزوار مكتبك.", ReadReview, $"/agencies/{items[0].PageId:D}#reviews"),
+            OwnerNoticeKind.ContractorReviewed => ("وصل ملفك تقييم جديد", "قيّم أحد الزوار ملفك كمقاول.", ReadReview, $"/contractors/{items[0].PageId:D}#reviews"),
             OwnerNoticeKind.PaymentConfirmed => ("أكّدنا دفعتك وميّزنا إعلانك", "أكّدت الإدارة دفعتك وميّزت إعلانك.", "تجد تاريخ انتهاء التمييز في صفحته:", ListingPath(items[0].PageId)),
             OwnerNoticeKind.PaymentRejected => ("لم نؤكد دفعتك", "لم تؤكد الإدارة دفعتك لتمييز إعلانك.", "تجد إعلانك هنا:", ListingPath(items[0].PageId)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -96,7 +100,7 @@ internal sealed class OwnerNoticeOptions
         var lines = new List<string> { happened };
         if (count > 1)
         {
-            lines.AddRange(items.Take(MaximumNames).Select(item => $"• {item.Name ?? "إعلان بلا عنوان"}"));
+            lines.AddRange(items.Take(MaximumNames).Select(item => $"• {(item.Rating is { } stars ? Stars(stars) : item.Name ?? "إعلان بلا عنوان")}"));
             if (count > MaximumNames)
                 lines.Add(string.Create(CultureInfo.InvariantCulture, $"وغيرها: {count - MaximumNames}"));
         }
@@ -111,6 +115,9 @@ internal sealed class OwnerNoticeOptions
                     subject = $"{subject} — {Shorten(name)}";
             }
 
+            if (item.Rating is { } rating)
+                lines.Add($"التقييم: {Stars(rating)}");
+
             if (item.Reason is { } reason)
                 lines.Add($"السبب: {reason.ReplaceLineEndings("\n")}");
 
@@ -122,7 +129,13 @@ internal sealed class OwnerNoticeOptions
         return new EmailMessage(subject, string.Join('\n', lines), new Uri(PortalUrl!, path));
     }
 
-    /// <summary>So many listings are named in one message.</summary>
+    private const string ReadReview = "اقرأه وردّ عليه في صفحتك، أو أبلغ عنه إن خالف القواعد:";
+
+    private const string ReadReviews = "اقرأها وردّ عليها في صفحتك، أو أبلغ عمّا يخالف القواعد منها:";
+
+    private static string Stars(int rating) => string.Create(CultureInfo.InvariantCulture, $"{rating} من 5 نجوم");
+
+    /// <summary>So many listings or reviews are named in one message.</summary>
     private const int MaximumNames = 10;
 
     private static string Label(OwnerNoticeKind kind) => OwnerNoticeRules.SubjectOf(kind) switch
@@ -130,6 +143,7 @@ internal sealed class OwnerNoticeOptions
         OwnerNoticeSubject.Listing or OwnerNoticeSubject.PaymentOrder => "الإعلان",
         OwnerNoticeSubject.Project => "المشروع",
         OwnerNoticeSubject.Contractor => "الملف",
+        OwnerNoticeSubject.Review when kind == OwnerNoticeKind.ContractorReviewed => "الملف",
         _ => "المكتب",
     };
 
