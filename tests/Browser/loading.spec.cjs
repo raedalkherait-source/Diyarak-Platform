@@ -69,6 +69,16 @@ test("a page whose style sheet got lost twice is styled in the end", async ({ pa
   await expect(page.locator(".mobile-nav-panel")).toBeHidden();
 });
 
+test("a style sheet that got lost before the page could notice is asked for again", async ({ page }) => {
+  // On a slow device the browser gives up on the file before the script runs that waits for that.
+  await page.addInitScript(() => addEventListener("error", (event) => event.target.tagName === "LINK" && event.stopImmediatePropagation(), true));
+  const asked = await loseTimes(page, /\.css$/, 1);
+  await page.goto("/compare");
+  await expect.poll(() => styled(page), { timeout: 10_000 }).toBe(true);
+  expect([...asked.values()][0]).toBeGreaterThanOrEqual(2);
+  await expect(banner(page)).toBeHidden();
+});
+
 test("a page without its style sheet stays readable, says so, and can be loaded again", async ({ page, browser }) => {
   await signIn(page);
   await openNewListing(page);

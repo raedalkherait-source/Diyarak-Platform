@@ -23,6 +23,10 @@ const withoutStyles =
  *
  * A style sheet is asked for again too (ADR-0189). Without it a photo covers the whole screen, so a few
  * rules keep the page readable until it is there, and show the banner when it stays lost.
+ *
+ * React writes the style sheets before everything else, this script too. One that got lost before the script
+ * ran is known by having no rules that can be read (ADR-0314): at once where the browser has given up on it,
+ * and when the page has loaded at the latest. Until then no sheet may only mean that it is on its way.
  */
 export const watchLostFiles =
   `(function(){var lost=[];window.diyarakLostFiles=function(){var l=lost;lost=[];return Promise.all(l.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))};` +
@@ -44,6 +48,8 @@ export const watchLostFiles =
   `if(script&&!t.again){e.stopImmediatePropagation();return again(t,u,[500,2000])}` +
   `if(script&&e.isTrusted)return;lost.push(u);` +
   `if(script&&!t.hasAttribute("data-webpack"))document.documentElement.setAttribute("data-incomplete","")},true);` +
+  `function missed(loaded){[].forEach.call(document.querySelectorAll('link[rel="stylesheet"][href*="/_next/"]'),function(t){if(t.again||!loaded&&!t.sheet)return;` +
+  `try{if(t.sheet.cssRules.length)return}catch(e){}restyle(t,t.href)})}missed();addEventListener("load",function(){missed(true)});` +
   `addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".incomplete-page a");if(!a)return;e.preventDefault();a.setAttribute("aria-busy","true");` +
   `window.diyarakLostFiles().then(function(){location.assign(a.href)})})})()`;
 
