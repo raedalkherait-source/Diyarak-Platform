@@ -315,10 +315,22 @@ app.MapHealthChecks(
         ResponseWriter = HealthCheckResponseWriter.WriteAsync,
     });
 
+// Apart from the others: the server itself works, and restarting it would not help.
+app.MapHealthChecks(
+    "/health/sign-in",
+    new HealthCheckOptions
+    {
+        Predicate = check =>
+            check.Tags.Contains(SignInCodesHealthCheck.Tag),
+        ResponseWriter = HealthCheckResponseWriter.WriteAsync,
+    });
+
 app.MapHealthChecks(
     "/health",
     new HealthCheckOptions
     {
+        Predicate = check =>
+            !check.Tags.Contains(SignInCodesHealthCheck.Tag),
         ResponseWriter = HealthCheckResponseWriter.WriteAsync,
     });
 

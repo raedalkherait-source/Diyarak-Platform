@@ -27,7 +27,7 @@ internal static class HealthCheckResponseWriter
                     status = entry.Value.Status.ToString(),
                     duration = entry.Value.Duration.TotalMilliseconds,
                     description = entry.Value.Description,
-                    exception = entry.Value.Exception?.Message,
+                    // What went wrong is in the log: these answers are public, and the message may name the server inside.
                     tags = entry.Value.Tags.Any() ? entry.Value.Tags : null,
                 }),
         };
