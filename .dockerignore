@@ -45,6 +45,8 @@ tools/
 docker/
 deploy/.env
 deploy/api.env
+# What the version that an update had to take back said (ADR-0309).
+deploy/failed-update.log
 # Holds everybody's data (section 6 of the guide).
 diyarak-backup*.tar
 
