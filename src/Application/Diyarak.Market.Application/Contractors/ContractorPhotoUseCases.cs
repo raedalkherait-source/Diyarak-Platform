@@ -41,6 +41,7 @@ public sealed class UploadContractorPhotoUseCase(
             content,
             requestedId,
             review.NotesChanges ? token => changes.NoteContractorPhotosAsync(contractorId, timeProvider.GetUtcNow(), token) : null,
+            fingerprint: null,
             cancellationToken);
     }
 }

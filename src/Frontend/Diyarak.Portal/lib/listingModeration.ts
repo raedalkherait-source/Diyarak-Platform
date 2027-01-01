@@ -76,6 +76,19 @@ export interface ModerationListingDetail {
   featuredHoursPassed: number;
   /** A stopped account had the number of this publisher (ADR-0311). */
   publisherUsesStoppedNumber: boolean;
+  /** Listings of other accounts with the same photos (ADR-0313). */
+  photoCopies: PhotoCopy[];
+  /** Stopped accounts that had the same photos. */
+  stoppedPhotos: { userId: string; email: string | null }[];
+}
+
+export interface PhotoCopy {
+  listingId: string;
+  headline: string | null;
+  status: string;
+  publisherUserId: string;
+  publisherStopped: boolean;
+  photos: number;
 }
 
 /** How many suspended listings wait for the review their owner asked for. */

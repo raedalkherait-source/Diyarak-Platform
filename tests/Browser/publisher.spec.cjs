@@ -4,6 +4,17 @@ test("a moderator stops everything of an account, and its owner neither publishe
   test.setTimeout(120_000);
   const phone = await signIn(page);
   const digits = phone.slice(-7);
+  // Unlike the photos of other tests, which run at the same time.
+  const canvas = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
+  await canvas.setContent(`<body style="margin:0;background:#999">${Array.from({ length: 8 }, () =>
+    `<i style="position:absolute;left:${Math.random() * 600}px;top:${Math.random() * 400}px;width:${100 + Math.random() * 400}px;height:${100 + Math.random() * 300}px;background:hsl(${Math.random() * 360} 50% ${Math.random() * 100}%)"></i>`).join("")}`);
+  const home = await canvas.screenshot({ type: "jpeg" });
+  const copy = await canvas.screenshot({ type: "jpeg", quality: 30 });
+  await canvas.context().close();
+  const addPhoto = async (owner, buffer) => {
+    await owner.setInputFiles("input[type=file]", { name: "home.jpg", mimeType: "image/jpeg", buffer });
+    await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+  };
   const publish = async (headline) => {
     await openNewListing(page);
     await fillListing(page, headline);
@@ -14,6 +25,7 @@ test("a moderator stops everything of an account, and its owner neither publishe
   await publish(`أول ${digits}`);
   await expect(page.getByText("تم نشر الإعلان")).toBeVisible();
   const listing = new URL(page.url()).pathname.replace("/my", "");
+  await addPhoto(page, home);
 
   const moderator = await (await browser.newContext()).newPage();
   await signIn(moderator, process.env.ELEVENTH_MODERATOR_EMAIL, "/admin");
@@ -60,6 +72,25 @@ test("a moderator stops everything of an account, and its owner neither publishe
   await clear.getByRole("button").click();
   await expect(moderator.getByText("سُجّل أنه شخص آخر", { exact: false })).toBeVisible();
   await back.context().close();
+
+  // Nor with other numbers and the same photo, which went through another app (ADR-0313).
+  const again = await (await browser.newContext()).newPage();
+  await signIn(again);
+  await openNewListing(again);
+  await fillListing(again, `صور ${digits}`);
+  await save(again);
+  await again.waitForURL("**/my/listings/*");
+  await expect(again.getByRole("button", { name: "نشر الإعلان" })).toBeVisible();
+  await addPhoto(again, copy);
+  await again.getByRole("button", { name: "إرسال للمراجعة" }).click();
+  await expect(again.getByText("بانتظار موافقة الإدارة").first()).toBeVisible();
+  await moderator.goto("/admin");
+  await expect(moderator.locator("#pending ~ ul li", { hasText: `صور ${digits}` })).toContainText("فيه صور كانت عند حساب موقوف");
+  await moderator.getByRole("link", { name: `صور ${digits}` }).click();
+  await expect(moderator.getByText("في هذا الإعلان صور كانت عند حساب أوقفنا نشره", { exact: false })).toBeVisible();
+  await expect(moderator.locator("li", { hasText: `أول ${digits}` })).toContainText("صور متشابهة: 1 · حساب موقوف");
+  await accessible(moderator);
+  await again.context().close();
 
   await moderator.goto("/admin/publishers");
   await expect(moderator.getByText(other)).toHaveCount(0);

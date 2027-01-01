@@ -9,7 +9,7 @@ import { AcceptPrice } from "@/components/AcceptPrice";
 import { PriceNearby } from "@/components/PriceNearby";
 import { formatHours, formatPrice, negotiableText } from "@/lib/format";
 import { featureLabels, label } from "@/lib/labels";
-import { moderationFacts, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
+import { moderationFacts, moderationListingHref, moderationPhotoSrc, type ModerationListingDetail } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
 import { moderationLogActionLabels, reportReasonLabels } from "@/lib/moderation";
 import { photoGridSizes, previewSources } from "@/lib/photoPreview";
@@ -75,6 +75,15 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
       {detail.publisherUsesStoppedNumber ? (
         <p className="warning">رقم هذا المعلن هو رقم حساب أوقفنا نشره. قبل أن تقرر افتح <Link href={`/admin/publishers/${listing.publisherUserId}`}>صفحة حسابه</Link>.</p>
       ) : null}
+      {detail.stoppedPhotos.length > 0 ? (
+        <p className="warning">
+          في هذا الإعلان صور كانت عند حساب أوقفنا نشره:{" "}
+          {detail.stoppedPhotos.map(({ userId, email }, index) => (
+            <span key={userId}>{index > 0 ? "، " : ""}<Link href={`/admin/publishers/${userId}`}>{email ? <bdi dir="ltr" translate="no">{email}</bdi> : "افتح الحساب"}</Link></span>
+          ))}
+          . قد يكون صاحبه عاد ببريد آخر، أو كان هو من أخذ صور غيره.
+        </p>
+      ) : null}
       {listing.status === "Suspended" && listing.moderationNote ? (
         <p className="moderation-log-note">سبب الإيقاف: {listing.moderationNote}</p>
       ) : null}
@@ -127,6 +136,23 @@ function ListingReview({ detail, unusual }: { detail: ModerationListingDetail; u
             ))}
           </ul>
         )}
+        {detail.photoCopies.length > 0 ? (
+          <>
+            <h3>صور مثلها في إعلانات لحسابات أخرى</h3>
+            <p className="notice">قد يعرض العقار نفسه مالكه ومكتب معاً. قارن العنوان والسعر والموقع قبل أن تقرر.</p>
+            <ul className="report-list" role="list">
+              {detail.photoCopies.map((copy) => (
+                <li key={copy.listingId}>
+                  <Link href={moderationListingHref(copy.listingId)}>{copy.headline ?? "بدون عنوان"}</Link>
+                  <span className="notice">
+                    {" · "}{label(listingStatusLabels, copy.status)} · صور متشابهة: {copy.photos}
+                    {copy.publisherStopped ? " · حساب موقوف" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </section>
 
       {detail.description ? (

@@ -44,6 +44,7 @@ public sealed class UploadProjectPhotoUseCase(
             content,
             requestedId,
             review.NotesChanges ? token => changes.NoteProjectPhotosAsync(projectId, timeProvider.GetUtcNow(), token) : null,
+            fingerprint: null,
             cancellationToken);
     }
 }

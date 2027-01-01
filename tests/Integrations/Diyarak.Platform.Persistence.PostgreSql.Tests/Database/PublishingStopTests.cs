@@ -6,6 +6,7 @@ using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 using Diyarak.Market.Application.Payments;
+using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -223,6 +224,43 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Photos_of_a_stopped_account_wait_and_moderators_see_where_else_photos_are()
+    {
+        // Of this test alone: the database is shared.
+        long look = BitConverter.ToInt64(Guid.NewGuid().ToByteArray());
+        Guid first = await AddAccountAsync();
+        Guid second = await AddAccountAsync();
+        Guid original = (await ImportAsync(first, 1, withoutAgency: true))[0].Id;
+        IReadOnlyList<MarketListing> later = await ImportAsync(second, 3, withoutAgency: true);
+        (Guid copy, Guid different, Guid plain) = (later[0].Id, later[1].Id, later[2].Id);
+        await AddPhotoAsync(original, look);
+        await AddPhotoAsync(original, ~look, 1);
+        await AddPhotoAsync(copy, look ^ 0b111111);
+        await AddPhotoAsync(different, look ^ 0b1111111);
+        await AddPhotoAsync(plain, null);
+
+        // Drafts are nobody's business, and an owner may show a photo twice.
+        Assert.Empty(await CopiesAsync(copy));
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(first, original)).Value);
+        PhotoCopy found = Assert.Single(await CopiesAsync(copy));
+        Assert.Equal((original, ListingStatus.Published, first, false, 1), (found.ListingId, found.Status, found.PublisherUserId, found.PublisherStopped, found.Photos));
+        Assert.Empty(await CopiesAsync(different));
+        Assert.Empty(await CopiesAsync(plain));
+        Assert.Empty(await StoppedPhotosAsync(copy, different, plain));
+
+        // What the account had when it was stopped counts, also after it has deleted the photo.
+        Assert.True((await StopAsync(first)).IsSuccess);
+        await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().MarketListingPhotos.Where(photo => photo.ListingId == original).ExecuteDeleteAsync());
+        StoppedPhotoUse use = Assert.Single(await StoppedPhotosAsync(original, copy, different, plain));
+        Assert.Equal((copy, first, EmailOf(first)), (use.ListingId, use.StoppedUserId, use.StoppedEmail));
+        Assert.Equal(ListingStatus.PendingReview, (await PublishAsync(second, copy)).Value);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(second, different)).Value);
+
+        Assert.True((await AllowAsync(first)).IsSuccess);
+        Assert.Empty(await StoppedPhotosAsync(copy));
+    }
+
+    [PostgreSqlFact]
     public async Task A_moderator_is_not_stopped()
     {
         Guid moderator = await AddAccountAsync();
@@ -262,6 +300,19 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         Assert.All(await ListingsAsync(owner), listing => Assert.Equal(ListingStatus.Published, listing.Status));
         Assert.Null((await FindAsync(owner)).Value.Account.Stop);
         Assert.Empty(await LogAsync(owner));
+    }
+
+    private Task<IReadOnlyList<PhotoCopy>> CopiesAsync(Guid listing) =>
+        InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListCopiesAsync(listing, 10));
+
+    private Task<IReadOnlyList<StoppedPhotoUse>> StoppedPhotosAsync(params Guid[] listings) =>
+        InScopeAsync(services => services.GetRequiredService<IPhotoCopyStore>().ListStoppedAsync(listings));
+
+    private async Task AddPhotoAsync(Guid listing, long? fingerprint, int position = 0)
+    {
+        var photo = new ListingPhoto(Guid.NewGuid(), listing, $"listings/{Guid.NewGuid():N}.jpg", ListingPhotoFormat.Jpeg, 1, position, DateTimeOffset.UtcNow, fingerprint);
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IListingPhotoRepository>().TryAddAsync(photo)));
+        Assert.Equal(fingerprint, (await InScopeAsync(services => services.GetRequiredService<IListingPhotoRepository>().FindAsync(listing, photo.Id)))!.Fingerprint);
     }
 
     private static string EmailOf(Guid user) => $"u{user:N}@example.test";
@@ -310,7 +361,7 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
             services.GetRequiredService<IActiveListingCounter>(),
             services.GetRequiredService<IAgencyRepository>(),
             services.GetRequiredService<IAgencyPackageRepository>(),
-            reviewPolicy: new ReviewBeforePublicationPolicy(mode, services.GetRequiredService<IPublicationHistory>(), services.GetRequiredService<IPublishingStopStore>()),
+            reviewPolicy: new ReviewBeforePublicationPolicy(mode, services.GetRequiredService<IPublicationHistory>(), services.GetRequiredService<IPublishingStopStore>(), services.GetRequiredService<IPhotoCopyStore>()),
             stops: services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(listing, owner));
 
     private Task<Result<long>> ChangeAsync(Guid owner, Guid listing, ListingStatusChange change) =>

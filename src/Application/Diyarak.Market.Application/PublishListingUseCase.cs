@@ -126,7 +126,7 @@ public sealed class PublishListingUseCase
                 // Only a draft can be sent for review, so other statuses fail below either way.
                 bool review = listing.Status == ListingStatus.Draft &&
                     _reviewPolicy is not null &&
-                    await _reviewPolicy.RequiresReviewAsync(actorUserId, transactionalCancellationToken);
+                    await _reviewPolicy.RequiresReviewAsync(actorUserId, listing.Id, transactionalCancellationToken);
 
                 try
                 {

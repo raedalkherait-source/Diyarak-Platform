@@ -25,7 +25,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<IAuthorizationHandler, AdministratorAuthorizationHandler>();
 
         ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
-        services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>(), provider.GetRequiredService<IPublishingStopStore>()));
+        services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>(), provider.GetRequiredService<IPublishingStopStore>(), provider.GetRequiredService<IPhotoCopyStore>()));
         services.AddScoped(provider => new ListingChangeRecorder(review, provider.GetRequiredService<IListingChangeStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new Diyarak.Market.Application.OffPlanProjects.ProjectReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Contractors.ContractorReviewPolicy(review));
@@ -382,10 +382,13 @@ internal static class ModerationEndpointRouteBuilderExtensions
         return Results.Ok(new ModerationListingCollectionResponse([.. listings.Select(ToListingResponse)]));
     }
 
-    internal static async Task<IResult> PendingAsync(ListPendingReviewListingsUseCase useCase, CancellationToken cancellationToken)
+    internal static async Task<IResult> PendingAsync(ListPendingReviewListingsUseCase useCase, IPhotoCopyStore copies, CancellationToken cancellationToken)
     {
         IReadOnlyList<MarketListing> listings = await useCase.ExecuteAsync(cancellationToken);
-        return Results.Ok(new ModerationListingCollectionResponse([.. listings.Select(ToListingResponse)]));
+        IReadOnlyList<StoppedPhotoUse> stopped = await copies.ListStoppedAsync([.. listings.Select(listing => listing.Id)], cancellationToken);
+        return Results.Ok(new PendingListingCollectionResponse(
+            [.. listings.Select(ToListingResponse)],
+            [.. stopped.Select(use => use.ListingId).Distinct()]));
     }
 
     internal static async Task<IResult> ChangedAsync(ListChangedListingsUseCase useCase, CancellationToken cancellationToken)
@@ -477,7 +480,10 @@ internal static class ModerationEndpointRouteBuilderExtensions
             detail.Changes is { } changes ? ToChangesResponse(changes) : null,
             detail.Listing.Description?.Value,
             (int)detail.FeaturedTimePassed.TotalHours,
-            detail.PublisherUsesStoppedNumber));
+            detail.PublisherUsesStoppedNumber,
+            [.. detail.Copies.Select(copy => new PhotoCopyResponse(
+                copy.ListingId, copy.Headline, copy.Status.ToString(), copy.PublisherUserId, copy.PublisherStopped, copy.Photos))],
+            [.. detail.StoppedPhotos.Select(use => new StoppedPhotoResponse(use.StoppedUserId, use.StoppedEmail))]));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -603,7 +609,14 @@ internal static class ModerationEndpointRouteBuilderExtensions
         ListingChangesResponse? Changes,
         string? Description,
         int FeaturedHoursPassed,
-        bool PublisherUsesStoppedNumber);
+        bool PublisherUsesStoppedNumber,
+        IReadOnlyList<PhotoCopyResponse> PhotoCopies,
+        IReadOnlyList<StoppedPhotoResponse> StoppedPhotos);
+
+    /// <summary>A listing of another account with the same photos (ADR-0313).</summary>
+    internal sealed record PhotoCopyResponse(Guid ListingId, string? Headline, string Status, Guid PublisherUserId, bool PublisherStopped, int Photos);
+
+    internal sealed record StoppedPhotoResponse(Guid UserId, string? Email);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 
@@ -635,6 +648,9 @@ internal static class ModerationEndpointRouteBuilderExtensions
     internal sealed record ModerationItemResponse(ModerationListingResponse Listing, IReadOnlyList<ModerationReportResponse> OpenReports);
 
     internal sealed record ModerationQueueResponse(IReadOnlyList<ModerationItemResponse> Items);
+
+    /// <summary>With the listings that have photos of a stopped account (ADR-0313).</summary>
+    internal sealed record PendingListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items, IReadOnlyList<Guid> WithStoppedPhotos);
 
     internal sealed record ModerationListingCollectionResponse(IReadOnlyList<ModerationListingResponse> Items);
 

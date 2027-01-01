@@ -49,10 +49,12 @@ public sealed record AccountDataExport(
 /// <param name="StoppedAt">Since when.</param>
 /// <param name="Reason">What the moderators gave as the reason.</param>
 /// <param name="NumberKeys">The last nine digits of the numbers that the account had then (ADR-0311).</param>
+/// <param name="PhotoFingerprints">How the photos of its listings looked then (ADR-0313).</param>
 public sealed record ExportedPublishingStop(
     DateTimeOffset StoppedAt,
     string Reason,
-    IReadOnlyList<string> NumberKeys);
+    IReadOnlyList<string> NumberKeys,
+    IReadOnlyList<long> PhotoFingerprints);
 
 /// <param name="NumberKey">The last nine digits of a number that a stopped account had too.</param>
 /// <param name="ClearedAt">When moderators said that the two are not the same person (ADR-0311).</param>
@@ -194,12 +196,14 @@ public sealed record ExportedListing(
 /// <param name="Format">The image format.</param>
 /// <param name="SizeBytes">The stored size after metadata was stripped.</param>
 /// <param name="UploadedAt">When the photo was uploaded.</param>
+/// <param name="Fingerprint">How a photo of a listing looks, in 64 bits, to find copies of it (ADR-0313).</param>
 public sealed record ExportedPhoto(
     Guid Id,
     int Position,
     ListingPhotoFormat Format,
     long SizeBytes,
-    DateTimeOffset UploadedAt);
+    DateTimeOffset UploadedAt,
+    long? Fingerprint);
 
 /// <param name="Day">The day, in UTC.</param>
 /// <param name="Views">Listing page views that day.</param>

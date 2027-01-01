@@ -18,6 +18,7 @@ internal static class PhotoSteps
         Stream content,
         Guid? requestedId,
         Func<CancellationToken, Task>? beforeAdding,
+        long? fingerprint,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<ListingPhoto> existing =
@@ -71,7 +72,8 @@ internal static class PhotoSteps
             format,
             sanitized.Length,
             position,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            fingerprint);
 
         // Recording the photo takes the file out of the queue again. If the upload stops before that, as
         // when the phone loses its connection, the file is deleted later (ADR-0116).

@@ -17,4 +17,7 @@ internal abstract class MarketPhotoRecord
     public int Position { get; set; }
 
     public DateTimeOffset UploadedAt { get; set; }
+
+    /// <summary>Kept for the photos of listings only (ADR-0313).</summary>
+    public long? Fingerprint { get; set; }
 }

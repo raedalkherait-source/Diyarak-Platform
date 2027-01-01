@@ -144,7 +144,7 @@ describe("owner listing page", () => {
 
   it("asks whether publishing waits for review only for drafts, alongside the photos", () => {
     expect(page).toMatch(
-      /Promise\.all\(\[\s*managementFetch<\{ items: ManagementPhoto\[\] \}>\(`\/api\/market\/listings\/\$\{id\}\/photos`\),\s*value\.status === "Draft" \? managementFetch<\{ required: boolean \}>\("\/api\/market\/listings\/review-before-publication"\) : null,\s*\]\)/,
+      /Promise\.all\(\[\s*managementFetch<\{ items: ManagementPhoto\[\] \}>\(`\/api\/market\/listings\/\$\{id\}\/photos`\),\s*value\.status === "Draft" \? managementFetch<\{ required: boolean \}>\(`\/api\/market\/listings\/review-before-publication\?listingId=\$\{id\}`\) : null,\s*\]\)/,
     );
     expect(page).toContain("reviewBeforePublication={reviewBeforePublication}");
   });

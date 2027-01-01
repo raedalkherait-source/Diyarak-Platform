@@ -1,3 +1,4 @@
+using System.Globalization;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Photos;
 using Diyarak.Market.Listing;
@@ -72,6 +73,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
     internal static async Task<IResult> UploadAsync(
         string listingId,
         string? photoId,
+        string? fingerprint,
         IAuthenticatedActorAccessor actorAccessor,
         UploadListingPhotoUseCase useCase,
         HttpContext httpContext,
@@ -95,6 +97,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             GetActor(actorAccessor),
             httpContext.Request.Body,
             requestedId,
+            ParseFingerprint(fingerprint),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -106,6 +109,10 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
             OwnerPhotoUrl(photo.ListingId, photo.Id),
             ToResponse(photo));
     }
+
+    /// <summary>Sixteen hexadecimal digits. Another text is no reason to refuse the photo.</summary>
+    private static long? ParseFingerprint(string? text) =>
+        text is { Length: 16 } && long.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long value) ? value : null;
 
     internal static async Task<IResult> ListAsync(
         string listingId,
