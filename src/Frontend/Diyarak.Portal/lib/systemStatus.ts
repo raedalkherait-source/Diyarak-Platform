@@ -7,6 +7,8 @@ export interface SystemStatus {
   outsideCopyAt: string | null;
   /** The last update of the platform, or null until a start has recorded one (ADR-0304). */
   updatedAt: string | null;
+  /** The last time the monitor outside the server asked, or null until it has (ADR-0305). */
+  monitoredAt: string | null;
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
@@ -65,6 +67,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
     OutsideCopyMissing: "لم تصل أي نسخة احتياطية إلى المكان الذي اخترته خارج الخادم. راجع السبب في السجل كما في القسم 6 من الدليل.",
     OutsideCopyLate: `النسخ الاحتياطية لا تصل إلى خارج الخادم. آخر نسخة وصلت: ${last(status.outsideCopyAt)}.`,
     UpdateLate: `لم تُحدَّث المنصة منذ ${last(status.updatedAt)}، فقد تنقصها إصلاحات أمنية. نفّذ على الخادم bash deploy/update.sh، وهو يأخذ نسخة احتياطية أولاً. يلزم ذلك مرة كل شهر، ولو لم يصدر جديد.`,
+    SiteMonitorStopped: `توقف فحص الموقع من خارج الخادم، وآخر فحص كان ${last(status.monitoredAt)}. لن يصلك تنبيه إن توقف الموقع. افتح المستودع في GitHub، ثم Actions، ثم Site monitor، وفعّله إن كان موقوفاً، ثم اضغط Run workflow.`,
     DiskAlmostFull: `مساحة الخادم توشك أن تنفد: ${space(status) ?? "غير معروف"}. إن امتلأ القرص يتوقف الموقع.`,
     PhotoFilesStuck: `ملفات صور محذوفة ما زالت على الخادم وتعذّر حذفها، وعددها ${status.stuckPhotoFiles}.`,
   };
@@ -74,6 +77,6 @@ export function systemProblemTexts(status: SystemStatus): string[] {
 /** One line for when all is well. */
 export function systemHealthyText(status: SystemStatus): string {
   const at = (label: string, time: string | null) => (time ? `${label} ${dateFormat.format(new Date(time))}` : null);
-  const parts = [at("آخر نسخة احتياطية", status.databaseBackupAt), at("وآخر نسخة خارج الخادم", status.outsideCopyAt), at("وآخر تحديث", status.updatedAt), space(status)];
+  const parts = [at("آخر نسخة احتياطية", status.databaseBackupAt), at("وآخر نسخة خارج الخادم", status.outsideCopyAt), at("وآخر تحديث", status.updatedAt), at("وآخر فحص من خارج الخادم", status.monitoredAt), space(status)];
   return `الخادم سليم: ${parts.filter(Boolean).join(" · ")}.`;
 }

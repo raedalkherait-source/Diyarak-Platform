@@ -28,6 +28,7 @@ const healthy = {
   databaseBackupAt: "2026-12-25T01:00:00Z",
   outsideCopyAt: null as string | null,
   updatedAt: null as string | null,
+  monitoredAt: null as string | null,
   photoBackupAt: "2026-12-25T01:00:00Z",
   freeBytes: 40 * 1024 ** 3,
   totalBytes: 80 * 1024 ** 3,
@@ -91,6 +92,10 @@ describe("the review panel", () => {
     expect(await render()).toMatch(/وآخر تحديث 20/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["UpdateLate"], updatedAt: "2026-11-10T01:00:00Z" } });
     expect(await render()).toMatch(/لم تُحدَّث المنصة منذ 10[^<]*bash deploy\/update\.sh/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, monitoredAt: "2026-12-25T00:52:00Z" } });
+    expect(await render()).toMatch(/وآخر فحص من خارج الخادم 25[^<]*3:52/);
+    replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["SiteMonitorStopped"], monitoredAt: "2026-12-20T00:52:00Z" } });
+    expect(await render()).toMatch(/توقف فحص الموقع من خارج الخادم، وآخر فحص كان 20[^<]*Site monitor/);
     replies.set("/api/moderation/system", { ok: true, value: { ...healthy, problems: ["OutsideCopyLate", "OutsideCopyMissing"], outsideCopyAt: "2026-12-24T01:00:00Z" } });
     expect(await render()).toMatch(/لا تصل إلى خارج الخادم\. آخر نسخة وصلت: 24.*لم تصل أي نسخة احتياطية إلى المكان/s);
 

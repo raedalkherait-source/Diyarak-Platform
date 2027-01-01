@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Diyarak.Market.Application.Moderation;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Diyarak.Api.Tests;
@@ -51,6 +53,36 @@ public sealed class SystemEndpointTests : IDisposable
         Assert.DoesNotContain("signInCodes", await client.GetStringAsync("/health/live"), StringComparison.Ordinal);
         Assert.DoesNotContain("signInCodes", await (await client.GetAsync("/health")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.DoesNotContain("signInCodes", await (await client.GetAsync("/health/ready")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_monitor_s_visits_are_recorded_now_and_then()
+    {
+        HttpClient client = _factory.CreateClient();
+        var store = (StubSystemStatusStore)_factory.Services.GetRequiredService<ISystemStatusStore>();
+        async Task<HttpStatusCode> AskAsync(string path, string? agent)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            if (agent is not null)
+                request.Headers.UserAgent.ParseAdd(agent);
+            using HttpResponseMessage response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await AskAsync("/health/sign-in", "curl/8.5.0"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await AskAsync("/health/sign-in", null));
+        Assert.Empty(store.MonitorVisits);
+
+        // The answer is the same, whoever asks.
+        DateTimeOffset before = DateTimeOffset.UtcNow;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await AskAsync("/health/sign-in", SiteMonitorVisits.Agent));
+        BackupState visit = Assert.Single(store.MonitorVisits);
+        Assert.InRange(visit.SucceededAt, before, DateTimeOffset.UtcNow);
+        Assert.Equal(RecordSiteMonitorVisitUseCase.SilentAfter, visit.DueAt - visit.SucceededAt);
+
+        await AskAsync("/health/sign-in", SiteMonitorVisits.Agent);
+        await AskAsync("/health/ready", SiteMonitorVisits.Agent);
+        Assert.Single(store.MonitorVisits);
     }
 
     [Fact]

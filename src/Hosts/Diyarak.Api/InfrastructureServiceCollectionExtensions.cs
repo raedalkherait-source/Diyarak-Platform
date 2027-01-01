@@ -78,6 +78,7 @@ internal static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddHealthCheckDefaults(this IServiceCollection services)
     {
         services.AddSingleton<SignInCodesHealthCheck>();
+        services.AddSingleton<SiteMonitorVisits>();
         services
             .AddHealthChecks()
             .AddCheck<SignInCodesHealthCheck>("signInCodes", tags: [SignInCodesHealthCheck.Tag])

@@ -99,11 +99,12 @@ public sealed class ModerationEndpointTests
         JsonElement status = await allowed.Content.ReadFromJsonAsync<JsonElement>();
         // The disk is the real one of the machine that runs the test, so it may be full.
         Assert.Equal(
-            ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted", "NewAddressesPaused", "DatabaseBackupLate", "PhotoBackupMissing", "UpdateLate", "PhotoFilesStuck"],
+            ["SignInCodesFailing", "SignInCodesUnused", "SignInCodesWasted", "NewAddressesPaused", "DatabaseBackupLate", "PhotoBackupMissing", "UpdateLate", "SiteMonitorStopped", "PhotoFilesStuck"],
             status.GetProperty("problems").EnumerateArray().Select(problem => problem.GetString()!).Where(problem => problem != "DiskAlmostFull"));
         Assert.Equal(StubSystemStatusStore.BackupAt, status.GetProperty("databaseBackupAt").GetDateTimeOffset());
         Assert.Equal(JsonValueKind.Null, status.GetProperty("photoBackupAt").ValueKind);
         Assert.Equal(StubSystemStatusStore.BackupAt, status.GetProperty("updatedAt").GetDateTimeOffset());
+        Assert.Equal(StubSystemStatusStore.BackupAt, status.GetProperty("monitoredAt").GetDateTimeOffset());
         Assert.InRange(status.GetProperty("freeBytes").GetInt64(), 0, status.GetProperty("totalBytes").GetInt64());
         Assert.Equal(2, status.GetProperty("stuckPhotoFiles").GetInt32());
         Assert.Equal((100, 100), (status.GetProperty("unusedNewAddressCodes").GetInt32(), status.GetProperty("unusedNewAddressCodesLastHour").GetInt32()));

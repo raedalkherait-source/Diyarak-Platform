@@ -315,14 +315,19 @@ app.MapHealthChecks(
         ResponseWriter = HealthCheckResponseWriter.WriteAsync,
     });
 
-// Apart from the others: the server itself works, and restarting it would not help.
+// Apart from the others: the server itself works, and restarting it would not help. The monitor outside the server asks here, and
+// its visits are recorded for the review panel (ADR-0305).
 app.MapHealthChecks(
     "/health/sign-in",
     new HealthCheckOptions
     {
         Predicate = check =>
             check.Tags.Contains(SignInCodesHealthCheck.Tag),
-        ResponseWriter = HealthCheckResponseWriter.WriteAsync,
+        ResponseWriter = async (context, report) =>
+        {
+            await HealthCheckResponseWriter.WriteAsync(context, report);
+            await context.RequestServices.GetRequiredService<SiteMonitorVisits>().RecordAsync(context);
+        },
     });
 
 app.MapHealthChecks(

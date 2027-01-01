@@ -16,6 +16,9 @@ internal sealed class MarketBackupStateRecord
     /// <summary>Written by <c>deploy/backup/record-update.sh</c> (ADR-0304).</summary>
     public const string Update = "update";
 
+    /// <summary>Written by the API when the monitor outside the server asks (ADR-0305).</summary>
+    public const string Monitor = "monitor";
+
     public string Kind { get; set; } = string.Empty;
 
     public DateTimeOffset SucceededAt { get; set; }

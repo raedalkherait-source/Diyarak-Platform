@@ -9,13 +9,21 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
     public async Task<BackupStates> GetBackupsAsync(CancellationToken cancellationToken = default)
     {
         List<MarketBackupStateRecord> records = await context.MarketBackupStates.AsNoTracking().ToListAsync(cancellationToken);
-        return new BackupStates(Find(MarketBackupStateRecord.Database), Find(MarketBackupStateRecord.Photos), Find(MarketBackupStateRecord.Outside), Find(MarketBackupStateRecord.Update));
+        return new BackupStates(Find(MarketBackupStateRecord.Database), Find(MarketBackupStateRecord.Photos), Find(MarketBackupStateRecord.Outside), Find(MarketBackupStateRecord.Update), Find(MarketBackupStateRecord.Monitor));
 
         BackupState? Find(string kind) =>
             records.SingleOrDefault(record => string.Equals(record.Kind, kind, StringComparison.Ordinal)) is { } record
                 ? new BackupState(record.SucceededAt, record.DueAt)
                 : null;
     }
+
+    public Task RecordSiteMonitorVisitAsync(DateTimeOffset at, DateTimeOffset dueAt, CancellationToken cancellationToken = default) =>
+        context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO market.backup_states (kind, succeeded_at, due_at) VALUES ({MarketBackupStateRecord.Monitor}, {at}, {dueAt})
+            ON CONFLICT (kind) DO UPDATE SET succeeded_at = EXCLUDED.succeeded_at, due_at = EXCLUDED.due_at
+            """,
+            cancellationToken);
 
     public Task<int> CountPhotoFileDeletionsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken = default) =>
         context.MarketPhotoFileDeletions.CountAsync(
