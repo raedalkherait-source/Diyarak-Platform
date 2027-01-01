@@ -69,6 +69,40 @@ test("a page whose style sheet got lost twice is styled in the end", async ({ pa
   await expect(page.locator(".mobile-nav-panel")).toBeHidden();
 });
 
+for (const part of ["app/layout", "main-app", ""]) {
+  test(`scripts that got lost while the style sheet was on its way are asked for again: ${part || "all"}`, async ({ page }) => {
+    await page.route((url) => /^\/_next\/static\/.*\.css$/.test(url.pathname), async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    const asked = await loseTimes(page, new RegExp(`${part}.*\\.js$`), 1);
+    await page.goto("/compare");
+    await ready(page.locator(".mobile-nav-toggle"));
+    await expect(page.getByRole("heading", { name: "مقارنة الإعلانات" })).toBeVisible();
+    await expect(banner(page)).toBeHidden();
+    expect(asked.size).toBeGreaterThan(0);
+  });
+}
+
+test("files that the browser still has are not taken for lost", async ({ page }) => {
+  for (const visit of [() => page.goto("/compare"), () => page.goto("/faq"), () => page.goto("/compare"), () => page.reload(), () => page.goBack()]) {
+    await visit();
+    await ready(page.locator(".mobile-nav-toggle"));
+    const again = await page.evaluate(() => performance.getEntriesByType("resource").filter((file) => file.initiatorType === "fetch" && /\/_next\/static\//.test(file.name)).map((file) => file.name));
+    expect(again).toEqual([]);
+  }
+});
+
+test("the page says so when a script that got lost early stays lost", async ({ page }) => {
+  await page.route((url) => /^\/_next\/static\/.*\.css$/.test(url.pathname), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fallback();
+  });
+  await loseTimes(page, /main-app.*\.js$/, 99);
+  await page.goto("/compare");
+  await expect(banner(page)).toBeVisible({ timeout: 10_000 });
+});
+
 test("a style sheet that got lost before the page could notice is asked for again", async ({ page }) => {
   // On a slow device the browser gives up on the file before the script runs that waits for that.
   await page.addInitScript(() => addEventListener("error", (event) => event.target.tagName === "LINK" && event.stopImmediatePropagation(), true));

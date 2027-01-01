@@ -27,9 +27,13 @@ const withoutStyles =
  * React writes the style sheets before everything else, this script too. One that got lost before the script
  * ran is known by having no rules that can be read (ADR-0314): at once where the browser has given up on it,
  * and when the page has loaded at the latest. Until then no sheet may only mean that it is on its way.
+ *
+ * This script waits for the style sheets, as every script does, and Chrome tells meanwhile of scripts that got
+ * lost. Those are found in what the browser has noted of its requests: nothing came, or a refusal (ADR-0315).
  */
 export const watchLostFiles =
   `(function(){var lost=[];window.diyarakLostFiles=function(){var l=lost;lost=[];return Promise.all(l.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))};` +
+  `function first(t,u){if(t.asked)return;t.asked=true;again(t,u,[500,2000])}` +
   `function again(t,u,waits){if(!waits.length)return end(t,"error");setTimeout(function(){fetch(u,{cache:"reload"}).then(function(r){` +
   // The server has answered: after an update of the site the file is gone for good.
   `if(!r.ok)return end(t,"error");return r.blob().then(function(){var s=document.createElement("script");s.nonce=t.nonce;s.again=true;` +
@@ -45,11 +49,15 @@ export const watchLostFiles =
   `function gone(){lost.push(u);document.documentElement.setAttribute("data-incomplete","")}}` +
   `addEventListener("error",function(e){var t=e.target,script=t&&t.tagName==="SCRIPT",u=script?t.src:t&&t.tagName==="LINK"?t.href:"";if(!u||u.indexOf("/_next/")<0)return;` +
   `if(!script&&t.rel==="stylesheet")return t.again?void 0:restyle(t,u);` +
-  `if(script&&!t.again){e.stopImmediatePropagation();return again(t,u,[500,2000])}` +
+  `if(script&&!t.again){e.stopImmediatePropagation();return first(t,u)}` +
   `if(script&&e.isTrusted)return;lost.push(u);` +
   `if(script&&!t.hasAttribute("data-webpack"))document.documentElement.setAttribute("data-incomplete","")},true);` +
   `function missed(loaded){[].forEach.call(document.querySelectorAll('link[rel="stylesheet"][href*="/_next/"]'),function(t){if(t.again||!loaded&&!t.sheet)return;` +
-  `try{if(t.sheet.cssRules.length)return}catch(e){}restyle(t,t.href)})}missed();addEventListener("load",function(){missed(true)});` +
+  `try{if(t.sheet.cssRules.length)return}catch(e){}restyle(t,t.href)})}missed();` +
+  `if(window.performance&&performance.getEntriesByName)[].forEach.call(document.querySelectorAll('script[src*="/_next/"]'),function(t){` +
+  `var tries=performance.getEntriesByName(t.src).filter(function(r){return r.initiatorType==="script"});` +
+  `if(tries.length&&tries.every(function(r){return r.decodedBodySize===0||r.responseStatus>=400}))first(t,t.src)});` +
+  `addEventListener("load",function(){missed(true)});` +
   `addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest(".incomplete-page a");if(!a)return;e.preventDefault();a.setAttribute("aria-busy","true");` +
   `window.diyarakLostFiles().then(function(){location.assign(a.href)})})})()`;
 
