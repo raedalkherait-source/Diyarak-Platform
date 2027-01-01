@@ -24,16 +24,20 @@ public interface IPublicationHistory
 
 /// <summary>
 /// Decides whether publishing a draft sends it to the moderators instead (ADR-0108). With <c>stops</c>, it does in every mode
-/// for an account with the number of a stopped one (ADR-0311).
+/// for an account with the number of a stopped one (ADR-0311); with <c>copies</c>, for a listing with photos of one (ADR-0313).
 /// </summary>
-public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mode, IPublicationHistory history, IPublishingStopStore? stops = null)
+public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mode, IPublicationHistory history, IPublishingStopStore? stops = null, IPhotoCopyStore? copies = null)
 {
     public ReviewBeforePublicationMode Mode { get; } = Enum.IsDefined(mode)
         ? mode
         : throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unsupported review mode.");
 
-    public async Task<bool> RequiresReviewAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+    /// <param name="publisherUserId">The publisher.</param>
+    /// <param name="listingId">The draft, when it is about one.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public async Task<bool> RequiresReviewAsync(Guid publisherUserId, Guid? listingId = null, CancellationToken cancellationToken = default) =>
         Mode == ReviewBeforePublicationMode.All ||
         (Mode == ReviewBeforePublicationMode.NewPublishers && !await history.HasPublishedAsync(publisherUserId, cancellationToken)) ||
-        (stops is not null && await stops.UsesStoppedNumberAsync(publisherUserId, cancellationToken));
+        (stops is not null && await stops.UsesStoppedNumberAsync(publisherUserId, cancellationToken)) ||
+        (copies is not null && listingId is { } draft && (await copies.ListStoppedAsync([draft], cancellationToken)).Count > 0);
 }

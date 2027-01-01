@@ -158,7 +158,7 @@ internal sealed class PostgreSqlAccountDataExportStore
                 order.CreatedAt,
                 order.DecisionNote,
                 order.DecidedAt))],
-            stop is null ? null : new ExportedPublishingStop(stop.StoppedAt, stop.Reason, stop.NumberKeys),
+            stop is null ? null : new ExportedPublishingStop(stop.StoppedAt, stop.Reason, stop.NumberKeys, stop.PhotoFingerprints),
             [.. cleared.Select(number => new ExportedClearedNumber(number.NumberKey, number.ClearedAt))]);
     }
 
@@ -273,7 +273,7 @@ internal sealed class PostgreSqlAccountDataExportStore
     }
 
     private static ExportedPhoto ToExport(MarketPhotoRecord photo) =>
-        new(photo.Id, photo.Position, (ListingPhotoFormat)photo.Format, photo.SizeBytes, photo.UploadedAt);
+        new(photo.Id, photo.Position, (ListingPhotoFormat)photo.Format, photo.SizeBytes, photo.UploadedAt, photo.Fingerprint);
 
     private static ExportedProperty ToExport(
         MarketPropertyRecord property) =>

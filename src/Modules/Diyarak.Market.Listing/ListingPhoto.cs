@@ -34,7 +34,8 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
         ListingPhotoFormat format,
         long sizeBytes,
         int position,
-        DateTimeOffset uploadedAt)
+        DateTimeOffset uploadedAt,
+        long? fingerprint = null)
         : base(id)
     {
         if (id == Guid.Empty)
@@ -59,6 +60,7 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
         SizeBytes = sizeBytes;
         Position = position;
         UploadedAt = uploadedAt;
+        Fingerprint = fingerprint;
     }
 
     /// <summary>The Listing, or the project for a photo of a project.</summary>
@@ -77,6 +79,12 @@ public sealed class ListingPhoto : AggregateRoot<Guid>
     public int Position { get; }
 
     public DateTimeOffset UploadedAt { get; }
+
+    /// <summary>
+    /// 64 bits that say how the photo looks, and stay almost the same when it is made smaller or compressed again (ADR-0313).
+    /// <c>null</c> for a plain surface, and when whoever sent it gave none.
+    /// </summary>
+    public long? Fingerprint { get; }
 
     public static string CreateStorageKey(Guid listingId, Guid photoId, ListingPhotoFormat format) =>
         $"listings/{listingId:N}/{photoId:N}.{format.ToFileExtension()}";

@@ -15,6 +15,9 @@ internal sealed class MarketPublishingStopRecord
 
     /// <summary>The numbers that the account had then, as <c>market.number_key</c> gives them (ADR-0311).</summary>
     public string[] NumberKeys { get; set; } = [];
+
+    /// <summary>How the photos of its listings looked then (ADR-0313).</summary>
+    public long[] PhotoFingerprints { get; set; } = [];
 }
 
 internal sealed class MarketPublishingStopRecordConfiguration
@@ -28,5 +31,6 @@ internal sealed class MarketPublishingStopRecordConfiguration
         builder.Property(record => record.StoppedAt).HasColumnName("stopped_at").HasColumnType("timestamp with time zone");
         builder.Property(record => record.Reason).HasColumnName("reason").HasMaxLength(StopPublishingUseCase.MaximumReasonLength);
         builder.Property(record => record.NumberKeys).HasColumnName("number_keys").HasColumnType("text[]").HasDefaultValueSql("'{}'");
+        builder.Property(record => record.PhotoFingerprints).HasColumnName("photo_fingerprints").HasColumnType("bigint[]").HasDefaultValueSql("'{}'");
     }
 }

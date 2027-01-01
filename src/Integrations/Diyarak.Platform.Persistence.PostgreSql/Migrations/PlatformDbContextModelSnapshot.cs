@@ -789,6 +789,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<long?>("Fingerprint")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fingerprint");
+
                     b.Property<int>("Format")
                         .HasColumnType("integer")
                         .HasColumnName("format");
@@ -820,6 +824,10 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                     b.HasIndex("StorageKey")
                         .IsUnique()
                         .HasDatabaseName("ux_market_listing_photos_storage_key");
+
+                    b.HasIndex("Fingerprint", "ListingId")
+                        .HasDatabaseName("ix_market_listing_photos_fingerprint")
+                        .HasFilter("fingerprint IS NOT NULL");
 
                     b.HasIndex("ListingId", "Position")
                         .IsUnique()
@@ -1702,6 +1710,13 @@ namespace Diyarak.Platform.Persistence.PostgreSql.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text[]")
                         .HasColumnName("number_keys")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.PrimitiveCollection<long[]>("PhotoFingerprints")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint[]")
+                        .HasColumnName("photo_fingerprints")
                         .HasDefaultValueSql("'{}'");
 
                     b.Property<string>("Reason")

@@ -138,6 +138,8 @@ internal class TestApiFactoryBase : WebApplicationFactory<Program>
         services.AddSingleton<Diyarak.Market.Application.Moderation.IModeratorRepository>(moderators);
         services.RemoveAll<Diyarak.Market.Application.Moderation.IPublishingStopStore>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IPublishingStopStore>(new InMemoryPublishingStops());
+        services.RemoveAll<Diyarak.Market.Application.Moderation.IPhotoCopyStore>();
+        services.AddSingleton<Diyarak.Market.Application.Moderation.IPhotoCopyStore>(new NoPhotoCopies());
         services.RemoveAll<Diyarak.Market.Application.Moderation.IAccountDirectory>();
         services.AddSingleton<Diyarak.Market.Application.Moderation.IAccountDirectory>(moderators);
         services.RemoveAll<Diyarak.Market.Application.Moderation.IModerationLog>();

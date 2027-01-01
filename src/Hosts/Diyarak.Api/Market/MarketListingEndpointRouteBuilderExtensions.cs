@@ -146,15 +146,20 @@ public static class MarketListingEndpointRouteBuilderExtensions
 
     /// <summary>
     /// Whether publishing one of the actor's drafts now sends it to the moderators first (ADR-0108), so
-    /// the portal can say so before the publisher presses the button (ADR-0109).
+    /// the portal can say so before the publisher presses the button (ADR-0109). With <c>listingId</c>, that draft (ADR-0313).
     /// </summary>
     internal static async Task<IResult> GetReviewBeforePublicationAsync(
         IAuthenticatedActorAccessor actorAccessor,
         ReviewBeforePublicationPolicy policy,
+        IMarketListingRepository listings,
         HttpContext httpContext,
+        Guid? listingId,
         CancellationToken cancellationToken)
     {
-        bool required = await policy.RequiresReviewAsync(actorAccessor.GetRequiredUserId(), cancellationToken);
+        Guid actor = actorAccessor.GetRequiredUserId();
+        // Nobody asks about the listings of others.
+        bool own = listingId is { } id && (await listings.FindByIdAsync(id, cancellationToken))?.PublisherUserId == actor;
+        bool required = await policy.RequiresReviewAsync(actor, own ? listingId : null, cancellationToken);
         httpContext.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new ReviewBeforePublicationResponse(required));
     }

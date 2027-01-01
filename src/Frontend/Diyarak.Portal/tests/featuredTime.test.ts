@@ -21,7 +21,7 @@ const id = "042ecc0e-8025-4104-948b-3d89c06756ed";
 const page = async (status: string, featuredHoursPassed: number) => {
   detail = {
     listing: { listingId: id, status, publisherUserId: id, headline: "شقة", transactionIntent: "Sell", price: null, moderationNote: "خطأ", closureReason: null, reviewRequestedAt: null },
-    openReports: [], property: null, photos: [], history: [], changes: null, description: null, featuredHoursPassed, publisherUsesStoppedNumber: false,
+    openReports: [], property: null, photos: [], history: [], changes: null, description: null, featuredHoursPassed, publisherUsesStoppedNumber: false, photoCopies: [], stoppedPhotos: [],
   };
   return renderToStaticMarkup(await ListingReviewPage({ params: Promise.resolve({ id }) }));
 };

@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { ManagementProperty } from "@/lib/listingForm";
@@ -220,6 +221,13 @@ describe("photo upload route", () => {
     expect([...init.body]).toEqual([1, 2, 3]);
     expect(init.contentType).toBe("application/octet-stream");
     expect(cache.revalidatePath).toHaveBeenCalledWith(`/my/listings/${id}`);
+  });
+
+  it("sends how a photo looks, to find copies of it (ADR-0313)", async () => {
+    const stripes = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect width="40" height="60"/><rect x="50" y="20" width="30" height="40" fill="red"/></svg>')).flatten({ background: "#fff" }).png().toBuffer();
+    api.managementFetch.mockResolvedValue({ ok: true, value: null });
+    await reply(post("photos/upload", { photo: new File([new Uint8Array(stripes)], "x.png") }));
+    expect(api.managementFetch.mock.calls.at(-1)?.[0]).toMatch(new RegExp(`/photos\\?fingerprint=[0-9a-f]{16}$`));
   });
 
   it("sends the photo's own id, and says when trying again may help (ADR-0146)", async () => {

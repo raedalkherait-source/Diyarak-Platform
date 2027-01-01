@@ -116,6 +116,8 @@ public sealed class ListPendingReviewListingsUseCase(IListingModerationQuery que
 /// <param name="Changes">What its owner changed after publication and nobody has looked at (ADR-0204), or null.</param>
 /// <param name="FeaturedTimePassed">Paid featured time that passed while it has been suspended (ADR-0274), or zero.</param>
 /// <param name="PublisherUsesStoppedNumber">Whether a stopped account had the number of its publisher (ADR-0311).</param>
+/// <param name="Copies">Listings of other accounts with the same photos (ADR-0313).</param>
+/// <param name="StoppedPhotos">Stopped accounts that had the same photos.</param>
 public sealed record ModerationListingDetail(
     MarketListing Listing,
     MarketProperty? Property,
@@ -124,7 +126,9 @@ public sealed record ModerationListingDetail(
     IReadOnlyList<ModerationLogItem> History,
     ListingChanges? Changes,
     TimeSpan FeaturedTimePassed,
-    bool PublisherUsesStoppedNumber);
+    bool PublisherUsesStoppedNumber,
+    IReadOnlyList<PhotoCopy> Copies,
+    IReadOnlyList<StoppedPhotoUse> StoppedPhotos);
 
 public sealed class GetListingForModerationUseCase(
     IMarketListingRepository listings,
@@ -135,9 +139,12 @@ public sealed class GetListingForModerationUseCase(
     IListingChangeStore changes,
     IListingPromotionStore promotions,
     TimeProvider timeProvider,
-    IPublishingStopStore? stops = null)
+    IPublishingStopStore? stops = null,
+    IPhotoCopyStore? copies = null)
 {
     public const int HistoryLimit = 20;
+
+    public const int CopiesLimit = 10;
 
     public async Task<Result<ModerationListingDetail>> ExecuteAsync(Guid listingId, CancellationToken cancellationToken = default)
     {
@@ -158,7 +165,9 @@ public sealed class GetListingForModerationUseCase(
             listing.Status == ListingStatus.Suspended
                 ? await FeaturedTime.FindPassedAsync(log, promotions, listingId, timeProvider.GetUtcNow(), cancellationToken)
                 : TimeSpan.Zero,
-            stops is not null && await stops.UsesStoppedNumberAsync(listing.PublisherUserId, cancellationToken)));
+            stops is not null && await stops.UsesStoppedNumberAsync(listing.PublisherUserId, cancellationToken),
+            copies is null ? [] : await copies.ListCopiesAsync(listingId, CopiesLimit, cancellationToken),
+            copies is null ? [] : await copies.ListStoppedAsync([listingId], cancellationToken)));
     }
 }
 

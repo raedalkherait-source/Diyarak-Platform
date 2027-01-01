@@ -71,5 +71,14 @@ internal sealed class MarketListingPhotoRecordConfiguration
         builder.Property(record => record.UploadedAt)
             .HasColumnName("uploaded_at")
             .HasColumnType("timestamp with time zone");
+
+        builder.Property(record => record.Fingerprint)
+            .HasColumnName("fingerprint")
+            .HasColumnType("bigint");
+
+        // All fingerprints are read to find a copy, so they are kept together (ADR-0313).
+        builder.HasIndex(record => new { record.Fingerprint, record.ListingId })
+            .HasFilter("fingerprint IS NOT NULL")
+            .HasDatabaseName("ix_market_listing_photos_fingerprint");
     }
 }

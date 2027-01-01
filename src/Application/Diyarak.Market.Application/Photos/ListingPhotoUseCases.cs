@@ -16,6 +16,7 @@ public sealed class UploadListingPhotoUseCase(
     PhotoFileRemover fileRemover,
     ListingChangeRecorder? changes = null)
 {
+    // The fingerprint is what the sender makes of the photo, to find copies of it (ADR-0313).
     // The sender chooses requestedId, and sends the same one with each attempt, so that a photo whose
     // answer was lost is not added twice (ADR-0146).
     public async Task<Result<ListingPhoto>> ExecuteAsync(
@@ -23,6 +24,7 @@ public sealed class UploadListingPhotoUseCase(
         Guid actorUserId,
         Stream content,
         Guid? requestedId = null,
+        long? fingerprint = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -44,6 +46,7 @@ public sealed class UploadListingPhotoUseCase(
             content,
             requestedId,
             changes is null ? null : token => changes.RecordAsync(owned.Value, ListingChange.Photos, null, token),
+            fingerprint,
             cancellationToken);
     }
 }

@@ -72,7 +72,7 @@ export default async function ManageListingPage({ params, searchParams }: Props)
   // A draft's publish button says beforehand whether it publishes or sends for review (ADR-0109).
   const [photos, review] = await Promise.all([
     managementFetch<{ items: ManagementPhoto[] }>(`/api/market/listings/${id}/photos`),
-    value.status === "Draft" ? managementFetch<{ required: boolean }>("/api/market/listings/review-before-publication") : null,
+    value.status === "Draft" ? managementFetch<{ required: boolean }>(`/api/market/listings/review-before-publication?listingId=${id}`) : null,
   ]);
   const items = photos.ok ? photos.value.items : [];
   const reviewBeforePublication = review?.ok === true && review.value.required === true;

@@ -106,6 +106,7 @@ internal abstract class PostgreSqlPhotoRepository<TRecord>
             SizeBytes = photo.SizeBytes,
             Position = photo.Position,
             UploadedAt = photo.UploadedAt,
+            Fingerprint = photo.Fingerprint,
         };
 
         MarketPhotoFileDeletionRecord? queued = await _context.MarketPhotoFileDeletions
@@ -237,5 +238,6 @@ internal abstract class PostgreSqlPhotoRepository<TRecord>
             (ListingPhotoFormat)record.Format,
             record.SizeBytes,
             record.Position,
-            record.UploadedAt);
+            record.UploadedAt,
+            record.Fingerprint);
 }

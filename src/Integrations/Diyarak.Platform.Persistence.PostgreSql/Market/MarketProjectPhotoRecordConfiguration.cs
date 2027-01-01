@@ -25,6 +25,7 @@ internal sealed class MarketProjectPhotoRecordConfiguration
                     $"size_bytes > 0 AND size_bytes <= {ListingPhoto.MaximumSizeBytes}");
             });
 
+        builder.Ignore(record => record.Fingerprint);
         builder.HasKey(record => record.Id)
             .HasName("pk_market_project_photos");
 
