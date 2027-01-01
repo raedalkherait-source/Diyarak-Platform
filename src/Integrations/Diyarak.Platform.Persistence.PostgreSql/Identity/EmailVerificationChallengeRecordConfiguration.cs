@@ -73,5 +73,10 @@ internal sealed class EmailVerificationChallengeRecordConfiguration
             .HasColumnName("delivery_failed")
             .HasColumnType("boolean")
             .HasDefaultValue(false);
+
+        builder.Property(record => record.AddressRefused)
+            .HasColumnName("address_refused")
+            .HasColumnType("boolean")
+            .HasDefaultValue(false);
     }
 }

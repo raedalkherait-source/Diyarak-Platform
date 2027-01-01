@@ -14,7 +14,8 @@ public sealed record BackupStates(BackupState? Database, BackupState? Photos, Ba
 /// <param name="FailedEmails">Emails whose code no email provider took, since the last code one did take.</param>
 /// <param name="UnusedEmails">Emails that were sent a code nobody used, since the last code somebody used.</param>
 /// <param name="UnusedNewAddressCodes">Codes of the day sent to emails without an account that nobody used (ADR-0123).</param>
-public sealed record SignInCodeState(int FailedEmails, int UnusedEmails, int UnusedNewAddressCodes);
+/// <param name="RefusedEmails">Emails that the mail server refused, since the last code it did take.</param>
+public sealed record SignInCodeState(int FailedEmails, int UnusedEmails, int UnusedNewAddressCodes, int RefusedEmails = 0);
 
 /// <param name="UnusedNewAddressCodes">So many in a day suggest that somebody spends the email credit on purpose.</param>
 /// <param name="UnusedNewAddressCodesPerHour">So many in an hour, and new addresses get no codes until it has passed (ADR-0296).</param>
@@ -102,6 +103,9 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     /// <summary>One email can fail for its own reasons, such as a mailbox that is full.</summary>
     public const int MinimumFailedEmails = 2;
 
+    /// <summary>People do mistype their email. This many in a row, and the server probably refuses every address (ADR-0302).</summary>
+    public const int MinimumRefusedEmails = 5;
+
     /// <summary>
     /// People do give up on a code. This many in a row who all do suggests that messages the mail server
     /// takes do not arrive.
@@ -122,6 +126,8 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         StorageSpace? disk = space.Read();
 
         SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
+        if (codes.RefusedEmails >= MinimumRefusedEmails)
+            codes = codes with { FailedEmails = codes.FailedEmails + codes.RefusedEmails };
 
         int lastHour = await store.CountUnusedNewAddressCodesAsync(now.AddHours(-1), cancellationToken);
         MailAllowanceState? allowance = mail?.Read();

@@ -92,7 +92,9 @@ public sealed class RequestEmailVerificationUseCase
         }
         catch (OtpDeliveryException exception) when (exception.RecipientRefused)
         {
-            // Mostly a typing mistake, which moderators need not hear about.
+            // Mostly a typing mistake. Only many in a row tell moderators that it is the server's fault (ADR-0302).
+            challenge.MarkAddressRefused();
+            await SaveAsync(challenge);
             return Result.Failure<DateTimeOffset>(EmailAuthenticationErrors.AddressRefused);
         }
         catch (OtpDeliveryException)
@@ -100,13 +102,18 @@ public sealed class RequestEmailVerificationUseCase
             // The stored challenge still counts towards the per-email throttle, which also limits
             // retries against a failing server. The mark shows moderators that codes do not arrive.
             challenge.MarkDeliveryFailed();
-            await _challenges.UpdateAsync(challenge, CancellationToken.None);
-            await _unitOfWork.SaveChangesAsync(CancellationToken.None);
+            await SaveAsync(challenge);
             return Result.Failure<DateTimeOffset>(
                 EmailAuthenticationErrors.DeliveryFailed);
         }
 
         return Result.Success(challenge.ExpiresAt);
+    }
+
+    private async Task SaveAsync(EmailVerificationChallenge challenge)
+    {
+        await _challenges.UpdateAsync(challenge, CancellationToken.None);
+        await _unitOfWork.SaveChangesAsync(CancellationToken.None);
     }
 
     /// <summary>Stores a new code when the limits allow another message.</summary>

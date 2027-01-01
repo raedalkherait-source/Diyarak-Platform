@@ -19,7 +19,8 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
         DateTimeOffset expiresAt,
         int failedAttempts,
         DateTimeOffset? consumedAt,
-        bool deliveryFailed)
+        bool deliveryFailed,
+        bool addressRefused)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(email);
@@ -44,6 +45,7 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
         FailedAttempts = failedAttempts;
         ConsumedAt = consumedAt;
         DeliveryFailed = deliveryFailed;
+        AddressRefused = addressRefused;
     }
 
     public EmailAddress Email { get; }
@@ -60,6 +62,9 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
 
     /// <summary>No email provider took the message, so nobody received this code.</summary>
     public bool DeliveryFailed { get; private set; }
+
+    /// <summary>The mail server did not take this address, so nobody received this code either (ADR-0302).</summary>
+    public bool AddressRefused { get; private set; }
 
     public static EmailVerificationChallenge Issue(
         Guid id,
@@ -87,7 +92,8 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
             issuedAt.Add(lifetime),
             failedAttempts: 0,
             consumedAt: null,
-            deliveryFailed: false);
+            deliveryFailed: false,
+            addressRefused: false);
     }
 
     public static EmailVerificationChallenge Restore(
@@ -98,7 +104,8 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
         DateTimeOffset expiresAt,
         int failedAttempts,
         DateTimeOffset? consumedAt,
-        bool deliveryFailed = false) =>
+        bool deliveryFailed = false,
+        bool addressRefused = false) =>
         new(
             id,
             email,
@@ -107,9 +114,12 @@ public sealed class EmailVerificationChallenge : AggregateRoot<Guid>
             expiresAt,
             failedAttempts,
             consumedAt,
-            deliveryFailed);
+            deliveryFailed,
+            addressRefused);
 
     public void MarkDeliveryFailed() => DeliveryFailed = true;
+
+    public void MarkAddressRefused() => AddressRefused = true;
 
     public bool IsOpen(DateTimeOffset now) =>
         ConsumedAt is null &&

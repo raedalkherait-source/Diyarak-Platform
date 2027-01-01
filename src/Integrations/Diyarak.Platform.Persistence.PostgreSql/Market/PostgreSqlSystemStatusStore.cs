@@ -33,7 +33,7 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
         IQueryable<EmailVerificationChallengeRecord> codes = context.EmailVerificationChallenges.AsNoTracking();
 
         DateTimeOffset lastSent = await codes
-            .Where(code => !code.DeliveryFailed && (code.IssuedAt < sentBefore || code.ConsumedAt != null))
+            .Where(code => !code.DeliveryFailed && !code.AddressRefused && (code.IssuedAt < sentBefore || code.ConsumedAt != null))
             .MaxAsync(code => (DateTimeOffset?)code.IssuedAt, cancellationToken) ?? DateTimeOffset.MinValue;
         DateTimeOffset lastUsed = await codes
             .Where(code => code.ConsumedAt != null)
@@ -44,10 +44,13 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
                 .Where(code => code.DeliveryFailed && code.IssuedAt > lastSent)
                 .Select(code => code.Email).Distinct().CountAsync(cancellationToken),
             await codes
-                .Where(code => !code.DeliveryFailed && code.IssuedAt > lastUsed && code.IssuedAt < usableBefore)
+                .Where(code => !code.DeliveryFailed && !code.AddressRefused && code.IssuedAt > lastUsed && code.IssuedAt < usableBefore)
                 .Select(code => code.Email).Distinct().CountAsync(cancellationToken),
             await codes
                 .UnusedByNewAddresses(context)
-                .CountAsync(code => code.IssuedAt >= since && code.IssuedAt < usableBefore, cancellationToken));
+                .CountAsync(code => code.IssuedAt >= since && code.IssuedAt < usableBefore, cancellationToken),
+            await codes
+                .Where(code => code.AddressRefused && code.IssuedAt > lastSent)
+                .Select(code => code.Email).Distinct().CountAsync(cancellationToken));
     }
 }
