@@ -57,7 +57,8 @@ public sealed class CreateReviewUseCase(
     IAgencyRepository agencies,
     TimeProvider timeProvider,
     IMarketTransactionRunner transactions,
-    IPublishingStopStore? stops = null)
+    IPublishingStopStore? stops = null,
+    IOwnerNoticeOutbox? notices = null)
 {
     /// <summary>Nobody has dealt with that many agencies and contractors in a day. Whoever reviews all of them has not (ADR-0324).</summary>
     public const int MaximumPerDay = 5;
@@ -119,9 +120,20 @@ public sealed class CreateReviewUseCase(
                 if (await reviews.HoldAndCountByAuthorAsync(authorUserId, review.CreatedAt.AddDays(-1), token) >= MaximumPerDay)
                     return Result.Failure<Review>(ReviewErrors.TooManyToday);
 
-                return await reviews.TryAddAsync(review, token)
-                    ? Result.Success(review)
-                    : Result.Failure<Review>(ReviewErrors.AlreadyReviewed);
+                if (!await reviews.TryAddAsync(review, token))
+                    return Result.Failure<Review>(ReviewErrors.AlreadyReviewed);
+
+                // An owner who does not open the site would not learn of it (ADR-0325).
+                if (notices is not null)
+                {
+                    await notices.RecordAsync(
+                        review.Id,
+                        review.SubjectType == ReviewSubjectType.Agency ? OwnerNoticeKind.AgencyReviewed : OwnerNoticeKind.ContractorReviewed,
+                        review.CreatedAt,
+                        token);
+                }
+
+                return Result.Success(review);
             },
             cancellationToken);
     }

@@ -213,7 +213,7 @@ public sealed class ReviewTests
         public Task<Result<T>> ExecuteAsync<T>(Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
     }
 
-    private sealed class InMemoryReviewRepo : IReviewRepository
+    internal sealed class InMemoryReviewRepo : IReviewRepository
     {
         public List<Review> Items { get; } = [];
 
