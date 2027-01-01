@@ -85,8 +85,12 @@ internal sealed partial class ModeratorReminderWorker(
     IServiceScopeFactory scopes,
     ModeratorReminderOptions options,
     TimeProvider timeProvider,
+    BackgroundWorkRuns runs,
     ILogger<ModeratorReminderWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "ModeratorReminders";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(15));
@@ -109,11 +113,13 @@ internal sealed partial class ModeratorReminderWorker(
             await using AsyncServiceScope scope = scopes.CreateAsyncScope();
             if (await scope.ServiceProvider.GetRequiredService<RemindModeratorsUseCase>().ExecuteAsync(cancellationToken) is { } run)
                 LogRun(logger, run.Waiting, run.Sent, run.Failed);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Such as a database that does not answer: the next look tries again.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

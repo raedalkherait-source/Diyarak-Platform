@@ -69,8 +69,12 @@ internal sealed class ListingExpiryOptions
 internal sealed partial class ListingExpiryWorker(
     IServiceScopeFactory scopes,
     ListingExpiryOptions options,
+    BackgroundWorkRuns runs,
     ILogger<ListingExpiryWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "ListingExpiry";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.IntervalMinutes));
@@ -90,11 +94,13 @@ internal sealed partial class ListingExpiryWorker(
 
             if (run.Requested + run.Expired + run.Skipped > 0)
                 LogRun(logger, run.Requested, run.Expired, run.Skipped);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // A database outage is retried on the next tick.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

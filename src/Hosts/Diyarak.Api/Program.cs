@@ -161,6 +161,9 @@ builder.Services.AddUseCasesFromAssemblies(
     typeof(Diyarak.Platform.Identity.Application.RequestEmailVerificationUseCase).Assembly);
 builder.Services.AddModeration(builder.Configuration);
 builder.Services.AddPayments();
+// What the workers below report, for the review panel (ADR-0306).
+builder.Services.AddSingleton<BackgroundWorkRuns>();
+builder.Services.AddSingleton<IBackgroundWorkState>(provider => provider.GetRequiredService<BackgroundWorkRuns>());
 // After email authentication, which registers the email gateway the alerts reuse.
 builder.Services.AddSavedSearchAlerts(builder.Configuration, builder.Environment);
 builder.Services.AddOwnerNotices(builder.Configuration, builder.Environment);

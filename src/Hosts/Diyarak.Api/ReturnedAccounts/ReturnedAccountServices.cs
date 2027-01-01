@@ -9,8 +9,12 @@ namespace Diyarak.Api.ReturnedAccounts;
 /// </summary>
 internal sealed partial class ReturnedAccountWorker(
     IServiceScopeFactory scopes,
+    BackgroundWorkRuns runs,
     ILogger<ReturnedAccountWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "ReturnedAccounts";
+
     private const int MaximumAccountsPerRun = 1000;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -33,11 +37,13 @@ internal sealed partial class ReturnedAccountWorker(
 
             if (run.Erased + run.Failed > 0)
                 LogRun(logger, run.Erased, run.Failed);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // A database outage is retried on the next tick.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

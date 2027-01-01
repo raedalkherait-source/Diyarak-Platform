@@ -9,6 +9,8 @@ export interface SystemStatus {
   updatedAt: string | null;
   /** The last time the monitor outside the server asked, or null until it has (ADR-0305). */
   monitoredAt: string | null;
+  /** Background work that failed at least three times in a row since the server started (ADR-0306). Missing from an older API, as for a moment in an update. */
+  failingWork?: { name: string; failures: number; since: string }[];
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
@@ -45,6 +47,26 @@ function space(status: SystemStatus): string | null {
   return `${gigabytes(status.freeBytes)} غيغابايت حرة من ${gigabytes(status.totalBytes)}`;
 }
 
+/** The names that the API gives its background work (ADR-0306). */
+export const workNames: Record<string, string> = {
+  OwnerNotices: "الإشعارات إلى أصحاب الإعلانات",
+  SavedSearchAlerts: "تنبيهات عمليات البحث المحفوظة",
+  ListingExpiry: "سؤال أصحاب الإعلانات القديمة وإيقاف غير المؤكد منها",
+  SignInDataCleanup: "حذف رموز الدخول والجلسات القديمة",
+  PhotoFileCleanup: "حذف ملفات الصور المحذوفة",
+  ReturnedAccounts: "حذف الحسابات التي أعادتها نسخة احتياطية",
+  ModeratorReminders: "تذكير المشرفين بما ينتظرهم",
+};
+
+/** "يتعطل عمل يجري في الخلفية: تنبيهات عمليات البحث المحفوظة (فشل التشغيل 3 مرات متتالية منذ …)", worded for any name. */
+function failingWork(status: SystemStatus): string {
+  const failing = status.failingWork ?? [];
+  const works = failing
+    .map((work) => `${workNames[work.name] ?? work.name} (فشل التشغيل ${work.failures} ${work.failures <= 10 ? "مرات" : "مرة"} متتالية منذ ${dateFormat.format(new Date(work.since))})`)
+    .join("، و");
+  return `${failing.length > 1 ? "تتعطل أعمال تجري" : "يتعطل عمل يجري"} في الخلفية: ${works}`;
+}
+
 /** "عنوانين", "3 عناوين", "11 عنواناً", after a preposition. */
 function addresses(count: number): string {
   if (count === 2) return "عنوانين";
@@ -68,6 +90,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
     OutsideCopyLate: `النسخ الاحتياطية لا تصل إلى خارج الخادم. آخر نسخة وصلت: ${last(status.outsideCopyAt)}.`,
     UpdateLate: `لم تُحدَّث المنصة منذ ${last(status.updatedAt)}، فقد تنقصها إصلاحات أمنية. نفّذ على الخادم bash deploy/update.sh، وهو يأخذ نسخة احتياطية أولاً. يلزم ذلك مرة كل شهر، ولو لم يصدر جديد.`,
     SiteMonitorStopped: `توقف فحص الموقع من خارج الخادم، وآخر فحص كان ${last(status.monitoredAt)}. لن يصلك تنبيه إن توقف الموقع. افتح المستودع في GitHub، ثم Actions، ثم Site monitor، وفعّله إن كان موقوفاً، ثم اضغط Run workflow.`,
+    BackgroundWorkFailing: `${failingWork(status)}. اعرف السبب من سجل الـAPI كما في القسم 7 من الدليل. بعد الإصلاح يختفي كل عمل من هذا التنبيه بعد أول تشغيل ناجح له.`,
     DiskAlmostFull: `مساحة الخادم توشك أن تنفد: ${space(status) ?? "غير معروف"}. إن امتلأ القرص يتوقف الموقع.`,
     PhotoFilesStuck: `ملفات صور محذوفة ما زالت على الخادم وتعذّر حذفها، وعددها ${status.stuckPhotoFiles}.`,
   };

@@ -89,6 +89,21 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     [Fact]
+    public async Task Background_work_that_failed_three_times_in_a_row_is_a_problem()
+    {
+        FailingWork twice = new("OwnerNotices", 2, Now.AddMinutes(-30)), thrice = new("SavedSearchAlerts", 3, Now.AddHours(-2));
+        var store = new Store(new BackupStates(Current, Current), 0, new SignInCodeState(0, 0, 0));
+        SystemStatus status = await new GetSystemStatusUseCase(store, new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25), work: new Work([twice, thrice])).ExecuteAsync();
+        Assert.Equal([SystemProblem.BackgroundWorkFailing], status.Problems);
+        Assert.Equal([thrice], status.FailingWork);
+
+        // A run fails while the database restarts, as it does in an update.
+        SystemStatus restart = await new GetSystemStatusUseCase(store, new Space(null), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25), work: new Work([twice])).ExecuteAsync();
+        Assert.Empty(restart.Problems);
+        Assert.Empty(restart.FailingWork!);
+    }
+
+    [Fact]
     public async Task A_visit_of_the_monitor_is_due_again_within_hours()
     {
         var store = new Store(new BackupStates(Current, Current), 0, new SignInCodeState(0, 0, 0));
@@ -185,6 +200,11 @@ public sealed class GetSystemStatusUseCaseTests
 
         public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
             Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-20)) ? codes : new SignInCodeState(99, 99, 99));
+    }
+
+    private sealed class Work(IReadOnlyList<FailingWork> failing) : IBackgroundWorkState
+    {
+        public IReadOnlyList<FailingWork> Read() => failing;
     }
 
     private sealed class Space(StorageSpace? space) : IStorageSpaceReader

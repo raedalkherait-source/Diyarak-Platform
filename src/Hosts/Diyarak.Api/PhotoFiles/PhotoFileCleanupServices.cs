@@ -26,8 +26,12 @@ internal sealed class PhotoFileCleanupOptions
 internal sealed partial class PhotoFileCleanupWorker(
     IServiceScopeFactory scopes,
     PhotoFileCleanupOptions options,
+    BackgroundWorkRuns runs,
     ILogger<PhotoFileCleanupWorker> logger) : BackgroundService
 {
+    /// <summary>Its name in the review panel (ADR-0306).</summary>
+    internal const string Work = "PhotoFileCleanup";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(options.IntervalMinutes));
@@ -49,11 +53,13 @@ internal sealed partial class PhotoFileCleanupWorker(
                 LogRefused(logger, run.Failed, run.Deleted);
             else if (run.Deleted > 0)
                 LogDeleted(logger, run.Deleted);
+            runs.Succeeded(Work);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // A database outage is retried on the next tick.
             LogFailure(logger, exception);
+            runs.Failed(Work);
         }
     }
 

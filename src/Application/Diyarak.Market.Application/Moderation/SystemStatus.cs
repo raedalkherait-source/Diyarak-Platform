@@ -59,6 +59,19 @@ public interface IStorageSpaceReader
 /// <param name="NoticesWait">Only sign-in codes still go out.</param>
 public sealed record MailAllowanceState(int Sent, int DailyLimit, int SentLastHour, int HourlyLimit, bool NoticesWait);
 
+/// <summary>Background work whose last runs failed, since this server started (ADR-0306).</summary>
+/// <param name="Name">Which work, as the API names it.</param>
+/// <param name="Failures">Runs in a row that failed.</param>
+/// <param name="Since">When the first of them failed.</param>
+public sealed record FailingWork(string Name, int Failures, DateTimeOffset Since);
+
+/// <summary>The background work of this server (ADR-0306).</summary>
+public interface IBackgroundWorkState
+{
+    /// <summary>The work whose last run failed.</summary>
+    public IReadOnlyList<FailingWork> Read();
+}
+
 /// <summary>What the mailbox may still send (ADR-0293). Not there without a mail server.</summary>
 public interface IMailAllowance
 {
@@ -83,6 +96,7 @@ public enum SystemProblem
     NewAddressesPaused = 13,
     UpdateLate = 14,
     SiteMonitorStopped = 15,
+    BackgroundWorkFailing = 16,
 }
 
 public sealed record SystemStatus(
@@ -96,10 +110,17 @@ public sealed record SystemStatus(
     MailAllowanceState? Mail = null,
     int UnusedNewAddressCodesLastHour = 0,
     DateTimeOffset? UpdatedAt = null,
-    DateTimeOffset? MonitoredAt = null);
+    DateTimeOffset? MonitoredAt = null,
+    IReadOnlyList<FailingWork>? FailingWork = null);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
-public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpaceReader space, TimeProvider timeProvider, SystemStatusLimits limits, IMailAllowance? mail = null)
+public sealed class GetSystemStatusUseCase(
+    ISystemStatusStore store,
+    IStorageSpaceReader space,
+    TimeProvider timeProvider,
+    SystemStatusLimits limits,
+    IMailAllowance? mail = null,
+    IBackgroundWorkState? work = null)
 {
     /// <summary>The disk is almost full below this share of free space, or below <see cref="MinimumFreeBytes"/>.</summary>
     public const double MinimumFreeShare = 0.1;
@@ -120,6 +141,9 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     /// takes do not arrive.
     /// </summary>
     public const int MinimumUnusedEmails = 5;
+
+    /// <summary>A run fails while the database restarts, as it does in an update. This many in a row, and something is broken (ADR-0306).</summary>
+    public const int MinimumWorkFailures = 3;
 
     /// <summary>Longer than the mail server's timeout.</summary>
     public static readonly TimeSpan SendingTime = TimeSpan.FromMinutes(1);
@@ -146,6 +170,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
 
         int lastHour = await store.CountUnusedNewAddressCodesAsync(now.AddHours(-1), cancellationToken);
         MailAllowanceState? allowance = mail?.Read();
+        IReadOnlyList<FailingWork> failing = work is null ? [] : [.. work.Read().Where(failed => failed.Failures >= MinimumWorkFailures)];
 
         List<SystemProblem> problems = [];
         if (Fail(codes))
@@ -168,12 +193,14 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
             problems.Add(SystemProblem.UpdateLate);
         if (now > backups.Monitor?.DueAt)
             problems.Add(SystemProblem.SiteMonitorStopped);
+        if (failing.Count > 0)
+            problems.Add(SystemProblem.BackgroundWorkFailing);
         if (disk is not null && (disk.FreeBytes < MinimumFreeBytes || disk.FreeBytes < disk.TotalBytes * MinimumFreeShare))
             problems.Add(SystemProblem.DiskAlmostFull);
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance, lastHour, backups.Update?.SucceededAt, backups.Monitor?.SucceededAt);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance, lastHour, backups.Update?.SucceededAt, backups.Monitor?.SucceededAt, failing);
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

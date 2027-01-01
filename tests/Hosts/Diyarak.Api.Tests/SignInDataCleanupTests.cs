@@ -1,4 +1,5 @@
 using Diyarak.Api.Authentication.Email;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Platform.Identity.Application;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -60,9 +61,19 @@ public sealed class SignInDataCleanupTests
         using var factory = new DevelopmentFactory(enabled: true, store);
 
         using HttpClient client = factory.CreateClient();
-        await factory.Services.GetRequiredService<SignInDataCleanupWorker>().RunOnceAsync(CancellationToken.None);
+        SignInDataCleanupWorker worker = factory.Services.GetRequiredService<SignInDataCleanupWorker>();
+        await worker.RunOnceAsync(CancellationToken.None);
 
         Assert.Single(store.Calls);
+        // For the review panel (ADR-0306).
+        BackgroundWorkRuns runs = factory.Services.GetRequiredService<BackgroundWorkRuns>();
+        Assert.Equal([new FailingWork(SignInDataCleanupWorker.Work, 1, Now)], runs.Read());
+        await worker.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(2, Assert.Single(runs.Read()).Failures);
+
+        store.Fail = false;
+        await worker.RunOnceAsync(CancellationToken.None);
+        Assert.Empty(runs.Read());
     }
 
     [Fact]
@@ -78,7 +89,7 @@ public sealed class SignInDataCleanupTests
 
     private sealed class RecordingStore : ISignInDataRetentionStore
     {
-        public bool Fail { get; init; }
+        public bool Fail { get; set; }
 
         public List<(string Table, DateTimeOffset Cutoff, int Limit)> Calls { get; } = [];
 
