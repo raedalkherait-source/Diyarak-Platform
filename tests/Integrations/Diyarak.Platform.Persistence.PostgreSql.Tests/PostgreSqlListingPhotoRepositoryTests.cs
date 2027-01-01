@@ -109,13 +109,14 @@ public sealed class PostgreSqlListingPhotoRepositoryTests
         context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "offsite", SucceededAt = Now.AddDays(-2), DueAt = Now.AddDays(-1) });
         context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "update", SucceededAt = Now.AddDays(-3), DueAt = Now.AddDays(37) });
         context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "monitor", SucceededAt = Now.AddHours(-1), DueAt = Now.AddHours(5) });
+        context.MarketBackupStates.Add(new MarketBackupStateRecord { Kind = "verify", SucceededAt = Now.AddDays(-4), DueAt = Now.AddDays(5) });
         await context.SaveChangesAsync();
         var queue = new PostgreSqlPhotoFileDeletionStore(context);
         await queue.AddAsync(used.StorageKey, Now.AddHours(-9));
         await queue.AddAsync("old", Now.AddHours(-9));
         await queue.AddAsync("new", Now);
 
-        Assert.Equal(new BackupStates(new BackupState(Now, Now.AddHours(26)), new BackupState(Now.AddDays(-1), Now), new BackupState(Now.AddDays(-2), Now.AddDays(-1)), new BackupState(Now.AddDays(-3), Now.AddDays(37)), new BackupState(Now.AddHours(-1), Now.AddHours(5))), await store.GetBackupsAsync());
+        Assert.Equal(new BackupStates(new BackupState(Now, Now.AddHours(26)), new BackupState(Now.AddDays(-1), Now), new BackupState(Now.AddDays(-2), Now.AddDays(-1)), new BackupState(Now.AddDays(-3), Now.AddDays(37)), new BackupState(Now.AddHours(-1), Now.AddHours(5)), new BackupState(Now.AddDays(-4), Now.AddDays(5))), await store.GetBackupsAsync());
         Assert.Equal(1, await store.CountPhotoFileDeletionsAsync(Now));
     }
 

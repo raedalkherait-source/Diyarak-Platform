@@ -73,6 +73,22 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     [Fact]
+    public async Task A_backup_that_was_not_restored_to_try_it_for_long_is_a_problem()
+    {
+        var tried = new BackupState(Now.AddDays(-9), Now);
+        SystemStatus current = await RunAsync(new BackupStates(Current, Current, Verified: tried), null);
+        Assert.Empty(current.Problems);
+        Assert.Equal(tried.SucceededAt, current.BackupTestedAt);
+
+        Assert.Equal([SystemProblem.BackupUntested], (await RunAsync(new BackupStates(Current, Current, Verified: tried with { DueAt = Now.AddTicks(-1) }), null)).Problems);
+
+        // The script records the epoch until the first time.
+        SystemStatus never = await RunAsync(new BackupStates(Current, Current, Verified: new BackupState(DateTimeOffset.UnixEpoch, Now.AddTicks(-1))), null);
+        Assert.Equal([SystemProblem.BackupUntested], never.Problems);
+        Assert.Null(never.BackupTestedAt);
+    }
+
+    [Fact]
     public async Task A_monitor_that_stopped_asking_is_a_problem_once_it_has_asked()
     {
         var asked = new BackupState(Now.AddHours(-5), Now.AddHours(1));

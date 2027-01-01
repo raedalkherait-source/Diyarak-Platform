@@ -58,6 +58,29 @@ expect "recent backups are healthy" ok "$(result run sh /scripts/backup.sh check
 expect "the newest dump can be restored" ok "$(result run sh /scripts/backup.sh verify)"
 expect "verifying leaves no database behind" 0 "$(sql "select count(*) from pg_database where datname like 'diyarak_%'")"
 
+# A dump is restored once a week to try it (ADR-0308).
+tried() { sql "select case when succeeded_at > now() - interval '1 minute' then 'now' when succeeded_at = to_timestamp(0) then 'never' else 'earlier' end || case when due_at > now() then '' else ' late' end from market.backup_states where kind = 'verify'"; }
+loop() { docker exec "$@" timeout 8 sh /scripts/backup.sh >/tmp/backup-test.log 2>&1 || true; }
+expect "the panel learns that it was tried" now "$(tried)"
+expect "and the next time is due after a week and two backups" "9 days 02:00:00" "$(sql "select due_at - succeeded_at from market.backup_states where kind = 'verify'")"
+loop "$runner"
+expect "it is not tried again in the same week" 0 "$(grep -c 'can be restored' /tmp/backup-test.log)"
+run sh -c 'touch -d "@$(($(date +%s) - 8 * 86400))" /backups/.verified; mkdir /tmp/broken; printf "#!/bin/sh\nexit 1\n" > /tmp/broken/pg_restore
+  printf "#!/bin/sh\necho head; echo disk 9 9 900000 9 /\n" > /tmp/df; chmod +x /tmp/broken/pg_restore /tmp/df'
+loop --env PATH=/tmp/broken:/usr/local/bin:/usr/bin:/bin "$runner"
+expect "a dump that cannot be restored is reported" 1 "$(grep -c 'could not be restored to try it' /tmp/backup-test.log)"
+expect "and not taken for a good one" earlier "$(tried)"
+expect "nor is its database left behind" 0 "$(sql "select count(*) from pg_database where datname like 'diyarak_%'")"
+run sh -c 'mkdir /tmp/full; mv /tmp/df /tmp/full/df'
+expect "a disk that is almost full is left alone" error "$(result run sh -c 'PATH=/tmp/full:$PATH sh /scripts/backup.sh verify')"
+expect "and that is said" 1 "$(grep -c 'too little free space' /tmp/backup-test.log)"
+loop "$runner"
+expect "the next backup is tried" now "$(tried)"
+run rm /backups/.verified
+sql "delete from market.backup_states where kind = 'verify'"
+run sh /scripts/backup.sh once >/dev/null 2>&1
+expect "until the first time nothing is late" never "$(tried)"
+
 # Whether the recorded backup of a kind is current, late or missing.
 state() { sql "select case when due_at > now() and succeeded_at > now() - interval '1 minute' then 'current' else 'late' end from market.backup_states where kind = '$1'"; }
 expect "the dump is recorded for the review panel" current "$(state db)"

@@ -13,6 +13,9 @@ internal sealed class MarketBackupStateRecord
     public const string Photos = "media";
     public const string Outside = "offsite";
 
+    /// <summary>A dump was restored to try it (ADR-0308).</summary>
+    public const string Verified = "verify";
+
     /// <summary>Written by <c>deploy/backup/record-update.sh</c> (ADR-0304).</summary>
     public const string Update = "update";
 

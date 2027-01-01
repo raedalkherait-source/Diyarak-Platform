@@ -11,6 +11,8 @@ export interface SystemStatus {
   monitoredAt: string | null;
   /** Background work that failed at least three times in a row since the server started (ADR-0306). Missing from an older API, as for a moment in an update. */
   failingWork?: { name: string; failures: number; since: string }[];
+  /** The last time a backup was restored to try it, or null until one was (ADR-0308). */
+  backupTestedAt?: string | null;
   freeBytes: number | null;
   totalBytes: number | null;
   stuckPhotoFiles: number;
@@ -88,6 +90,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
     PhotoBackupLate: `النسخ الاحتياطي للصور متوقف. آخر نسخة سليمة: ${last(status.photoBackupAt)}.`,
     OutsideCopyMissing: "لم تصل أي نسخة احتياطية إلى المكان الذي اخترته خارج الخادم. راجع السبب في السجل كما في القسم 6 من الدليل.",
     OutsideCopyLate: `النسخ الاحتياطية لا تصل إلى خارج الخادم. آخر نسخة وصلت: ${last(status.outsideCopyAt)}.`,
+    BackupUntested: `${status.backupTestedAt ? `لم تنجح تجربة استعادة النسخة الاحتياطية منذ ${last(status.backupTestedAt)}` : "لم تنجح أي تجربة لاستعادة النسخة الاحتياطية بعد"}، فقد لا تنفعك النسخ عند الحاجة. جرّبها الآن بالأمر الذي في آخر القسم 6 من الدليل، وهو يعرض السبب ولا يغيّر بيانات الموقع.`,
     UpdateLate: `لم تُحدَّث المنصة منذ ${last(status.updatedAt)}، فقد تنقصها إصلاحات أمنية. نفّذ على الخادم bash deploy/update.sh، وهو يأخذ نسخة احتياطية أولاً. يلزم ذلك مرة كل شهر، ولو لم يصدر جديد.`,
     SiteMonitorStopped: `توقف فحص الموقع من خارج الخادم، وآخر فحص كان ${last(status.monitoredAt)}. لن يصلك تنبيه إن توقف الموقع. افتح المستودع في GitHub، ثم Actions، ثم Site monitor، وفعّله إن كان موقوفاً، ثم اضغط Run workflow.`,
     BackgroundWorkFailing: `${failingWork(status)}. اعرف السبب من سجل الـAPI كما في القسم 7 من الدليل. بعد الإصلاح يختفي كل عمل من هذا التنبيه بعد أول تشغيل ناجح له.`,
@@ -99,7 +102,7 @@ export function systemProblemTexts(status: SystemStatus): string[] {
 
 /** One line for when all is well. */
 export function systemHealthyText(status: SystemStatus): string {
-  const at = (label: string, time: string | null) => (time ? `${label} ${dateFormat.format(new Date(time))}` : null);
-  const parts = [at("آخر نسخة احتياطية", status.databaseBackupAt), at("وآخر نسخة خارج الخادم", status.outsideCopyAt), at("وآخر تحديث", status.updatedAt), at("وآخر فحص من خارج الخادم", status.monitoredAt), space(status)];
+  const at = (label: string, time: string | null | undefined) => (time ? `${label} ${dateFormat.format(new Date(time))}` : null);
+  const parts = [at("آخر نسخة احتياطية", status.databaseBackupAt), at("وآخر تجربة ناجحة لاستعادتها", status.backupTestedAt), at("وآخر نسخة خارج الخادم", status.outsideCopyAt), at("وآخر تحديث", status.updatedAt), at("وآخر فحص من خارج الخادم", status.monitoredAt), space(status)];
   return `الخادم سليم: ${parts.filter(Boolean).join(" · ")}.`;
 }

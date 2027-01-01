@@ -10,7 +10,14 @@ public sealed record BackupState(DateTimeOffset SucceededAt, DateTimeOffset DueA
 /// <param name="Outside">The copies outside the server, or <c>null</c> when the owner has not set them up (ADR-0271).</param>
 /// <param name="Update">The last update of the platform and when the next one is due, or <c>null</c> until a start records one (ADR-0304).</param>
 /// <param name="Monitor">The last time the monitor outside the server asked, or <c>null</c> until it has (ADR-0305).</param>
-public sealed record BackupStates(BackupState? Database, BackupState? Photos, BackupState? Outside = null, BackupState? Update = null, BackupState? Monitor = null);
+/// <param name="Verified">The last time a dump was restored to try it, or <c>null</c> until the script says something about it (ADR-0308).</param>
+public sealed record BackupStates(
+    BackupState? Database,
+    BackupState? Photos,
+    BackupState? Outside = null,
+    BackupState? Update = null,
+    BackupState? Monitor = null,
+    BackupState? Verified = null);
 
 /// <summary>Sign-in codes of the last day, which is as long as they are kept (ADR-0097).</summary>
 /// <param name="FailedEmails">Emails whose code no email provider took, since the last code one did take.</param>
@@ -97,6 +104,7 @@ public enum SystemProblem
     UpdateLate = 14,
     SiteMonitorStopped = 15,
     BackgroundWorkFailing = 16,
+    BackupUntested = 17,
 }
 
 public sealed record SystemStatus(
@@ -111,7 +119,8 @@ public sealed record SystemStatus(
     int UnusedNewAddressCodesLastHour = 0,
     DateTimeOffset? UpdatedAt = null,
     DateTimeOffset? MonitoredAt = null,
-    IReadOnlyList<FailingWork>? FailingWork = null);
+    IReadOnlyList<FailingWork>? FailingWork = null,
+    DateTimeOffset? BackupTestedAt = null);
 
 /// <summary>Collects what otherwise only the server's logs show, for the review panel.</summary>
 public sealed class GetSystemStatusUseCase(
@@ -185,10 +194,11 @@ public sealed class GetSystemStatusUseCase(
             problems.Add(SystemProblem.MailAllowanceLow);
         AddBackupProblem(backups.Database, SystemProblem.DatabaseBackupMissing, SystemProblem.DatabaseBackupLate);
         AddBackupProblem(backups.Photos, SystemProblem.PhotoBackupMissing, SystemProblem.PhotoBackupLate);
-        // The script records the epoch until the first copy has arrived.
-        DateTimeOffset? outsideAt = backups.Outside is { } outside && outside.SucceededAt > DateTimeOffset.UnixEpoch ? outside.SucceededAt : null;
+        DateTimeOffset? outsideAt = Happened(backups.Outside);
         if (now > backups.Outside?.DueAt)
             problems.Add(outsideAt is null ? SystemProblem.OutsideCopyMissing : SystemProblem.OutsideCopyLate);
+        if (now > backups.Verified?.DueAt)
+            problems.Add(SystemProblem.BackupUntested);
         if (now > backups.Update?.DueAt)
             problems.Add(SystemProblem.UpdateLate);
         if (now > backups.Monitor?.DueAt)
@@ -200,7 +210,10 @@ public sealed class GetSystemStatusUseCase(
         if (stuck > 0)
             problems.Add(SystemProblem.PhotoFilesStuck);
 
-        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance, lastHour, backups.Update?.SucceededAt, backups.Monitor?.SucceededAt, failing);
+        return new SystemStatus(problems, backups.Database?.SucceededAt, backups.Photos?.SucceededAt, disk, stuck, codes, outsideAt, allowance, lastHour, backups.Update?.SucceededAt, backups.Monitor?.SucceededAt, failing, Happened(backups.Verified));
+
+        // The script records the epoch until the first time.
+        static DateTimeOffset? Happened(BackupState? state) => state is not null && state.SucceededAt > DateTimeOffset.UnixEpoch ? state.SucceededAt : null;
 
         void AddBackupProblem(BackupState? state, SystemProblem missing, SystemProblem late)
         {

@@ -72,6 +72,7 @@ internal sealed class ModeratorReminderOptions
         SystemProblem.MailAllowanceLow => "اقترب صندوق البريد من حد الإرسال.",
         SystemProblem.UpdateLate => "لم تُحدَّث المنصة منذ أكثر من شهر.",
         SystemProblem.SiteMonitorStopped => "توقف فحص الموقع من خارج الخادم.",
+        SystemProblem.BackupUntested => "لم تنجح تجربة استعادة النسخة الاحتياطية.",
         SystemProblem.BackgroundWorkFailing => "يتكرر فشل عمل يجري في الخلفية.",
         _ => problem.ToString(),
     };

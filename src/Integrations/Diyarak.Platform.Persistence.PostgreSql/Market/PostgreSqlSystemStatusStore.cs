@@ -9,7 +9,13 @@ internal sealed class PostgreSqlSystemStatusStore(PlatformDbContext context) : I
     public async Task<BackupStates> GetBackupsAsync(CancellationToken cancellationToken = default)
     {
         List<MarketBackupStateRecord> records = await context.MarketBackupStates.AsNoTracking().ToListAsync(cancellationToken);
-        return new BackupStates(Find(MarketBackupStateRecord.Database), Find(MarketBackupStateRecord.Photos), Find(MarketBackupStateRecord.Outside), Find(MarketBackupStateRecord.Update), Find(MarketBackupStateRecord.Monitor));
+        return new BackupStates(
+            Find(MarketBackupStateRecord.Database),
+            Find(MarketBackupStateRecord.Photos),
+            Find(MarketBackupStateRecord.Outside),
+            Find(MarketBackupStateRecord.Update),
+            Find(MarketBackupStateRecord.Monitor),
+            Find(MarketBackupStateRecord.Verified));
 
         BackupState? Find(string kind) =>
             records.SingleOrDefault(record => string.Equals(record.Kind, kind, StringComparison.Ordinal)) is { } record

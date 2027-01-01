@@ -125,6 +125,11 @@ expect() {
 sql "INSERT INTO identity.email_accounts VALUES ('user1@diyarak.example', '$(person 1)', now()), ('user2@diyarak.example', '$(person 2)', now())"
 docker run --rm -v diyarak_media:/media public.ecr.aws/docker/library/postgres:17-alpine sh -c 'mkdir -p /media/listings && echo photo > /media/listings/one.jpg'
 compose exec -T backup sh /scripts/backup.sh once
+# The container does this itself once a week (ADR-0308).
+compose exec -T backup sh /scripts/backup.sh verify
+[ "$(sql "SELECT succeeded_at > now() - interval '5 minutes' FROM market.backup_states WHERE kind = 'verify'")" = t ] ||
+  { echo "The restored backup was not recorded."; exit 1; }
+echo "ok: the backup can be restored, and that is recorded"
 dump=$(compose exec -T backup sh -c 'ls /backups/db/*.dump | tail -n 1')
 
 # Somebody leaves and somebody comes after the backup. Then it is restored on the same server.
