@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Keep reports, review stars and choices that were made before the page was ready, and keep the text of reports out of the address (ADR-0317)
 - Upload photos that were chosen before the page was ready, instead of dropping them without a word (ADR-0316)
 - Ask again for scripts that got lost while the style sheet was on its way, which left the page without working buttons (ADR-0315)
 - Ask again for a style sheet that got lost before the page could notice, as happened on slow devices (ADR-0314)
