@@ -119,7 +119,18 @@ describe("a form sent after the sign-in has ended (ADR-0142)", () => {
   it("leads to the sign-in page and back, in the way that the form understands", async () => {
     const response = await send({ "next-action": "a" });
     expect(response.status).toBe(200);
-    expect(response.headers.get("x-action-redirect")).toBe("/login?next=%2Fmy%2Fnew&expired=1;push");
+    expect(response.headers.get("x-action-redirect")).toBe("/login?next=%2Fmy%2Fnew&missing=1;push");
+
+    answer(401);
+    const ended = await send({ "next-action": "a", cookie: "diyarak_refresh=r" });
+    expect(ended.headers.get("x-action-redirect")).toBe("/login?next=%2Fmy%2Fnew&expired=1;push");
+  });
+
+  it("leads back to the same page when only the action came without the session (ADR-0318)", async () => {
+    const sent = await proxy(new NextRequest(`${origin}/my/new?like=1`, { method: "POST", headers: { "next-action": "a" } }));
+    const login = sent.headers.get("x-action-redirect")!.replace(";push", "");
+    expect(location(await visit(login, { diyarak_session: token(10) }))).toBe(`${origin}/my/new?like=1`);
+    expect(location(await visit(login, {}))).toBeNull();
   });
 
   it("redirects a plain form post as before", async () => {

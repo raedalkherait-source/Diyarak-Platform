@@ -117,11 +117,13 @@ async function continueSession(request: NextRequest, nonce: string): Promise<Nex
     } else {
       const login = new URL("/login", request.url);
       // With what the address asks for: a message leads to the listings that wait for the owner (ADR-0163).
-      login.searchParams.set("next", request.method === "GET" ? path + request.nextUrl.search : path);
+      login.searchParams.set("next", pageOf(request) ?? path);
       if (request.headers.has("next-action")) {
         // The form would follow a plain redirect, and take the sign-in page for a lost connection.
         // This is how Next.js itself sends a page to another one (ADR-0142).
-        login.searchParams.set("expired", "1");
+        // A browser that is signed in has sent an action without its cookies. When it has them on the way to the
+        // sign-in page, the rule below leads back to the form, which keeps what was typed (ADR-0318).
+        login.searchParams.set(access || refresh ? "expired" : "missing", "1");
         response = new NextResponse(null, { headers: { "x-action-redirect": `${login.pathname}${login.search};push` } });
       } else {
         response = NextResponse.redirect(login);
