@@ -54,6 +54,11 @@ internal sealed class PostgreSqlWaitingWorkQuery(PlatformDbContext context) : IW
             cancellationToken);
         int messages = await context.MarketSupportMessages.CountAsync(cancellationToken);
 
-        return listings + agencies + projects + contractors + payments + reviews + messages;
+        int reusedNumbers = await PostgreSqlPublishingStopStore.ReusedNumbersToDecide(context)
+            .Select(reused => reused.UserId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        return listings + agencies + projects + contractors + payments + reviews + messages + reusedNumbers;
     }
 }

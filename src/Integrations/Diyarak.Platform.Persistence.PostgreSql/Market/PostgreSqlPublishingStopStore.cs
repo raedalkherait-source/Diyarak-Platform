@@ -15,9 +15,12 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
                 ? ToStop(record)
                 : null;
 
-    public async Task<IReadOnlyList<PublishingStopItem>> ListAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<PublishingStopItem>> ListAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(db.MarketPublishingStops.AsNoTracking(), cancellationToken);
+
+    private async Task<IReadOnlyList<PublishingStopItem>> ReadAsync(IQueryable<MarketPublishingStopRecord> stops, CancellationToken cancellationToken)
     {
-        var rows = await db.MarketPublishingStops.AsNoTracking()
+        var rows = await stops
             .OrderByDescending(stop => stop.StoppedAt)
             .ThenBy(stop => stop.UserId)
             .Select(stop => new
@@ -40,7 +43,18 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
 
         await AdvisoryLock.HoldPublisherAsync(db, stop.UserId, cancellationToken);
         return await db.TryInsertAsync(
-            new MarketPublishingStopRecord { UserId = stop.UserId, StoppedAt = stop.StoppedAt, Reason = stop.Reason },
+            new MarketPublishingStopRecord
+            {
+                UserId = stop.UserId,
+                StoppedAt = stop.StoppedAt,
+                Reason = stop.Reason,
+                // Kept, since its owner can change the number afterwards (ADR-0311).
+                NumberKeys = [.. await db.Database.SqlQuery<string>(
+                    $"""
+                    SELECT market.number_key(phone_number) AS "Value" FROM market.contact_phones WHERE user_id = {stop.UserId}
+                    UNION SELECT market.number_key(phone) FROM market.contractors WHERE owner_user_id = {stop.UserId}
+                    """).Where(key => key != null).ToListAsync(cancellationToken)],
+            },
             cancellationToken);
     }
 
@@ -86,8 +100,50 @@ internal sealed class PostgreSqlPublishingStopStore(PlatformDbContext db) : IPub
                 contractor.IsPublished,
                 contractor.SuspensionReason is null && contractor.ReviewRequestedAt is not null,
                 contractor.SuspensionReason is not null),
-            await FindAsync(userId, cancellationToken));
+            await FindAsync(userId, cancellationToken),
+            await ReadAsync(
+                db.MarketPublishingStops.AsNoTracking()
+                    .Where(stop => db.MarketReusedNumbers.Any(reused => reused.UserId == userId && reused.StoppedUserId == stop.UserId)),
+                cancellationToken));
     }
+
+    public Task<bool> UsesStoppedNumberAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        db.MarketReusedNumbers.AnyAsync(reused => reused.UserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<ReusedNumber>> ListReusedNumbersAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await ReusedNumbersToDecide(db)
+            .Select(reused => new { reused.UserId, reused.StoppedUserId })
+            .Distinct()
+            .OrderBy(reused => reused.UserId)
+            .ThenBy(reused => reused.StoppedUserId)
+            .Select(reused => new
+            {
+                reused.UserId,
+                Email = db.EmailAccounts.Where(account => account.UserId == reused.UserId).OrderBy(account => account.CreatedAt).Select(account => account.Email).FirstOrDefault(),
+                reused.StoppedUserId,
+                StoppedEmail = db.EmailAccounts.Where(account => account.UserId == reused.StoppedUserId).OrderBy(account => account.CreatedAt).Select(account => account.Email).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new ReusedNumber(row.UserId, row.Email, row.StoppedUserId, row.StoppedEmail))];
+    }
+
+    public async Task<bool> ClearNumberAsync(Guid userId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO market.cleared_numbers (user_id, number_key, cleared_at)
+            SELECT DISTINCT user_id, number_key, {at} FROM market.reused_numbers WHERE user_id = {userId}
+            ON CONFLICT DO NOTHING
+            """,
+            cancellationToken) > 0;
+
+    /// <summary>Also counted as waiting work. An account that shows nothing needs no decision yet.</summary>
+    internal static IQueryable<MarketReusedNumberRecord> ReusedNumbersToDecide(PlatformDbContext db) =>
+        db.MarketReusedNumbers.Where(reused =>
+            db.MarketListings.Any(listing => listing.PublisherUserId == reused.UserId && OpenStatuses.Contains(listing.Status)) ||
+            db.MarketAgencies.Any(agency => agency.OwnerUserId == reused.UserId && agency.SuspensionReason == null) ||
+            db.MarketContractors.Any(contractor => contractor.OwnerUserId == reused.UserId &&
+                (contractor.IsPublished || (contractor.SuspensionReason == null && contractor.ReviewRequestedAt != null))));
 
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default) =>
         ReadAsync(

@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({}),
 }));
 
-const { allowPublishing, stopPublishing } = await import("@/app/admin/publishers/actions");
+const { allowPublishing, clearNumber, stopPublishing } = await import("@/app/admin/publishers/actions");
 const { default: PublisherPage } = await import("@/app/admin/publishers/[id]/page");
 
 const userId = "0b7f4f0e-3c55-4a0a-9a51-8f9c7b2d1e10";
@@ -27,6 +27,7 @@ const publisher: Publisher = {
   contractor: null,
   stop: null,
   isModerator: false,
+  sameNumber: [],
 };
 const render = async (value: Publisher, result?: string) => {
   managementFetch.mockResolvedValue({ ok: true, value });
@@ -63,6 +64,20 @@ describe("everything an account has published (ADR-0310)", () => {
     expect(stopped).not.toContain("إيقاف النشر وإخفاء");
 
     expect(await render({ ...publisher, isModerator: true })).not.toContain("<form");
+  });
+
+  it("shows whose number it is, and asks whether it is somebody else (ADR-0311)", async () => {
+    const back = { ...publisher, sameNumber: [{ userId: "s1", email: "stopped@example.test", stoppedAt: "2027-01-01T09:00:00Z", reason: "احتيال" }] };
+    const html = await render(back, "clear-number");
+    expect(html).toContain("رقمه رقم حساب موقوف");
+    expect(html).toContain('href="/admin/publishers/s1"');
+    expect(html).toContain("هذا شخص آخر");
+    expect(html).not.toContain("سُجّل أنه شخص آخر");
+    expect(await render(publisher, "clear-number")).toContain("سُجّل أنه شخص آخر");
+
+    managementFetch.mockResolvedValue({ ok: true, value: null });
+    await expect(clearNumber(userId)).rejects.toThrow("result=clear-number");
+    expect(managementFetch).toHaveBeenLastCalledWith(`/api/moderation/publishers/${userId}/clear-number`, { method: "POST", json: undefined, allowForbidden: true });
   });
 
   it("sends the decision, and answers in the form when it is refused", async () => {

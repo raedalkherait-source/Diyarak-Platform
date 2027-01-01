@@ -40,7 +40,7 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         await InScopeAsync(async services =>
         {
             IContractorRepository contractors = services.GetRequiredService<IContractorRepository>();
-            Assert.True(await contractors.TryAddAsync(Contractor.Create(contractor, owner, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111222", DateTimeOffset.UtcNow)));
+            Assert.True(await contractors.TryAddAsync(Contractor.Create(contractor, owner, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944310310", DateTimeOffset.UtcNow)));
             return (await new ToggleContractorPublishUseCase(contractors, new ContractorReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System).ExecuteAsync(owner, contractor, 1, true)).IsSuccess;
         });
 
@@ -97,7 +97,7 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         {
             Assert.True(await services.GetRequiredService<IAgencyRepository>().TryAddAsync(agency));
             Assert.True(await services.GetRequiredService<IOffPlanProjectRepository>().TryAddAsync(project));
-            return await services.GetRequiredService<IContractorRepository>().TryAddAsync(Contractor.Create(contractor, owner, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111222", DateTimeOffset.UtcNow));
+            return await services.GetRequiredService<IContractorRepository>().TryAddAsync(Contractor.Create(contractor, owner, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944310310", DateTimeOffset.UtcNow));
         });
         // Stops alone, as an agency that is down would answer first.
         foreach (Guid user in new[] { owner, other })
@@ -124,6 +124,102 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
             new ContractorReviewPolicy(ReviewBeforePublicationMode.Off),
             TimeProvider.System,
             services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(owner, contractor, 1, true))).Error);
+    }
+
+    [PostgreSqlFact]
+    public async Task Whoever_has_the_number_of_a_stopped_account_waits_for_moderators()
+    {
+        Guid stopped = await AddAccountAsync(), back = await AddAccountAsync(), stranger = await AddAccountAsync();
+        string digits = $"9{Random.Shared.Next(10_000_000, 99_999_999)}";
+        await SetPhoneAsync(stopped, $"+963{digits}");
+        await SetPhoneAsync(stranger, "+963911000000");
+        int waiting = await CountWaitingAsync();
+        Assert.True((await StopAsync(stopped)).IsSuccess);
+        // Changed afterwards, which hides nothing.
+        await SetPhoneAsync(stopped, "+963911000001");
+
+        IReadOnlyList<MarketListing> drafts = await ImportAsync(back, 3, withoutAgency: true);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(back, drafts[0].Id)).Value);
+        Assert.Equal(waiting, await CountWaitingAsync());
+        // The number comes only after the first listing, and is typed in another way in the profile.
+        Guid contractor = await AddContractorAsync(back, $"0{digits[..3]} {digits[3..6]} {digits[6..]}");
+        Assert.Equal(new ReusedNumber(back, EmailOf(back), stopped, EmailOf(stopped)), Assert.Single(await ListReusedAsync(), item => item.StoppedUserId == stopped));
+        Assert.Equal(waiting + 1, await CountWaitingAsync());
+        await SetPhoneAsync(back, $"+963{digits}");
+        Assert.Single(await ListReusedAsync(), item => item.StoppedUserId == stopped);
+        Assert.Equal(stopped, Assert.Single((await FindAsync(back)).Value.Account.SameNumber).Stop.UserId);
+        Assert.Empty((await FindAsync(stranger)).Value.Account.SameNumber);
+
+        Assert.Equal(ListingStatus.PendingReview, (await PublishAsync(back, drafts[1].Id)).Value);
+        Assert.True((await ToggleAsync(back, contractor)).IsAwaitingApproval);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(stranger, (await ImportAsync(stranger, 1, withoutAgency: true))[0].Id)).Value);
+
+        // A new agency waits too, and then its project.
+        Guid agent = await AddAccountAsync();
+        await SetPhoneAsync(agent, $"+963{digits}");
+        Agency agency = (await InScopeAsync(services => new SaveMyAgencyUseCase(
+            services.GetRequiredService<IAgencyRepository>(),
+            services.GetRequiredService<IAgencyNameQuery>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            new AgencyReviewPolicy(ReviewBeforePublicationMode.Off),
+            TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(agent, new SaveAgencyCommand($"مكتب {digits}", null, "Aleppo", "حلب", null)))).Value;
+        Assert.NotNull(agency.ReviewRequestedAt);
+        OffPlanProject project = OffPlanProject.Create(Guid.NewGuid(), agency.Id, "أبراج", null, "Aleppo", "الفرقان", ConstructionStatus.Planned, 10, null, null, null, DateTimeOffset.UtcNow);
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IOffPlanProjectRepository>().TryAddAsync(project)));
+        Assert.True((await InScopeAsync(services => new PublishOffPlanProjectUseCase(
+            services.GetRequiredService<IAgencyRepository>(),
+            services.GetRequiredService<IOffPlanProjectRepository>(),
+            new ProjectReviewPolicy(ReviewBeforePublicationMode.Off),
+            TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(agent, project.Id, 1, true))).Value.IsAwaitingApproval);
+
+        // Somebody else after all; the other account still waits.
+        Assert.True((await ClearAsync(back)).IsSuccess);
+        Assert.Equal(PublishingStopErrors.NoStoppedNumber, (await ClearAsync(back)).Error);
+        Assert.Equal(ModerationLogAction.PublishingNumberCleared, Assert.Single(await LogAsync(back)).Entry.Action);
+        Assert.Equal(ListingStatus.Published, (await PublishAsync(back, drafts[2].Id)).Value);
+        Assert.Equal(agent, Assert.Single(await ListReusedAsync(), item => item.StoppedUserId == stopped).UserId);
+        AccountDataExport export = await InScopeAsync(services => services.GetRequiredService<IAccountDataExportStore>().ExportAsync(back, DateTimeOffset.UtcNow));
+        Assert.Equal(digits, Assert.Single(export.ClearedNumbers!).NumberKey);
+        Assert.Equal([digits], (await InScopeAsync(services => services.GetRequiredService<IAccountDataExportStore>().ExportAsync(stopped, DateTimeOffset.UtcNow))).PublishingStop!.NumberKeys);
+
+        // Without a stop, or without the stopped account, the number means nothing.
+        Assert.True((await AllowAsync(stopped)).IsSuccess);
+        Assert.DoesNotContain(await ListReusedAsync(), item => item.StoppedUserId == stopped);
+        // The agency is closed first, as its owner must (ADR-0123).
+        await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().MarketAgencies.Where(item => item.OwnerUserId == back).ExecuteDeleteAsync());
+        Assert.Equal(AccountErasureStatus.Erased, (await InScopeAsync(services => services.GetRequiredService<IAccountErasureStore>().EraseAsync(back))).Status);
+        Assert.False(await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().MarketClearedNumbers.AnyAsync(number => number.UserId == back)));
+
+        Task<int> CountWaitingAsync() => InScopeAsync(services => services.GetRequiredService<IWaitingWorkQuery>().CountAsync());
+
+        Task<IReadOnlyList<ReusedNumber>> ListReusedAsync() => InScopeAsync(services => services.GetRequiredService<IPublishingStopStore>().ListReusedNumbersAsync());
+
+        Task<Result> ClearAsync(Guid user) => InScopeAsync(services => new ClearNumberUseCase(
+            services.GetRequiredService<IPublishingStopStore>(),
+            services.GetRequiredService<IMarketTransactionRunner>(),
+            services.GetRequiredService<IModerationLog>(),
+            TimeProvider.System).ExecuteAsync(user, Moderator));
+
+        Task<int> SetPhoneAsync(Guid user, string phone) => InScopeAsync(async services =>
+        {
+            Assert.True((await new SetContactPhoneUseCase(services.GetRequiredService<IContactPhoneRepository>()).ExecuteAsync(user, phone)).IsSuccess);
+            return 0;
+        });
+
+        Task<Guid> AddContractorAsync(Guid user, string phone) => InScopeAsync(async services =>
+        {
+            var added = Contractor.Create(Guid.NewGuid(), user, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, phone, DateTimeOffset.UtcNow);
+            Assert.True(await services.GetRequiredService<IContractorRepository>().TryAddAsync(added));
+            return added.Id;
+        });
+
+        Task<Contractor> ToggleAsync(Guid user, Guid contractorId) => InScopeAsync(async services => (await new ToggleContractorPublishUseCase(
+            services.GetRequiredService<IContractorRepository>(),
+            new ContractorReviewPolicy(ReviewBeforePublicationMode.Off),
+            TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(user, contractorId, 1, true)).Value);
     }
 
     [PostgreSqlFact]
@@ -214,7 +310,7 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
             services.GetRequiredService<IActiveListingCounter>(),
             services.GetRequiredService<IAgencyRepository>(),
             services.GetRequiredService<IAgencyPackageRepository>(),
-            reviewPolicy: new ReviewBeforePublicationPolicy(mode, services.GetRequiredService<IPublicationHistory>()),
+            reviewPolicy: new ReviewBeforePublicationPolicy(mode, services.GetRequiredService<IPublicationHistory>(), services.GetRequiredService<IPublishingStopStore>()),
             stops: services.GetRequiredService<IPublishingStopStore>()).ExecuteAsync(listing, owner));
 
     private Task<Result<long>> ChangeAsync(Guid owner, Guid listing, ListingStatusChange change) =>

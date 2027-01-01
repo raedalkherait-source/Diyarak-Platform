@@ -92,6 +92,10 @@ internal sealed class PostgreSqlAccountDataExportStore
 
         MarketPublishingStopRecord? stop = await _context.MarketPublishingStops.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.UserId == userId, cancellationToken);
+        List<MarketClearedNumberRecord> cleared = await _context.MarketClearedNumbers.AsNoTracking()
+            .Where(number => number.UserId == userId)
+            .OrderBy(number => number.ClearedAt)
+            .ToListAsync(cancellationToken);
 
         return new AccountDataExport(
             generatedAt,
@@ -154,7 +158,8 @@ internal sealed class PostgreSqlAccountDataExportStore
                 order.CreatedAt,
                 order.DecisionNote,
                 order.DecidedAt))],
-            stop is null ? null : new ExportedPublishingStop(stop.StoppedAt, stop.Reason));
+            stop is null ? null : new ExportedPublishingStop(stop.StoppedAt, stop.Reason, stop.NumberKeys),
+            [.. cleared.Select(number => new ExportedClearedNumber(number.NumberKey, number.ClearedAt))]);
     }
 
     private async Task<List<ExportedListing>> ExportListingsAsync(

@@ -25,7 +25,7 @@ internal static class ModerationEndpointRouteBuilderExtensions
         services.AddScoped<IAuthorizationHandler, AdministratorAuthorizationHandler>();
 
         ReviewBeforePublicationMode review = ReviewBeforePublicationSetting.Load(configuration);
-        services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>()));
+        services.AddScoped(provider => new ReviewBeforePublicationPolicy(review, provider.GetRequiredService<IPublicationHistory>(), provider.GetRequiredService<IPublishingStopStore>()));
         services.AddScoped(provider => new ListingChangeRecorder(review, provider.GetRequiredService<IListingChangeStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new Diyarak.Market.Application.OffPlanProjects.ProjectReviewPolicy(review));
         services.AddSingleton(new Diyarak.Market.Application.Contractors.ContractorReviewPolicy(review));
@@ -476,7 +476,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
             [.. detail.History.Select(ToLogItemResponse)],
             detail.Changes is { } changes ? ToChangesResponse(changes) : null,
             detail.Listing.Description?.Value,
-            (int)detail.FeaturedTimePassed.TotalHours));
+            (int)detail.FeaturedTimePassed.TotalHours,
+            detail.PublisherUsesStoppedNumber));
     }
 
     /// <summary>A photo of a listing in any status, for a moderator reviewing it (ADR-0091).</summary>
@@ -601,7 +602,8 @@ internal static class ModerationEndpointRouteBuilderExtensions
         IReadOnlyList<ModerationLogItemResponse> History,
         ListingChangesResponse? Changes,
         string? Description,
-        int FeaturedHoursPassed);
+        int FeaturedHoursPassed,
+        bool PublisherUsesStoppedNumber);
 
     internal sealed record ModerationPhotoResponse(Guid PhotoId, int Position, string Url);
 

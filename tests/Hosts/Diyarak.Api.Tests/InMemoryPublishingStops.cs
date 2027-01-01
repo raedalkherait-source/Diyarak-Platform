@@ -24,4 +24,14 @@ internal sealed class InMemoryPublishingStops : IPublishingStopStore
 
     public Task<IReadOnlyList<PublisherListing>> ListOpenListingsAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PublisherListing>>([.. Accounts[userId].Listings]);
+
+    public HashSet<Guid> WithStoppedNumber { get; } = [];
+
+    public Task<bool> UsesStoppedNumberAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(WithStoppedNumber.Contains(userId));
+
+    public Task<IReadOnlyList<ReusedNumber>> ListReusedNumbersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ReusedNumber>>([.. WithStoppedNumber.Select(userId => new ReusedNumber(userId, null, Stops.Keys.First(), null))]);
+
+    public Task<bool> ClearNumberAsync(Guid userId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        Task.FromResult(WithStoppedNumber.Remove(userId));
 }

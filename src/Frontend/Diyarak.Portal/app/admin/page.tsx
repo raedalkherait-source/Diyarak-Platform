@@ -10,6 +10,7 @@ import { formatAmount, formatDays, formatPrice } from "@/lib/format";
 import { label, paymentMethodLabels } from "@/lib/labels";
 import { awaitingReviewCount, moderationListingHref, type ListingChanges, type ModerationListing, type ModerationReport } from "@/lib/listingModeration";
 import { managementFetch } from "@/lib/managementApi";
+import type { StoppedPublishers } from "@/lib/publishers";
 import { reportReasonLabels } from "@/lib/moderation";
 import { recentPageErrors, timesText } from "@/lib/pageErrors";
 import { reportedCountText } from "@/lib/reviewReports";
@@ -28,7 +29,7 @@ const dateFormat = new Intl.DateTimeFormat("ar-SY-u-nu-latn", { dateStyle: "medi
 
 export default async function AdminPage() {
   // Independent calls, made at once (ADR-0105). Everyone but moderators gets 403 from each.
-  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, messages, system, prices] = await Promise.all([
+  const [queue, suspended, agencies, payments, reportedReviews, waitingProjects, waitingContractors, waitingAgencies, access, pending, changed, messages, system, prices, stopped] = await Promise.all([
     managementFetch<{ items: QueueItem[] }>("/api/moderation/queue", { allowForbidden: true }),
     managementFetch<{ items: ModerationListing[] }>("/api/moderation/suspended", { allowForbidden: true }),
     managementFetch<{ items: OwnerAgency[]; namesakes: Record<string, AgencyNamesake[]> }>("/api/moderation/agencies", { allowForbidden: true }),
@@ -43,6 +44,7 @@ export default async function AdminPage() {
     managementFetch<{ items: unknown[]; hasMore: boolean }>("/api/moderation/messages", { allowForbidden: true }),
     managementFetch<SystemStatus>("/api/moderation/system", { allowForbidden: true }),
     managementFetch<{ items: unknown[] }>("/api/moderation/unusual-prices", { allowForbidden: true }),
+    managementFetch<StoppedPublishers>("/api/moderation/publishers/stopped", { allowForbidden: true }),
   ]);
 
   if (!queue.ok && queue.status === 403) {
@@ -53,6 +55,7 @@ export default async function AdminPage() {
     );
   }
 
+  const reusedNumbers = stopped.ok ? new Set(stopped.value.reusedNumbers.map((item) => item.userId)).size : 0;
   const pendingAgencies = agencies.ok ? agencies.value.items : [];
   const pendingListings = pending.ok ? pending.value.items : [];
   const changedListings = changed.ok ? changed.value.items : [];
@@ -74,6 +77,7 @@ export default async function AdminPage() {
     { name: "المشاريع", answer: waitingProjects },
     { name: "المقاولون", answer: waitingContractors },
     { name: "مراجعة المكاتب", answer: waitingAgencies },
+    { name: "الحسابات الموقوفة", answer: stopped },
   ].filter(({ answer }) => !answer.ok);
   const waiting = [
     { id: "pending", name: "إعلانات قبل النشر", count: pendingListings.length },
@@ -147,7 +151,11 @@ export default async function AdminPage() {
           {prices.ok && prices.value.items.length > 0 ? <strong> · للنظر فيها: {prices.value.items.length}{prices.value.items.length >= unusualPricesShown ? "+" : ""}</strong> : null}
         </Link>
         <Link className="chip" href="/admin/agencies">المكاتب والباقات</Link>
-        <Link className="chip" href="/admin/publishers">حسابات أوقف نشرها</Link>
+        <Link className="chip" href="/admin/publishers">
+          حسابات أوقف نشرها
+          {/* Whoever was stopped may be back with another address (ADR-0311). */}
+          {reusedNumbers > 0 ? <strong> · للنظر فيها: {reusedNumbers}</strong> : null}
+        </Link>
         {access.ok && access.value.administrator ? <><Link className="chip" href="/admin/moderators">المشرفون</Link><Link className="chip" href="/admin/transfers">نقل الحسابات</Link></> : null}
       </nav>
       {/* The queues follow each other, so the last ones are far down (ADR-0185). */}

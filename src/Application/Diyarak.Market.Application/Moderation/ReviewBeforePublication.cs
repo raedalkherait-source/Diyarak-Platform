@@ -22,17 +22,18 @@ public interface IPublicationHistory
     public Task<bool> HasPublishedAsync(Guid publisherUserId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Decides whether publishing a draft sends it to the moderators instead (ADR-0108).</summary>
-public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mode, IPublicationHistory history)
+/// <summary>
+/// Decides whether publishing a draft sends it to the moderators instead (ADR-0108). With <c>stops</c>, it does in every mode
+/// for an account with the number of a stopped one (ADR-0311).
+/// </summary>
+public sealed class ReviewBeforePublicationPolicy(ReviewBeforePublicationMode mode, IPublicationHistory history, IPublishingStopStore? stops = null)
 {
     public ReviewBeforePublicationMode Mode { get; } = Enum.IsDefined(mode)
         ? mode
         : throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unsupported review mode.");
 
-    public async Task<bool> RequiresReviewAsync(Guid publisherUserId, CancellationToken cancellationToken = default) => Mode switch
-    {
-        ReviewBeforePublicationMode.Off => false,
-        ReviewBeforePublicationMode.All => true,
-        _ => !await history.HasPublishedAsync(publisherUserId, cancellationToken),
-    };
+    public async Task<bool> RequiresReviewAsync(Guid publisherUserId, CancellationToken cancellationToken = default) =>
+        Mode == ReviewBeforePublicationMode.All ||
+        (Mode == ReviewBeforePublicationMode.NewPublishers && !await history.HasPublishedAsync(publisherUserId, cancellationToken)) ||
+        (stops is not null && await stops.UsesStoppedNumberAsync(publisherUserId, cancellationToken));
 }

@@ -27,6 +27,7 @@ namespace Diyarak.Market.Application.Accounts;
 /// <param name="Agency">The agency the user owns, if any.</param>
 /// <param name="PaymentOrders">Payment orders the user placed.</param>
 /// <param name="PublishingStop">Set while moderators let the account publish nothing (ADR-0310).</param>
+/// <param name="ClearedNumbers">Numbers that a stopped account had too (ADR-0311).</param>
 public sealed record AccountDataExport(
     DateTimeOffset GeneratedAt,
     Guid UserId,
@@ -42,13 +43,20 @@ public sealed record AccountDataExport(
     IReadOnlyList<ExportedContractor> Contractors,
     ExportedAgency? Agency,
     IReadOnlyList<ExportedPaymentOrder> PaymentOrders,
-    ExportedPublishingStop? PublishingStop = null);
+    ExportedPublishingStop? PublishingStop = null,
+    IReadOnlyList<ExportedClearedNumber>? ClearedNumbers = null);
 
 /// <param name="StoppedAt">Since when.</param>
 /// <param name="Reason">What the moderators gave as the reason.</param>
+/// <param name="NumberKeys">The last nine digits of the numbers that the account had then (ADR-0311).</param>
 public sealed record ExportedPublishingStop(
     DateTimeOffset StoppedAt,
-    string Reason);
+    string Reason,
+    IReadOnlyList<string> NumberKeys);
+
+/// <param name="NumberKey">The last nine digits of a number that a stopped account had too.</param>
+/// <param name="ClearedAt">When moderators said that the two are not the same person (ADR-0311).</param>
+public sealed record ExportedClearedNumber(string NumberKey, DateTimeOffset ClearedAt);
 
 /// <param name="Email">The verified address.</param>
 /// <param name="CreatedAt">When the address was first verified.</param>

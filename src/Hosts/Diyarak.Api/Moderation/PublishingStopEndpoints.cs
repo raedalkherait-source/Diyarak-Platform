@@ -7,17 +7,19 @@ internal static class PublishingStopEndpoints
 {
     internal static void MapPublishingStopEndpoints(this RouteGroupBuilder group)
     {
-        group.MapGet("/publishers/stopped", ListAsync).WithTags("Moderation").WithSummary("List accounts that may publish nothing").WithName("ListStoppedPublishers");
+        group.MapGet("/publishers/stopped", ListAsync).WithTags("Moderation").WithSummary("List accounts that may publish nothing, and others with their numbers").WithName("ListStoppedPublishers");
         group.MapGet("/publishers/{userId:guid}", GetAsync).WithTags("Moderation").WithSummary("Get what an account has published").WithName("GetPublisherForModeration");
         group.MapPost("/publishers/{userId:guid}/stop", StopAsync).WithTags("Moderation").WithSummary("Take down everything of an account, and let it publish nothing").WithName("StopPublishing");
         group.MapPost("/publishers/{userId:guid}/allow", AllowAsync).WithTags("Moderation").WithSummary("Let an account publish again").WithName("AllowPublishing");
+        group.MapPost("/publishers/{userId:guid}/clear-number", ClearNumberAsync).WithTags("Moderation").WithSummary("Say that an account with the number of a stopped one is somebody else").WithName("ClearStoppedNumber");
     }
 
     private static async Task<IResult> ListAsync(IPublishingStopStore stops, HttpContext httpContext, CancellationToken cancellationToken)
     {
         httpContext.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new StoppedPublishersResponse(
-            [.. (await stops.ListAsync(cancellationToken)).Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))]));
+            [.. (await stops.ListAsync(cancellationToken)).Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))],
+            await stops.ListReusedNumbersAsync(cancellationToken)));
     }
 
     private static async Task<IResult> GetAsync(Guid userId, GetPublisherForModeratorsUseCase useCase, HttpContext httpContext, CancellationToken cancellationToken)
@@ -38,7 +40,8 @@ internal static class PublishingStopEndpoints
             account.Agency,
             account.Contractor,
             account.Stop is { } stop ? new PublishingStopResponse(stop.StoppedAt, stop.Reason) : null,
-            result.Value.IsModerator));
+            result.Value.IsModerator,
+            [.. account.SameNumber.Select(item => new StoppedPublisherResponse(item.Stop.UserId, item.Email, item.Stop.StoppedAt, item.Stop.Reason))]));
     }
 
     private static async Task<IResult> StopAsync(
@@ -64,12 +67,23 @@ internal static class PublishingStopEndpoints
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
+    private static async Task<IResult> ClearNumberAsync(
+        Guid userId,
+        IAuthenticatedActorAccessor actor,
+        ClearNumberUseCase useCase,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Result result = await useCase.ExecuteAsync(userId, actor.GetRequiredUserId(), cancellationToken);
+        return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
     /// <summary>Also part of the owner's quota, so that their page says it.</summary>
     internal sealed record PublishingStopResponse(DateTimeOffset StoppedAt, string Reason);
 
     private sealed record StoppedPublisherResponse(Guid UserId, string? Email, DateTimeOffset StoppedAt, string Reason);
 
-    private sealed record StoppedPublishersResponse(IReadOnlyList<StoppedPublisherResponse> Items);
+    private sealed record StoppedPublishersResponse(IReadOnlyList<StoppedPublisherResponse> Items, IReadOnlyList<ReusedNumber> ReusedNumbers);
 
     private sealed record PublisherListingResponse(Guid ListingId, string? Headline, string Status);
 
@@ -82,5 +96,6 @@ internal static class PublishingStopEndpoints
         PublisherPage? Agency,
         PublisherPage? Contractor,
         PublishingStopResponse? Stop,
-        bool IsModerator);
+        bool IsModerator,
+        IReadOnlyList<StoppedPublisherResponse> SameNumber);
 }
