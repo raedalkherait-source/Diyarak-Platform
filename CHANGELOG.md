@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add stopping an account from publishing, which takes down everything it had published (ADR-0310)
 - Add going back to the earlier version by itself when an update does not work (ADR-0309)
 - Add a weekly test that the backup can be restored, and a warning when it cannot (ADR-0308)
 - Add the problems of the server to the daily email to moderators (ADR-0307)
