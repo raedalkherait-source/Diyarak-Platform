@@ -85,7 +85,14 @@ public static class MarketReviewEndpointRouteBuilderExtensions
         var command = new CreateReviewCommand(request.SubjectId, subjectType, request.Rating, request.Comment);
 
         var result = await useCase.ExecuteAsync(actorUserId, command, cancellationToken);
-        if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+        if (!result.IsSuccess)
+        {
+            return ErrorResultMapper.ToProblemResult(
+                result.Error,
+                httpContext,
+                result.Error == ReviewErrors.TooManyToday ? StatusCodes.Status429TooManyRequests : null);
+        }
+
         await cache.EvictByTagAsync(CacheTag, cancellationToken);
 
         return Results.Created($"/api/market/public/reviews?subjectId={result.Value.SubjectId}", new

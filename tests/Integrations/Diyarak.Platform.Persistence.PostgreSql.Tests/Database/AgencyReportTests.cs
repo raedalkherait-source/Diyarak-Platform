@@ -66,7 +66,8 @@ public sealed class AgencyReportTests(PostgreSqlDatabase database)
             services.GetRequiredService<IReviewRepository>(),
             services.GetRequiredService<IContractorRepository>(),
             agencies,
-            TimeProvider.System).ExecuteAsync(Guid.NewGuid(), new(id, ReviewSubjectType.Agency, 5, null))).Error);
+            TimeProvider.System,
+                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(Guid.NewGuid(), new(id, ReviewSubjectType.Agency, 5, null))).Error);
 
         // Its owner can neither close it nor ask for the badge, but can ask for another look.
         Agency suspended = (await agencies.FindByIdAsync(id))!;

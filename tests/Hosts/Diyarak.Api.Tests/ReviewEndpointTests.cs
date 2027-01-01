@@ -67,6 +67,23 @@ public sealed class ReviewEndpointTests
     }
 
     [Fact]
+    public async Task The_sixth_review_of_a_day_answers_429()
+    {
+        using var factory = new TestApiFactory();
+        using HttpClient client = factory.ClientFor(UserId);
+        for (int count = 0; count < CreateReviewUseCase.MaximumPerDay; count++)
+            Assert.Equal(HttpStatusCode.Created, (await WriteAsync()).StatusCode);
+
+        HttpResponseMessage refused = await WriteAsync();
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Contains("market.review.too_many_today", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        Task<HttpResponseMessage> WriteAsync() => client.PostAsJsonAsync("/api/market/reviews",
+            new { SubjectId = factory.AddPublishedContractor(Guid.NewGuid()).Id, SubjectType = "Contractor", Rating = 1 });
+    }
+
+    [Fact]
     public async Task Create_review_with_invalid_subject_type_returns_400()
     {
         using var factory = new TestApiFactory();
@@ -312,6 +329,9 @@ public sealed class ReviewEndpointTests
         }
 
         public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_reviews.Count(review => review.AuthorUserId == authorUserId && review.CreatedAt > since));
 
         public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default)
         {

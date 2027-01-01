@@ -19,6 +19,12 @@ public interface IReviewRepository
     public Task<(double Average, int Count)?> GetSubjectAverageAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// How many reviews the author wrote since then and did not delete. Others that the author writes at the same moment wait until the
+    /// transaction ends, so that they count this one (ADR-0324).
+    /// </summary>
+    public Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Returns <see langword="false"/>, and keeps nothing, when the author already reviewed the subject. The caller has looked before, but
     /// two requests at the same moment both find nothing (ADR-0160).
     /// </summary>
@@ -36,6 +42,7 @@ public static class ReviewErrors
     public static readonly Error InvalidRequest = Error.Validation("market.review.invalid_request", "The review details are invalid.");
     public static readonly Error NotFound = Error.NotFound("market.review.not_found", "Review not found.");
     public static readonly Error AlreadyReviewed = Error.Conflict("market.review.already_reviewed", "لقد قمت بتقييم هذا المقاول/المكتب مسبقاً.");
+    public static readonly Error TooManyToday = Error.Conflict("market.review.too_many_today", "This account has written many reviews within a day.");
     public static readonly Error CannotReviewOwnProfile = Error.Validation("market.review.cannot_review_own", "لا يمكنك تقييم ملفك الشخصي.");
     public static readonly Error SubjectNotFound = Error.NotFound("market.review.subject_not_found", "The contractor or agency was not found.");
 }
@@ -49,8 +56,12 @@ public sealed class CreateReviewUseCase(
     IContractorRepository contractors,
     IAgencyRepository agencies,
     TimeProvider timeProvider,
+    IMarketTransactionRunner transactions,
     IPublishingStopStore? stops = null)
 {
+    /// <summary>Nobody has dealt with that many agencies and contractors in a day. Whoever reviews all of them has not (ADR-0324).</summary>
+    public const int MaximumPerDay = 5;
+
     public async Task<Result<Review>> ExecuteAsync(
         Guid authorUserId,
         CreateReviewCommand command,
@@ -102,9 +113,17 @@ public sealed class CreateReviewUseCase(
             return Result.Failure<Review>(ReviewErrors.InvalidRequest);
         }
 
-        return await reviews.TryAddAsync(review, cancellationToken)
-            ? Result<Review>.Success(review)
-            : Result.Failure<Review>(ReviewErrors.AlreadyReviewed);
+        return await transactions.ExecuteAsync<Review>(
+            async token =>
+            {
+                if (await reviews.HoldAndCountByAuthorAsync(authorUserId, review.CreatedAt.AddDays(-1), token) >= MaximumPerDay)
+                    return Result.Failure<Review>(ReviewErrors.TooManyToday);
+
+                return await reviews.TryAddAsync(review, token)
+                    ? Result.Success(review)
+                    : Result.Failure<Review>(ReviewErrors.AlreadyReviewed);
+            },
+            cancellationToken);
     }
 }
 

@@ -63,6 +63,31 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Reviews_written_at_the_same_moment_stay_within_the_day()
+    {
+        Guid author = Guid.NewGuid();
+        var profiles = new List<Guid>();
+        for (int index = 0; index < 8; index++)
+        {
+            var profile = Contractor.Create(Guid.NewGuid(), Guid.NewGuid(), "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, "+963944111223", DateTimeOffset.UtcNow);
+            profile.Publish();
+            Assert.True(await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().TryAddAsync(profile)));
+            profiles.Add(profile.Id);
+        }
+
+        Result<Review>[] results = await Task.WhenAll(profiles.Select(profile => InScopeAsync(services =>
+            new CreateReviewUseCase(
+                services.GetRequiredService<IReviewRepository>(),
+                services.GetRequiredService<IContractorRepository>(),
+                services.GetRequiredService<IAgencyRepository>(),
+                TimeProvider.System,
+                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(author, new CreateReviewCommand(profile, ReviewSubjectType.Contractor, 1, null)))));
+
+        Assert.Equal(CreateReviewUseCase.MaximumPerDay, results.Count(result => result.IsSuccess));
+        Assert.All(results.Where(result => result.IsFailure), result => Assert.Equal(ReviewErrors.TooManyToday, result.Error));
+    }
+
+    [PostgreSqlFact]
     public async Task A_button_pressed_several_times_saves_once_and_says_so()
     {
         Guid user = Guid.NewGuid(), owner = Guid.NewGuid();
@@ -81,7 +106,8 @@ public sealed class SimultaneousRequestsTests(PostgreSqlDatabase database)
                 services.GetRequiredService<IReviewRepository>(),
                 services.GetRequiredService<IContractorRepository>(),
                 services.GetRequiredService<IAgencyRepository>(),
-                TimeProvider.System).ExecuteAsync(user, new CreateReviewCommand(profile.Id, ReviewSubjectType.Contractor, 5, null)))));
+                TimeProvider.System,
+                services.GetRequiredService<IMarketTransactionRunner>()).ExecuteAsync(user, new CreateReviewCommand(profile.Id, ReviewSubjectType.Contractor, 5, null)))));
         AssertOnce(reviews, ReviewErrors.AlreadyReviewed);
 
         Guid reviewId = reviews.Single(result => result.IsSuccess).Value.Id;

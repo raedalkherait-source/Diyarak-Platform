@@ -40,7 +40,7 @@ public sealed class ReviewTests
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
+        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
 
         Result<Review> result = await useCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
 
@@ -60,7 +60,7 @@ public sealed class ReviewTests
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var stops = new InMemoryPublishingStops();
         stops.Stops[AuthorUserId] = new PublishingStop(AuthorUserId, clock.GetUtcNow(), "احتيال");
-        var create = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, stops);
+        var create = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner(), stops);
         var reply = new ReplyToReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, stops);
 
         Assert.Equal(PublishingStopErrors.Stopped, (await create.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id))).Error);
@@ -74,6 +74,33 @@ public sealed class ReviewTests
     }
 
     [Fact]
+    public async Task An_account_writes_five_reviews_a_day_and_deleted_ones_do_not_count()
+    {
+        var contractorRepo = new InMemoryContractorRepo();
+        var reviewRepo = new InMemoryReviewRepo();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
+
+        for (int count = 0; count < CreateReviewUseCase.MaximumPerDay; count++)
+            Assert.True((await WriteAsync(AuthorUserId)).IsSuccess);
+        Assert.Equal(ReviewErrors.TooManyToday, (await WriteAsync(AuthorUserId)).Error);
+        Assert.True((await WriteAsync(Guid.NewGuid())).IsSuccess);
+
+        reviewRepo.Items.RemoveAt(0);
+        Assert.True((await WriteAsync(AuthorUserId)).IsSuccess);
+        Assert.Equal(ReviewErrors.TooManyToday, (await WriteAsync(AuthorUserId)).Error);
+        clock.Advance(TimeSpan.FromDays(1));
+        Assert.True((await WriteAsync(AuthorUserId)).IsSuccess);
+
+        async Task<Result<Review>> WriteAsync(Guid author)
+        {
+            Contractor contractor = CreatePublishedContractor(Guid.NewGuid());
+            await contractorRepo.TryAddAsync(contractor);
+            return await useCase.ExecuteAsync(author, ValidCommand(contractor.Id));
+        }
+    }
+
+    [Fact]
     public async Task Create_fails_already_reviewed()
     {
         var contractorRepo = new InMemoryContractorRepo();
@@ -82,7 +109,7 @@ public sealed class ReviewTests
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
+        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
 
         await useCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
         Result<Review> second = await useCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
@@ -100,7 +127,7 @@ public sealed class ReviewTests
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
+        var useCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
 
         Result<Review> result = await useCase.ExecuteAsync(ContractorOwnerUserId, ValidCommand(contractor.Id));
 
@@ -113,7 +140,7 @@ public sealed class ReviewTests
     {
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var useCase = new CreateReviewUseCase(reviewRepo, new InMemoryContractorRepo(), new InMemoryAgencyRepo(), clock);
+        var useCase = new CreateReviewUseCase(reviewRepo, new InMemoryContractorRepo(), new InMemoryAgencyRepo(), clock, new DirectRunner());
 
         Result<Review> result = await useCase.ExecuteAsync(AuthorUserId, ValidCommand(Guid.NewGuid()));
 
@@ -130,7 +157,7 @@ public sealed class ReviewTests
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
+        var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
         var deleteUseCase = new DeleteReviewUseCase(reviewRepo);
 
         Result<Review> created = await createUseCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
@@ -149,7 +176,7 @@ public sealed class ReviewTests
 
         var reviewRepo = new InMemoryReviewRepo();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock);
+        var createUseCase = new CreateReviewUseCase(reviewRepo, contractorRepo, new InMemoryAgencyRepo(), clock, new DirectRunner());
         var deleteUseCase = new DeleteReviewUseCase(reviewRepo);
 
         Result<Review> created = await createUseCase.ExecuteAsync(AuthorUserId, ValidCommand(contractor.Id));
@@ -179,6 +206,13 @@ public sealed class ReviewTests
                 ReviewSubjectType.Contractor, 4, new string('أ', 1001), DateTimeOffset.UtcNow));
     }
 
+    private sealed class DirectRunner : IMarketTransactionRunner
+    {
+        public Task<Result> ExecuteAsync(Func<CancellationToken, Task<Result>> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
+
+        public Task<Result<T>> ExecuteAsync<T>(Func<CancellationToken, Task<Result<T>>> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
+    }
+
     private sealed class InMemoryReviewRepo : IReviewRepository
     {
         public List<Review> Items { get; } = [];
@@ -201,6 +235,9 @@ public sealed class ReviewTests
         }
 
         public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Count(review => review.AuthorUserId == authorUserId && review.CreatedAt > since));
 
         public Task<bool> TryAddAsync(Review review, CancellationToken ct = default) { Items.Add(review); return Task.FromResult(true); }
 

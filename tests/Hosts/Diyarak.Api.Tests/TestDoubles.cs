@@ -281,6 +281,9 @@ internal sealed class EmptyReviewRepository : IReviewRepository, IReviewModerati
 
     public Task<bool> TrySaveReplyAsync(Review review, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
+    public Task<int> HoldAndCountByAuthorAsync(Guid authorUserId, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult(0);
+
     public Task<bool> TryAddAsync(Review review, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
