@@ -112,7 +112,7 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     public static readonly TimeSpan SendingTime = TimeSpan.FromMinutes(1);
 
     /// <summary>Longer than a code can be used.</summary>
-    public static readonly TimeSpan UnusedAfter = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan UnusedAfter = TimeSpan.FromMinutes(20);
 
     public async Task<SystemStatus> ExecuteAsync(CancellationToken cancellationToken = default)
     {

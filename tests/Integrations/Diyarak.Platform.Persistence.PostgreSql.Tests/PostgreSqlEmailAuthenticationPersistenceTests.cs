@@ -42,12 +42,12 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         {
             var repository = new PostgreSqlEmailVerificationChallengeRepository(context);
 
-            EmailVerificationChallenge? latest = await repository.GetLatestAsync(Email);
+            IReadOnlyList<EmailVerificationChallenge> sent = await repository.GetIssuedSinceAsync(Email, Now);
 
-            Assert.NotNull(latest);
-            Assert.Equal(Now.AddMinutes(1), latest!.IssuedAt);
-            Assert.Equal(Now.AddMinutes(6), latest.ExpiresAt);
-            Assert.Equal(Email, latest.Email);
+            Assert.Equal([Now.AddMinutes(1), Now], sent.Select(challenge => challenge.IssuedAt));
+            Assert.Equal(Now.AddMinutes(6), sent[0].ExpiresAt);
+            Assert.All(sent, challenge => Assert.Equal(Email, challenge.Email));
+            Assert.Single(await repository.GetIssuedSinceAsync(Email, Now.AddSeconds(1)));
             Assert.Equal(2, await repository.CountIssuedSinceAsync(Email, Now));
             Assert.Equal(1, await repository.CountIssuedSinceAsync(Email, Now.AddSeconds(1)));
         }
@@ -141,7 +141,7 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         await using (PlatformDbContext context = CreateContext(database))
         {
             var repository = new PostgreSqlEmailVerificationChallengeRepository(context);
-            EmailVerificationChallenge loaded = (await repository.GetLatestAsync(Email))!;
+            EmailVerificationChallenge loaded = Assert.Single(await repository.GetIssuedSinceAsync(Email, Now));
 
             loaded.Attempt(codeMatches: false, Now);
             loaded.Attempt(codeMatches: true, Now.AddMinutes(1));
@@ -153,7 +153,7 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         await using (PlatformDbContext context = CreateContext(database))
         {
             EmailVerificationChallenge reloaded =
-                (await new PostgreSqlEmailVerificationChallengeRepository(context).GetLatestAsync(Email))!;
+                Assert.Single(await new PostgreSqlEmailVerificationChallengeRepository(context).GetIssuedSinceAsync(Email, Now));
 
             Assert.Equal(1, reloaded.FailedAttempts);
             Assert.Equal(Now.AddMinutes(1), reloaded.ConsumedAt);
@@ -177,8 +177,8 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         var firstRepository = new PostgreSqlEmailVerificationChallengeRepository(first);
         var secondRepository = new PostgreSqlEmailVerificationChallengeRepository(second);
 
-        EmailVerificationChallenge firstCopy = (await firstRepository.GetLatestAsync(Email))!;
-        EmailVerificationChallenge secondCopy = (await secondRepository.GetLatestAsync(Email))!;
+        EmailVerificationChallenge firstCopy = Assert.Single(await firstRepository.GetIssuedSinceAsync(Email, Now));
+        EmailVerificationChallenge secondCopy = Assert.Single(await secondRepository.GetIssuedSinceAsync(Email, Now));
 
         Assert.Equal(EmailVerificationOutcome.Verified, firstCopy.Attempt(true, Now));
         Assert.Equal(EmailVerificationOutcome.Verified, secondCopy.Attempt(true, Now));

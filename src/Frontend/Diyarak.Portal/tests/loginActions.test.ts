@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = { set: vi.fn(), delete: vi.fn() };
@@ -8,6 +10,7 @@ vi.mock("@/lib/managementApi", () => ({ publicPost }));
 vi.mock("@/lib/session", () => ({ setSessionTokens: vi.fn() }));
 
 import { requestCode, verifyCode, type LoginState } from "@/app/login/actions";
+import { codeLifetimeMs } from "@/lib/sessionCookies";
 
 const email = "name@example.test";
 const atEmail: LoginState = { step: "email", email: "" };
@@ -29,7 +32,7 @@ describe("requestCode", () => {
     const [name, value, options] = jar.set.mock.calls[0]!;
     expect([name, value, options.httpOnly]).toEqual(["diyarak_code_email", email, true]);
     expect(options.expires.getTime() - Date.now()).toBeGreaterThan(4 * 60_000);
-    expect(options.expires.getTime() - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+    expect(options.expires.getTime() - Date.now()).toBeLessThanOrEqual(codeLifetimeMs);
   });
 
   it("keeps the field for an earlier code when no other can be sent", async () => {
@@ -64,4 +67,13 @@ describe("verifyCode", () => {
     await expect(verifyCode(atCode, form({ code: "123456", next: "/my" }))).rejects.toThrow("redirect /my");
     expect(jar.delete).toHaveBeenCalledWith("diyarak_code_email");
   });
+});
+
+it("the portal and the API agree on how long a code works", () => {
+  const read = (path: string) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), "utf8");
+  const api = read("../../Application/Diyarak.Platform.Identity.Application/RequestEmailVerificationUseCase.cs");
+  const minutes = Number(/CodeLifetime = TimeSpan\.FromMinutes\((\d+)\)/.exec(api)?.[1]);
+  expect(codeLifetimeMs).toBe(minutes * 60_000);
+  for (const file of ["components/LoginForm.tsx", "components/EmailSection.tsx", "app/privacy/page.tsx"])
+    expect(read(file)).toContain(`${minutes} دقيقة`);
 });

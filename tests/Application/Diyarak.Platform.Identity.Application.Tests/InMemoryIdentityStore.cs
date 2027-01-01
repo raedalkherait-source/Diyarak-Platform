@@ -127,12 +127,9 @@ internal sealed class InMemoryIdentityStore
         return Task.CompletedTask;
     }
 
-    public Task<EmailVerificationChallenge?> GetLatestAsync(EmailAddress email, CancellationToken cancellationToken = default) =>
-        Task.FromResult(
-            Challenges.Values
-                .Where(challenge => challenge.Email == email)
-                .OrderByDescending(challenge => challenge.IssuedAt)
-                .FirstOrDefault());
+    public Task<IReadOnlyList<EmailVerificationChallenge>> GetIssuedSinceAsync(EmailAddress email, DateTimeOffset since, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<EmailVerificationChallenge>>(
+            [.. Challenges.Values.Where(challenge => challenge.Email == email && challenge.IssuedAt >= since).OrderByDescending(challenge => challenge.IssuedAt)]);
 
     public async Task<int> CountIssuedSinceAsync(EmailAddress email, DateTimeOffset since, CancellationToken cancellationToken = default)
     {

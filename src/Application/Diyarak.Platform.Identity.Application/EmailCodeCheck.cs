@@ -23,21 +23,31 @@ internal static class EmailCodeCheck
         if (!EmailVerificationCode.IsWellFormed(code))
             return Result.Failure<EmailAddress>(EmailAuthenticationErrors.InvalidCodeFormat);
 
-        EmailVerificationChallenge? challenge = await challenges.GetLatestAsync(email, cancellationToken);
-        if (challenge is null)
-            return Result.Failure<EmailAddress>(EmailAuthenticationErrors.VerificationFailed);
+        // Messages may arrive late and in another order, so each code that still works is accepted, not only the newest (ADR-0300).
+        // One that somebody used ends all from before it. It may itself have been sent a lifetime before the oldest that still works.
+        IReadOnlyList<EmailVerificationChallenge> sent = await challenges.GetIssuedSinceAsync(
+            email,
+            now - (2 * RequestEmailVerificationUseCase.CodeLifetime),
+            cancellationToken);
+        DateTimeOffset? lastUse = sent.Max(challenge => challenge.ConsumedAt);
+        EmailVerificationChallenge[] open = [.. sent.Where(challenge => challenge.IsOpen(now) && (lastUse is null || challenge.IssuedAt > lastUse))];
 
-        EmailVerificationOutcome outcome = challenge.Attempt(
-            EmailVerificationCode.Matches(challenge.Id, code!, challenge.CodeHash),
-            now);
-
-        await challenges.UpdateAsync(challenge, cancellationToken);
-
-        if (outcome == EmailVerificationOutcome.Verified)
+        if (Array.Find(open, challenge => EmailVerificationCode.Matches(challenge.Id, code!, challenge.CodeHash)) is { } entered)
+        {
+            entered.Attempt(codeMatches: true, now);
+            await challenges.UpdateAsync(entered, cancellationToken);
             return Result.Success(email);
+        }
 
-        // Persist the failed-attempt counter before reporting failure.
-        if (outcome is EmailVerificationOutcome.InvalidCode or EmailVerificationOutcome.TooManyAttempts)
+        // A wrong code was a guess at each of them, so each counts it. More codes give nobody more guesses.
+        foreach (EmailVerificationChallenge challenge in open)
+        {
+            challenge.Attempt(codeMatches: false, now);
+            await challenges.UpdateAsync(challenge, cancellationToken);
+        }
+
+        // Persist the failed-attempt counters before reporting failure.
+        if (open.Length > 0)
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Failure<EmailAddress>(EmailAuthenticationErrors.VerificationFailed);

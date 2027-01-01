@@ -6,7 +6,7 @@ export const refreshCookie = "diyarak_refresh";
 export const codeEmailCookie = "diyarak_code_email";
 /** The new address of an account that a code was sent to (ADR-0269). */
 export const newEmailCookie = "diyarak_new_email";
-export const codeLifetimeMs = 5 * 60 * 1000;
+export const codeLifetimeMs = 15 * 60 * 1000;
 
 /** Renew this long before the access token expires so in-flight requests stay authenticated. */
 export const renewBeforeExpiryMs = 2 * 60 * 1000;

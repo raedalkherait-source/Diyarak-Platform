@@ -123,7 +123,7 @@ public sealed class GetSystemStatusUseCaseTests
         public int LastHour { get; init; }
 
         public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
-            Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-10)) ? codes : new SignInCodeState(99, 99, 99));
+            Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-20)) ? codes : new SignInCodeState(99, 99, 99));
     }
 
     private sealed class Space(StorageSpace? space) : IStorageSpaceReader

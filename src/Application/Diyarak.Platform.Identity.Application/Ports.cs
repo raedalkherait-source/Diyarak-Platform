@@ -60,9 +60,10 @@ public interface IEmailVerificationChallengeRepository
         EmailVerificationChallenge challenge,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the most recently issued challenge for the email address, if any.</summary>
-    public Task<EmailVerificationChallenge?> GetLatestAsync(
+    /// <summary>The challenges issued to the email address since then, newest first.</summary>
+    public Task<IReadOnlyList<EmailVerificationChallenge>> GetIssuedSinceAsync(
         EmailAddress email,
+        DateTimeOffset since,
         CancellationToken cancellationToken = default);
 
     public Task<int> CountIssuedSinceAsync(
