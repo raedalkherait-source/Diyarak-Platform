@@ -49,6 +49,30 @@ describe("requestCode", () => {
   });
 });
 
+describe("an address that looks mistyped", () => {
+  const typed = "Name@gmial.com";
+  const asked: LoginState = { step: "email", email: typed, suggestion: "name@gmail.com" };
+
+  it("is asked about before a code is sent", async () => {
+    expect(await requestCode(atEmail, form({ email: typed, intent: "request" }))).toEqual(asked);
+    expect(publicPost).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["meant", typed, "name@gmail.com"],
+    ["typed", typed, "name@gmial.com"],
+    // Somebody may also correct the field and press Enter, which is the first button.
+    ["meant", "other@example.test", "other@example.test"],
+  ])("sends the code after the answer %s for %s", async (intent, field, used) => {
+    expect(await requestCode(asked, form({ email: field, intent }))).toEqual({ step: "code", email: used });
+    expect(publicPost).toHaveBeenCalledWith("/api/auth/email/request", { email: used });
+  });
+
+  it("is not asked about again when the code is sent once more", async () => {
+    expect(await requestCode({ step: "code", email: "name@gmial.com" }, form({ email: "name@gmial.com", intent: "request" }))).toEqual({ step: "code", email: "name@gmial.com" });
+  });
+});
+
 describe("verifyCode", () => {
   it.each([
     ["123456", "123456"],

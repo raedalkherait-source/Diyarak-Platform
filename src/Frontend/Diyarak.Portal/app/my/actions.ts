@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionAnswer } from "@/components/ActionForm";
-import { emailInvalid, normalizeEmail } from "@/lib/email";
+import { emailInvalid, emailToUse, normalizeEmail } from "@/lib/email";
 import { errorMessage } from "@/lib/errors";
 import { parseListingForm, type FormValues } from "@/lib/listingForm";
 import { managementFetch, publicPost, type ManagementListing } from "@/lib/managementApi";
@@ -99,6 +99,8 @@ export async function logoutEverywhere(): Promise<ActionAnswer> {
 export interface ChangeEmailState {
   step: "email" | "code" | "done";
   email: string;
+  /** What was probably meant instead. */
+  suggestion?: string;
   error?: string;
 }
 
@@ -112,8 +114,13 @@ export async function changeEmail(state: ChangeEmailState, form: FormData): Prom
   }
 
   const typed = String(form.get("email") ?? "");
-  const email = normalizeEmail(typed);
-  if (!email) return { step: "email", email: typed, error: emailInvalid };
+  const entered = normalizeEmail(typed);
+  if (!entered) return { step: "email", email: typed, error: emailInvalid };
+
+  // A code that was sent already went to an address that somebody has looked at.
+  const use = state.step === "code" ? { email: entered } : emailToUse(entered, intent);
+  if ("suggestion" in use) return { step: "email", email: typed, suggestion: use.suggestion };
+  const email = use.email;
 
   if (intent !== "confirm") {
     const sent = await managementFetch("/api/auth/email/change-code", { method: "POST", json: { email } });

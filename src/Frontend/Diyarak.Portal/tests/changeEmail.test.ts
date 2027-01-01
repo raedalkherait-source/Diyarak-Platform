@@ -41,6 +41,13 @@ describe("changeEmail (ADR-0269)", () => {
     expect(managementFetch).not.toHaveBeenCalled();
   });
 
+  it("asks about an address that looks mistyped before a code is sent", async () => {
+    const asked: ChangeEmailState = { step: "email", email: "new@gmial.com", suggestion: "new@gmail.com" };
+    expect(await changeEmail(start, form({ intent: "send", email: "new@gmial.com" }))).toEqual(asked);
+    expect(managementFetch).not.toHaveBeenCalled();
+    expect(await changeEmail(asked, form({ intent: "meant", email: "new@gmial.com" }))).toEqual({ step: "code", email: "new@gmail.com" });
+  });
+
   it("keeps the field for an earlier code when no other can be sent", async () => {
     refuse("identity.email.too_many_requests", 429);
     expect(await changeEmail(atCode, form({ intent: "send", email }))).toEqual({ ...atCode, error: expect.stringContaining("15 دقيقة") });
