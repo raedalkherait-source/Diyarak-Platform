@@ -42,8 +42,19 @@ test("on a phone the number stays within reach, and nothing hides the end of the
   await place.scrollIntoViewIfNeeded();
   await expect(bar).toHaveCount(0);
   await page.getByRole("heading", { name: "عن المنطقة" }).scrollIntoViewIfNeeded();
-  await bar.getByRole("button", { name: "إظهار رقم التواصل" }).click();
-  await expect(bar.locator(`a[href="tel:${phone}"]`)).toBeVisible();
+  const below = async (locator) => {
+    const box = await locator.boundingBox();
+    return Math.round(box.y + box.height);
+  };
+  const button = bar.getByRole("button", { name: "إظهار رقم التواصل" });
+  const lower = await below(button);
+  await button.click();
+  const call = bar.locator(`a[href="tel:${phone}"]`);
+  await expect(call).toBeVisible();
+  // The advice comes above, and the number where the button was (ADR-0312).
+  await expect(bar.getByText("قبل أن تدفع أي مبلغ", { exact: false })).toBeVisible();
+  expect(Math.abs((await below(call)) - lower)).toBeLessThan(3);
+  expect((await call.boundingBox()).height, "the number is on one line").toBeLessThan(60);
   await place.scrollIntoViewIfNeeded();
   await expect(place.locator(`a[href="tel:${phone}"]`)).toBeVisible();
   expect(asked).toBe(1);

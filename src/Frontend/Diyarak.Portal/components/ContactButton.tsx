@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EarlyButton } from "@/components/EarlyButton";
+import { SafetyAdvice } from "@/components/SafetyAdvice";
 import { SignInLink } from "@/components/SignInLink";
 import { rememberForSignIn, takeAfterSignIn } from "@/lib/afterSignIn";
 import { displayPhone, whatsAppLink } from "@/lib/contact";
@@ -24,6 +25,7 @@ export function ContactButton({ subject, headline, dockedPrice }: {
   headline: string;
   dockedPrice?: string;
 }) {
+  const advice = <SafetyAdvice about={"listing" in subject ? "listing" : "project"} />;
   const address = "listing" in subject ? `/api/contact/${subject.listing}` : `/api/contact/project/${subject.project}`;
   const [state, setState] = useState<State>({ kind: "idle" });
   const placeRef = useRef<HTMLDivElement>(null);
@@ -139,10 +141,13 @@ export function ContactButton({ subject, headline, dockedPrice }: {
     <div ref={placeRef} className="contact-actions">
       {actions(false)}
       {dock ? null : failure}
+      {advice}
       {dock ? createPortal(
         <div className="contact-bar mobile-only" role="region" aria-label="التواصل مع المعلن">
           <div className="container">
             {failure}
+            {/* Above the buttons, which stay where the finger is. */}
+            {state.kind === "shown" ? advice : null}
             <div className="contact-bar-row">
               {state.kind === "shown" ? null : <strong className="price">{dockedPrice}</strong>}
               {actions(true)}
