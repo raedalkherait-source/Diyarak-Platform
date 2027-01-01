@@ -36,6 +36,8 @@ compose up -d portal
 # The newest backup is still the one of the empty server. Copies outside the server go on from here (ADR-0271).
 compose exec -T backup sh /scripts/backup.sh once || echo "! لم تنجح النسخة الاحتياطية الجديدة. يعيدها الخادم بنفسه خلال يوم."
 compose exec -T backup touch /backups/.offsite-ours
+# The database came with the time of the old server's last update. This one was built new (ADR-0304).
+compose exec -T backup sh /scripts/record-update.sh > /dev/null || true
 
 people=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM identity.email_accounts")
 listings=$(compose exec -T backup psql -qtAc "SELECT count(*) FROM market.listings")

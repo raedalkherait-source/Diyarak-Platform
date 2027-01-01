@@ -13,6 +13,9 @@ internal sealed class MarketBackupStateRecord
     public const string Photos = "media";
     public const string Outside = "offsite";
 
+    /// <summary>Written by <c>deploy/backup/record-update.sh</c> (ADR-0304).</summary>
+    public const string Update = "update";
+
     public string Kind { get; set; } = string.Empty;
 
     public DateTimeOffset SucceededAt { get; set; }

@@ -34,6 +34,12 @@ update() {
     [ "$i" != 60 ] || stop "شُغّل الجديد، لكن الموقع لا يجيب. للرجوع إلى الإصدار السابق اتبع القسم 5 من الدليل، ورقمه: $before"
     sleep "${UPDATE_PAUSE_SECONDS:-2}"
   done
+  # So that the review panel reminds the owner when the next one is late (ADR-0304). The backup container may just have been replaced.
+  for i in $(seq 5); do
+    compose exec -T backup sh /scripts/record-update.sh > /dev/null 2>&1 && break
+    [ "$i" != 5 ] || echo "! لم يُسجَّل وقت هذا التحديث، فقد تذكّرك صفحة المراجعة به قبل موعده. الموقع يعمل."
+    sleep "${UPDATE_PAUSE_SECONDS:-2}"
+  done
 
   # What earlier releases left on the disk. Data, photos and backups are not touched.
   docker image prune -f > /dev/null && docker builder prune -f --filter until=168h > /dev/null || true
