@@ -34,6 +34,7 @@ check() {
   local domain=$1 path=$2 down=$3
   if ! answers "https://$domain$path"; then
     echo "- $down"
+    return 1
   elif ! certificate_lasts "$domain"; then
     echo "- شهادة الأمان للنطاق \`$domain\` تنتهي خلال أقل من $certificate_days يوماً ولم تتجدد."
   fi
@@ -42,4 +43,8 @@ check() {
 # The portal answers this address on its own, so it tells the portal and the API apart.
 check "$portal" /api/health "الموقع \`$portal\` لا يفتح."
 # Ready means that the API reaches its database.
-check "$api" /health/ready "الـAPI على \`$api\` لا يعمل أو لا يصل إلى قاعدة البيانات، فلا تظهر الإعلانات."
+check "$api" /health/ready "الـAPI على \`$api\` لا يعمل أو لا يصل إلى قاعدة البيانات، فلا تظهر الإعلانات." || exit 0
+# Nobody can sign in without a code, so the review panel cannot tell the owner (ADR-0303). A server whose version does not know
+# this address answers 404, which is no problem.
+[ "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "https://$api/health/sign-in")" != 503 ] ||
+  echo "- رموز الدخول لا تُرسل، فلا يستطيع أحد الدخول إلى حسابه. اعرف السبب على الخادم: \`bash deploy/test-email.sh\`"

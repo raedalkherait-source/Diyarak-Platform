@@ -118,6 +118,14 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
     /// <summary>Longer than a code can be used.</summary>
     public static readonly TimeSpan UnusedAfter = TimeSpan.FromMinutes(20);
 
+    internal static async Task<SignInCodeState> ReadCodesAsync(ISystemStatusStore store, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
+        return codes.RefusedEmails >= MinimumRefusedEmails ? codes with { FailedEmails = codes.FailedEmails + codes.RefusedEmails } : codes;
+    }
+
+    internal static bool Fail(SignInCodeState codes) => codes.FailedEmails >= MinimumFailedEmails;
+
     public async Task<SystemStatus> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -125,15 +133,13 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
         int stuck = await store.CountPhotoFileDeletionsAsync(now - StuckAfter, cancellationToken);
         StorageSpace? disk = space.Read();
 
-        SignInCodeState codes = await store.GetSignInCodesAsync(now.AddDays(-1), now - SendingTime, now - UnusedAfter, cancellationToken);
-        if (codes.RefusedEmails >= MinimumRefusedEmails)
-            codes = codes with { FailedEmails = codes.FailedEmails + codes.RefusedEmails };
+        SignInCodeState codes = await ReadCodesAsync(store, now, cancellationToken);
 
         int lastHour = await store.CountUnusedNewAddressCodesAsync(now.AddHours(-1), cancellationToken);
         MailAllowanceState? allowance = mail?.Read();
 
         List<SystemProblem> problems = [];
-        if (codes.FailedEmails >= MinimumFailedEmails)
+        if (Fail(codes))
             problems.Add(SystemProblem.SignInCodesFailing);
         if (codes.UnusedEmails >= MinimumUnusedEmails)
             problems.Add(SystemProblem.SignInCodesUnused);
@@ -164,4 +170,11 @@ public sealed class GetSystemStatusUseCase(ISystemStatusStore store, IStorageSpa
                 problems.Add(late);
         }
     }
+}
+
+/// <summary>Whether codes go out, by the same rule as in the review panel, which nobody can open when they do not (ADR-0303).</summary>
+public sealed class CheckSignInCodesUseCase(ISystemStatusStore store, TimeProvider timeProvider)
+{
+    public async Task<bool> ExecuteAsync(CancellationToken cancellationToken = default) =>
+        !GetSystemStatusUseCase.Fail(await GetSystemStatusUseCase.ReadCodesAsync(store, timeProvider.GetUtcNow(), cancellationToken));
 }

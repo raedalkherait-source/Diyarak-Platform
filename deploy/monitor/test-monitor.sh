@@ -67,7 +67,7 @@ check() {
 }
 
 expect "a site that works has no problems" "" "$(check "$site" "$site")"
-expect "the portal and the readiness of the API are asked" "/api/health /health/ready" "$(xargs < requests)"
+expect "the portal, the readiness of the API and the sign-in are asked" "/api/health /health/ready /health/sign-in" "$(xargs < requests)"
 
 echo 2 > api-health
 expect "a short restart is no problem" "" "$(check "$site" "$site")"
@@ -78,6 +78,14 @@ expect "a portal that stays down is named" "- الموقع \`$site\` لا يفت
 echo 3 > health-ready
 expect "an API that is not ready is named" \
   "- الـAPI على \`$site\` لا يعمل أو لا يصل إلى قاعدة البيانات، فلا تظهر الإعلانات." "$(check "$site" "$site")"
+
+echo 1 > health-sign-in
+expect "codes that do not go out are named, with the command that says why" 1 "$(check "$site" "$site" | grep -c 'رموز الدخول لا تُرسل.*test-email')"
+
+echo 3 > health-ready
+echo 9 > health-sign-in
+expect "but not when the API itself is down" 1 "$(check "$site" "$site" | grep -c '^- ')"
+echo 0 > health-sign-in
 
 expect "a server that does not answer is two problems" 2 "$(check localhost:1 localhost:1 | grep -c 'localhost:1')"
 

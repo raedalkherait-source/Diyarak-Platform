@@ -77,8 +77,10 @@ internal static class InfrastructureServiceCollectionExtensions
 
     public static IServiceCollection AddHealthCheckDefaults(this IServiceCollection services)
     {
+        services.AddSingleton<SignInCodesHealthCheck>();
         services
             .AddHealthChecks()
+            .AddCheck<SignInCodesHealthCheck>("signInCodes", tags: [SignInCodesHealthCheck.Tag])
             .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["ready"])
             .AddDbContextCheck<PlatformDbContext>(
                 name: "postgresql",

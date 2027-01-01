@@ -40,6 +40,20 @@ public sealed class SystemEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Codes_that_do_not_go_out_fail_their_own_address_only()
+    {
+        HttpClient client = _factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync("/health/sign-in");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("signInCodes", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        Assert.DoesNotContain("signInCodes", await client.GetStringAsync("/health/live"), StringComparison.Ordinal);
+        Assert.DoesNotContain("signInCodes", await (await client.GetAsync("/health")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.DoesNotContain("signInCodes", await (await client.GetAsync("/health/ready")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Health_live_returns_200()
     {
         HttpClient client = _factory.CreateClient();

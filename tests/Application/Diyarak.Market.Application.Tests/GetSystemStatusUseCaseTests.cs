@@ -113,7 +113,9 @@ public sealed class GetSystemStatusUseCaseTests
     [InlineData(1, 5, true, 6)]
     public async Task A_server_that_refuses_every_address_is_a_problem_and_a_typing_mistake_is_not(int failed, int refused, bool problem, int shown)
     {
-        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, 0, 0, refused));
+        var codes = new SignInCodeState(failed, 0, 0, refused);
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: codes);
+        Assert.Equal(!problem, await new CheckSignInCodesUseCase(new Store(new BackupStates(null, null), 0, codes), new FakeTimeProvider(Now)).ExecuteAsync());
 
         Assert.Equal((problem, shown), (status.Problems.Contains(SystemProblem.SignInCodesFailing), status.SignInCodes.FailedEmails));
     }
