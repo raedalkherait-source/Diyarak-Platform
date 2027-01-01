@@ -121,13 +121,20 @@ export function PhotoUploader({ listingId, remaining, owner = "listings" }: { li
     leaveFor(photosPage(listingId, null, owner));
   }
 
-  function onChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, remaining);
-    event.target.value = "";
+  function take(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []).slice(0, remaining);
+    input.value = "";
     if (files.length === 0) return;
     waiting.current = files.map((file) => ({ id: newId(), file }));
     void upload();
   }
+
+  // Photos chosen before React took the page over: nobody was told of them (ADR-0316).
+  const field = useRef<HTMLInputElement>(null);
+  const takeEarly = useRef(() => {
+    if (field.current?.files?.length) take(field.current);
+  });
+  useEffect(() => takeEarly.current(), []);
 
   const goOn = useRef(upload);
   goOn.current = upload;
@@ -172,7 +179,7 @@ export function PhotoUploader({ listingId, remaining, owner = "listings" }: { li
     <div className="uploader">
       <label className="button secondary upload-label">
         + إضافة صور
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onChange} disabled={unsent} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple ref={field} onChange={(event) => take(event.target)} disabled={unsent} />
       </label>
       <p className="notice">JPEG أو PNG أو WebP. نصغّر الصور الكبيرة على جهازك قبل رفعها لتوفير الإنترنت، ونحذف بيانات الموقع (GPS) من كل الصور.</p>
       {progress ? <p className="notice" aria-live="polite">{progress}</p> : null}
