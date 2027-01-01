@@ -84,6 +84,13 @@ recorded() { compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "SELECT due_
 [ "$(recorded)" = t ] || { echo "The first start was not recorded as an update."; exit 1; }
 compose exec -T backup psql -q -v ON_ERROR_STOP=1 -c "UPDATE market.backup_states SET succeeded_at = now() - interval '50 days', due_at = now() - interval '10 days' WHERE kind = 'update'"
 
+# The API records the visits of the monitor outside the server, for the review panel (ADR-0305).
+visit https://api.diyarak.localhost/health/live 200 ""
+curl -sk --max-time 10 --output /dev/null --user-agent diyarak-site-monitor https://api.diyarak.localhost/health/sign-in
+[ "$(compose exec -T backup psql -qtA -v ON_ERROR_STOP=1 -c "SELECT due_at > now() + interval '5 hours' FROM market.backup_states WHERE kind = 'monitor'")" = t ] ||
+  { echo "The visit of the monitor was not recorded."; exit 1; }
+echo "ok: the visit of the monitor is recorded"
+
 # The message that the owner tries first (ADR-0266). The provider of the example does not exist.
 ! trial=$(bash deploy/test-email.sh 2>&1) || { echo "A message was sent to nobody."; exit 1; }
 [[ "$trial" == *"لا يوجد خادم بالاسم mail.invalid"* ]] || { echo "$trial"; exit 1; }

@@ -5,6 +5,8 @@ set -uo pipefail
 
 portal=$1
 api=$2
+# The API records when it last heard from the monitor, so that the review panel tells when it has stopped (ADR-0305).
+agent=diyarak-site-monitor
 # An update restarts the containers, which takes less than three attempts do.
 attempts=${CHECK_ATTEMPTS:-4}
 pause=${CHECK_PAUSE_SECONDS:-30}
@@ -15,7 +17,7 @@ answers() {
   local status
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     ((attempt == 1)) || sleep "$pause"
-    status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$1")
+    status=$(curl --silent --user-agent "$agent" --output /dev/null --write-out '%{http_code}' --max-time 20 "$1")
     [ "$status" = 200 ] && return 0
   done
   return 1
@@ -46,5 +48,5 @@ check "$portal" /api/health "الموقع \`$portal\` لا يفتح."
 check "$api" /health/ready "الـAPI على \`$api\` لا يعمل أو لا يصل إلى قاعدة البيانات، فلا تظهر الإعلانات." || exit 0
 # Nobody can sign in without a code, so the review panel cannot tell the owner (ADR-0303). A server whose version does not know
 # this address answers 404, which is no problem.
-[ "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "https://$api/health/sign-in")" != 503 ] ||
+[ "$(curl --silent --user-agent "$agent" --output /dev/null --write-out '%{http_code}' --max-time 20 "https://$api/health/sign-in")" != 503 ] ||
   echo "- رموز الدخول لا تُرسل، فلا يستطيع أحد الدخول إلى حسابه. اعرف السبب على الخادم: \`bash deploy/test-email.sh\`"

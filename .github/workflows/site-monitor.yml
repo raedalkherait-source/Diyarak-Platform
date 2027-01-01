@@ -5,6 +5,8 @@ name: Site monitor
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"
+    # Once a day, also to keep the schedule on.
+    - cron: "44 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,3 +33,17 @@ jobs:
         run: bash deploy/monitor/check-site.sh "$PORTAL_DOMAIN" "$API_DOMAIN" | tee problems.txt
       - name: Tell the owner
         run: bash deploy/monitor/report.sh "$GITHUB_REPOSITORY_OWNER" < problems.txt
+
+  keep-on:
+    # GitHub turns the schedule off after 60 days without a change in a public repository. Turning the workflow on while it is on
+    # starts those days anew. GitHub does not document that, and other projects rely on it (ADR-0305).
+    if: vars.PORTAL_DOMAIN != '' && vars.API_DOMAIN != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '44 3 * * *')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Keep the schedule on
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/site-monitor.yml/enable"

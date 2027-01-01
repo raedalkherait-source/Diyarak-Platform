@@ -480,9 +480,15 @@ docker compose -f deploy/compose.production.yaml --env-file deploy/.env logs por
 
 1. افتح المستودع في GitHub، ثم **Settings**، ثم **Secrets and variables**، ثم **Actions**، ثم تبويب **Variables**.
 2. أضف المتغيرين `PORTAL_DOMAIN` (مثل `diyarak.app`) و`API_DOMAIN` (مثل `api.diyarak.app`)، بالقيم نفسها في `deploy/.env`.
-3. افتح **Actions**، ثم **Site monitor**، ثم **Run workflow**. يجب أن ينتهي التشغيل باللون الأخضر دون فتح مشكلة.
+3. افتح **Actions**، ثم **Site monitor**، ثم **Run workflow**. يجب أن ينتهي التشغيل باللون الأخضر دون فتح مشكلة. بعدها تعرض صفحة المراجعة `/admin` وقت «آخر فحص من خارج الخادم».
 
-قبل صيانة طويلة، أوقف الفحص من الصفحة نفسها بخيار **Disable workflow**، وأعد تفعيله بعدها. ويوقفه GitHub وحده إن مرّ 60 يوماً دون أي تغيير في المستودع.
+يوقف GitHub الفحص وحده إن مرّ 60 يوماً دون أي تغيير في المستودع. لذلك يعيد الفحص تفعيل نفسه مرة كل يوم، فتبدأ الأيام الستون من جديد (ADR-0305). لا يوثّق GitHub هذا، وتعتمد عليه مشاريع أخرى. وإن توقف الفحص لأي سبب، تنبّهك صفحة المراجعة بعد 6 ساعات.
+
+قبل صيانة طويلة، أوقف الفحص من الصفحة نفسها بخيار **Disable workflow**، وأعد تفعيله بعدها. ستنبّهك صفحة المراجعة ما دام موقوفاً. وإن استبدلت به خدمة أخرى، فاحذف سجله ليختفي التنبيه:
+
+```bash
+docker compose -f deploy/compose.production.yaml --env-file deploy/.env exec backup psql -c "DELETE FROM market.backup_states WHERE kind = 'monitor'"
+```
 
 إن قال التنبيه إن رموز الدخول لا تُرسل، فاعرف السبب بالأمر `bash deploy/test-email.sh`. يُغلق التنبيه بعد أول رمز يُرسل بنجاح، فاطلب رمزاً بنفسك من صفحة الدخول بعد الإصلاح.
 

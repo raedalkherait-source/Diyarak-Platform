@@ -31,6 +31,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         with open("requests", "a") as log:
             log.write(self.path + "\n")
+        with open("agents", "a") as log:
+            log.write(self.headers.get("User-Agent", "") + "\n")
         # A file named after the path holds how many more requests fail.
         name = self.path.strip("/").replace("/", "-")
         left = int(open(name).read()) if os.path.exists(name) else 0
@@ -68,6 +70,9 @@ check() {
 
 expect "a site that works has no problems" "" "$(check "$site" "$site")"
 expect "the portal, the readiness of the API and the sign-in are asked" "/api/health /health/ready /health/sign-in" "$(xargs < requests)"
+expect "each time by the name that the API records (ADR-0305)" diyarak-site-monitor "$(sort -u agents)"
+expect "which is the name that the API knows" 1 \
+  "$(grep -cF "Agent = \"$(sort -u agents)\";" "$here/../../src/Hosts/Diyarak.Api/SiteMonitorVisits.cs")"
 
 echo 2 > api-health
 expect "a short restart is no problem" "" "$(check "$site" "$site")"
@@ -137,5 +142,10 @@ expect "and not told again" "" "$(report "$two
 ")"
 expect "the issue is closed when all is well" "close 7" "$(report "")"
 expect "and stays closed" "" "$(report "")"
+
+# The job that keeps the schedule on runs once a day, on a schedule of the workflow itself (ADR-0305).
+workflow="$here/../../.github/workflows/site-monitor.yml"
+daily=$(sed -n 's/^ *- cron: "\(.*\)"$/\1/p' "$workflow" | sed -n 2p)
+expect "the schedule is kept on once a day" 1 "$(grep -cF "github.event.schedule == '$daily'" "$workflow")"
 
 exit "$failed"

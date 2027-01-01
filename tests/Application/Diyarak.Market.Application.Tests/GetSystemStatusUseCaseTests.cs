@@ -73,6 +73,30 @@ public sealed class GetSystemStatusUseCaseTests
     }
 
     [Fact]
+    public async Task A_monitor_that_stopped_asking_is_a_problem_once_it_has_asked()
+    {
+        var asked = new BackupState(Now.AddHours(-5), Now.AddHours(1));
+        SystemStatus current = await RunAsync(new BackupStates(Current, Current, Monitor: asked), null);
+        Assert.Empty(current.Problems);
+        Assert.Equal(asked.SucceededAt, current.MonitoredAt);
+
+        Assert.Equal([SystemProblem.SiteMonitorStopped], (await RunAsync(new BackupStates(Current, Current, Monitor: asked with { DueAt = Now.AddTicks(-1) }), null)).Problems);
+
+        // The owner may not have set it up, or may use another one.
+        SystemStatus never = await RunAsync(new BackupStates(Current, Current), null);
+        Assert.Empty(never.Problems);
+        Assert.Null(never.MonitoredAt);
+    }
+
+    [Fact]
+    public async Task A_visit_of_the_monitor_is_due_again_within_hours()
+    {
+        var store = new Store(new BackupStates(Current, Current), 0, new SignInCodeState(0, 0, 0));
+        await new RecordSiteMonitorVisitUseCase(store, new FakeTimeProvider(Now)).ExecuteAsync();
+        Assert.Equal([new BackupState(Now, Now.AddHours(6))], store.Visits);
+    }
+
+    [Fact]
     public async Task Copies_outside_the_server_are_a_problem_only_when_they_were_set_up()
     {
         Assert.Null((await RunAsync(new BackupStates(Current, Current), null)).OutsideCopyAt);
@@ -150,6 +174,14 @@ public sealed class GetSystemStatusUseCaseTests
             Task.FromResult(since == Now.AddHours(-1) ? LastHour : throw new ArgumentOutOfRangeException(nameof(since)));
 
         public int LastHour { get; init; }
+
+        public List<BackupState> Visits { get; } = [];
+
+        public Task RecordSiteMonitorVisitAsync(DateTimeOffset at, DateTimeOffset dueAt, CancellationToken cancellationToken = default)
+        {
+            Visits.Add(new BackupState(at, dueAt));
+            return Task.CompletedTask;
+        }
 
         public Task<SignInCodeState> GetSignInCodesAsync(DateTimeOffset since, DateTimeOffset sentBefore, DateTimeOffset usableBefore, CancellationToken cancellationToken = default) =>
             Task.FromResult((since, sentBefore, usableBefore) == (Now.AddDays(-1), Now.AddMinutes(-1), Now.AddMinutes(-20)) ? codes : new SignInCodeState(99, 99, 99));
