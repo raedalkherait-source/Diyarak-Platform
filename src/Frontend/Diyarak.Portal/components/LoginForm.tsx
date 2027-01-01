@@ -1,6 +1,7 @@
 "use client";
 
 import { requestCode, verifyCode, type LoginState } from "@/app/login/actions";
+import { EmailSuggestion } from "@/components/EmailSuggestion";
 import Link from "next/link";
 import { useFormAction } from "@/lib/formAction";
 
@@ -38,7 +39,7 @@ export function LoginForm({ next, codeSentTo }: { next: string; codeSentTo: stri
               aria-describedby={state.step === "email" && state.error ? "login-error" : undefined}
             />
           </label>
-          <button className="button" type="submit" name="intent" value="request">إرسال الرمز</button>
+          {state.suggestion ? <EmailSuggestion email={state.suggestion} /> : <button className="button" type="submit" name="intent" value="request">إرسال الرمز</button>}
           <p className="notice">
             بتسجيل الدخول توافق على <Link className="text-link" href="/terms">شروط الاستخدام</Link>. اقرأ أيضاً <Link className="text-link" href="/privacy">سياسة الخصوصية</Link>.
           </p>

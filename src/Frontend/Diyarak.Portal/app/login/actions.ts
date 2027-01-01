@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { emailInvalid, normalizeEmail } from "@/lib/email";
+import { emailInvalid, emailToUse, normalizeEmail } from "@/lib/email";
 import { errorMessage } from "@/lib/errors";
 import { publicPost } from "@/lib/managementApi";
 import { typedCode } from "@/lib/phone";
@@ -13,6 +13,8 @@ import { codeLifetimeMs, codeEmailCookie, cookieOptions, type SessionTokens } fr
 export interface LoginState {
   step: "email" | "code";
   email: string;
+  /** What was probably meant instead. */
+  suggestion?: string;
   error?: string;
 }
 
@@ -24,8 +26,13 @@ export async function requestCode(state: LoginState, form: FormData): Promise<Lo
   }
 
   const raw = String(form.get("email") ?? "");
-  const email = normalizeEmail(raw);
-  if (!email) return { step: "email", email: raw, error: emailInvalid };
+  const typed = normalizeEmail(raw);
+  if (!typed) return { step: "email", email: raw, error: emailInvalid };
+
+  // A code that was sent already went to an address that somebody has looked at.
+  const use = state.step === "code" ? { email: typed } : emailToUse(typed, form.get("intent"));
+  if ("suggestion" in use) return { step: "email", email: raw, suggestion: use.suggestion };
+  const email = use.email;
 
   const result = await publicPost("/api/auth/email/request", { email });
   // The code that came before may still work, so its field stays.

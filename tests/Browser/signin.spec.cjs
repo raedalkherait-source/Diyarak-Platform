@@ -132,3 +132,17 @@ test("a visitor whose network has asked for too many numbers gets this one by si
   expect(asked).toBe(2);
   await context.close();
 });
+
+test("an address that looks mistyped is asked about before a code is sent", async ({ page }) => {
+  const name = `slip${Date.now()}`;
+  await page.goto("/login");
+  await ready(page.locator("main form"));
+  await page.fill("[name=email]", `${name}@gmial.com`);
+  await page.getByRole("button", { name: "إرسال الرمز" }).click();
+  await expect(page.locator("main [role=alert]")).toContainText(`${name}@gmail.com`);
+  await expect(page.locator("[name=email]")).toHaveValue(`${name}@gmial.com`);
+
+  await page.getByRole("button", { name: "نعم، أرسله" }).click();
+  await expect(page.locator("[name=code]")).toBeVisible();
+  await expect(page.locator("main form")).toContainText(`${name}@gmail.com`);
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { changeEmail, type ChangeEmailState } from "@/app/my/actions";
+import { EmailSuggestion } from "@/components/EmailSuggestion";
 import { useFormAction } from "@/lib/formAction";
 
 /** The address that opens the account, and moving the account to another one (ADR-0269). */
@@ -44,7 +45,7 @@ export function EmailSection({ email, codeSentTo }: { email: string; codeSentTo:
               البريد الجديد
               <input name="email" type="email" inputMode="email" autoComplete="off" autoCapitalize="off" maxLength={254} enterKeyHint="send" spellCheck={false} dir="ltr" placeholder="name@example.com" defaultValue={state.email} required {...invalid} />
             </label>
-            <button className="button secondary" type="submit" name="intent" value="send" disabled={pending}>أرسل رمزاً إلى البريد الجديد</button>
+            {state.suggestion ? <EmailSuggestion email={state.suggestion} disabled={pending} /> : <button className="button secondary" type="submit" name="intent" value="send" disabled={pending}>أرسل رمزاً إلى البريد الجديد</button>}
           </>
         )}
         {state.error ? <p id="change-email-error" className="form-error" role="alert">{state.error}</p> : null}
