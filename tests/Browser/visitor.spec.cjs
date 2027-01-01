@@ -1,5 +1,4 @@
-const { createHmac, hkdfSync } = require("node:crypto");
-const { ready, test, expect, enter, signIn, openNewListing, fillListing, save } = require("./helpers.cjs");
+const { ready, test, expect, enter, signIn, openNewListing, fillListing, save, stopLink } = require("./helpers.cjs");
 
 test("a visitor's buttons say what happened when the server does not answer", async ({ page, context }) => {
   test.setTimeout(80_000);
@@ -723,13 +722,6 @@ test("the last searches and the listings opened last can be erased from the brow
   await expect(page.getByRole("button", { name: "ابحث", exact: true })).toBeVisible();
   await expect(page.locator(".search-history")).toHaveCount(0);
 });
-
-/** The address in an alert to whoever this session belongs to, as AlertStopTokens writes it. */
-function stopLink(session) {
-  const user = Buffer.from(JSON.parse(Buffer.from(session.split(".")[1], "base64url")).sub.replaceAll("-", ""), "hex");
-  const key = hkdfSync("sha256", Buffer.from(process.env.BROWSER_TEST_SIGNING_KEY, "base64"), "", "diyarak/stop-saved-search-alerts/1", 32);
-  return `/alerts/stop?t=${Buffer.concat([user, createHmac("sha256", Buffer.from(key)).update(user).digest()]).toString("base64url")}`;
-}
 
 test("what a visitor wanted to save is saved once they have signed in", async ({ browser, page }) => {
   await signIn(page);

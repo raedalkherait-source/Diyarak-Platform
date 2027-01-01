@@ -87,6 +87,7 @@ const messages: Record<string, string> = {
   "market.review.cannot_review_own": "لا يمكنك تقييم ملفك.",
   "market.review.subject_not_found": "لم يعد هذا الملف ظاهراً، فلا يمكن تقييمه.",
   "market.review.invalid_request": "راجع التقييم: من نجمة إلى 5 نجوم، وتعليق حتى 1000 حرف.",
+  "market.review_emails.invalid_stop_link": "الرابط ناقص أو لم يعد صالحاً. ادخل إلى حسابك وأوقف رسائل التقييمات من الإعدادات.",
   "market.review.too_many_today": "كتبت 5 تقييمات خلال يوم، وهذا هو الحد. حاول غداً.",
   "market.publishing_stopped": "أوقفت الإدارة النشر من حسابك. السبب في صفحة «إعلاناتي».",
   "moderation.publishing.invalid_request": "اكتب سبباً من 500 حرف على الأكثر.",

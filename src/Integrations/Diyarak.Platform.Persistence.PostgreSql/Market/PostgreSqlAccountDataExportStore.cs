@@ -159,7 +159,8 @@ internal sealed class PostgreSqlAccountDataExportStore
                 order.DecisionNote,
                 order.DecidedAt))],
             stop is null ? null : new ExportedPublishingStop(stop.StoppedAt, stop.Reason, stop.NumberKeys, stop.PhotoFingerprints),
-            [.. cleared.Select(number => new ExportedClearedNumber(number.NumberKey, number.ClearedAt))]);
+            [.. cleared.Select(number => new ExportedClearedNumber(number.NumberKey, number.ClearedAt))],
+            await _context.MarketReviewEmailStops.AsNoTracking().AnyAsync(candidate => candidate.UserId == userId, cancellationToken));
     }
 
     private async Task<List<ExportedListing>> ExportListingsAsync(

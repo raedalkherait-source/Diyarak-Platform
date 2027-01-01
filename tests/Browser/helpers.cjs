@@ -1,5 +1,5 @@
 const { readFileSync } = require("node:fs");
-const { randomInt } = require("node:crypto");
+const { createHmac, hkdfSync, randomInt } = require("node:crypto");
 const axe = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const { test: base, expect } = require("playwright/test");
 
@@ -41,6 +41,14 @@ const ready = (form) => expect.poll(() => form.evaluate((element) => Object.keys
 
 const codesFor = (email) =>
   [...readFileSync(process.env.API_LOG, "utf8").matchAll(new RegExp(`verification code for ${email.replaceAll(".", "\\.")} is (\\d{6})`, "g"))].map((match) => match[1]);
+
+/** The address that stops messages to whoever this session belongs to, as AlertStopTokens writes it (ADR-0291, ADR-0326). */
+function stopLink(session, about = "alerts") {
+  const user = Buffer.from(JSON.parse(Buffer.from(session.split(".")[1], "base64url")).sub.replaceAll("-", ""), "hex");
+  const [purpose, page] = about === "reviews" ? ["stop-review-emails", "/alerts/stop/reviews"] : ["stop-saved-search-alerts", "/alerts/stop"];
+  const key = hkdfSync("sha256", Buffer.from(process.env.BROWSER_TEST_SIGNING_KEY, "base64"), "", `diyarak/${purpose}/1`, 32);
+  return `${page}?t=${Buffer.concat([user, createHmac("sha256", Buffer.from(key)).update(user).digest()]).toString("base64url")}`;
+}
 
 /** The newest code for an address, once it has got more than `earlier` ones. */
 async function codeFor(email, earlier = 0) {
@@ -117,4 +125,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, emailOf, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible };
+module.exports = { test, mismatch, expect, newPhone, emailOf, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible, stopLink };

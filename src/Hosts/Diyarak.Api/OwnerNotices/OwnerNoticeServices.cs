@@ -1,5 +1,6 @@
 using System.Globalization;
 using Diyarak.Api.Messaging;
+using Diyarak.Api.SavedSearchAlerts;
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Statistics;
@@ -53,7 +54,7 @@ internal sealed class OwnerNoticeOptions
     /// the listing it was for (ADR-0115). A message about several listings leads to the list of those that wait for the owner
     /// (ADR-0163).
     /// </summary>
-    internal EmailMessage Message(OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items)
+    internal EmailMessage Message(OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, string? stopToken = null)
     {
         int count = items.Count;
         (string subject, string happened, string next, string path) = kind switch
@@ -126,7 +127,11 @@ internal sealed class OwnerNoticeOptions
         }
 
         lines.Add(next);
-        return new EmailMessage(subject, string.Join('\n', lines), new Uri(PortalUrl!, path));
+        // Only reviews: the rest says what owners need to know about what is theirs (ADR-0291, ADR-0326).
+        EmailStop? stop = stopToken is not null && OwnerNoticeRules.SubjectOf(kind) == OwnerNoticeSubject.Review
+            ? new EmailStop(new Uri(PortalUrl!, $"/alerts/stop/reviews?t={stopToken}"), new Uri(PortalUrl!, $"/api/alerts/stop/reviews?t={stopToken}"))
+            : null;
+        return new EmailMessage(subject, string.Join('\n', lines), new Uri(PortalUrl!, path), Stop: stop);
     }
 
     private const string ReadReview = "اقرأه وردّ عليه في صفحتك، أو أبلغ عنه إن خالف القواعد:";
@@ -170,6 +175,7 @@ internal sealed partial class EmailOwnerNoticeNotifier(
     IAccountEmailLookup emails,
     SmtpEmailSender sender,
     OwnerNoticeOptions options,
+    AlertStopTokens stopTokens,
     ILogger<EmailOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
     public async Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
@@ -178,7 +184,7 @@ internal sealed partial class EmailOwnerNoticeNotifier(
         if (email is null)
             return MessageDelivery.Unreachable;
 
-        MessageDelivery delivery = await sender.DeliverAsync(email, options.Message(kind, items), logger, cancellationToken);
+        MessageDelivery delivery = await sender.DeliverAsync(email, options.Message(kind, items, stopTokens.For(ownerUserId, StoppableEmail.Reviews)), logger, cancellationToken);
         if (delivery == MessageDelivery.Sent)
             LogSent(logger, kind, items[0].PageId);
 
@@ -193,6 +199,7 @@ internal sealed partial class EmailOwnerNoticeNotifier(
 internal sealed partial class LogOwnerNoticeNotifier(
     IAccountEmailLookup emails,
     OwnerNoticeOptions options,
+    AlertStopTokens stopTokens,
     ILogger<LogOwnerNoticeNotifier> logger) : IOwnerNoticeNotifier
 {
     public async Task<MessageDelivery> NotifyAsync(Guid ownerUserId, OwnerNoticeKind kind, IReadOnlyList<OwnerNoticeItem> items, CancellationToken cancellationToken = default)
@@ -201,7 +208,7 @@ internal sealed partial class LogOwnerNoticeNotifier(
         if (email is null)
             return MessageDelivery.Unreachable;
 
-        LogNotice(logger, email.Value, options.Message(kind, items).PlainText);
+        LogNotice(logger, email.Value, options.Message(kind, items, stopTokens.For(ownerUserId, StoppableEmail.Reviews)).PlainText);
         return MessageDelivery.Sent;
     }
 

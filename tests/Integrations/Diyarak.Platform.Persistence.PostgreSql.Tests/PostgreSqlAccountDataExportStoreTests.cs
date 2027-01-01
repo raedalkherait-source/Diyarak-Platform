@@ -70,6 +70,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Assert.Equal(user, export.UserId);
         Assert.Equal(["u963911111111@example.test"], export.EmailAccounts.Select(account => account.Email));
         Assert.Equal("+963911111111", export.ContactPhone);
+        Assert.True(export.ReviewEmailsStopped);
         ExportedSession session = Assert.Single(export.Sessions);
         Assert.Equal(Now.AddDays(30), session.ExpiresAt);
         Assert.Equal(("Chrome", "Android"), (session.Browser, session.Platform));
@@ -187,6 +188,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         Guid orderId = Guid.NewGuid();
 
         context.EmailAccounts.Add(new EmailAccountRecord { Email = email, UserId = userId, CreatedAt = Now });
+        context.MarketReviewEmailStops.Add(new MarketReviewEmailStopRecord { UserId = userId });
         context.MarketContactPhones.Add(new MarketContactPhoneRecord { UserId = userId, PhoneNumber = "+963911111111" });
         context.UserSessions.Add(new UserSessionRecord { Id = Guid.NewGuid(), UserId = userId, CurrentTokenHash = $"token-{userId}", CreatedAt = Now, LastRotatedAt = Now, ExpiresAt = Now.AddDays(30), Browser = SessionBrowser.Chrome, Platform = SessionPlatform.Android });
         context.MarketProperties.Add(new MarketPropertyRecord

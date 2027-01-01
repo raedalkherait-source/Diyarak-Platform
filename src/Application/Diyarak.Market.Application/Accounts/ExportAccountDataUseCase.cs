@@ -28,6 +28,7 @@ namespace Diyarak.Market.Application.Accounts;
 /// <param name="PaymentOrders">Payment orders the user placed.</param>
 /// <param name="PublishingStop">Set while moderators let the account publish nothing (ADR-0310).</param>
 /// <param name="ClearedNumbers">Numbers that a stopped account had too (ADR-0311).</param>
+/// <param name="ReviewEmailsStopped">Whether the user turned emails about new reviews off (ADR-0326).</param>
 public sealed record AccountDataExport(
     DateTimeOffset GeneratedAt,
     Guid UserId,
@@ -44,7 +45,8 @@ public sealed record AccountDataExport(
     ExportedAgency? Agency,
     IReadOnlyList<ExportedPaymentOrder> PaymentOrders,
     ExportedPublishingStop? PublishingStop = null,
-    IReadOnlyList<ExportedClearedNumber>? ClearedNumbers = null);
+    IReadOnlyList<ExportedClearedNumber>? ClearedNumbers = null,
+    bool ReviewEmailsStopped = false);
 
 /// <param name="StoppedAt">Since when.</param>
 /// <param name="Reason">What the moderators gave as the reason.</param>
