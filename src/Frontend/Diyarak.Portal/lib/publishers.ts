@@ -1,4 +1,5 @@
 import { label } from "./labels";
+import type { ModerationReview } from "./reviewReports";
 import { listingStatusLabels } from "./status";
 
 /** An agency or a contractor profile of an account. */
@@ -38,6 +39,8 @@ export interface Publisher {
   restorable: number;
   /** How many reviews it wrote, which nobody sees while it is stopped (ADR-0322). */
   reviews: number;
+  /** The latest of them (ADR-0323). */
+  latestReviews: ModerationReview[];
   isModerator: boolean;
   /** Stopped accounts that had its number, until a moderator says that it is somebody else (ADR-0311). */
   sameNumber: StoppedPublisher[];

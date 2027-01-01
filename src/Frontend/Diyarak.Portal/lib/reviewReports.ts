@@ -1,5 +1,5 @@
-/** A reported review as `/api/moderation/reviews/reported` returns it (ADR-0102). */
-export interface ReportedReview {
+/** A review as `/api/moderation/reviews` returns it. */
+export interface ModerationReview {
   reviewId: string;
   subjectType: string;
   subjectId: string;
@@ -9,6 +9,13 @@ export interface ReportedReview {
   createdAt: string;
   /** What the owner of the reviewed profile answered (ADR-0256). */
   reply: string | null;
+  authorUserId: string;
+  /** Visitors do not see it then (ADR-0322). */
+  authorIsStopped: boolean;
+}
+
+/** A reported review as `/api/moderation/reviews/reported` returns it (ADR-0102). */
+export interface ReportedReview extends ModerationReview {
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }

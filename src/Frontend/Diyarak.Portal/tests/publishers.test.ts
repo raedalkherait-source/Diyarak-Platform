@@ -15,6 +15,8 @@ vi.mock("next/navigation", () => ({
 const { allowPublishing, clearNumber, restorePublishing, stopPublishing } = await import("@/app/admin/publishers/actions");
 const { default: PublisherPage } = await import("@/app/admin/publishers/[id]/page");
 
+const { default: ReviewsPage } = await import("@/app/admin/reviews/page");
+
 const userId = "0b7f4f0e-3c55-4a0a-9a51-8f9c7b2d1e10";
 const page = { id: "a1", name: "مكتب الشام", isVisible: true, isWaiting: false, isSuspended: false };
 const publisher: Publisher = {
@@ -28,6 +30,7 @@ const publisher: Publisher = {
   stop: null,
   restorable: 0,
   reviews: 0,
+  latestReviews: [],
   isModerator: false,
   sameNumber: [],
 };
@@ -41,7 +44,36 @@ const reason = (note: string) => {
   return form;
 };
 
-beforeEach(() => managementFetch.mockReset());
+beforeEach(() => {
+  managementFetch.mockReset();
+});
+
+describe("the reviews an account wrote (ADR-0323)", () => {
+  const review = {
+    reviewId: "r1", subjectType: "agency", subjectId: "a2", subjectName: "مكتب النور", rating: 1, comment: "سيئ",
+    createdAt: "2027-01-01T09:00:00Z", reply: null, authorUserId: userId, authorIsStopped: true,
+  };
+
+  it("are listed with what they are about", async () => {
+    expect(await render(publisher)).not.toContain("التقييمات التي كتبها");
+    const html = await render({ ...publisher, reviews: 2, latestReviews: [review] });
+    expect(html).toContain("التقييمات التي كتبها (2)");
+    expect(html).toContain("هذه أحدث 1.");
+    expect(html).toContain('href="/agencies/a2"');
+    expect(html).not.toContain("حساب الكاتب");
+  });
+
+  it("lead from the list of all reviews to the account", async () => {
+    const list = async (authorIsStopped: boolean) => {
+      managementFetch.mockImplementation(async (path: string) =>
+        ({ ok: true, value: { items: path.endsWith("/reported") ? [] : [{ ...review, authorIsStopped }], page: 1, hasMore: false } }));
+      return renderToStaticMarkup(await ReviewsPage({ searchParams: Promise.resolve({}) }));
+    };
+    expect(await list(true)).toContain(`href="/admin/publishers/${userId}"`);
+    expect(await list(true)).toContain("كاتبه موقوف");
+    expect(await list(false)).not.toContain("كاتبه موقوف");
+  });
+});
 
 describe("everything an account has published (ADR-0310)", () => {
   it("says what a stop takes down", () => {

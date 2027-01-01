@@ -66,6 +66,7 @@ internal sealed class PostgreSqlReviewReportRepository(PlatformDbContext db) : I
                 SubjectName = row.Record.SubjectType == (int)ReviewSubjectType.Agency
                     ? db.MarketAgencies.Where(agency => agency.Id == row.Record.SubjectId).Select(agency => agency.Name).FirstOrDefault()
                     : db.MarketContractors.Where(contractor => contractor.Id == row.Record.SubjectId).Select(contractor => contractor.Name).FirstOrDefault(),
+                AuthorIsStopped = db.MarketPublishingStops.Any(stop => stop.UserId == row.Record.AuthorUserId),
                 Latest = db.MarketReviewReports
                     .Where(report => report.ReviewId == row.Record.Id)
                     .OrderByDescending(report => report.CreatedAt)
@@ -79,7 +80,8 @@ internal sealed class PostgreSqlReviewReportRepository(PlatformDbContext db) : I
             [.. rows.Take(take).Select(row => new ReportedReview(
                 new ReviewForModeration(
                     row.Record.ToReview(),
-                    row.SubjectName),
+                    row.SubjectName,
+                    row.AuthorIsStopped),
                 row.ReportCount,
                 [.. row.Latest.Select(report => new ReviewReport(
                     report.Id,

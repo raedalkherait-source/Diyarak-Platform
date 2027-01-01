@@ -555,7 +555,7 @@ public sealed class ModerationEndpointTests
         Assert.False((await other.GetFromJsonAsync<JsonElement>(reviewed)).GetProperty("required").GetBoolean());
 
         static PublisherAccount Account(Guid user, string email, params PublisherListing[] listings) =>
-            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null, 0, 0, []);
+            new(user, EmailAddress.Create(email), DateTimeOffset.UtcNow, new Dictionary<ListingStatus, int> { [ListingStatus.Published] = listings.Length }, listings, null, null, null, 0, 0, [], []);
     }
 
     [Fact]
