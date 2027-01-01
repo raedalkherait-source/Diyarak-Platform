@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Add a check to the site monitor that sign-in codes go out (ADR-0303)
 - Fix moderators not being warned when the mail server refuses every address (ADR-0302)
 - Add a question before a sign-in code goes to an address that looks mistyped (ADR-0301)
 - Change sign-in codes to work for 15 minutes, also when a newer one was asked for (ADR-0300)
