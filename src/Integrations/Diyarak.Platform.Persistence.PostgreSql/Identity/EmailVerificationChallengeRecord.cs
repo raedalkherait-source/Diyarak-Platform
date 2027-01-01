@@ -17,4 +17,6 @@ internal sealed class EmailVerificationChallengeRecord
     public DateTimeOffset? ConsumedAt { get; set; }
 
     public bool DeliveryFailed { get; set; }
+
+    public bool AddressRefused { get; set; }
 }

@@ -71,6 +71,8 @@ public sealed class SmtpEmailSenderTests
     [InlineData("AUTH", "535 5.7.8 wrong password", SmtpFailure.SignInRefused, true)]
     [InlineData("MAIL", "550 5.7.1 not your address", SmtpFailure.SenderRefused, true)]
     [InlineData("RCPT", "550 5.1.1 someone@example.test unknown", SmtpFailure.RecipientRefused, false)]
+    [InlineData("RCPT", "550 5.7.1 relaying denied", SmtpFailure.SenderRefused, true)]
+    [InlineData("RCPT", "550 no such user 5.7.1", SmtpFailure.RecipientRefused, false)]
     [InlineData("RCPT", "450 4.2.1 try later", SmtpFailure.MessageRefused, true)]
     [InlineData(".", "450-Requested mail action not taken: mailbox unavailable\r\n450 Mail send limit exceeded.", SmtpFailure.MessageRefused, true)]
     [InlineData("DATA", "554 5.7.0 too many messages", SmtpFailure.MessageRefused, false)]

@@ -60,7 +60,7 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         DateTimeOffset sentBefore = Now.AddMinutes(-1);
         DateTimeOffset usableBefore = Now.AddMinutes(-10);
 
-        async Task AddAsync(int email, int minutesAgo, bool failed = false, bool used = false)
+        async Task AddAsync(int email, int minutesAgo, bool failed = false, bool used = false, bool refused = false)
         {
             await using PlatformDbContext context = CreateContext(database);
             DateTimeOffset issued = Now.AddMinutes(-minutesAgo);
@@ -73,7 +73,8 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
                     issued.AddMinutes(5),
                     failedAttempts: 0,
                     used ? issued.AddSeconds(20) : null,
-                    failed));
+                    failed,
+                    refused));
             Assert.True(await new PostgreSqlIdentityUnitOfWork(context).SaveChangesAsync());
         }
 
@@ -102,6 +103,11 @@ public sealed class PostgreSqlEmailAuthenticationPersistenceTests
         await AddAsync(7, minutesAgo: 3, failed: true);
         await AddAsync(8, minutesAgo: 0);
         Assert.Equal(new SignInCodeState(2, 2, 3), await CountAsync());
+
+        // A refused address neither proves that codes go out nor counts as one that nobody used.
+        await AddAsync(10, minutesAgo: 30, refused: true);
+        await AddAsync(10, minutesAgo: 2, refused: true);
+        Assert.Equal(new SignInCodeState(2, 2, 3, 1), await CountAsync());
 
         // A code somebody used proves both, however new it is.
         await AddAsync(9, minutesAgo: 0, used: true);

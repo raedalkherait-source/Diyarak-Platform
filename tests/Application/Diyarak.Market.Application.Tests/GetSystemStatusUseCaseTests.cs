@@ -107,6 +107,17 @@ public sealed class GetSystemStatusUseCaseTests
         Assert.Equal(new SignInCodeState(failed, unused, newEmails), status.SignInCodes);
     }
 
+    [Theory]
+    [InlineData(1, 4, false, 1)]
+    [InlineData(0, 5, true, 5)]
+    [InlineData(1, 5, true, 6)]
+    public async Task A_server_that_refuses_every_address_is_a_problem_and_a_typing_mistake_is_not(int failed, int refused, bool problem, int shown)
+    {
+        SystemStatus status = await RunAsync(new BackupStates(Current, Current), null, codes: new SignInCodeState(failed, 0, 0, refused));
+
+        Assert.Equal((problem, shown), (status.Problems.Contains(SystemProblem.SignInCodesFailing), status.SignInCodes.FailedEmails));
+    }
+
     private static Task<SystemStatus> RunAsync(BackupStates backups, StorageSpace? space, int stuck = 0, SignInCodeState? codes = null) =>
         new GetSystemStatusUseCase(new Store(backups, stuck, codes ?? new SignInCodeState(0, 0, 0)), new Space(space), new FakeTimeProvider(Now), new SystemStatusLimits(50, 25)).ExecuteAsync();
 

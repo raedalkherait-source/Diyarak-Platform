@@ -146,7 +146,9 @@ public sealed class EmailAuthenticationUseCaseTests
         (_sender.Fail, _sender.RefuseRecipient) = (true, true);
 
         Assert.Equal(EmailAuthenticationErrors.AddressRefused, (await CreateRequest().ExecuteAsync(Email)).Error);
-        Assert.False(Assert.Single(_store.Challenges).Value.DeliveryFailed);
+        EmailVerificationChallenge challenge = Assert.Single(_store.Challenges).Value;
+        Assert.Equal((false, true), (challenge.DeliveryFailed, challenge.AddressRefused));
+        Assert.Equal(2, _store.SaveCount);
     }
 
     [Fact]

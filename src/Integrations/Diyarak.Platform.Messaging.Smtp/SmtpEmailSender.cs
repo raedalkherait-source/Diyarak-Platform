@@ -119,6 +119,9 @@ public sealed class SmtpEmailSender : IOtpSender
 
     private static SmtpOutcome? Explain(Exception exception) => exception switch
     {
+        // 5.7 is about what the sender may do, such as "relaying denied", and would hold for every address (ADR-0302).
+        SmtpCommandException { ErrorCode: SmtpErrorCode.RecipientNotAccepted, StatusCode: >= (SmtpStatusCode)500 } refused
+            when refused.ResponseText?.StartsWith("5.7.", StringComparison.Ordinal) == true => Refused(SmtpFailure.SenderRefused, refused),
         // Below 500 the server means "not now", which says nothing about the address.
         SmtpCommandException { ErrorCode: SmtpErrorCode.RecipientNotAccepted, StatusCode: >= (SmtpStatusCode)500 } refused => Refused(SmtpFailure.RecipientRefused, refused),
         SmtpCommandException { ErrorCode: SmtpErrorCode.SenderNotAccepted } refused => Refused(SmtpFailure.SenderRefused, refused),

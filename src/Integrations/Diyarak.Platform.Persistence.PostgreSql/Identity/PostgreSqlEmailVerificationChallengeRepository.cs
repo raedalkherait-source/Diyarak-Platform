@@ -98,6 +98,7 @@ internal sealed class PostgreSqlEmailVerificationChallengeRepository
             FailedAttempts = challenge.FailedAttempts,
             ConsumedAt = challenge.ConsumedAt,
             DeliveryFailed = challenge.DeliveryFailed,
+            AddressRefused = challenge.AddressRefused,
         };
 
     private static EmailVerificationChallenge ToDomain(
@@ -110,5 +111,6 @@ internal sealed class PostgreSqlEmailVerificationChallengeRepository
             record.ExpiresAt,
             record.FailedAttempts,
             record.ConsumedAt,
-            record.DeliveryFailed);
+            record.DeliveryFailed,
+            record.AddressRefused);
 }

@@ -8,6 +8,7 @@ internal static class EmailVerificationChallengeQueries
         PlatformDbContext context) =>
         codes.Where(code =>
             !code.DeliveryFailed &&
+            !code.AddressRefused &&
             code.ConsumedAt == null &&
             !context.EmailAccounts.Any(account => account.Email == code.Email));
 }

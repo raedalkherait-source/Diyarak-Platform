@@ -494,6 +494,7 @@ public sealed class EmailAuthenticationEndpointTests
 
     [Theory]
     [InlineData("AUTH", "535 5.7.8 wrong password", HttpStatusCode.ServiceUnavailable, "identity.email.delivery_failed")]
+    [InlineData("RCPT", "550 5.7.1 relaying denied", HttpStatusCode.ServiceUnavailable, "identity.email.delivery_failed")]
     [InlineData("RCPT", "550 5.1.1 unknown", HttpStatusCode.BadRequest, "identity.email.address_refused")]
     public async Task A_refusing_mail_server_is_asked_once_per_code_and_the_answer_says_whose_fault_it_is(
         string command, string answer, HttpStatusCode status, string code)
