@@ -3,6 +3,7 @@
 All notable changes follow Keep a Changelog conventions. Versions follow Semantic Versioning.
 
 ## [Unreleased]
+- Show the number of a contractor only to those who ask for it, as for listings (ADR-0329)
 - Show moderators when projects of two agencies have the same photos, and let a project with photos of a stopped account wait for them (ADR-0328)
 - Show moderators when two contractors have the same photos of their work, and let a profile with photos of a stopped account wait for them (ADR-0327)
 - Let owners of agencies and contractor profiles turn emails about new reviews off, in the settings or from the message (ADR-0326)
