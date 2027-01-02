@@ -218,3 +218,66 @@ test("reviews of a stopped account are not shown, and are back when it may publi
   await author.context().close();
   await moderator.context().close();
 });
+
+test("moderators see that two contractors show the same photo of their work (ADR-0327)", async ({ browser, page }) => {
+  test.setTimeout(80_000);
+  // A picture that no other test and no earlier run shows.
+  // The 64 broad waves that fingerprints are made of (ADR-0313), half of them clearly strong. In noise many are close to
+  // the middle, and two sizes of it then differ.
+  const signs = Array.from({ length: 64 }, (_, index) => ({ sign: index < 32 ? 1 : -1, order: Math.random() }))
+    .sort((a, b) => a.order - b.order).map(({ sign }) => sign);
+  const drawn = await page.evaluate((waves) => [960, 480].map((width) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height: width });
+    const context = canvas.getContext("2d");
+    const picture = context.createImageData(width, width);
+    const heights = Array.from({ length: width }, (_, at) =>
+      Array.from({ length: 8 }, (_, wave) => Math.cos(((2 * at + 1) * (wave + 1) * Math.PI) / (2 * width))));
+    for (let y = 0; y < width; y++) {
+      const row = Array.from({ length: 8 }, (_, across) =>
+        heights[y].reduce((sum, height, down) => sum + height * waves[down * 8 + across], 0));
+      for (let x = 0; x < width; x++) {
+        const shade = 128 + 18 * row.reduce((sum, height, across) => sum + height * heights[x][across], 0);
+        picture.data.set([shade, shade, shade, 255], (y * width + x) * 4);
+      }
+    }
+    context.putImageData(picture, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  }), signs);
+  const [original, smaller] = drawn.map((text) => Buffer.from(text, "base64"));
+
+  const publish = async (owner, trade, buffer) => {
+    const phone = await signIn(owner);
+    const name = `${trade} ${phone.slice(-7)}`;
+    await owner.goto("/my/contractor");
+    const form = owner.locator("form", { has: owner.locator("[name=specialty]") });
+    await ready(form);
+    await form.locator("[name=name]").fill(name);
+    await form.locator("[name=specialty]").selectOption("Carpentry");
+    await form.locator("[name=governorate]").selectOption("Homs");
+    await form.locator("[name=phone]").fill(phone);
+    await form.locator("button[type=submit]").click();
+    await expect(owner.getByRole("button", { name: "انشر ملفك" })).toBeVisible();
+    await owner.setInputFiles("input[type=file]", { name: "work.jpg", mimeType: "image/jpeg", buffer });
+    await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+    const send = owner.locator("form", { hasText: "انشر ملفك" });
+    await ready(send);
+    await send.getByRole("button").click();
+    await expect(owner.getByRole("link", { name: "عرض صفحتك العامة" })).toBeVisible();
+    return name;
+  };
+  const first = await publish(page, "نجار", original);
+  const other = await (await browser.newContext()).newPage();
+  const second = await publish(other, "نجارة", smaller);
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.FOURTEENTH_MODERATOR_EMAIL, "/admin");
+  await moderator.goto("/admin/contractors");
+  for (const [name, twin] of [[first, second], [second, first]]) {
+    const item = moderator.locator("li.moderation-item", { has: moderator.getByRole("heading", { name, exact: true }) });
+    await expect(item).toContainText("مقاولون آخرون لديهم الصور نفسها");
+    await expect(item.locator(".report-list li")).toHaveText([`${twin} · منشور · الصور المتشابهة: 1`]);
+  }
+  await accessible(moderator, "contractors with the same photo");
+  await other.context().close();
+  await moderator.context().close();
+});

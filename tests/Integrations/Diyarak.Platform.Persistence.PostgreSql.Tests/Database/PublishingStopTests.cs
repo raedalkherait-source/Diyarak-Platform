@@ -454,6 +454,89 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
     }
 
     [PostgreSqlFact]
+    public async Task Photos_of_work_that_another_contractor_shows_are_found_and_those_of_a_stopped_account_wait()
+    {
+        // Far from the photos of other tests; the copy differs in 6 bits and the other photo in 32.
+        const long Work = 0x3A5C_96E1_0F2D_B487, Copied = Work ^ 0b11_1111, Other = Work ^ 0xFFFF_FFFF;
+        Guid first = await AddAccountAsync(), second = await AddAccountAsync(), third = await AddAccountAsync();
+        Guid original = await AddContractorAsync(first), copy = await AddContractorAsync(second), draft = await AddContractorAsync(third);
+        ListingPhoto photo = await UploadAsync(first, original, Work);
+        await UploadAsync(first, original, null);
+        Assert.Equal(Work, photo.Fingerprint);
+        Assert.Equal(Work, (await InScopeAsync(services => services.GetRequiredService<IContractorPhotoRepository>().FindAsync(original, photo.Id)))!.Fingerprint);
+        await UploadAsync(second, copy, Copied);
+        await UploadAsync(second, copy, Other);
+        await UploadAsync(third, draft, Work);
+
+        // Nobody has sent the others in yet.
+        Assert.Empty(await CopiesOfAsync(original));
+        Assert.True((await ToggleAsync(first, original)).IsPublished);
+        Assert.True((await ToggleAsync(second, copy)).IsPublished);
+        Assert.Equal([new ContractorPhotoCopy(original, copy, "مقاول", true, 1)], await CopiesOfAsync(original));
+        Assert.Equal([(copy, original), (original, copy)], (await CopiesOfAsync(copy, original)).Select(found => (found.ContractorId, found.OtherId)).OrderBy(pair => pair.ContractorId == original));
+        Assert.Empty(await StoppedOfAsync(original, copy, draft));
+
+        // The photos are remembered with the stop, also when they are deleted afterwards.
+        Assert.True((await StopAsync(first)).IsSuccess);
+        await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().Database.ExecuteSqlAsync($"DELETE FROM market.contractor_photos WHERE contractor_id = {original}"));
+        Assert.Equal(new[] { copy, draft }.Order(), (await StoppedOfAsync(original, copy, draft)).Select(use => use.ContractorId).Order());
+        Assert.All(await StoppedOfAsync(copy, draft), use => Assert.Equal((first, EmailOf(first)), (use.StoppedUserId, use.StoppedEmail)));
+        Assert.True((await ToggleAsync(third, draft)).IsAwaitingApproval);
+
+        // One that is published already stays, and moderators hear of the next such photo with every setting.
+        Assert.Null((await ContractorAsync(copy)).Changes);
+        await UploadAsync(second, copy, Other);
+        Assert.Null((await ContractorAsync(copy)).Changes);
+        await UploadAsync(second, copy, Copied);
+        Assert.Equal((true, ProfileChange.Photos), ((await ContractorAsync(copy)).IsPublished, (await ContractorAsync(copy)).Changes!.What));
+
+        // The same photos in a listing are found as well.
+        Guid listing = (await ImportAsync(second, 1, withoutAgency: true))[0].Id;
+        await AddPhotoAsync(listing, Work);
+        Assert.Equal(first, Assert.Single(await StoppedPhotosAsync(listing)).StoppedUserId);
+
+        Assert.True((await AllowAsync(first)).IsSuccess);
+        Assert.Empty(await StoppedOfAsync(copy, draft));
+
+        async Task<Guid> AddContractorAsync(Guid owner)
+        {
+            var contractor = Contractor.Create(Guid.NewGuid(), owner, "مقاول", null, "Aleppo", null, ContractorSpecialty.Painting, $"+96394{Random.Shared.Next(1_000_000, 9_999_999)}", DateTimeOffset.UtcNow);
+            Assert.True(await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().TryAddAsync(contractor)));
+            return contractor.Id;
+        }
+
+        async Task<ListingPhoto> UploadAsync(Guid owner, Guid contractor, long? fingerprint)
+        {
+            var files = new ContractorPhotoTests.PhotoFiles();
+            return (await InScopeAsync(services => new UploadContractorPhotoUseCase(
+                services.GetRequiredService<IContractorRepository>(),
+                services.GetRequiredService<IContractorPhotoRepository>(),
+                files,
+                services.GetRequiredService<IMarketTransactionRunner>(),
+                TimeProvider.System,
+                services.GetRequiredService<IPhotoFileDeletionStore>(),
+                new PhotoFileRemover(services.GetRequiredService<IPhotoFileDeletionStore>(), files),
+                new ContractorReviewPolicy(ReviewBeforePublicationMode.Off),
+                services.GetRequiredService<IProfileChangeStore>(),
+                services.GetRequiredService<IContractorPhotoCopyStore>()).ExecuteAsync(contractor, owner, new MemoryStream(ContractorPhotoTests.Png), fingerprint: fingerprint))).Value;
+        }
+
+        async Task<Contractor> ToggleAsync(Guid owner, Guid contractor) => (await InScopeAsync(async services => await new ToggleContractorPublishUseCase(
+            services.GetRequiredService<IContractorRepository>(), new ContractorReviewPolicy(ReviewBeforePublicationMode.Off), TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>(), services.GetRequiredService<IContractorPhotoCopyStore>())
+            .ExecuteAsync(owner, contractor, (await ContractorAsync(contractor)).Version, true))).Value;
+
+        async Task<Contractor> ContractorAsync(Guid contractor) =>
+            (await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().FindByIdAsync(contractor)))!;
+
+        Task<IReadOnlyList<ContractorPhotoCopy>> CopiesOfAsync(params Guid[] contractors) =>
+            InScopeAsync(services => services.GetRequiredService<IContractorPhotoCopyStore>().ListCopiesAsync(contractors));
+
+        Task<IReadOnlyList<StoppedContractorPhoto>> StoppedOfAsync(params Guid[] contractors) =>
+            InScopeAsync(services => services.GetRequiredService<IContractorPhotoCopyStore>().ListStoppedAsync(contractors));
+    }
+
+    [PostgreSqlFact]
     public async Task A_stop_that_fails_halfway_changes_nothing()
     {
         Guid owner = await AddAccountAsync();

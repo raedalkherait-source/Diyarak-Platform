@@ -6,7 +6,7 @@ import { photoFingerprint } from "@/lib/photoFingerprint";
 
 /**
  * Sends the photo of a form post to the API, for a listing, a project or a contractor. Moderators see copies of the photos of
- * listings, so those go with a fingerprint (ADR-0313).
+ * listings and contractors, so those go with a fingerprint (ADR-0313, ADR-0327).
  */
 export async function uploadPhoto(apiPath: string, form: FormData, findCopies = false): Promise<PhotoUploadState> {
   const file = form.get("photo");

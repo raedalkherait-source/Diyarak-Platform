@@ -111,7 +111,7 @@ internal static class MarketListingPhotoEndpointRouteBuilderExtensions
     }
 
     /// <summary>Sixteen hexadecimal digits. Another text is no reason to refuse the photo.</summary>
-    private static long? ParseFingerprint(string? text) =>
+    internal static long? ParseFingerprint(string? text) =>
         text is { Length: 16 } && long.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long value) ? value : null;
 
     internal static async Task<IResult> ListAsync(

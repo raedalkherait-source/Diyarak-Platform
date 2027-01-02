@@ -127,7 +127,8 @@ public sealed class ToggleContractorPublishUseCase(
     IContractorRepository repository,
     ContractorReviewPolicy review,
     TimeProvider timeProvider,
-    IPublishingStopStore? stops = null)
+    IPublishingStopStore? stops = null,
+    IContractorPhotoCopyStore? copies = null)
 {
     public async Task<Result<Contractor>> ExecuteAsync(
         Guid userId,
@@ -155,7 +156,8 @@ public sealed class ToggleContractorPublishUseCase(
         else if (!publish)
             contractor.Unpublish();
         else if (review.RequiresReview(contractor) ||
-            (!contractor.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(userId, cancellationToken)))
+            (!contractor.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(userId, cancellationToken)) ||
+            (!contractor.WasPublished && copies is not null && (await copies.ListStoppedAsync([contractorId], cancellationToken)).Count > 0))
             contractor.SubmitForReview(timeProvider.GetUtcNow());
         else
             contractor.Publish();

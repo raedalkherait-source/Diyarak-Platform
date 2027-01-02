@@ -32,6 +32,9 @@ interface ModerationContractor {
   /** What its owner changed after publication (ADR-0208). */
   changes: ProfileChanges | null;
   photoIds: string[];
+  /** Other contractors with the same photos, and stopped accounts that had them (ADR-0327). */
+  photoCopies: { contractorId: string; name: string; isPublished: boolean; photos: number }[];
+  stoppedPhotos: { userId: string; email: string | null }[];
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -72,6 +75,28 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
               </li>
             ))}
           </ul>
+        ) : null}
+        {contractor.stoppedPhotos.length > 0 ? (
+          <p className="warning">
+            في هذا الملف صور كانت عند حساب أوقفنا نشره:{" "}
+            {contractor.stoppedPhotos.map(({ userId, email }, index) => (
+              <span key={userId}>{index > 0 ? "، " : null}<Link href={`/admin/publishers/${userId}`}>{email ? <bdi dir="ltr" translate="no">{email}</bdi> : "افتح الحساب"}</Link></span>
+            ))}
+            . قد يكون صاحبه عاد ببريد آخر، أو كان هو من أخذ صور غيره.
+          </p>
+        ) : null}
+        {contractor.photoCopies.length > 0 ? (
+          <>
+            <p className="warning">مقاولون آخرون لديهم الصور نفسها:</p>
+            <ul className="report-list" role="list">
+              {contractor.photoCopies.map((copy) => (
+                <li key={copy.contractorId}>
+                  {copy.isPublished ? <Link href={`/contractors/${copy.contractorId}`} target="_blank" rel="noopener noreferrer">{copy.name}</Link> : copy.name}
+                  {" · "}{copy.isPublished ? "منشور" : "غير منشور"}{" · "}الصور المتشابهة: {copy.photos}
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
         {contractor.changes ? <ProfileChangesPanel kind="contractors" id={contractor.contractorId} changes={contractor.changes} /> : null}
         {contractor.reportCount > 0 ? (
