@@ -6,27 +6,38 @@ import { EarlyButton } from "@/components/EarlyButton";
 import { SafetyAdvice } from "@/components/SafetyAdvice";
 import { SignInLink } from "@/components/SignInLink";
 import { rememberForSignIn, takeAfterSignIn } from "@/lib/afterSignIn";
-import { displayPhone, whatsAppLink } from "@/lib/contact";
+import { contractorTelHref, contractorWhatsAppHref, displayPhone, whatsAppLink } from "@/lib/contact";
 import { dockId } from "@/lib/dock";
 import type { PublicListingContact } from "@/lib/types";
+
+type Subject = { listing: string } | { project: string } | { contractor: string };
 
 type State =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "shown"; contact: PublicListingContact }
+  | { kind: "shown"; contact: Pick<PublicListingContact, "phoneNumber"> & Partial<PublicListingContact> }
   | { kind: "error"; message: string; signInHelps?: boolean };
 
+/** The links that a number is shown with. The API only tells how a contractor wrote theirs, which can be a landline. */
+function linksTo(contact: Extract<State, { kind: "shown" }>["contact"], subject: Subject, headline: string) {
+  if ("contractor" in subject) return { call: contractorTelHref(contact.phoneNumber), whatsApp: contractorWhatsAppHref(contact.phoneNumber, headline) };
+  return { call: contact.callUrl, whatsApp: contact.whatsAppUrl ? whatsAppLink(contact.whatsAppUrl, headline, window.location.href) : null };
+}
+
 /**
- * The number of a listing or of a project, on request. With a price it also stays at the lower edge of a phone while
+ * The number of a listing, a project or a contractor, on request. With a price it also stays at the lower edge of a phone while
  * its own place is out of view (ADR-0177); both show the same, so the number is asked for once.
  */
 export function ContactButton({ subject, headline, dockedPrice }: {
-  subject: { listing: string } | { project: string };
+  subject: Subject;
+  /** The title of the listing or project, or the name of the contractor. */
   headline: string;
   dockedPrice?: string;
 }) {
-  const advice = <SafetyAdvice about={"listing" in subject ? "listing" : "project"} />;
-  const address = "listing" in subject ? `/api/contact/${subject.listing}` : `/api/contact/project/${subject.project}`;
+  const [kind, address] = "listing" in subject ? ["listing" as const, `/api/contact/${subject.listing}`]
+    : "project" in subject ? ["project" as const, `/api/contact/project/${subject.project}`]
+    : ["contractor" as const, `/api/contact/contractor/${subject.contractor}`];
+  const advice = <SafetyAdvice about={kind} />;
   const [state, setState] = useState<State>({ kind: "idle" });
   const placeRef = useRef<HTMLDivElement>(null);
   const [dock, setDock] = useState<HTMLElement | null>(null);
@@ -107,17 +118,18 @@ export function ContactButton({ subject, headline, dockedPrice }: {
       );
     }
     const { contact } = state;
+    const { call, whatsApp } = linksTo(contact, subject, headline);
     return (
       <>
-        {contact.callUrl ? (
-          <a className="button" href={contact.callUrl} dir="ltr" translate="no">
+        {call ? (
+          <a className="button" href={call} dir="ltr" translate="no">
             📞 {displayPhone(contact.phoneNumber)}
           </a>
         ) : null}
-        {contact.whatsAppUrl ? (
+        {whatsApp ? (
           <a
             className="button whatsapp"
-            href={whatsAppLink(contact.whatsAppUrl, headline, window.location.href)}
+            href={whatsApp}
             target="_blank"
             rel="noopener noreferrer nofollow"
             referrerPolicy="no-referrer"

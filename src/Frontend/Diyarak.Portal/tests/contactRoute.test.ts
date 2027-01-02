@@ -5,6 +5,7 @@ const session = vi.hoisted(() => ({ token: null as string | null }));
 vi.mock("@/lib/session", () => ({ getSessionToken: async () => session.token }));
 
 import { GET } from "@/app/api/contact/[id]/route";
+import { GET as getContractor } from "@/app/api/contact/contractor/[id]/route";
 import { GET as getProject } from "@/app/api/contact/project/[id]/route";
 
 const id = "49dcb706-e9be-4569-80d5-fa121cd1357c";
@@ -53,6 +54,14 @@ describe("the phone number route", () => {
     expect(api.mock.calls[0]![0]).toMatch(new RegExp(`/api/market/public/offplan/${id}/contact$`));
     expect((await ask("../listings")).status).toBe(404);
     expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the number of a contractor where the API keeps it (ADR-0329)", async () => {
+    const api = vi.fn(async (_url: string) => new Response('{"phoneNumber":"+963112223344"}', { status: 200 }));
+    vi.stubGlobal("fetch", api);
+    const answer = await getContractor(new NextRequest("http://portal/api/contact/contractor/x"), { params: Promise.resolve({ id }) });
+    expect(await answer.json()).toEqual({ phoneNumber: "+963112223344" });
+    expect(api.mock.calls[0]![0]).toMatch(new RegExp(`/api/market/public/contractors/${id}/contact$`));
   });
 
   it("sends only the address for a visitor", async () => {

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ContactButton } from "@/components/ContactButton";
 import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
-import { SafetyAdvice } from "@/components/SafetyAdvice";
 import { ReviewSection } from "@/components/ReviewSection";
 import { ServiceUnavailable } from "@/components/ServiceUnavailable";
 import { getContractor, getSubjectRating, listReviews, orNull, orUnavailable, unavailable } from "@/lib/api";
-import { contractorTelHref, contractorWhatsAppHref } from "@/lib/contact";
 import { photoSrc } from "@/lib/format";
 import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/labels";
 import { contractorReportReasonLabels } from "@/lib/moderation";
@@ -53,14 +52,12 @@ export default async function ContractorPage({ params, searchParams }: Props) {
   const place = [contractor.district, governorate].filter(Boolean).join("، ");
   const average = rating?.average ?? 0;
   const count = rating?.count ?? 0;
-  const whatsApp = contractorWhatsAppHref(contractor.phone, contractor.name);
 
   const structured = {
     "@context": "https://schema.org",
     "@type": "HomeAndConstructionBusiness",
     name: contractor.name,
     url: `${siteUrl()}/contractors/${contractor.id}`,
-    telephone: contractor.phone,
     address: { "@type": "PostalAddress", addressLocality: contractor.district ?? undefined, addressRegion: governorate || undefined, addressCountry: "SY" },
     description: contractor.description ?? undefined,
     ...(contractor.photos.length > 0 ? { image: contractor.photos.map((photo) => `${siteUrl()}${photoSrc(contractor.id, photo.photoId, "contractors")}`) } : {}),
@@ -98,15 +95,7 @@ export default async function ContractorPage({ params, searchParams }: Props) {
             </p>
           ) : null}
           {contractor.description ? <p className="agency-description">{contractor.description}</p> : null}
-          <div className="toolbar contractor-contact">
-            <a className="button" href={contractorTelHref(contractor.phone)}>
-              اتصال <span dir="ltr" translate="no">{contractor.phone}</span>
-            </a>
-            {whatsApp ? (
-              <a className="button whatsapp" href={whatsApp} target="_blank" rel="noopener noreferrer">واتساب</a>
-            ) : null}
-          </div>
-          <SafetyAdvice about="contractor" />
+          <ContactButton subject={{ contractor: contractor.id }} headline={contractor.name} />
         </div>
       </header>
 

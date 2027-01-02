@@ -1,3 +1,4 @@
+using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Contractors;
 
 namespace Diyarak.Api.Market;
@@ -11,6 +12,11 @@ public static class MarketContractorEndpointRouteBuilderExtensions
 
         endpoints.MapGet("/api/market/public/contractors", ListPublicAsync).AllowAnonymous().WithTags("Contractors").WithSummary("List public contractors").WithName("ListPublicContractors");
         endpoints.MapGet("/api/market/public/contractors/{contractorId}", GetPublicAsync).AllowAnonymous().WithTags("Contractors").WithSummary("Get a published contractor profile").WithName("GetPublicContractor");
+        endpoints
+            .MapGet("/api/market/public/contractors/{contractorId}/contact", GetContactAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(ClientRateLimitingServiceCollectionExtensions.ContactPolicy)
+            .WithTags("Contractors").WithSummary("Get the number of a published contractor").WithName("GetContractorContact");
 
         endpoints.MapGet("/api/market/contractor", GetMineAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Get my contractor profile").WithName("GetMyContractor");
         endpoints.MapPost("/api/market/contractor", CreateAsync).RequireMappedUserManagement().WithTags("Contractors").WithSummary("Create a contractor profile").WithName("CreateContractor");
@@ -52,13 +58,30 @@ public static class MarketContractorEndpointRouteBuilderExtensions
                     governorate = item.Contractor.Governorate,
                     district = item.Contractor.District,
                     specialty = item.Contractor.Specialty.ToString(),
-                    phone = item.Contractor.Phone,
                     photos = item.Photos.Select(MarketContractorPhotoEndpoints.ToPublicResponse),
                     averageRating = item.AverageRating,
                     reviewCount = item.ReviewCount,
                 }).ToArray(),
                 hasMore = result.Value.HasMore,
             })
+            : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+    }
+
+    /// <summary>The number on request, as for listings, so that nobody collects those of the directory (ADR-0329).</summary>
+    internal static async Task<IResult> GetContactAsync(
+        string contractorId,
+        HttpContext httpContext,
+        GetPublicContractorUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        PublicListingContactEndpointRouteBuilderExtensions.KeepPrivate(httpContext);
+
+        if (!Guid.TryParse(contractorId, out Guid parsed))
+            return ErrorResultMapper.ToProblemResult(ContractorErrors.NotFound, httpContext);
+
+        Result<PublicContractorItem> result = await useCase.ExecuteAsync(parsed, cancellationToken);
+        return result.IsSuccess
+            ? Results.Ok(new ContractorContactResponse(result.Value.Contractor.Phone))
             : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -182,7 +205,6 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         governorate = item.Contractor.Governorate,
         district = item.Contractor.District,
         specialty = item.Contractor.Specialty.ToString(),
-        phone = item.Contractor.Phone,
         photos = item.Photos.Select(MarketContractorPhotoEndpoints.ToPublicResponse),
     };
 
@@ -204,6 +226,9 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         version = c.Version,
     };
 
+
+    /// <param name="PhoneNumber">As the contractor wrote it; a landline is possible.</param>
+    internal sealed record ContractorContactResponse(string PhoneNumber);
 
     internal sealed record CreateContractorRequest(
         string Name,

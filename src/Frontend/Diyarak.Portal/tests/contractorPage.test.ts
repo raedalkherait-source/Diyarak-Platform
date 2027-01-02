@@ -45,10 +45,8 @@ describe("contractor pages", () => {
     expect(page).toContain('"@type": "HomeAndConstructionBusiness"');
   });
 
-  it("never build a tel: link from the raw typed number", () => {
-    for (const source of [list, page]) {
-      expect(source).not.toMatch(/tel:\$\{/);
-      expect(source).toContain("contractorTelHref(");
-    }
+  it("leave the number to those who ask for it (ADR-0329)", () => {
+    for (const source of [list, page]) expect(source).not.toMatch(/phone|tel:/i);
+    expect(page).toContain("<ContactButton subject={{ contractor: contractor.id }}");
   });
 });

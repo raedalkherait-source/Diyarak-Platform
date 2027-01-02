@@ -93,7 +93,7 @@ function ProfileFields({ existing, values, onSaved }: { existing: OwnerContracto
         رقم الجوال *
         <input name="phone" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="done" spellCheck={false} required maxLength={20} defaultValue={value("phone")} dir="ltr" aria-describedby="contractor-phone-help" />
       </label>
-      <p id="contractor-phone-help" className="notice">يظهر هذا الرقم للجميع في دليل المقاولين. اكتب رقماً لك وراجعه جيداً، فنحن لا نتحقق منه.</p>
+      <p id="contractor-phone-help" className="notice">يظهر هذا الرقم لمن يضغط «إظهار رقم التواصل» في صفحتك. اكتب رقماً لك وراجعه جيداً، فنحن لا نتحقق منه.</p>
 
       <button type="submit" className="button" disabled={pending}>
         {pending ? "جارٍ الحفظ…" : existing ? "حفظ التعديلات" : "إنشاء الملف"}
