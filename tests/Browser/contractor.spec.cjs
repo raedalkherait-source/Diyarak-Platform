@@ -222,19 +222,28 @@ test("reviews of a stopped account are not shown, and are back when it may publi
 test("moderators see that two contractors show the same photo of their work (ADR-0327)", async ({ browser, page }) => {
   test.setTimeout(80_000);
   // A picture that no other test and no earlier run shows.
-  const draw = (size, squares) => page.evaluate(([width, shades]) => {
+  // The 64 broad waves that fingerprints are made of (ADR-0313), half of them clearly strong. In noise many are close to
+  // the middle, and two sizes of it then differ.
+  const signs = Array.from({ length: 64 }, (_, index) => ({ sign: index < 32 ? 1 : -1, order: Math.random() }))
+    .sort((a, b) => a.order - b.order).map(({ sign }) => sign);
+  const drawn = await page.evaluate((waves) => [960, 480].map((width) => {
     const canvas = Object.assign(document.createElement("canvas"), { width, height: width });
     const context = canvas.getContext("2d");
-    const side = width / 8;
-    shades.forEach((shade, index) => {
-      context.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
-      context.fillRect((index % 8) * side, Math.floor(index / 8) * side, side, side);
-    });
+    const picture = context.createImageData(width, width);
+    const heights = Array.from({ length: width }, (_, at) =>
+      Array.from({ length: 8 }, (_, wave) => Math.cos(((2 * at + 1) * (wave + 1) * Math.PI) / (2 * width))));
+    for (let y = 0; y < width; y++) {
+      const row = Array.from({ length: 8 }, (_, across) =>
+        heights[y].reduce((sum, height, down) => sum + height * waves[down * 8 + across], 0));
+      for (let x = 0; x < width; x++) {
+        const shade = 128 + 18 * row.reduce((sum, height, across) => sum + height * heights[x][across], 0);
+        picture.data.set([shade, shade, shade, 255], (y * width + x) * 4);
+      }
+    }
+    context.putImageData(picture, 0, 0);
     return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
-  }, [size, squares]).then((text) => Buffer.from(text, "base64"));
-  const shades = Array.from({ length: 64 }, () => Math.floor(Math.random() * 256));
-  const original = await draw(960, shades);
-  const smaller = await draw(480, shades);
+  }), signs);
+  const [original, smaller] = drawn.map((text) => Buffer.from(text, "base64"));
 
   const publish = async (owner, trade, buffer) => {
     const phone = await signIn(owner);
