@@ -42,12 +42,13 @@ internal static class MarketProjectPhotoEndpoints
     private static async Task<IResult> UploadAsync(
         Guid projectId,
         Guid? photoId,
+        string? fingerprint,
         IAuthenticatedActorAccessor actor,
         UploadProjectPhotoUseCase useCase,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        Result<ListingPhoto> result = await useCase.ExecuteAsync(projectId, actor.GetRequiredUserId(), httpContext.Request.Body, photoId, cancellationToken);
+        Result<ListingPhoto> result = await useCase.ExecuteAsync(projectId, actor.GetRequiredUserId(), httpContext.Request.Body, photoId, Shared.ParseFingerprint(fingerprint), cancellationToken);
         return result.IsSuccess
             ? Results.Created(OwnerPhotoUrl(result.Value), Shared.ToResponse(result.Value, OwnerPhotoUrl(result.Value)))
             : Shared.ToProblem(result.Error, httpContext);

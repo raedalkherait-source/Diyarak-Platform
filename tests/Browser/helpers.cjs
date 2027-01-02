@@ -50,6 +50,32 @@ function stopLink(session, about = "alerts") {
   return `${page}?t=${Buffer.concat([user, createHmac("sha256", Buffer.from(key)).update(user).digest()]).toString("base64url")}`;
 }
 
+/** A picture that no other test and no earlier run shows, and a smaller copy of it. */
+async function drawWork(page) {
+  // The 64 broad waves that fingerprints are made of (ADR-0313), half of them clearly strong. In noise many are close to
+  // the middle, and two sizes of it then differ.
+  const signs = Array.from({ length: 64 }, (_, index) => ({ sign: index < 32 ? 1 : -1, order: Math.random() }))
+    .sort((a, b) => a.order - b.order).map(({ sign }) => sign);
+  const drawn = await page.evaluate((waves) => [960, 480].map((width) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height: width });
+    const context = canvas.getContext("2d");
+    const picture = context.createImageData(width, width);
+    const heights = Array.from({ length: width }, (_, at) =>
+      Array.from({ length: 8 }, (_, wave) => Math.cos(((2 * at + 1) * (wave + 1) * Math.PI) / (2 * width))));
+    for (let y = 0; y < width; y++) {
+      const row = Array.from({ length: 8 }, (_, across) =>
+        heights[y].reduce((sum, height, down) => sum + height * waves[down * 8 + across], 0));
+      for (let x = 0; x < width; x++) {
+        const shade = 128 + 18 * row.reduce((sum, height, across) => sum + height * heights[x][across], 0);
+        picture.data.set([shade, shade, shade, 255], (y * width + x) * 4);
+      }
+    }
+    context.putImageData(picture, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  }), signs);
+  return drawn.map((text) => Buffer.from(text, "base64"));
+}
+
 /** The newest code for an address, once it has got more than `earlier` ones. */
 async function codeFor(email, earlier = 0) {
   await expect.poll(() => codesFor(email).length).toBeGreaterThan(earlier);
@@ -125,4 +151,4 @@ async function loseAnswers(page, url) {
   return () => page.unroute(url, lose);
 }
 
-module.exports = { test, mismatch, expect, newPhone, emailOf, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible, stopLink };
+module.exports = { test, mismatch, expect, newPhone, emailOf, codeFor, enter, signIn, ready, newListing, openNewListing, fillListing, save, loseAnswers, accessible, stopLink, drawWork };

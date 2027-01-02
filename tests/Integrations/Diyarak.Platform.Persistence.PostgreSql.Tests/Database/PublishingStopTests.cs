@@ -472,14 +472,14 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         Assert.Empty(await CopiesOfAsync(original));
         Assert.True((await ToggleAsync(first, original)).IsPublished);
         Assert.True((await ToggleAsync(second, copy)).IsPublished);
-        Assert.Equal([new ContractorPhotoCopy(original, copy, "مقاول", true, 1)], await CopiesOfAsync(original));
-        Assert.Equal([(copy, original), (original, copy)], (await CopiesOfAsync(copy, original)).Select(found => (found.ContractorId, found.OtherId)).OrderBy(pair => pair.ContractorId == original));
+        Assert.Equal([new PagePhotoCopy(original, copy, "مقاول", true, 1)], await CopiesOfAsync(original));
+        Assert.Equal([(copy, original), (original, copy)], (await CopiesOfAsync(copy, original)).Select(found => (found.PageId, found.OtherId)).OrderBy(pair => pair.PageId == original));
         Assert.Empty(await StoppedOfAsync(original, copy, draft));
 
         // The photos are remembered with the stop, also when they are deleted afterwards.
         Assert.True((await StopAsync(first)).IsSuccess);
         await InScopeAsync(services => services.GetRequiredService<PlatformDbContext>().Database.ExecuteSqlAsync($"DELETE FROM market.contractor_photos WHERE contractor_id = {original}"));
-        Assert.Equal(new[] { copy, draft }.Order(), (await StoppedOfAsync(original, copy, draft)).Select(use => use.ContractorId).Order());
+        Assert.Equal(new[] { copy, draft }.Order(), (await StoppedOfAsync(original, copy, draft)).Select(use => use.PageId).Order());
         Assert.All(await StoppedOfAsync(copy, draft), use => Assert.Equal((first, EmailOf(first)), (use.StoppedUserId, use.StoppedEmail)));
         Assert.True((await ToggleAsync(third, draft)).IsAwaitingApproval);
 
@@ -529,10 +529,10 @@ public sealed class PublishingStopTests(PostgreSqlDatabase database)
         async Task<Contractor> ContractorAsync(Guid contractor) =>
             (await InScopeAsync(services => services.GetRequiredService<IContractorRepository>().FindByIdAsync(contractor)))!;
 
-        Task<IReadOnlyList<ContractorPhotoCopy>> CopiesOfAsync(params Guid[] contractors) =>
+        Task<IReadOnlyList<PagePhotoCopy>> CopiesOfAsync(params Guid[] contractors) =>
             InScopeAsync(services => services.GetRequiredService<IContractorPhotoCopyStore>().ListCopiesAsync(contractors));
 
-        Task<IReadOnlyList<StoppedContractorPhoto>> StoppedOfAsync(params Guid[] contractors) =>
+        Task<IReadOnlyList<StoppedPagePhoto>> StoppedOfAsync(params Guid[] contractors) =>
             InScopeAsync(services => services.GetRequiredService<IContractorPhotoCopyStore>().ListStoppedAsync(contractors));
     }
 

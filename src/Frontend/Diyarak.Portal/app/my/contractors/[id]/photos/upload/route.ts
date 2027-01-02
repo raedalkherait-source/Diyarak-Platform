@@ -10,7 +10,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function POST(request: NextRequest, context: Context): Promise<Response> {
   const { id } = await context.params;
   return handleFormPost(request, id, photoUploadFailed, async (form) => {
-    const reply = await uploadPhoto(`/api/market/contractor/${id}/photos`, form, true);
+    const reply = await uploadPhoto(`/api/market/contractor/${id}/photos`, form);
     if (reply.ok) photosChanged("contractors", id);
     return reply;
   }, contractorPage);

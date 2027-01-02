@@ -1,4 +1,3 @@
-using Diyarak.Market.Application.Contractors;
 using Diyarak.Market.Application.Moderation;
 
 namespace Diyarak.Api.Tests;
@@ -16,13 +15,13 @@ internal sealed class NoPhotoCopies : IPhotoCopyStore
         Task.FromResult<IReadOnlyList<OwnPhotoCopy>>([]);
 }
 
-internal sealed class NoContractorPhotoCopies : IContractorPhotoCopyStore
+internal sealed class NoPagePhotoCopies : IContractorPhotoCopyStore, IProjectPhotoCopyStore
 {
-    public Task<IReadOnlyList<ContractorPhotoCopy>> ListCopiesAsync(IReadOnlyCollection<Guid> contractorIds, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContractorPhotoCopy>>([]);
+    public Task<IReadOnlyList<PagePhotoCopy>> ListCopiesAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PagePhotoCopy>>([]);
 
-    public Task<IReadOnlyList<StoppedContractorPhoto>> ListStoppedAsync(IReadOnlyCollection<Guid> contractorIds, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<StoppedContractorPhoto>>([]);
+    public Task<IReadOnlyList<StoppedPagePhoto>> ListStoppedAsync(IReadOnlyCollection<Guid> pageIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StoppedPagePhoto>>([]);
 
     public Task<bool> WasStoppedAsync(long fingerprint, Guid ownerUserId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }

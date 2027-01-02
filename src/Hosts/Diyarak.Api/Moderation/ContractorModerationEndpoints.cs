@@ -1,6 +1,7 @@
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Moderation;
 
 namespace Diyarak.Api.Moderation;
 
@@ -77,9 +78,7 @@ internal static class ContractorModerationEndpoints
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        Guid[] ids = [.. result.Value.Items.Select(item => item.Contractor.Id)];
-        ILookup<Guid, ContractorPhotoCopy> samePhotos = (await copies.ListCopiesAsync(ids, cancellationToken)).ToLookup(copy => copy.ContractorId);
-        ILookup<Guid, StoppedContractorPhoto> stopped = (await copies.ListStoppedAsync(ids, cancellationToken)).ToLookup(use => use.ContractorId);
+        PagePhotoCopyResponses photos = await PagePhotoCopyResponses.ReadAsync(copies, result.Value.Items.Select(item => item.Contractor.Id), cancellationToken);
 
         return Results.Ok(new ContractorsResponse(
             [.. result.Value.Items.Select(item => new ContractorResponse(
@@ -98,8 +97,8 @@ internal static class ContractorModerationEndpoints
                 item.Contractor.CreatedAt,
                 ProfileChangeEndpoints.ToResponse(item.Contractor.Changes),
                 item.PhotoIds,
-                [.. samePhotos[item.Contractor.Id].Take(MaximumCopiesShown).Select(copy => new ContractorCopyResponse(copy.OtherId, copy.Name, copy.IsPublished, copy.Photos))],
-                [.. stopped[item.Contractor.Id].Select(use => new ModerationEndpointRouteBuilderExtensions.StoppedPhotoResponse(use.StoppedUserId, use.StoppedEmail))],
+                photos.CopiesOf(item.Contractor.Id),
+                photos.StoppedOf(item.Contractor.Id),
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
@@ -120,11 +119,6 @@ internal static class ContractorModerationEndpoints
         return result.IsSuccess ? Results.NoContent() : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
-    private const int MaximumCopiesShown = 10;
-
-    /// <summary>Another contractor with the same photos (ADR-0327).</summary>
-    private sealed record ContractorCopyResponse(Guid ContractorId, string Name, bool IsPublished, int Photos);
-
     private sealed record ContractorResponse(
         Guid ContractorId,
         Guid OwnerUserId,
@@ -141,7 +135,7 @@ internal static class ContractorModerationEndpoints
         DateTimeOffset CreatedAt,
         ProfileChangeEndpoints.ProfileChangesResponse? Changes,
         IReadOnlyList<Guid> PhotoIds,
-        IReadOnlyList<ContractorCopyResponse> PhotoCopies,
+        IReadOnlyList<PagePhotoCopyResponses.PageCopyResponse> PhotoCopies,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.StoppedPhotoResponse> StoppedPhotos,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);

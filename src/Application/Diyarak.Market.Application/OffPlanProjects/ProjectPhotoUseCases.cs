@@ -18,14 +18,17 @@ public sealed class UploadProjectPhotoUseCase(
     IPhotoFileDeletionStore fileDeletions,
     PhotoFileRemover fileRemover,
     ProjectReviewPolicy review,
-    IProfileChangeStore changes)
+    IProfileChangeStore changes,
+    IProjectPhotoCopyStore? copies = null)
 {
     // The sender chooses requestedId, so that a photo whose answer was lost is not added twice (ADR-0146).
+    // The fingerprint is what the sender makes of the photo, to find copies of it (ADR-0313, ADR-0328).
     public async Task<Result<ListingPhoto>> ExecuteAsync(
         Guid projectId,
         Guid actorUserId,
         Stream content,
         Guid? requestedId = null,
+        long? fingerprint = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -36,6 +39,10 @@ public sealed class UploadProjectPhotoUseCase(
         if (!await ProjectPhotoAccess.IsOwnerAsync(agencies, projects, projectId, actorUserId, cancellationToken))
             return Result.Failure<ListingPhoto>(OffPlanProjectErrors.NotFound);
 
+        // A photo that a stopped account had is looked at in every mode, as for listings (ADR-0320).
+        bool notes = review.NotesChanges ||
+            (fingerprint is { } look && copies is not null && await copies.WasStoppedAsync(look, actorUserId, cancellationToken));
+
         // Before the photo is added, so that none is ever public without moderators hearing of it (ADR-0208).
         return await PhotoSteps.AddAsync(
             photos, storage, transactionRunner, timeProvider, fileDeletions, fileRemover,
@@ -43,8 +50,8 @@ public sealed class UploadProjectPhotoUseCase(
             ListingPhoto.CreateProjectStorageKey,
             content,
             requestedId,
-            review.NotesChanges ? token => changes.NoteProjectPhotosAsync(projectId, timeProvider.GetUtcNow(), token) : null,
-            fingerprint: null,
+            notes ? token => changes.NoteProjectPhotosAsync(projectId, timeProvider.GetUtcNow(), token) : null,
+            fingerprint,
             cancellationToken);
     }
 }

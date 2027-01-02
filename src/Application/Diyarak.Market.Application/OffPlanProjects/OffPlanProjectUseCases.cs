@@ -169,7 +169,8 @@ public sealed class PublishOffPlanProjectUseCase(
     IOffPlanProjectRepository projects,
     ProjectReviewPolicy review,
     TimeProvider timeProvider,
-    IPublishingStopStore? stops = null)
+    IPublishingStopStore? stops = null,
+    IProjectPhotoCopyStore? copies = null)
 {
     public async Task<Result<OffPlanProject>> ExecuteAsync(Guid actorUserId, Guid projectId, long expectedVersion, bool publish, CancellationToken cancellationToken = default)
     {
@@ -201,7 +202,8 @@ public sealed class PublishOffPlanProjectUseCase(
             else if (!publish)
                 project.Unpublish();
             else if (review.RequiresReview(agency, project, await projects.ListByAgencyAsync(agency.Id, cancellationToken)) ||
-                (!project.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(actorUserId, cancellationToken)))
+                (!project.WasPublished && stops is not null && await stops.UsesStoppedNumberAsync(actorUserId, cancellationToken)) ||
+                (!project.WasPublished && copies is not null && (await copies.ListStoppedAsync([projectId], cancellationToken)).Count > 0))
                 project.SubmitForReview(timeProvider.GetUtcNow());
             else
                 project.Publish();

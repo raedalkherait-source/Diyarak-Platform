@@ -1,5 +1,6 @@
 using Diyarak.Api.Market;
 using Diyarak.Api.RateLimiting;
+using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.OffPlanProjects;
 
 namespace Diyarak.Api.Moderation;
@@ -62,6 +63,7 @@ internal static class ProjectModerationEndpoints
 
     private static async Task<IResult> ListAsync(
         ListProjectsForModerationUseCase useCase,
+        IProjectPhotoCopyStore copies,
         HttpContext httpContext,
         CancellationToken cancellationToken,
         string show = nameof(ProjectModerationFilter.Reported),
@@ -75,6 +77,8 @@ internal static class ProjectModerationEndpoints
         Result<ProjectModerationPage> result = await useCase.ExecuteAsync(filter, page, cancellationToken);
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
+
+        PagePhotoCopyResponses photos = await PagePhotoCopyResponses.ReadAsync(copies, result.Value.Items.Select(item => item.Project.Id), cancellationToken);
 
         return Results.Ok(new ProjectsResponse(
             [.. result.Value.Items.Select(item => new ProjectResponse(
@@ -92,6 +96,8 @@ internal static class ProjectModerationEndpoints
                 item.Project.CreatedAt,
                 ProfileChangeEndpoints.ToResponse(item.Project.Changes),
                 item.PhotoIds,
+                photos.CopiesOf(item.Project.Id),
+                photos.StoppedOf(item.Project.Id),
                 item.ReportCount,
                 [.. item.LatestReports.Select(report => new ModerationEndpointRouteBuilderExtensions.ModerationReportResponse(
                     report.Id, report.Reason.ToString(), report.Comment, report.CreatedAt))]))],
@@ -127,6 +133,8 @@ internal static class ProjectModerationEndpoints
         DateTimeOffset CreatedAt,
         ProfileChangeEndpoints.ProfileChangesResponse? Changes,
         IReadOnlyList<Guid> PhotoIds,
+        IReadOnlyList<PagePhotoCopyResponses.PageCopyResponse> PhotoCopies,
+        IReadOnlyList<ModerationEndpointRouteBuilderExtensions.StoppedPhotoResponse> StoppedPhotos,
         int ReportCount,
         IReadOnlyList<ModerationEndpointRouteBuilderExtensions.ModerationReportResponse> Reports);
 
