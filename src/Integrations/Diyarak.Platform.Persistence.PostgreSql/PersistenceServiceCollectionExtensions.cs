@@ -259,7 +259,8 @@ public static class PersistenceServiceCollectionExtensions
             Diyarak.Market.Application.Moderation.IPublishingStopStore,
             PostgreSqlPublishingStopStore>();
 
-        services.AddScoped<Diyarak.Market.Application.Contractors.IContractorPhotoCopyStore, PostgreSqlContractorPhotoCopyStore>();
+        services.AddScoped<Diyarak.Market.Application.Moderation.IContractorPhotoCopyStore, PostgreSqlContractorPhotoCopyStore>();
+        services.AddScoped<Diyarak.Market.Application.Moderation.IProjectPhotoCopyStore, PostgreSqlProjectPhotoCopyStore>();
         services.AddScoped<
             Diyarak.Market.Application.Moderation.IPhotoCopyStore,
             PostgreSqlPhotoCopyStore>();

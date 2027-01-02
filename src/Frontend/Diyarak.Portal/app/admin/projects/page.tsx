@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { moderateProject } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
+import { CopiedPhotos, type PageCopy, type StoppedPhotos } from "@/components/CopiedPhotos";
 import { ProfileChangesPanel } from "@/components/ProfileChangesPanel";
 import { governorateLabels, label } from "@/lib/labels";
 import { managementFetch } from "@/lib/managementApi";
@@ -30,6 +31,9 @@ interface ModerationProject {
   /** What its owner changed after publication (ADR-0208). */
   changes: ProfileChanges | null;
   photoIds: string[];
+  /** Projects of other agencies with the same photos, and stopped accounts that had them (ADR-0328). */
+  photoCopies: PageCopy[];
+  stoppedPhotos: StoppedPhotos;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -69,6 +73,7 @@ function ProjectItem({ project }: { project: ModerationProject }) {
             ))}
           </ul>
         ) : null}
+        <CopiedPhotos kind="projects" copies={project.photoCopies} stopped={project.stoppedPhotos} />
         {project.changes ? <ProfileChangesPanel kind="projects" id={project.projectId} changes={project.changes} /> : null}
         {project.reportCount > 0 ? (
           <>

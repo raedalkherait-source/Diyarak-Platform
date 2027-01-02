@@ -117,6 +117,49 @@ public sealed class ProjectPhotoTests(PostgreSqlDatabase database)
         Assert.Contains(file, await QueuedAsync());
     }
 
+    [PostgreSqlFact]
+    public async Task Photos_that_a_project_of_another_agency_shows_are_found_and_those_of_a_stopped_account_wait()
+    {
+        // Far from the photos of other tests; the copy differs in 6 bits.
+        const long Photo = 0x1B7E_42D8_A5C3_6F09, Copied = Photo ^ 0b11_1111;
+        (Agency first, OffPlanProject original) = await AddProjectAsync(published: true);
+        (Agency second, OffPlanProject copy) = await AddProjectAsync(published: true);
+        (Agency third, OffPlanProject draft) = await AddProjectAsync(published: false);
+        var phase = OffPlanProject.Create(Guid.NewGuid(), first.Id, "أبراج 2", null, "Aleppo", "الفرقان", ConstructionStatus.Planned, 10, null, null, null, DateTimeOffset.UtcNow);
+        phase.Publish();
+        Assert.True(await InScopeAsync(services => services.GetRequiredService<IOffPlanProjectRepository>().TryAddAsync(phase)));
+        foreach ((Agency agency, Guid project, long look) in new[] { (first, original.Id, Photo), (first, phase.Id, Photo), (second, copy.Id, Copied), (third, draft.Id, Photo) })
+            Assert.Equal(look, (await UploadAsync(agency.OwnerUserId, project, ReviewBeforePublicationMode.Off, fingerprint: look)).Value.Fingerprint);
+
+        // Neither the other project of the same agency nor a draft that nobody has sent in.
+        Assert.Equal([new PagePhotoCopy(original.Id, copy.Id, "أبراج — مكتب", true, 1)], await StoreAsync(store => store.ListCopiesAsync([original.Id])));
+        Assert.Equal(2, (await StoreAsync(store => store.ListCopiesAsync([copy.Id]))).Count);
+        Assert.Empty(await StoreAsync(store => store.ListStoppedAsync([original.Id, copy.Id, draft.Id])));
+        Assert.Null((await FindAsync(copy.Id))!.Changes);
+
+        Assert.True((await InScopeAsync(services => services.GetRequiredService<IMarketTransactionRunner>().ExecuteAsync(
+            async token => Result.Success(await services.GetRequiredService<IPublishingStopStore>().TryAddAsync(new PublishingStop(first.OwnerUserId, DateTimeOffset.UtcNow, "احتيال"), token))))).Value);
+        Assert.Equal(
+            new[] { copy.Id, draft.Id }.Order(),
+            (await StoreAsync(store => store.ListStoppedAsync([original.Id, phase.Id, copy.Id, draft.Id]))).Select(use => use.PageId).Order());
+
+        // With every setting: the draft waits, and the next such photo of a published project is noted.
+        OffPlanProject sent = (await InScopeAsync(services => new PublishOffPlanProjectUseCase(
+            services.GetRequiredService<IAgencyRepository>(),
+            services.GetRequiredService<IOffPlanProjectRepository>(),
+            new ProjectReviewPolicy(ReviewBeforePublicationMode.Off),
+            TimeProvider.System,
+            services.GetRequiredService<IPublishingStopStore>(),
+            services.GetRequiredService<IProjectPhotoCopyStore>()).ExecuteAsync(third.OwnerUserId, draft.Id, draft.Version, true))).Value;
+        Assert.True(sent.IsAwaitingApproval);
+        await UploadAsync(second.OwnerUserId, copy.Id, ReviewBeforePublicationMode.Off, fingerprint: ~Photo);
+        Assert.Null((await FindAsync(copy.Id))!.Changes);
+        await UploadAsync(second.OwnerUserId, copy.Id, ReviewBeforePublicationMode.Off, fingerprint: Photo);
+        Assert.Equal(ProfileChange.Photos, (await FindAsync(copy.Id))!.Changes!.What);
+
+        Task<T> StoreAsync<T>(Func<IProjectPhotoCopyStore, Task<T>> ask) => InScopeAsync(services => ask(services.GetRequiredService<IProjectPhotoCopyStore>()));
+    }
+
     private async Task<(Agency Agency, OffPlanProject Project)> AddProjectAsync(bool published)
     {
         var agency = Agency.Create(Guid.NewGuid(), Guid.NewGuid(), "مكتب", null, "Aleppo", "حلب");
@@ -132,7 +175,7 @@ public sealed class ProjectPhotoTests(PostgreSqlDatabase database)
         return (agency, (await FindAsync(project.Id))!);
     }
 
-    private Task<Result<ListingPhoto>> UploadAsync(Guid owner, Guid projectId, ReviewBeforePublicationMode mode = ReviewBeforePublicationMode.NewPublishers, Guid? photoId = null) =>
+    private Task<Result<ListingPhoto>> UploadAsync(Guid owner, Guid projectId, ReviewBeforePublicationMode mode = ReviewBeforePublicationMode.NewPublishers, Guid? photoId = null, long? fingerprint = null) =>
         InScopeAsync(services => new UploadProjectPhotoUseCase(
             services.GetRequiredService<IAgencyRepository>(),
             services.GetRequiredService<IOffPlanProjectRepository>(),
@@ -143,7 +186,8 @@ public sealed class ProjectPhotoTests(PostgreSqlDatabase database)
             services.GetRequiredService<IPhotoFileDeletionStore>(),
             Remover(services),
             new ProjectReviewPolicy(mode),
-            services.GetRequiredService<IProfileChangeStore>()).ExecuteAsync(projectId, owner, new MemoryStream(Png), photoId));
+            services.GetRequiredService<IProfileChangeStore>(),
+            services.GetRequiredService<IProjectPhotoCopyStore>()).ExecuteAsync(projectId, owner, new MemoryStream(Png), photoId, fingerprint));
 
     private PhotoFileRemover Remover(IServiceProvider services) => new(services.GetRequiredService<IPhotoFileDeletionStore>(), _files);
 

@@ -1,4 +1,4 @@
-const { test, expect, signIn, ready, accessible } = require("./helpers.cjs");
+const { test, expect, signIn, ready, accessible, drawWork } = require("./helpers.cjs");
 
 /** The smallest space between two fields that follow each other in a form. */
 const space = (form) => form.evaluate((element) => {
@@ -209,4 +209,53 @@ test("photos of a project are shown to visitors, with the first as its cover", a
   await expect(page.locator(".project-card")).toHaveCount(1);
   await page.getByRole("link", { name: "كل المشاريع" }).click();
   await page.waitForURL((url) => url.pathname === "/projects" && !url.search);
+});
+
+test("moderators see that the projects of two agencies show the same photo (ADR-0328)", async ({ browser, page }) => {
+  test.setTimeout(80_000);
+  const [original, smaller] = await drawWork(page);
+  const publish = async (owner, buffer) => {
+    const digits = (await signIn(owner)).slice(-7);
+    await owner.goto("/my/agency");
+    const agency = owner.locator("form", { has: owner.locator("[name=city]") });
+    await ready(agency);
+    await agency.locator("[name=name]").fill(`مكتب ${digits}`);
+    await agency.locator("[name=governorate]").selectOption("Homs");
+    await agency.locator("[name=city]").fill("حمص");
+    await agency.locator("button[type=submit]").click();
+    await expect(owner.locator("[name=registrationNumber]")).toBeVisible();
+    await owner.goto("/my/projects");
+    const form = owner.locator(".new-project form");
+    await ready(form);
+    await form.locator("[name=name]").fill(`حدائق ${digits}`);
+    await form.locator("[name=governorate]").selectOption("Homs");
+    await form.locator("[name=district]").fill("الوعر");
+    await form.locator("[name=totalUnits]").fill("20");
+    await form.locator("button[type=submit]").click();
+    await owner.getByRole("link", { name: "أضف صوراً للمشروع" }).click();
+    await owner.waitForURL("**/my/projects/*");
+    await owner.setInputFiles("input[type=file]", { name: "front.jpg", mimeType: "image/jpeg", buffer });
+    await expect(owner.locator("#photos img")).toHaveCount(1, { timeout: 20_000 });
+    await owner.goto("/my/projects");
+    const send = owner.locator("form", { has: owner.getByRole("button", { name: "نشر", exact: true }) });
+    await ready(send);
+    await send.getByRole("button", { name: "نشر", exact: true }).click();
+    await expect(owner.getByRole("link", { name: `حدائق ${digits}` })).toBeVisible();
+    return digits;
+  };
+  const first = await publish(page, original);
+  const other = await (await browser.newContext()).newPage();
+  const second = await publish(other, smaller);
+
+  const moderator = await (await browser.newContext()).newPage();
+  await signIn(moderator, process.env.FIFTEENTH_MODERATOR_EMAIL, "/admin");
+  await moderator.goto("/admin/projects");
+  for (const [digits, twin] of [[first, second], [second, first]]) {
+    const item = moderator.locator("li.moderation-item", { has: moderator.getByRole("heading", { name: `حدائق ${digits}`, exact: true }) });
+    await expect(item).toContainText("مشاريع لمكاتب أخرى فيها الصور نفسها");
+    await expect(item.locator(".report-list li")).toHaveText([`حدائق ${twin} — مكتب ${twin} · منشور · الصور المتشابهة: 1`]);
+  }
+  await accessible(moderator, "projects with the same photo");
+  await other.context().close();
+  await moderator.context().close();
 });

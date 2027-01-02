@@ -51,7 +51,7 @@ public sealed record AccountDataExport(
 /// <param name="StoppedAt">Since when.</param>
 /// <param name="Reason">What the moderators gave as the reason.</param>
 /// <param name="NumberKeys">The last nine digits of the numbers that the account had then (ADR-0311).</param>
-/// <param name="PhotoFingerprints">How the photos of its listings and of its work looked then (ADR-0313, ADR-0327).</param>
+/// <param name="PhotoFingerprints">How the photos of its listings, work and projects looked then (ADR-0313, ADR-0327, ADR-0328).</param>
 public sealed record ExportedPublishingStop(
     DateTimeOffset StoppedAt,
     string Reason,
@@ -198,7 +198,7 @@ public sealed record ExportedListing(
 /// <param name="Format">The image format.</param>
 /// <param name="SizeBytes">The stored size after metadata was stripped.</param>
 /// <param name="UploadedAt">When the photo was uploaded.</param>
-/// <param name="Fingerprint">How a photo of a listing or of a contractor's work looks, in 64 bits, to find copies of it (ADR-0313).</param>
+/// <param name="Fingerprint">How a photo looks, in 64 bits, to find copies of it (ADR-0313).</param>
 public sealed record ExportedPhoto(
     Guid Id,
     int Position,

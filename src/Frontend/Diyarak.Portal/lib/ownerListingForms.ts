@@ -98,7 +98,7 @@ export async function publishFromForm(listingId: string, form: FormData): Promis
 
 /** One photo per post; the page loads afresh after the last one (see PhotoUploader). */
 export async function uploadFromForm(listingId: string, form: FormData): Promise<FormReply<PhotoUploadState>> {
-  const reply = await uploadPhoto(`/api/market/listings/${listingId}/photos`, form, true);
+  const reply = await uploadPhoto(`/api/market/listings/${listingId}/photos`, form);
   if (reply.ok) listingChanged(listingId);
   return reply;
 }

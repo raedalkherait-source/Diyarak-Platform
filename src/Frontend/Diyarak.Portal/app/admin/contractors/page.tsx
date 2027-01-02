@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { moderateContractor } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
+import { CopiedPhotos, type PageCopy, type StoppedPhotos } from "@/components/CopiedPhotos";
 import { ProfileChangesPanel } from "@/components/ProfileChangesPanel";
 import { contractorTelHref } from "@/lib/contact";
 import { contractorSpecialtyLabels, governorateLabels, label } from "@/lib/labels";
@@ -33,8 +34,8 @@ interface ModerationContractor {
   changes: ProfileChanges | null;
   photoIds: string[];
   /** Other contractors with the same photos, and stopped accounts that had them (ADR-0327). */
-  photoCopies: { contractorId: string; name: string; isPublished: boolean; photos: number }[];
-  stoppedPhotos: { userId: string; email: string | null }[];
+  photoCopies: PageCopy[];
+  stoppedPhotos: StoppedPhotos;
   reportCount: number;
   reports: { reportId: string; reason: string; comment: string | null; createdAt: string }[];
 }
@@ -76,28 +77,7 @@ function ContractorItem({ contractor }: { contractor: ModerationContractor }) {
             ))}
           </ul>
         ) : null}
-        {contractor.stoppedPhotos.length > 0 ? (
-          <p className="warning">
-            في هذا الملف صور كانت عند حساب أوقفنا نشره:{" "}
-            {contractor.stoppedPhotos.map(({ userId, email }, index) => (
-              <span key={userId}>{index > 0 ? "، " : null}<Link href={`/admin/publishers/${userId}`}>{email ? <bdi dir="ltr" translate="no">{email}</bdi> : "افتح الحساب"}</Link></span>
-            ))}
-            . قد يكون صاحبه عاد ببريد آخر، أو كان هو من أخذ صور غيره.
-          </p>
-        ) : null}
-        {contractor.photoCopies.length > 0 ? (
-          <>
-            <p className="warning">مقاولون آخرون لديهم الصور نفسها:</p>
-            <ul className="report-list" role="list">
-              {contractor.photoCopies.map((copy) => (
-                <li key={copy.contractorId}>
-                  {copy.isPublished ? <Link href={`/contractors/${copy.contractorId}`} target="_blank" rel="noopener noreferrer">{copy.name}</Link> : copy.name}
-                  {" · "}{copy.isPublished ? "منشور" : "غير منشور"}{" · "}الصور المتشابهة: {copy.photos}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
+        <CopiedPhotos kind="contractors" copies={contractor.photoCopies} stopped={contractor.stoppedPhotos} />
         {contractor.changes ? <ProfileChangesPanel kind="contractors" id={contractor.contractorId} changes={contractor.changes} /> : null}
         {contractor.reportCount > 0 ? (
           <>
