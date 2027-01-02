@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SafetyPage from "@/app/safety/page";
 import { hasMoved, rememberOwnMove } from "@/lib/ownMove";
 import { ContactButton } from "@/components/ContactButton";
-import { SafetyAdvice } from "@/components/SafetyAdvice";
 import { contractorReportReasonLabels, reportReasonLabels } from "@/lib/moderation";
 
 const portalFile = (path: string) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), "utf8");
@@ -17,8 +16,7 @@ describe("advice before money changes hands (ADR-0312)", () => {
     expect(listing).toContain("قبل أن تدفع أي مبلغ، ولو عربوناً");
     expect(listing).toContain('href="/safety"');
     expect(renderToStaticMarkup(createElement(ContactButton, { subject: { project: "p1" }, headline: "أبراج" }))).toContain("رخصة البناء");
-    expect(renderToStaticMarkup(createElement(SafetyAdvice, { about: "contractor" }))).toContain("لا تدفع المبلغ كله مقدماً");
-    expect(portalFile("app/contractors/[id]/page.tsx")).toContain('<SafetyAdvice about="contractor" />');
+    expect(renderToStaticMarkup(createElement(ContactButton, { subject: { contractor: "c1" }, headline: "دهان" }))).toContain("لا تدفع المبلغ كله مقدماً");
   });
 
   it("names the report as the visitor finds it", () => {

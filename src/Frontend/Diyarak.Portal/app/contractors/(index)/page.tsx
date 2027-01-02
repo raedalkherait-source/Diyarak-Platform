@@ -7,7 +7,6 @@ import { contractorDirectoryHref, contractorDirectoryQuery, contractorDirectoryT
 import { governorateLabels, contractorSpecialtyLabels, label } from "@/lib/labels";
 import { photoSrc } from "@/lib/format";
 import { cardPhotoSizes } from "@/lib/photoPreview";
-import { contractorTelHref } from "@/lib/contact";
 import { firstParams } from "@/lib/pageParams";
 import { breadcrumbStructuredData, listPageMetadata } from "@/lib/seo";
 import { jsonForScript } from "@/lib/site";
@@ -51,9 +50,6 @@ function ContractorCard({ contractor: c, first }: { contractor: ContractorInDire
         {c.district ? ` — ${c.district}` : ""}
       </p>
       {c.description ? <p className="contractor-desc agency-card-text">{c.description}</p> : null}
-      <p className="contractor-phone">
-        <a href={contractorTelHref(c.phone)} dir="ltr" translate="no">{c.phone}</a>
-      </p>
     </li>
   );
 }

@@ -115,6 +115,27 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
+    public async Task The_number_is_given_only_on_request()
+    {
+        using var factory = new TestApiFactory();
+        Contractor published = factory.SeedPublished(ContractorSpecialty.Electrical, "Homs");
+        Contractor draft = factory.SeedContractor(Guid.NewGuid());
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync($"/api/market/public/contractors/{published.Id}/contact");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Equal("noindex, nofollow", response.Headers.GetValues("X-Robots-Tag").Single());
+        JsonProperty only = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateObject());
+        Assert.Equal(("phoneNumber", "+963912345678"), (only.Name, only.Value.GetString()));
+        foreach (string url in new[] { "/api/market/public/contractors", $"/api/market/public/contractors/{published.Id}" })
+            Assert.DoesNotContain("912345678", await client.GetStringAsync(url), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/market/public/contractors/{draft.Id}/contact")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/market/public/contractors/not-a-guid/contact")).StatusCode);
+    }
+
+    [Fact]
     public async Task Get_public_returns_a_published_contractor_only()
     {
         using var factory = new TestApiFactory();
@@ -130,7 +151,6 @@ public sealed class ContractorEndpointTests
             Assert.Equal(published.Id, body.RootElement.GetProperty("id").GetGuid());
             Assert.Equal("Electrical", body.RootElement.GetProperty("specialty").GetString());
             Assert.Equal("Homs", body.RootElement.GetProperty("governorate").GetString());
-            Assert.Equal("+963912345678", body.RootElement.GetProperty("phone").GetString());
             Assert.False(body.RootElement.TryGetProperty("ownerUserId", out _));
             Assert.False(body.RootElement.TryGetProperty("isPublished", out _));
         }

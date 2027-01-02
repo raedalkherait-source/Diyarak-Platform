@@ -52,10 +52,20 @@ test("a contractor shows photos of the work, and takes them along when the profi
   const card = page.locator(".contractor-card", { hasText: name });
   await expect(card.locator("img")).toBeVisible();
   await expect(card.getByText("2 صور")).toBeVisible();
+  // Neither the directory nor the page has the number before somebody asks for it (ADR-0329).
+  for (const path of ["/contractors?specialty=Painting&governorate=Aleppo", `/contractors/${id}`]) {
+    const source = await (await page.request.get(path)).text();
+    expect(source).toContain(name);
+    expect(source).not.toContain(phone.slice(1));
+  }
   await card.locator(".contractor-cover").click();
   await page.waitForURL(`**/contractors/${id}`);
   // The address can change before the page has: opening the next one then would interrupt it.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await page.getByRole("button", { name: "إظهار رقم التواصل" }).click();
+  await expect(page.locator(".contact-actions a[href^='tel:']")).toHaveAttribute("href", `tel:${phone}`);
+  await expect(page.getByRole("link", { name: "مراسلة عبر واتساب" })).toHaveAttribute("href", new RegExp(`^https://wa\\.me/${phone.slice(1)}\\?`));
+  await accessible(page, "a contractor with the number");
 
   // A customer signs in where they want to review, and is back there (ADR-0254).
   const context = await browser.newContext({ ignoreHTTPSErrors: true });

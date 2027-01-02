@@ -8,7 +8,7 @@ const apiUrl = (process.env.DIYARAK_API_URL ?? "http://localhost:5080").replace(
 const noStore = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 
 /** What a number can belong to, as the API calls it. */
-type Owner = "listings" | "offplan";
+type Owner = "listings" | "offplan" | "contractors";
 
 /** Same-origin proxy for revealing a publisher's number; forwards the client address for rate limiting. */
 export async function revealNumber(request: NextRequest, owner: Owner, id: string): Promise<NextResponse> {
