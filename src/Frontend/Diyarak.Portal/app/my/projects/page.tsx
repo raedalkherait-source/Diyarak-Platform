@@ -10,6 +10,7 @@ import { constructionStatusLabels, governorateLabels, label } from "@/lib/labels
 import { managementFetch } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
 import { accountId } from "@/lib/session";
+import { numberRequestsText } from "@/lib/statistics";
 import { deleteOffPlanProject, requestProjectReview, toggleOffPlanPublish } from "../actions";
 
 export const metadata: Metadata = { title: "مشاريعي على المخطط", robots: { index: false } };
@@ -110,6 +111,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
                         range,
                       ].filter(Boolean).join(" · ")}
                     </p>
+                    {project.isPublished && project.numberRequests !== null ? <p className="notice">{numberRequestsText(project.numberRequests)}</p> : null}
                     {completion?.passed ? (
                       <p className="warning">مضى موعد التسليم الذي أعلنته: {completion.day}. حدّثه إن تغيّر، أو ألغِ نشر المشروع إن انتهى.</p>
                     ) : null}

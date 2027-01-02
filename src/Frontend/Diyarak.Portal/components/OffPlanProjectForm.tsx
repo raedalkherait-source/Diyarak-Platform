@@ -13,6 +13,8 @@ import { KeepEdits, type EditsHelp } from "@/components/KeepEdits";
 /** An off-plan project as its agency sees it (GET /api/market/offplan). */
 export interface ManagedOffPlanProject {
   photoCount?: number | null;
+  /** How often visitors asked for the number in the last 30 days (ADR-0330). */
+  numberRequests: number | null;
   id: string;
   version: number;
   name: string;

@@ -159,6 +159,7 @@ builder.Services.AddPostgreSqlPersistence(
 builder.Services.AddUseCasesFromAssemblies(
     typeof(CreatePropertyUseCase).Assembly,
     typeof(Diyarak.Platform.Identity.Application.RequestEmailVerificationUseCase).Assembly);
+builder.Services.AddScoped<Diyarak.Market.Application.Statistics.NumberRequestCounter>();
 builder.Services.AddModeration(builder.Configuration);
 builder.Services.AddPayments();
 // What the workers below report, for the review panel (ADR-0306).

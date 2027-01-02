@@ -1,5 +1,6 @@
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.OffPlanProjects;
+using Diyarak.Market.Application.Statistics;
 
 namespace Diyarak.Api.Market;
 
@@ -73,7 +74,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
     {
         PublicListingContactEndpointRouteBuilderExtensions.KeepPrivate(httpContext);
 
-        Result<PhoneNumber> result = await useCase.ExecuteAsync(projectId, cancellationToken);
+        Result<PhoneNumber> result = await useCase.ExecuteAsync(projectId, await httpContext.FindVisitorUserIdAsync(), cancellationToken);
 
         return result.IsSuccess
             ? Results.Ok(PublicListingContactEndpointRouteBuilderExtensions.ToResponse(result.Value, allowCalls: true, allowWhatsApp: true))
@@ -84,6 +85,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         HttpContext httpContext,
         IAuthenticatedActorAccessor actorAccessor,
         ListMyOffPlanProjectsUseCase useCase,
+        NumberRequestCounter requests,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
@@ -92,7 +94,8 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
 
-        return Results.Ok(new { items = result.Value.Select(item => ToManagementResponse(item.Project, item.NeedsReview, item.Photos.Count)) });
+        IReadOnlyDictionary<Guid, int> asked = await requests.SumAsync([.. result.Value.Select(item => item.Project.Id)], cancellationToken);
+        return Results.Ok(new { items = result.Value.Select(item => ToManagementResponse(item.Project, item.NeedsReview, item.Photos.Count, asked.GetValueOrDefault(item.Project.Id))) });
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -221,7 +224,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         },
     };
 
-    private static object ToManagementResponse(OffPlanProject project, bool? needsReview = null, int? photoCount = null) => new
+    private static object ToManagementResponse(OffPlanProject project, bool? needsReview = null, int? photoCount = null, int? numberRequests = null) => new
     {
         id = project.Id,
         version = project.Version,
@@ -241,6 +244,7 @@ public static class MarketOffPlanProjectEndpointRouteBuilderExtensions
         rejectionReason = project.RejectionReason,
         needsReview,
         photoCount,
+        numberRequests,
         createdAt = project.CreatedAt,
     };
 

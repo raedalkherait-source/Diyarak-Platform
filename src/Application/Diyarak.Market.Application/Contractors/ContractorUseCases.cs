@@ -1,5 +1,6 @@
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Statistics;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -249,5 +250,19 @@ public sealed class GetPublicContractorUseCase(IContractorRepository repository,
         return contractor is { IsPublished: true }
             ? Result.Success(new PublicContractorItem(contractor, await photos.ListByListingAsync(contractorId, cancellationToken)))
             : Result.Failure<PublicContractorItem>(ContractorErrors.NotFound);
+    }
+}
+
+/// <summary>The number of a published contractor, as it was written, on request (ADR-0329).</summary>
+public sealed class GetContractorContactUseCase(IContractorRepository repository, NumberRequestCounter requests)
+{
+    public async Task<Result<string>> ExecuteAsync(Guid contractorId, Guid? visitorUserId = null, CancellationToken cancellationToken = default)
+    {
+        Contractor? contractor = contractorId == Guid.Empty ? null : await repository.FindByIdAsync(contractorId, cancellationToken);
+        if (contractor is not { IsPublished: true })
+            return Result.Failure<string>(ContractorErrors.NotFound);
+
+        await requests.CountAsync(contractorId, contractor.OwnerUserId, visitorUserId, cancellationToken);
+        return Result.Success(contractor.Phone);
     }
 }

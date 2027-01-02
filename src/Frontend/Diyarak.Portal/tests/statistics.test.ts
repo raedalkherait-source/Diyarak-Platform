@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLikelyBot, niceMax } from "@/lib/statistics";
+import { isLikelyBot, niceMax, numberRequestsText } from "@/lib/statistics";
 
 describe("isLikelyBot", () => {
   it("detects Googlebot", () => {
@@ -47,4 +47,15 @@ describe("niceMax", () => {
   it("handles empty array", () => {
     expect(niceMax([])).toBe(5);
   });
+});
+
+describe("numberRequestsText (ADR-0330)", () => {
+  it.each([
+    [0, "لم يطلب أحد رقمك"],
+    [1, "مرة واحدة"],
+    [2, "مرتين"],
+    [3, "3 مرات"],
+    [11, "11 مرة"],
+    [103, "103 مرات"],
+  ])("says how often for %i", (count, text) => expect(numberRequestsText(count)).toContain(text));
 });

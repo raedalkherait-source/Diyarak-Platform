@@ -1,6 +1,7 @@
 using Diyarak.Market.Application.Agencies;
 using Diyarak.Market.Application.Moderation;
 using Diyarak.Market.Application.Photos;
+using Diyarak.Market.Application.Statistics;
 using Diyarak.Market.Company;
 using Diyarak.Market.Listing;
 using Diyarak.Platform.BuildingBlocks;
@@ -376,9 +377,12 @@ public sealed class GetPublicOffPlanProjectUseCase(IOffPlanProjectRepository pro
 /// Reveals the verified number of the agency behind a published project. Publishing one shows the number
 /// on request; the form of the project says so (ADR-0190).
 /// </summary>
-public sealed class GetOffPlanProjectContactUseCase(GetPublicOffPlanProjectUseCase projects, IContactPhoneLookup phones)
+public sealed class GetOffPlanProjectContactUseCase(
+    GetPublicOffPlanProjectUseCase projects,
+    IContactPhoneLookup phones,
+    NumberRequestCounter? requests = null)
 {
-    public async Task<Result<PhoneNumber>> ExecuteAsync(Guid projectId, CancellationToken cancellationToken = default)
+    public async Task<Result<PhoneNumber>> ExecuteAsync(Guid projectId, Guid? visitorUserId = null, CancellationToken cancellationToken = default)
     {
         Result<PublicOffPlanProjectItem> project = await projects.ExecuteAsync(projectId, cancellationToken);
         if (!project.IsSuccess)
@@ -386,8 +390,12 @@ public sealed class GetOffPlanProjectContactUseCase(GetPublicOffPlanProjectUseCa
 
         PhoneNumber? phone = await phones.FindContactPhoneAsync(project.Value.Agency.OwnerUserId, cancellationToken);
 
-        return phone is null
-            ? Result.Failure<PhoneNumber>(OffPlanProjectErrors.NotFound)
-            : Result.Success(phone);
+        if (phone is null)
+            return Result.Failure<PhoneNumber>(OffPlanProjectErrors.NotFound);
+
+        if (requests is not null)
+            await requests.CountAsync(projectId, project.Value.Agency.OwnerUserId, visitorUserId, cancellationToken);
+
+        return Result.Success(phone);
     }
 }

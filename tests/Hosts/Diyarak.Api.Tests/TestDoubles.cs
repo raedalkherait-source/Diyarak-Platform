@@ -378,6 +378,27 @@ internal sealed class NullFavoriteStore : IListingFavoriteStore
         Task.FromResult<IReadOnlyList<EndedFavorite>>([]);
 }
 
+/// <summary>Counts requests for numbers only; views are not asked for.</summary>
+internal sealed class CountingRequestStore : IListingStatisticsStore
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, int> _requests = new();
+
+    public Task IncrementAsync(Guid listingId, DateOnly day, ListingStatistic statistic, CancellationToken cancellationToken = default)
+    {
+        if (statistic == ListingStatistic.ContactReveal)
+            _requests.AddOrUpdate(listingId, 1, (_, count) => count + 1);
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<ListingDailyStatistics>> ListDailyAsync(Guid listingId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ListingDailyStatistics>>([]);
+
+    public Task<IReadOnlyList<ListingStatisticsTotals>> SumAsync(IReadOnlyCollection<Guid> listingIds, DateOnly from, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ListingStatisticsTotals>>(
+            [.. _requests.Where(pair => listingIds.Contains(pair.Key)).Select(pair => new ListingStatisticsTotals(pair.Key, 0, pair.Value))]);
+}
+
 internal sealed class NullStatisticsStore : IListingStatisticsStore
 {
     public Task IncrementAsync(Guid listingId, DateOnly day, ListingStatistic statistic, CancellationToken cancellationToken = default) =>

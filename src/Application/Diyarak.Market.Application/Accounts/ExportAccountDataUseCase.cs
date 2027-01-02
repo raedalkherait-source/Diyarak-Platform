@@ -277,6 +277,7 @@ public sealed record ExportedReviewReply(
 /// <param name="IsPublished">Whether the profile is public.</param>
 /// <param name="CreatedAt">When the profile was created.</param>
 /// <param name="Photos">The photos of the contractor's work, without their files.</param>
+/// <param name="DailyStatistics">How often visitors asked for the number, for each day; views are not counted here.</param>
 public sealed record ExportedContractor(
     Guid Id,
     string Name,
@@ -287,7 +288,8 @@ public sealed record ExportedContractor(
     string Phone,
     bool IsPublished,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<ExportedPhoto> Photos);
+    IReadOnlyList<ExportedPhoto> Photos,
+    IReadOnlyList<ExportedDailyStatistics> DailyStatistics);
 
 /// <param name="Id">The agency's identifier.</param>
 /// <param name="Name">The agency's name.</param>
@@ -338,6 +340,7 @@ public sealed record ExportedAgencyPackage(
 /// <param name="IsPublished">Whether the project is public.</param>
 /// <param name="CreatedAt">When the project was created.</param>
 /// <param name="Photos">The project's photos, without their files.</param>
+/// <param name="DailyStatistics">How often visitors asked for the number, for each day; views are not counted here.</param>
 public sealed record ExportedOffPlanProject(
     Guid Id,
     string Name,
@@ -351,7 +354,8 @@ public sealed record ExportedOffPlanProject(
     DateOnly? ExpectedCompletion,
     bool IsPublished,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<ExportedPhoto> Photos);
+    IReadOnlyList<ExportedPhoto> Photos,
+    IReadOnlyList<ExportedDailyStatistics> DailyStatistics);
 
 /// <param name="Id">The order's identifier.</param>
 /// <param name="Product">What was paid for.</param>

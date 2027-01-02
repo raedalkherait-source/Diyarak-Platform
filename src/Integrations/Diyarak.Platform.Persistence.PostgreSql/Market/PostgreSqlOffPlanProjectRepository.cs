@@ -104,6 +104,9 @@ internal sealed class PostgreSqlOffPlanProjectRepository(PlatformDbContext conte
         await context.MarketProjectReports
             .Where(report => report.ProjectId == projectId)
             .ExecuteDeleteAsync(cancellationToken);
+        await context.MarketListingDailyStatistics
+            .Where(statistics => statistics.ListingId == projectId)
+            .ExecuteDeleteAsync(cancellationToken);
 
         List<string> storageKeys = await context.MarketProjectPhotos
             .Where(photo => photo.ListingId == projectId)

@@ -115,6 +115,23 @@ public sealed class ContractorEndpointTests
     }
 
     [Fact]
+    public async Task The_owner_sees_how_often_others_asked_for_the_number()
+    {
+        using var factory = new TestApiFactory();
+        string contact = $"/api/market/public/contractors/{factory.SeedPublishedContractor(UserId).Id}/contact";
+        using HttpClient visitor = factory.CreateClient();
+        using HttpClient owner = factory.ClientFor(UserId);
+        using HttpClient customer = factory.ClientFor(Guid.NewGuid());
+
+        Assert.Equal(0, await RequestsAsync());
+        foreach (HttpClient client in new[] { visitor, customer, owner })
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(contact)).StatusCode);
+        Assert.Equal(2, await RequestsAsync());
+
+        async Task<int> RequestsAsync() => (await owner.GetFromJsonAsync<JsonElement>("/api/market/contractor")).GetProperty("numberRequests").GetInt32();
+    }
+
+    [Fact]
     public async Task The_number_is_given_only_on_request()
     {
         using var factory = new TestApiFactory();

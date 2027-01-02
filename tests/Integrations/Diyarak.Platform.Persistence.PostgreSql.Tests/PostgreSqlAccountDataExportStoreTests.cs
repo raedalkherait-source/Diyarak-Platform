@@ -57,6 +57,9 @@ public sealed class PostgreSqlAccountDataExportStoreTests
             AddReview(context, user, theirs.ContractorId);
             AddReview(context, other, mine.ContractorId);
 
+            foreach ((Guid contractorId, int asked) in new[] { (mine.ContractorId, 3), (theirs.ContractorId, 5) })
+                context.MarketListingDailyStatistics.Add(new MarketListingDailyStatisticsRecord { ListingId = contractorId, Day = DateOnly.FromDateTime(Now.UtcDateTime), ContactReveals = asked });
+
             // Another user's favorite of this user's listing belongs to that other user.
             context.MarketListingFavorites.Add(new MarketListingFavoriteRecord { UserId = other, ListingId = mine.ListingId, CreatedAt = Now });
             await context.SaveChangesAsync();
@@ -107,6 +110,7 @@ public sealed class PostgreSqlAccountDataExportStoreTests
         ExportedContractor contractor = Assert.Single(export.Contractors);
         Assert.Equal(mine.ContractorId, contractor.Id);
         Assert.Equal(ContractorSpecialty.Plumbing, contractor.Specialty);
+        Assert.Equal(3, Assert.Single(contractor.DailyStatistics).ContactReveals);
 
         ExportedPaymentOrder order = Assert.Single(export.PaymentOrders);
         Assert.Equal(PaymentMethod.SyriatelCash, order.Method);

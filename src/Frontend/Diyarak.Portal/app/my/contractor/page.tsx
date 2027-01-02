@@ -8,6 +8,7 @@ import { errorMessage } from "@/lib/errors";
 import { managementFetch, type ManagementPhoto } from "@/lib/managementApi";
 import { firstParams, textFor } from "@/lib/pageParams";
 import { accountId } from "@/lib/session";
+import { numberRequestsText } from "@/lib/statistics";
 import { deleteContractor, requestContractorReview, toggleContractorPublish } from "../actions";
 
 export const metadata: Metadata = { title: "ملف المقاول", robots: { index: false } };
@@ -65,6 +66,7 @@ export default async function ContractorManagementPage({ searchParams }: Props) 
               </ActionForm>
             )}
           </div>
+          {contractor.isPublished && contractor.numberRequests !== null ? <p className="notice">{numberRequestsText(contractor.numberRequests)}</p> : null}
           {contractor.rejectionReason ? (
             <>
               <p className="warning">لم توافق الإدارة على نشر ملفك. السبب: {contractor.rejectionReason}</p>

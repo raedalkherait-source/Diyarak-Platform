@@ -84,6 +84,11 @@ public sealed class OffPlanProjectEndpointTests
         Assert.Equal("tel:+963912345678", contact.GetProperty("callUrl").GetString());
         Assert.Equal("https://wa.me/963912345678", contact.GetProperty("whatsAppUrl").GetString());
         Assert.DoesNotContain("912345678", await visitor.GetStringAsync($"/api/market/public/offplan/{project.Id}"), StringComparison.Ordinal);
+
+        // The agency reads how often others asked; trying its own button does not count (ADR-0330).
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(url)).StatusCode);
+        JsonElement mine = await owner.GetFromJsonAsync<JsonElement>("/api/market/offplan");
+        Assert.Equal(1, mine.GetProperty("items")[0].GetProperty("numberRequests").GetInt32());
     }
 
     [Fact]

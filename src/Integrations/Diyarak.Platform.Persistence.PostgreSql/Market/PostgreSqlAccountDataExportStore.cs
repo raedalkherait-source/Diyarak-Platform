@@ -72,6 +72,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             .OrderBy(contractor => contractor.CreatedAt)
             .ToListAsync(cancellationToken);
         List<Guid> contractorIds = [.. contractors.Select(contractor => contractor.Id)];
+        ILookup<Guid, MarketListingDailyStatisticsRecord> contractorRequests = await DailyStatisticsAsync(contractorIds, cancellationToken);
         ILookup<Guid, MarketContractorPhotoRecord> contractorPhotos = (await _context.MarketContractorPhotos.AsNoTracking()
                 .Where(photo => contractorIds.Contains(photo.ListingId))
                 .OrderBy(photo => photo.Position)
@@ -144,7 +145,8 @@ internal sealed class PostgreSqlAccountDataExportStore
                 contractor.Phone,
                 contractor.IsPublished,
                 contractor.CreatedAt,
-                [.. contractorPhotos[contractor.Id].Select(ToExport)]))],
+                [.. contractorPhotos[contractor.Id].Select(ToExport)],
+                [.. contractorRequests[contractor.Id].Select(ToExport)]))],
             await ExportAgencyAsync(userId, cancellationToken),
             [.. paymentOrders.Select(order => new ExportedPaymentOrder(
                 order.Id,
@@ -179,11 +181,7 @@ internal sealed class PostgreSqlAccountDataExportStore
                 .OrderBy(photo => photo.Position)
                 .ToListAsync(cancellationToken))
             .ToLookup(photo => photo.ListingId);
-        ILookup<Guid, MarketListingDailyStatisticsRecord> statistics = (await _context.MarketListingDailyStatistics.AsNoTracking()
-                .Where(day => listingIds.Contains(day.ListingId))
-                .OrderBy(day => day.Day)
-                .ToListAsync(cancellationToken))
-            .ToLookup(day => day.ListingId);
+        ILookup<Guid, MarketListingDailyStatisticsRecord> statistics = await DailyStatisticsAsync(listingIds, cancellationToken);
         ILookup<Guid, MarketListingPromotionRecord> promotions = (await _context.MarketListingPromotions.AsNoTracking()
                 .Where(promotion => listingIds.Contains(promotion.ListingId))
                 .OrderBy(promotion => promotion.StartsAt)
@@ -212,7 +210,7 @@ internal sealed class PostgreSqlAccountDataExportStore
             listing.ContactAllowCalls,
             listing.ContactAllowWhatsApp,
             [.. photos[listing.Id].Select(ToExport)],
-            [.. statistics[listing.Id].Select(day => new ExportedDailyStatistics(day.Day, day.Views, day.ContactReveals))],
+            [.. statistics[listing.Id].Select(ToExport)],
             [.. promotions[listing.Id].Select(promotion => new ExportedPromotion(promotion.StartsAt, promotion.EndsAt))]))];
     }
 
@@ -240,6 +238,8 @@ internal sealed class PostgreSqlAccountDataExportStore
                 .OrderBy(photo => photo.Position)
                 .ToListAsync(cancellationToken))
             .ToLookup(photo => photo.ListingId);
+
+        ILookup<Guid, MarketListingDailyStatisticsRecord> requests = await DailyStatisticsAsync(projectIds, cancellationToken);
 
         return new ExportedAgency(
             agency.Id,
@@ -270,8 +270,18 @@ internal sealed class PostgreSqlAccountDataExportStore
                 project.ExpectedCompletion,
                 project.IsPublished,
                 project.CreatedAt,
-                [.. photos[project.Id].Select(ToExport)]))]);
+                [.. photos[project.Id].Select(ToExport)],
+                [.. requests[project.Id].Select(ToExport)]))]);
     }
+
+    private async Task<ILookup<Guid, MarketListingDailyStatisticsRecord>> DailyStatisticsAsync(List<Guid> pageIds, CancellationToken cancellationToken) =>
+        (await _context.MarketListingDailyStatistics.AsNoTracking()
+            .Where(day => pageIds.Contains(day.ListingId))
+            .OrderBy(day => day.Day)
+            .ToListAsync(cancellationToken))
+        .ToLookup(day => day.ListingId);
+
+    private static ExportedDailyStatistics ToExport(MarketListingDailyStatisticsRecord day) => new(day.Day, day.Views, day.ContactReveals);
 
     private static ExportedPhoto ToExport(MarketPhotoRecord photo) =>
         new(photo.Id, photo.Position, (ListingPhotoFormat)photo.Format, photo.SizeBytes, photo.UploadedAt, photo.Fingerprint);

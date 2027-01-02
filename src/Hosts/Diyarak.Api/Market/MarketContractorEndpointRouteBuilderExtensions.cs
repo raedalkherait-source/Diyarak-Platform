@@ -1,5 +1,6 @@
 using Diyarak.Api.RateLimiting;
 using Diyarak.Market.Application.Contractors;
+using Diyarak.Market.Application.Statistics;
 
 namespace Diyarak.Api.Market;
 
@@ -71,7 +72,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
     internal static async Task<IResult> GetContactAsync(
         string contractorId,
         HttpContext httpContext,
-        GetPublicContractorUseCase useCase,
+        GetContractorContactUseCase useCase,
         CancellationToken cancellationToken)
     {
         PublicListingContactEndpointRouteBuilderExtensions.KeepPrivate(httpContext);
@@ -79,9 +80,9 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         if (!Guid.TryParse(contractorId, out Guid parsed))
             return ErrorResultMapper.ToProblemResult(ContractorErrors.NotFound, httpContext);
 
-        Result<PublicContractorItem> result = await useCase.ExecuteAsync(parsed, cancellationToken);
+        Result<string> result = await useCase.ExecuteAsync(parsed, await httpContext.FindVisitorUserIdAsync(), cancellationToken);
         return result.IsSuccess
-            ? Results.Ok(new ContractorContactResponse(result.Value.Contractor.Phone))
+            ? Results.Ok(new ContractorContactResponse(result.Value))
             : ErrorResultMapper.ToProblemResult(result.Error, httpContext);
     }
 
@@ -105,12 +106,14 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         IAuthenticatedActorAccessor actorAccessor,
         GetMyContractorUseCase useCase,
         ContractorReviewPolicy review,
+        NumberRequestCounter requests,
         CancellationToken cancellationToken)
     {
         Guid actorUserId = actorAccessor.GetRequiredUserId();
         var result = await useCase.ExecuteAsync(actorUserId, cancellationToken);
         if (!result.IsSuccess) return ErrorResultMapper.ToProblemResult(result.Error, httpContext);
-        return Results.Ok(ToManagementResponse(result.Value, review));
+        IReadOnlyDictionary<Guid, int> asked = await requests.SumAsync([result.Value.Id], cancellationToken);
+        return Results.Ok(ToManagementResponse(result.Value, review, asked.GetValueOrDefault(result.Value.Id)));
     }
 
     internal static async Task<IResult> CreateAsync(
@@ -208,7 +211,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         photos = item.Photos.Select(MarketContractorPhotoEndpoints.ToPublicResponse),
     };
 
-    private static object ToManagementResponse(Contractor c, ContractorReviewPolicy review) => new
+    private static object ToManagementResponse(Contractor c, ContractorReviewPolicy review, int? numberRequests = null) => new
     {
         id = c.Id,
         name = c.Name,
@@ -223,6 +226,7 @@ public static class MarketContractorEndpointRouteBuilderExtensions
         rejectionReason = c.RejectionReason,
         needsReview = review.RequiresReview(c),
         reviewRequestedAt = c.ReviewRequestedAt,
+        numberRequests,
         version = c.Version,
     };
 

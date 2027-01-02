@@ -32,7 +32,7 @@ internal static class PublicListingContactEndpointRouteBuilderExtensions
             return ErrorResultMapper.ToProblemResult(GetListingContactErrors.NotFound, httpContext);
 
         Result<ListingContactDetails> result =
-            await useCase.ExecuteAsync(parsedListingId, cancellationToken);
+            await useCase.ExecuteAsync(parsedListingId, await httpContext.FindVisitorUserIdAsync(), cancellationToken);
 
         if (!result.IsSuccess)
             return ErrorResultMapper.ToProblemResult(result.Error, httpContext);

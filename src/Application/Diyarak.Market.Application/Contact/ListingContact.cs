@@ -63,6 +63,7 @@ public sealed class GetListingContactUseCase(
 {
     public async Task<Result<ListingContactDetails>> ExecuteAsync(
         Guid listingId,
+        Guid? visitorUserId = null,
         CancellationToken cancellationToken = default)
     {
         if (listingId == Guid.Empty)
@@ -78,7 +79,8 @@ public sealed class GetListingContactUseCase(
         if (phone is null)
             return Result.Failure<ListingContactDetails>(GetListingContactErrors.NotFound);
 
-        if (statistics is not null)
+        // Publishers who try their own button are not counted (ADR-0330), as with views.
+        if (statistics is not null && listing.PublisherUserId != visitorUserId)
         {
             DateOnly today = Statistics.StatisticsCalendar.Today((timeProvider ?? TimeProvider.System).GetUtcNow());
             await statistics.IncrementAsync(listing.Id, today, Statistics.ListingStatistic.ContactReveal, cancellationToken);

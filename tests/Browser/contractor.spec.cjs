@@ -71,6 +71,8 @@ test("a contractor shows photos of the work, and takes them along when the profi
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const customer = await context.newPage();
   await customer.goto(`/contractors/${id}`);
+  await customer.getByRole("button", { name: "إظهار رقم التواصل" }).click();
+  await expect(customer.locator(".contact-actions a[href^='tel:']")).toBeVisible();
   await customer.getByRole("link", { name: "سجّل الدخول لتقييم هذا المقاول" }).click();
   await customer.waitForURL((url) => url.pathname === "/login");
   await enter(customer);
@@ -103,7 +105,9 @@ test("a contractor shows photos of the work, and takes them along when the profi
   await expect(page.locator(".review-form")).toHaveCount(0);
   await context.close();
 
+  // The owner pressed the button, too, but only the customer counts (ADR-0330).
   await page.goto("/my/contractor");
+  await expect(page.getByText("طلب الزوار رقمك من هذه الصفحة مرة واحدة في آخر 30 يوماً.")).toBeVisible();
   const hide = page.locator("form", { hasText: "إلغاء النشر" });
   await ready(hide);
   await hide.getByRole("button").click();

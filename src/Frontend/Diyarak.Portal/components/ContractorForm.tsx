@@ -27,6 +27,8 @@ export interface OwnerContractor {
   needsReview: boolean;
   /** When the owner asked for a decision, or null. */
   reviewRequestedAt: string | null;
+  /** How often visitors asked for the number in the last 30 days (ADR-0330). */
+  numberRequests: number | null;
   version: number;
 }
 
